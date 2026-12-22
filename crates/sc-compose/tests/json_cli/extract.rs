@@ -76,7 +76,7 @@ fn extract_json_maps_expected_failures_without_logs_or_backtraces() {
     assert_eq!(output.status.code(), Some(3));
     assert!(output.stderr.is_empty());
     let value = parse_stdout(&output);
-    assert_first_code(&value, "ERR_CONFIG_READ");
+    assert_first_code(&value, "ERR_IO");
 
     let (ambiguous_template, ambiguous_rendered) = extract_fixture("ambiguous-adjacent", "xml");
     let output = sc_compose()
@@ -371,13 +371,13 @@ fn duplicate_structured_key_cause_is_present_once_in_diagnostic() {
         let causes = diagnostic["cause"]
             .as_array()
             .expect("duplicate key source is retained");
-        let cause = causes.last().unwrap().as_str().unwrap();
+        let cause = causes.last().unwrap()["message"].as_str().unwrap();
         let combined = format!(
             "{} {}",
             diagnostic["message"].as_str().unwrap(),
             causes
                 .iter()
-                .map(|item| item.as_str().unwrap())
+                .map(|item| item["message"].as_str().unwrap())
                 .collect::<Vec<_>>()
                 .join(" ")
         );

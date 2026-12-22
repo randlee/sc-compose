@@ -10,6 +10,7 @@ import pytest
 import sc_compose
 
 from _cli import cli_run, resolve_sc_compose_cli
+from _errors import expect_error
 
 
 @dataclass(frozen=True)
@@ -70,10 +71,11 @@ def assert_extract_error(sc_compose_cli: Path, tmp_path: Path):
         )
         assert cli.returncode == 2, cli.stdout + cli.stderr
         cli_code = json.loads(cli.stdout)["diagnostics"][0]["code"]
-        with pytest.raises(sc_compose.ScConfigError) as caught:
-            sc_compose.extract_variables(template, rendered, format=format)
-        assert caught.value.code == cli_code == code
-        return caught.value
+        error = expect_error(
+            sc_compose.extract_variables(template, rendered, format=format), code
+        )
+        assert error.code == cli_code == code
+        return error
 
     return check
 

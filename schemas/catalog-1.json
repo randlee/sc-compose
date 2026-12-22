@@ -18,6 +18,9 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "description": {
+            "type": "string"
           }
         },
         "required": [
@@ -44,6 +47,12 @@
       "type": "object",
       "properties": {
         "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
           "type": "string"
         }
       },

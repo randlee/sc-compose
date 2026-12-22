@@ -13,7 +13,7 @@ enum V190Class {
     Notice,
 }
 use V190Class::*;
-const V190: &[(&str, V190Class, i32, Option<&str>)] = include!("data/error_class_v190.in");
+const V190: &[(&str, V190Class, i32)] = include!("data/error_class_v190.in");
 const MOVED: &[&str] = &[
     "WARN_CONFIG_FILE_UNPARSABLE",
     "WARN_CONFIG_FILE_UNREADABLE",
@@ -27,10 +27,10 @@ const MOVED: &[&str] = &[
 fn every_code_keeps_its_v190_class() {
     let rows: Vec<_> = V190
         .iter()
-        .filter(|(wire, _, _, _)| !MOVED.contains(wire))
+        .filter(|(wire, _, _)| !MOVED.contains(wire))
         .collect();
     assert_eq!(rows.len(), codes::ALL.len());
-    for (code, (wire, class, _, _)) in codes::ALL.iter().zip(rows) {
+    for (code, (wire, class, _)) in codes::ALL.iter().zip(rows) {
         assert_eq!(code.wire(), *wire);
         let diagnostic = Diagnostic::new(DiagnosticSeverity::Error, *code, "message");
         assert_eq!(serde_json::to_value(diagnostic).unwrap()["code"], *wire);

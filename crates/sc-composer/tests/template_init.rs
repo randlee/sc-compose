@@ -44,7 +44,7 @@ fn library_template_init_dry_run_and_write_preserve_single_pass_bytes() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_READONLY));
+    assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_READONLY);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
 }
 
@@ -62,8 +62,8 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
     assert!(matches!(
         &sc_composer::recovery_hints(&error)[0].kind,
         RecoveryHintKind::ReviewConfiguration { .. }
@@ -77,11 +77,11 @@ fn library_template_init_validates_passes_before_io_and_keeps_path_recovery() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-    assert!(
-        matches!(&sc_composer::recovery_hints(&error)[0].kind, RecoveryHintKind::InspectPath { path: target } if target == &path)
-    );
+    assert_eq!(error.class(), sc_composer::codes::RESOLVE);
+    assert_eq!(error.code(), sc_composer::codes::ERR_RESOLVE_NOT_FOUND);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(document["details"]["path"], path.to_string_lossy().as_ref());
+    assert!(!document["hints"].as_array().unwrap().is_empty());
     assert!(
         std::error::Error::source(&error)
             .unwrap()

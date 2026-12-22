@@ -291,11 +291,12 @@ impl Loader<'_> {
             return;
         }
         let Some(path) = self.usable_path(value, base) else {
-            self.invalid(
-                &format!("allowed_roots.{name}"),
-                source,
-                "expected a path or false",
-            );
+            self.warnings.push(ConfigWarning::InvalidRoot {
+                name: name.into(),
+                source: source.clone(),
+                message: "expected a path or false".into(),
+            });
+            self.roots.insert(name.into(), None);
             return;
         };
         let outcome = match path.canonicalize() {
@@ -317,8 +318,8 @@ impl Loader<'_> {
                     source: source.clone(),
                 })
             }
-            Err(error) => Err(ConfigWarning::InvalidValue {
-                key: format!("allowed_roots.{name}"),
+            Err(error) => Err(ConfigWarning::InvalidRoot {
+                name: name.into(),
                 source: source.clone(),
                 message: error.to_string(),
             }),
@@ -332,20 +333,25 @@ impl Loader<'_> {
         entries.sort_by(|a, b| a.0.cmp(&b.0));
         for (key, value) in entries {
             let Some(name) = key.to_str() else { continue };
+            let lookup = if cfg!(windows) {
+                name.to_ascii_uppercase()
+            } else {
+                name.to_owned()
+            };
             let source = SettingSource::Env(name.into());
             let base = self
                 .ctx
                 .workspace_display_root
                 .as_ref()
                 .unwrap_or(&self.ctx.workspace_root);
-            if let Some(root) = name.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
+            if let Some(root) = lookup.strip_prefix("SC_COMPOSE__ALLOWED_ROOTS__") {
                 let value = match value.to_str() {
                     Some("false") => Value::Bool(false),
                     Some(value) => Value::String(value.into()),
                     None => Value::Null,
                 };
                 self.root(&root.to_ascii_lowercase(), &value, base, &source);
-            } else if let Some(key) = name.strip_prefix("SC_COMPOSE__") {
+            } else if let Some(key) = lookup.strip_prefix("SC_COMPOSE__") {
                 self.apply(
                     &key.to_ascii_lowercase(),
                     &value
@@ -435,35 +441,6 @@ impl Loader<'_> {
         }
         settings.allowed_roots = defaults.into_values().flatten().collect();
         settings
-    }
-}
-
-impl Settings {
-    /// Describe effective and skipped roots for confinement diagnostics.
-    #[must_use]
-    pub fn root_report(&self) -> Vec<String> {
-        let mut lines = self
-            .allowed_roots
-            .iter()
-            .map(|root| {
-                format!(
-                    "{}: {} ({})",
-                    root.name,
-                    root.display_path.display(),
-                    root.source
-                )
-            })
-            .collect::<Vec<_>>();
-        for warning in &self.warnings {
-            if matches!(
-                warning,
-                ConfigWarning::RootMissing { .. } | ConfigWarning::RootNotFolder { .. }
-            ) || matches!(warning, ConfigWarning::InvalidValue { key, .. } if key.starts_with("allowed_roots."))
-            {
-                lines.push(format!("{warning}, skipped"));
-            }
-        }
-        lines
     }
 }
 

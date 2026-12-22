@@ -7,19 +7,31 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "syntax error: unexpected identifier, expected end of variable block (in child.md:2)"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_TEMPLATE",
-            "column": 8,
-            "include_chain": [
-              "<ROOT>/main.md",
-              "<ROOT>/child.md"
-            ],
-            "line": 2,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/child.md",
-            "severity": "error"
+            "details": {
+              "location": {
+                "template": "child.md",
+                "line": 2,
+                "column": 8,
+                "line_text": "{{ bad syntax }}\n",
+                "path": "<ROOT>/child.md",
+                "pass_input_path": null,
+                "pass": null,
+                "site": "child.md:2"
+              },
+              "include_chain": [
+                "<ROOT>/main.md",
+                "<ROOT>/child.md"
+              ]
+            },
+            "hints": [
+              "Fix the template at the reported location."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -32,19 +44,31 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "undefined value (in child.md:2)"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_VAL_UNBOUND_VARIABLE",
-            "column": 4,
-            "include_chain": [
-              "<ROOT>/main.md",
-              "<ROOT>/child.md"
-            ],
-            "line": 2,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/child.md",
-            "severity": "error"
+            "details": {
+              "location": {
+                "template": "child.md",
+                "line": 2,
+                "column": 4,
+                "line_text": "{{ missing.field }}\n",
+                "path": "<ROOT>/child.md",
+                "pass_input_path": null,
+                "pass": null,
+                "site": "child.md:2"
+              },
+              "include_chain": [
+                "<ROOT>/main.md",
+                "<ROOT>/child.md"
+              ]
+            },
+            "hints": [
+              "Provide a value for the variable in the input variables, or give it a default in frontmatter."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -57,15 +81,27 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_INCLUDE_ESCAPE",
-            "column": null,
-            "include_chain": [
-              "<ROOT>/repo/template.md.j2"
-            ],
-            "line": null,
+            "class": "INCLUDE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "allowed_roots": [
+                {
+                  "name": "root",
+                  "path": "<ROOT>/repo",
+                  "source": "enforced root"
+                }
+              ],
+              "include_chain": [
+                "<ROOT>/repo/template.md.j2"
+              ]
+            },
+            "hints": [
+              "Keep the include inside a configured root, or add its directory as an allowed root."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -78,18 +114,27 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "No such file or directory (os error 2)"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_INCLUDE_NOT_FOUND",
-            "column": null,
-            "include_chain": [
-              "<ROOT>/repo/template.md.j2"
-            ],
-            "line": null,
+            "class": "INCLUDE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "include_chain": [
+                "<ROOT>/repo/template.md.j2"
+              ],
+              "path": "<ROOT>/repo/inside-link.md"
+            },
+            "hints": [
+              "Check the include path and that the included file exists."
+            ],
+            "cause": [
+              {
+                "message": "<IO_CAUSE>",
+                "kind": "NotFound",
+                "os_error": "<OS_ERROR>"
+              }
+            ]
           }
         ],
         "payload": {},
@@ -102,13 +147,27 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_RESOLVE_ESCAPE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "RESOLVE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "allowed_roots": [
+                {
+                  "name": "root",
+                  "path": "<ROOT>/root",
+                  "source": "enforced root"
+                }
+              ],
+              "attempted_paths": [
+                "<ROOT>/root/.claude/agents/only.md"
+              ]
+            },
+            "hints": [
+              "Keep the template inside a configured root, or add its directory as an allowed root."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -121,13 +180,37 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_RESOLVE_AMBIGUOUS",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "RESOLVE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "attempted_paths": [
+                "<ROOT>/.claude/agents/ambiguous.md.j2",
+                "<ROOT>/.claude/agents/ambiguous.md",
+                "<ROOT>/.claude/agents/ambiguous.j2",
+                "<ROOT>/.agents/agents/ambiguous.md.j2",
+                "<ROOT>/.agents/agents/ambiguous.md",
+                "<ROOT>/.agents/agents/ambiguous.j2",
+                "<ROOT>/.hermes/agents/ambiguous.md.j2",
+                "<ROOT>/.hermes/agents/ambiguous.md",
+                "<ROOT>/.hermes/agents/ambiguous.j2",
+                "<ROOT>/.codex/agents/ambiguous.md.j2",
+                "<ROOT>/.codex/agents/ambiguous.md",
+                "<ROOT>/.codex/agents/ambiguous.j2",
+                "<ROOT>/.gemini/agents/ambiguous.md.j2",
+                "<ROOT>/.gemini/agents/ambiguous.md",
+                "<ROOT>/.gemini/agents/ambiguous.j2",
+                "<ROOT>/.opencode/agents/ambiguous.md.j2",
+                "<ROOT>/.opencode/agents/ambiguous.md",
+                "<ROOT>/.opencode/agents/ambiguous.j2"
+              ]
+            },
+            "hints": [
+              "Remove or rename the duplicate profile files listed in the attempted paths, or name the runtime with --runtime if you have not."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -140,16 +223,27 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "<IO_CAUSE>"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_INCLUDE_FILESYSTEM_LOOP",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "RESOLVE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/.claude/agents/looponly.md",
+              "attempted_paths": [
+                "<ROOT>/.claude/agents/looponly.md"
+              ]
+            },
+            "hints": [
+              "Remove or repair the symbolic-link loop in the path."
+            ],
+            "cause": [
+              {
+                "message": "<IO_CAUSE>",
+                "kind": "FilesystemLoop",
+                "os_error": "<OS_ERROR>"
+              }
+            ]
           }
         ],
         "payload": {},
@@ -162,16 +256,27 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "No such file or directory (os error 2)"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_RESOLVE_NOT_FOUND",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "RESOLVE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/root/missing.j2",
+              "attempted_paths": [
+                "<ROOT>/root/missing.j2"
+              ]
+            },
+            "hints": [
+              "Check that the path named in the message exists and is readable, or name an existing profile."
+            ],
+            "cause": [
+              {
+                "message": "<IO_CAUSE>",
+                "kind": "NotFound",
+                "os_error": "<OS_ERROR>"
+              }
+            ]
           }
         ],
         "payload": {},
@@ -184,17 +289,26 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "template rendering failed",
-              "invalid custom delimiters"
-            ],
-            "code": "ERR_CONFIG_PARSE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "schema": "sc-error/1",
+            "code": "ERR_ARGUMENT",
+            "class": "ARGUMENT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "argument": {
+                "name": "delimiters",
+                "expected": "valid delimiter tokens",
+                "given": "\"\", \"\""
+              }
+            },
+            "hints": [
+              "Pass `delimiters` as valid delimiter tokens."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -207,16 +321,24 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "<IO_CAUSE>"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_WRITE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>"
+            },
+            "hints": [
+              "Check that the destination exists and is writable."
+            ],
+            "cause": [
+              {
+                "message": "<IO_CAUSE>",
+                "kind": "IsADirectory",
+                "os_error": "<OS_ERROR>"
+              }
+            ]
           }
         ],
         "payload": {},
@@ -229,13 +351,18 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_VAL_OBJECT_SHAPE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "CONFIG",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/inf.yaml"
+            },
+            "hints": [
+              "Use string keys and numbers that JSON can represent."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -249,13 +376,19 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [],
+            "class": "EXECUTION",
             "code": "BEADS_GRAPH_ID_INVALID",
             "details": {
               "field": "bead",
+              "rule": "bead ids are non-empty and contain no whitespace or control characters",
+              "stage": "validate",
               "value": "bad id!"
             },
+            "hints": ["Correct the identifier according to the named field's grammar."],
             "message": "",
-            "recovery": "Correct the identifier according to the named field's grammar."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "repour",
           "schema": "sc-compose/beads/v1"
@@ -270,10 +403,14 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [],
+            "class": "REQUEST",
             "code": "BEADS_REQUEST_DESERIALIZATION_FAILED",
-            "details": null,
+            "details": {"stage": "request"},
+            "hints": ["Correct the Beads request JSON as the message describes."],
             "message": "",
-            "recovery": "Correct the Beads request JSON as the message describes."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "validate",
           "schema": "sc-compose/beads/v1"
@@ -288,13 +425,18 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}],
+            "class": "REQUEST",
             "code": "BEADS_REQUEST_READ_FAILED",
             "details": {
               "kind": "NotFound",
-              "path": "<ROOT>/missing-request.json"
+              "path": "<ROOT>/missing-request.json",
+              "stage": "request"
             },
+            "hints": ["Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."],
             "message": "",
-            "recovery": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "validate",
           "schema": "sc-compose/beads/v1"
@@ -309,13 +451,18 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}],
+            "class": "REQUEST",
             "code": "BEADS_REQUEST_READ_FAILED",
             "details": {
               "kind": "NotFound",
-              "path": "<ROOT>/missing.json"
+              "path": "<ROOT>/missing.json",
+              "stage": "request"
             },
+            "hints": ["Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."],
             "message": "",
-            "recovery": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "render",
           "schema": "sc-compose/beads/v1"
@@ -330,10 +477,23 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [{
+              "schema": "sc-error/1",
+              "code": "ERR_IO",
+              "class": "IO",
+              "severity": "error",
+              "message": "",
+              "details": {"path": "<ROOT>/missing-workspace"},
+              "hints": ["Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry."],
+              "cause": [{"kind": "NotFound", "message": "<IO_CAUSE>", "os_error": "<OS_ERROR>"}]
+            }],
+            "class": "REQUEST",
             "code": "BEADS_TEMPLATE_PATH_INVALID",
-            "details": null,
+            "details": {"stage": "request"},
+            "hints": ["Check that the template path and its parent exist and are accessible from the working directory."],
             "message": "",
-            "recovery": null
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "render",
           "schema": "sc-compose/beads/v1"
@@ -349,6 +509,9 @@
           {
             "code": "WARN_EXTRACT_NOT_OBSERVED",
             "column": null,
+            "hints": [
+              "Check that the rendered input follows the template."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -362,7 +525,10 @@
             "line": null,
             "message": "",
             "path": null,
-            "severity": "warning"
+            "severity": "warning",
+            "hints": [
+              "Add static text around the placeholders so the match has an anchor."
+            ]
           }
         ],
         "payload": {
@@ -396,16 +562,22 @@
       "json": {
         "diagnostics": [
           {
-            "code": "ERR_EXTRACT_INVALID_REQUEST",
-            "column": null,
-            "hints": [
-              "review configuration: use a valid include variable name"
-            ],
-            "include_chain": [],
-            "line": null,
+            "schema": "sc-error/1",
+            "code": "ERR_ARGUMENT",
+            "class": "ARGUMENT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "argument": {
+                "name": "include",
+                "expected": "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'",
+                "given": "bad/name"
+              }
+            },
+            "hints": [
+              "Pass `include` as a non-empty name containing only ASCII letters, digits, '.', '_' or '-'."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -418,16 +590,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_AMBIGUOUS",
-            "column": null,
-            "hints": [
-              "disambiguate occurrences: select one XML occurrence path or rename the repeated variable"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_AMBIGUOUS",
+                "kind": "ambiguous",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Add static text between adjacent placeholders, or make each repeated variable occurrence distinct."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -440,19 +619,31 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "<IO_CAUSE>"
-            ],
-            "code": "ERR_CONFIG_READ",
-            "column": null,
-            "hints": [
-              "inspect path: <ROOT>/missing.json"
-            ],
-            "include_chain": [],
-            "line": null,
+            "schema": "sc-error/1",
+            "code": "ERR_IO",
+            "class": "IO",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/missing.json",
+              "hint_kinds": [
+                {
+                  "kind": "inspect_path",
+                  "path": "<ROOT>/missing.json"
+                }
+              ]
+            },
+            "hints": [
+              "inspect <ROOT>/missing.json",
+              "Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry."
+            ],
+            "cause": [
+              {
+                "message": "<IO_CAUSE>",
+                "kind": "NotFound",
+                "os_error": "<OS_ERROR>"
+              }
+            ]
           }
         ],
         "payload": {},
@@ -467,6 +658,9 @@
           {
             "code": "WARN_EXTRACT_DIRTY_PREFIX_STRIPPED",
             "column": null,
+            "hints": [
+              "Emit the XML without bytes before the root element."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -480,7 +674,10 @@
             "line": null,
             "message": "",
             "path": null,
-            "severity": "warning"
+            "severity": "warning",
+            "hints": [
+              "Add static text around the placeholders so the match has an anchor."
+            ]
           }
         ],
         "payload": {
@@ -536,16 +733,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_MALFORMED",
-            "column": null,
-            "hints": [
-              "inspect input: inspect the rendered XML for well-formed elements and entities"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_MALFORMED",
+                "kind": "malformed",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Inspect the rendered XML for one well-formed document."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -558,16 +762,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
-            "column": null,
-            "hints": [
-              "replace unsupported construct: use supported scalar XML placeholders"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
+                "kind": "unsupported",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Use static text with scalar placeholders in the known template."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -580,16 +791,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_UNSUPPORTED",
-            "column": null,
-            "hints": [
-              "replace unsupported construct: replace it with supported XML scalar placeholders and static structure"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_UNSUPPORTED",
+                "kind": "unsupported",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Use the supported XML subset: remove the DTD declaration or the unsupported template syntax."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -602,16 +820,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_INPUT_LIMIT",
-            "column": null,
-            "hints": [
-              "inspect input: reduce XML input size, nesting depth, or occurrence count"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_INPUT_LIMIT",
+                "kind": "malformed",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Reduce the input size, nesting depth or occurrence count."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -624,16 +849,67 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "rendered output failed the checked-render contract"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
-            "column": 636,
-            "include_chain": [],
-            "line": 1,
+            "class": "VALIDATION",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/deep.json.j2",
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/deep.json.j2",
+              "location": {
+                "template": null,
+                "line": 1,
+                "column": 636,
+                "line_text": null,
+                "path": "<ROOT>/deep.json.j2",
+                "pass_input_path": "<ROOT>/deep.json.j2",
+                "pass": null,
+                "site": null
+              },
+              "output_check": {
+                "diagnostics": [
+                  {
+                    "cause": null,
+                    "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
+                    "column": 636,
+                    "hints": [
+                      "Reduce the nesting of the rendered JSON."
+                    ],
+                    "include_chain": [],
+                    "line": 1,
+                    "message": "",
+                    "path": "<ROOT>/deep.json.j2",
+                    "severity": "error"
+                  }
+                ],
+                "line": 1,
+                "column": 636,
+                "byte_offset": 635
+              },
+              "diagnostics": [
+                {
+                  "cause": null,
+                  "code": "ERR_RENDER_JSON_DEPTH_LIMIT",
+                  "column": 636,
+                  "hints": [
+                    "Reduce the nesting of the rendered JSON."
+                  ],
+                  "include_chain": [],
+                  "line": 1,
+                  "message": "",
+                  "path": "<ROOT>/deep.json.j2",
+                  "severity": "error"
+                }
+              ]
+            },
+            "hints": [
+              "Reduce the nesting of the rendered JSON."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -648,6 +924,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -656,9 +935,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 8,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/cmt.md.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/cmt.md.j2",
             "severity": "warning"
@@ -669,6 +953,9 @@
             {
               "code": "ERR_VAL_MISSING_FRONTMATTER",
               "column": null,
+              "hints": [
+                "Run frontmatter-init on the file to add frontmatter."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -677,9 +964,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
-              "include_chain": [],
-              "line": null,
+              "column": 8,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
+              "include_chain": [
+                "<ROOT>/cmt.md.j2"
+              ],
+              "line": 1,
               "message": "",
               "path": "<ROOT>/cmt.md.j2",
               "severity": "warning"
@@ -700,16 +992,16 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_CONFIG_HELP_TOPIC_NOT_FOUND",
-            "column": null,
-            "hints": [
-              "run `sc-compose help --list`"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "CONFIG",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {},
+            "hints": [
+              "Use one of the topics the error lists."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -722,18 +1014,34 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_VAL_MISSING_REQUIRED",
-            "column": null,
-            "hints": [
-              "inspect path: <ROOT>/record.json.j2"
-            ],
-            "include_chain": [
-              "<ROOT>/record.json.j2"
-            ],
-            "line": null,
+            "class": "VALIDATION",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/record.json.j2",
-            "severity": "error"
+            "details": {
+              "diagnostics": [
+                {
+                  "code": "ERR_VAL_MISSING_REQUIRED",
+                  "column": null,
+                  "hints": [
+                    "Provide a value for the variable in the input variables."
+                  ],
+                  "include_chain": [
+                    "<ROOT>/record.json.j2"
+                  ],
+                  "line": null,
+                  "message": "",
+                  "path": "<ROOT>/record.json.j2",
+                  "severity": "error",
+                  "cause": null
+                }
+              ]
+            },
+            "hints": [
+              "Provide a value for the variable in the input variables."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -748,6 +1056,9 @@
           {
             "code": "ERR_JSON_MODE_CONTRACT",
             "column": 12,
+            "hints": [
+              "Use a bare placeholder."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2"
             ],
@@ -764,6 +1075,9 @@
               "diagnostic": {
                 "code": "ERR_JSON_MODE_CONTRACT",
                 "column": 12,
+                "hints": [
+                  "Use a bare placeholder."
+                ],
                 "include_chain": [
                   "<ROOT>/payload.json.j2"
                 ],
@@ -788,6 +1102,9 @@
                 {
                   "code": "ERR_JSON_MODE_CONTRACT",
                   "column": 12,
+                  "hints": [
+                    "Use a bare placeholder."
+                  ],
                   "include_chain": [
                     "<ROOT>/payload.json.j2"
                   ],
@@ -816,6 +1133,9 @@
           {
             "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
             "column": null,
+            "hints": [
+              "Migrate the template to bare placeholders (auto escape mode)."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -824,9 +1144,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 15,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 4,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -837,6 +1162,9 @@
             {
               "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
               "column": null,
+              "hints": [
+                "Migrate the template to bare placeholders (auto escape mode)."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -845,9 +1173,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
-              "include_chain": [],
-              "line": null,
+              "column": 15,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 4,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -868,16 +1201,16 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_APPEND_NOT_OBJECT",
-            "column": null,
-            "hints": [
-              "inspect input: the rendered output; --append requires a JSON object"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {},
+            "hints": [
+              "Render a JSON object, or write without --append."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -890,16 +1223,25 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_APPEND_NO_FINAL_NEWLINE",
-            "column": null,
-            "hints": [
-              "inspect path: <ROOT>/records.jsonl"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/records.jsonl",
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/records.jsonl",
+              "hint_kinds": [
+                {
+                  "kind": "inspect_path",
+                  "path": "<ROOT>/records.jsonl"
+                }
+              ]
+            },
+            "hints": [
+              "inspect <ROOT>/records.jsonl",
+              "Add a final newline to the append target."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -912,16 +1254,49 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "rendered output failed the checked-render contract"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_JSON_MALFORMED",
-            "column": 2,
-            "include_chain": [],
-            "line": 1,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/text.md.j2",
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/text.md.j2",
+              "location": {
+                "template": null,
+                "line": 1,
+                "column": 2,
+                "line_text": null,
+                "path": "<ROOT>/text.md.j2",
+                "pass_input_path": "<ROOT>/text.md.j2",
+                "pass": null,
+                "site": null
+              },
+              "output_check": {
+                "diagnostics": [
+                  {
+                    "cause": null,
+                    "code": "ERR_RENDER_JSON_MALFORMED",
+                    "column": 2,
+                    "hints": [
+                      "Fix the template or its variables so the rendered output is valid JSON."
+                    ],
+                    "include_chain": [],
+                    "line": 1,
+                    "message": "",
+                    "path": "<ROOT>/text.md.j2",
+                    "severity": "error"
+                  }
+                ]
+              }
+            },
+            "hints": [
+              "Fix the template or its variables so the rendered output is valid JSON."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -934,13 +1309,18 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_CONFIG_VARFILE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "CONFIG",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/vars.json"
+            },
+            "hints": [
+              "Correct the var-file as the message describes."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -953,25 +1333,45 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_VAL_EXTRA_INPUT",
-            "column": null,
+            "class": "VALIDATION",
+            "severity": "error",
+            "message": "",
+            "details": {
+              "diagnostics": [
+                {
+                  "code": "ERR_VAL_EXTRA_INPUT",
+                  "column": null,
+                  "hints": [
+                    "Remove the variable from the input, or declare it in frontmatter."
+                  ],
+                  "include_chain": [],
+                  "line": null,
+                  "message": "",
+                  "path": "<ROOT>/record.json.j2",
+                  "severity": "error",
+                  "cause": null
+                },
+                {
+                  "code": "ERR_VAL_EXTRA_INPUT",
+                  "column": null,
+                  "hints": [
+                    "Remove the variable from the input, or declare it in frontmatter."
+                  ],
+                  "include_chain": [],
+                  "line": null,
+                  "message": "",
+                  "path": "<ROOT>/record.json.j2",
+                  "severity": "error",
+                  "cause": null
+                }
+              ]
+            },
             "hints": [
-              "inspect path: <ROOT>/record.json.j2"
+              "Remove the variable from the input, or declare it in frontmatter."
             ],
-            "include_chain": [],
-            "line": null,
-            "message": "",
-            "path": "<ROOT>/record.json.j2",
-            "severity": "error"
-          },
-          {
-            "code": "ERR_VAL_EXTRA_INPUT",
-            "column": null,
-            "include_chain": [],
-            "line": null,
-            "message": "",
-            "path": "<ROOT>/record.json.j2",
-            "severity": "error"
+            "cause": []
           }
         ],
         "payload": {},
@@ -984,18 +1384,34 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
-            "column": 5,
-            "hints": [
-              "inspect path: <ROOT>/jagged-array-values.md.j2"
-            ],
-            "include_chain": [
-              "<ROOT>/jagged-array-values.md.j2"
-            ],
-            "line": 10,
+            "class": "VALIDATION",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/jagged-array-values.md.j2",
-            "severity": "error"
+            "details": {
+              "diagnostics": [
+                {
+                  "code": "ERR_VAL_ARRAY_SHAPE_MISMATCH",
+                  "column": 5,
+                  "hints": [
+                    "Provide a list for the variable."
+                  ],
+                  "include_chain": [
+                    "<ROOT>/jagged-array-values.md.j2"
+                  ],
+                  "line": 10,
+                  "message": "",
+                  "path": "<ROOT>/jagged-array-values.md.j2",
+                  "severity": "error",
+                  "cause": null
+                }
+              ]
+            },
+            "hints": [
+              "Provide a list for the variable."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1010,6 +1426,9 @@
           {
             "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
             "column": null,
+            "hints": [
+              "Keep only one of defaults and input_defaults."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1023,7 +1442,10 @@
             "line": null,
             "message": "",
             "path": "<ROOT>/template.md.j2",
-            "severity": "info"
+            "severity": "info",
+            "hints": [
+              "Pass the variable explicitly to override the default."
+            ]
           }
         ],
         "payload": {
@@ -1031,6 +1453,9 @@
             {
               "code": "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS",
               "column": null,
+              "hints": [
+                "Keep only one of defaults and input_defaults."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1044,7 +1469,10 @@
               "line": null,
               "message": "",
               "path": "<ROOT>/template.md.j2",
-              "severity": "info"
+              "severity": "info",
+              "hints": [
+                "Pass the variable explicitly to override the default."
+              ]
             }
           ],
           "json_escape_mode": null,
@@ -1064,6 +1492,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1076,6 +1507,9 @@
             {
               "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
               "column": null,
+              "hints": [
+                "Move custom data under metadata."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1098,19 +1532,34 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "invalid operation: channel must be stable or beta, got: nightly (in examples/release-checklist.md.j2:16)",
-              "template raised an exception"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_RAISED",
-            "column": 4,
-            "include_chain": [
-              "<ROOT>/examples/release-checklist.md.j2"
-            ],
-            "line": 16,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": "<ROOT>/examples/release-checklist.md.j2",
-            "severity": "error"
+            "details": {
+              "location": {
+                "template": "examples/release-checklist.md.j2",
+                "line": 16,
+                "column": 4,
+                "line_text": "{{ raise_exception(\"channel must be stable or beta, got: \" ~ channel) }}\n",
+                "path": "<ROOT>/examples/release-checklist.md.j2",
+                "pass_input_path": null,
+                "pass": null,
+                "site": "examples/release-checklist.md.j2:16"
+              },
+              "include_chain": [
+                "<ROOT>/examples/release-checklist.md.j2"
+              ]
+            },
+            "hints": [
+              "Satisfy the condition the template's own message describes, then render again."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -1125,6 +1574,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1134,6 +1586,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1143,6 +1598,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1152,6 +1610,9 @@
           {
             "code": "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY",
             "column": null,
+            "hints": [
+              "Move custom data under metadata."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1165,7 +1626,10 @@
             "line": null,
             "message": "",
             "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
-            "severity": "info"
+            "severity": "info",
+            "hints": [
+              "Pass the variable explicitly to override the default."
+            ]
           },
           {
             "code": "INFO_VAL_DEFAULT_USED",
@@ -1174,7 +1638,10 @@
             "line": null,
             "message": "",
             "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
-            "severity": "info"
+            "severity": "info",
+            "hints": [
+              "Pass the variable explicitly to override the default."
+            ]
           },
           {
             "code": "INFO_VAL_DEFAULT_USED",
@@ -1183,7 +1650,10 @@
             "line": null,
             "message": "",
             "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
-            "severity": "info"
+            "severity": "info",
+            "hints": [
+              "Pass the variable explicitly to override the default."
+            ]
           },
           {
             "code": "INFO_VAL_DEFAULT_USED",
@@ -1192,7 +1662,10 @@
             "line": null,
             "message": "",
             "path": "<ROOT>/.claude/skills/team-lead/general-task-template.xml.j2",
-            "severity": "info"
+            "severity": "info",
+            "hints": [
+              "Pass the variable explicitly to override the default."
+            ]
           }
         ],
         "payload": {
@@ -1212,6 +1685,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1220,9 +1696,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 10,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/template.md.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/template.md.j2",
             "severity": "warning"
@@ -1245,9 +1726,14 @@
         "diagnostics": [
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 15,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 5,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -1255,6 +1741,9 @@
           {
             "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
             "column": null,
+            "hints": [
+              "Make the included template declare the same JSON escape mode as the root template."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2",
               "<ROOT>/fragment.json.j2"
@@ -1267,6 +1756,9 @@
           {
             "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
             "column": null,
+            "hints": [
+              "Make the included template declare the same JSON escape mode as the root template."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2",
               "<ROOT>/fragment.json.j2"
@@ -1281,9 +1773,14 @@
           "diagnostics": [
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
-              "include_chain": [],
-              "line": null,
+              "column": 15,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 5,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1291,6 +1788,9 @@
             {
               "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
               "column": null,
+              "hints": [
+                "Make the included template declare the same JSON escape mode as the root template."
+              ],
               "include_chain": [
                 "<ROOT>/payload.json.j2",
                 "<ROOT>/fragment.json.j2"
@@ -1303,6 +1803,9 @@
             {
               "code": "ERR_JSON_MODE_INCLUDE_CONFLICT",
               "column": null,
+              "hints": [
+                "Make the included template declare the same JSON escape mode as the root template."
+              ],
               "include_chain": [
                 "<ROOT>/payload.json.j2",
                 "<ROOT>/fragment.json.j2"
@@ -1330,6 +1833,9 @@
           {
             "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
             "column": 19,
+            "hints": [
+              "Use yaml_safe alone."
+            ],
             "include_chain": [
               "<ROOT>/template.md.j2"
             ],
@@ -1344,6 +1850,9 @@
             {
               "code": "WARN_LINT_REDUNDANT_FILTER_CHAIN",
               "column": 19,
+              "hints": [
+                "Use yaml_safe alone."
+              ],
               "include_chain": [
                 "<ROOT>/template.md.j2"
               ],
@@ -1368,16 +1877,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
-            "column": null,
-            "hints": [
-              "replace unsupported construct: use static XML element names"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME",
+                "kind": "unsupported",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Use static XML element names."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1390,19 +1906,27 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "EOF while parsing an object at line 2 column 0"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_JSON_MALFORMED",
-            "column": null,
-            "hints": [
-              "inspect input: inspect the rendered JSON for one well-formed value"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_JSON_MALFORMED",
+                "kind": "malformed",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Inspect the rendered JSON for one well-formed value."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -1415,16 +1939,23 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
-            "column": null,
-            "hints": [
-              "inspect input: align rendered static text with the known template"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+                "kind": "unsupported",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Align the rendered static text with the known template."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1437,19 +1968,27 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "duplicate entry with key name at line 1 column 20"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
-            "column": null,
-            "hints": [
-              "inspect input: remove duplicate JSON object keys"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_JSON_DUPLICATE_KEY",
+                "kind": "malformed",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Remove duplicate JSON object keys."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -1462,19 +2001,27 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "TOML parse error at line 2, column 1\n  |\n2 | name = \"Grace\"\n  | ^^^^\nduplicate key\n"
-            ],
+            "schema": "sc-error/1",
             "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
-            "column": null,
-            "hints": [
-              "inspect input: remove duplicate TOML keys or table declarations"
-            ],
-            "include_chain": [],
-            "line": null,
+            "class": "EXTRACT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "extraction": {
+                "code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+                "kind": "malformed",
+                "message": "",
+                "occurrence": null
+              }
+            },
+            "hints": [
+              "Remove duplicate TOML keys or table declarations."
+            ],
+            "cause": [
+              {
+                "message": ""
+              }
+            ]
           }
         ],
         "payload": {},
@@ -1487,13 +2034,16 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_RENDER_STDIN_DOUBLE_READ",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "RENDER",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {},
+            "hints": [
+              "Read only one of guidance and prompt from standard input."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1506,13 +2056,16 @@
       "json": {
         "diagnostics": [
           {
-            "code": "ERR_CONFIG_MODE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "schema": "sc-error/1",
+            "code": "ERR_USAGE",
+            "class": "USAGE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {},
+            "hints": [
+              "Correct the arguments the message names; the command's usage text lists the valid ones."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1525,13 +2078,17 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_CONFIG_READONLY",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "class": "CONFIG",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {},
+            "hints": [
+              "use --dry-run to inspect, --force to rewrite existing frontmatter",
+              "Make the file writable, or choose a change that does not rewrite it."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1546,6 +2103,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1554,9 +2114,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 15,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -1564,6 +2129,9 @@
           {
             "code": "WARN_JSON_QUOTED_PLACEHOLDER",
             "column": 12,
+            "hints": [
+              "Use a bare placeholder or an explicit raw JSON field."
+            ],
             "include_chain": [
               "<ROOT>/payload.json.j2"
             ],
@@ -1578,6 +2146,9 @@
             {
               "code": "ERR_VAL_MISSING_FRONTMATTER",
               "column": null,
+              "hints": [
+                "Run frontmatter-init on the file to add frontmatter."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1586,9 +2157,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
-              "include_chain": [],
-              "line": null,
+              "column": 15,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 1,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1596,6 +2172,9 @@
             {
               "code": "WARN_JSON_QUOTED_PLACEHOLDER",
               "column": 12,
+              "hints": [
+                "Use a bare placeholder or an explicit raw JSON field."
+              ],
               "include_chain": [
                 "<ROOT>/payload.json.j2"
               ],
@@ -1622,6 +2201,9 @@
           {
             "code": "ERR_VAL_MISSING_FRONTMATTER",
             "column": null,
+            "hints": [
+              "Run frontmatter-init on the file to add frontmatter."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1631,6 +2213,9 @@
           {
             "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
             "column": null,
+            "hints": [
+              "Migrate the template to bare placeholders (auto escape mode)."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1639,9 +2224,14 @@
           },
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 15,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/payload.json.j2"
+            ],
+            "line": 1,
             "message": "",
             "path": "<ROOT>/payload.json.j2",
             "severity": "warning"
@@ -1649,6 +2239,9 @@
           {
             "code": "ERR_JSON_LEGACY_NON_STRING",
             "column": null,
+            "hints": [
+              "Pass a string value, or use a bare placeholder."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1661,6 +2254,9 @@
             {
               "code": "ERR_VAL_MISSING_FRONTMATTER",
               "column": null,
+              "hints": [
+                "Run frontmatter-init on the file to add frontmatter."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1670,6 +2266,9 @@
             {
               "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
               "column": null,
+              "hints": [
+                "Migrate the template to bare placeholders (auto escape mode)."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1678,9 +2277,14 @@
             },
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
-              "include_chain": [],
-              "line": null,
+              "column": 15,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
+              "include_chain": [
+                "<ROOT>/payload.json.j2"
+              ],
+              "line": 1,
               "message": "",
               "path": "<ROOT>/payload.json.j2",
               "severity": "warning"
@@ -1688,6 +2292,9 @@
             {
               "code": "ERR_JSON_LEGACY_NON_STRING",
               "column": null,
+              "hints": [
+                "Pass a string value, or use a bare placeholder."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1711,9 +2318,14 @@
         "diagnostics": [
           {
             "code": "ERR_VAL_UNDECLARED_TOKEN",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "column": 10,
+            "hints": [
+              "Declare the variable in frontmatter, or remove the reference."
+            ],
+            "include_chain": [
+              "<ROOT>/payload.md.j2"
+            ],
+            "line": 4,
             "message": "",
             "path": "<ROOT>/payload.md.j2",
             "severity": "warning"
@@ -1721,6 +2333,9 @@
           {
             "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
             "column": null,
+            "hints": [
+              "Remove the JSON escape mode, or use a JSON template."
+            ],
             "include_chain": [],
             "line": null,
             "message": "",
@@ -1732,9 +2347,14 @@
           "diagnostics": [
             {
               "code": "ERR_VAL_UNDECLARED_TOKEN",
-              "column": null,
-              "include_chain": [],
-              "line": null,
+              "column": 10,
+              "hints": [
+                "Declare the variable in frontmatter, or remove the reference."
+              ],
+              "include_chain": [
+                "<ROOT>/payload.md.j2"
+              ],
+              "line": 4,
               "message": "",
               "path": "<ROOT>/payload.md.j2",
               "severity": "warning"
@@ -1742,6 +2362,9 @@
             {
               "code": "ERR_JSON_ESCAPE_MODE_NON_JSON",
               "column": null,
+              "hints": [
+                "Remove the JSON escape mode, or use a JSON template."
+              ],
               "include_chain": [],
               "line": null,
               "message": "",
@@ -1764,47 +2387,52 @@
       "json": {
         "diagnostics": [
           {
+            "schema": "sc-error/1",
             "code": "ERR_INCLUDE_DEPTH",
-            "column": null,
-            "include_chain": [
-              "<ROOT>/root.md.j2",
-              "<ROOT>/0001.md",
-              "<ROOT>/0002.md",
-              "<ROOT>/0003.md",
-              "<ROOT>/0004.md",
-              "<ROOT>/0005.md",
-              "<ROOT>/0006.md",
-              "<ROOT>/0007.md",
-              "<ROOT>/0008.md",
-              "<ROOT>/0009.md",
-              "<ROOT>/0010.md",
-              "<ROOT>/0011.md",
-              "<ROOT>/0012.md",
-              "<ROOT>/0013.md",
-              "<ROOT>/0014.md",
-              "<ROOT>/0015.md",
-              "<ROOT>/0016.md",
-              "<ROOT>/0017.md",
-              "<ROOT>/0018.md",
-              "<ROOT>/0019.md",
-              "<ROOT>/0020.md",
-              "<ROOT>/0021.md",
-              "<ROOT>/0022.md",
-              "<ROOT>/0023.md",
-              "<ROOT>/0024.md",
-              "<ROOT>/0025.md",
-              "<ROOT>/0026.md",
-              "<ROOT>/0027.md",
-              "<ROOT>/0028.md",
-              "<ROOT>/0029.md",
-              "<ROOT>/0030.md",
-              "<ROOT>/0031.md",
-              "<ROOT>/0032.md"
-            ],
-            "line": null,
+            "class": "INCLUDE",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "include_chain": [
+                "<ROOT>/root.md.j2",
+                "<ROOT>/0001.md",
+                "<ROOT>/0002.md",
+                "<ROOT>/0003.md",
+                "<ROOT>/0004.md",
+                "<ROOT>/0005.md",
+                "<ROOT>/0006.md",
+                "<ROOT>/0007.md",
+                "<ROOT>/0008.md",
+                "<ROOT>/0009.md",
+                "<ROOT>/0010.md",
+                "<ROOT>/0011.md",
+                "<ROOT>/0012.md",
+                "<ROOT>/0013.md",
+                "<ROOT>/0014.md",
+                "<ROOT>/0015.md",
+                "<ROOT>/0016.md",
+                "<ROOT>/0017.md",
+                "<ROOT>/0018.md",
+                "<ROOT>/0019.md",
+                "<ROOT>/0020.md",
+                "<ROOT>/0021.md",
+                "<ROOT>/0022.md",
+                "<ROOT>/0023.md",
+                "<ROOT>/0024.md",
+                "<ROOT>/0025.md",
+                "<ROOT>/0026.md",
+                "<ROOT>/0027.md",
+                "<ROOT>/0028.md",
+                "<ROOT>/0029.md",
+                "<ROOT>/0030.md",
+                "<ROOT>/0031.md",
+                "<ROOT>/0032.md"
+              ]
+            },
+            "hints": [
+              "Flatten the include chain so it nests less deeply."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -1818,13 +2446,19 @@
         "diagnostics": [],
         "payload": {
           "error": {
+            "cause": [],
+            "class": "EXECUTION",
             "code": "BEADS_GRAPH_ID_INVALID",
             "details": {
               "field": "bead",
+              "rule": "bead ids are non-empty and contain no whitespace or control characters",
+              "stage": "validate",
               "value": "bad id"
             },
+            "hints": ["Correct the identifier according to the named field's grammar."],
             "message": "",
-            "recovery": "Correct the identifier according to the named field's grammar."
+            "schema": "sc-error/1",
+            "severity": "error"
           },
           "operation": "render",
           "schema": "sc-compose/beads/v1"
@@ -1843,7 +2477,18 @@
             "details": {
               "field": "ref",
               "rule": "ref is [A-Za-z0-9_-]{1,32}",
+              "stage": "validate",
               "value": "a.b"
+            },
+            "error": {
+              "cause": [],
+              "class": "EXECUTION",
+              "code": "BEADS_GRAPH_ID_INVALID",
+              "details": {"field": "ref", "rule": "ref is [A-Za-z0-9_-]{1,32}", "stage": "validate", "value": "a.b"},
+              "hints": ["Correct the identifier according to the named field's grammar."],
+              "message": "",
+              "schema": "sc-error/1",
+              "severity": "error"
             },
             "message": "",
             "recovery": "Correct the identifier according to the named field's grammar."
@@ -1881,16 +2526,24 @@
       "json": {
         "diagnostics": [
           {
-            "cause": [
-              "<IO_CAUSE>"
-            ],
-            "code": "ERR_CONFIG_READ",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "schema": "sc-error/1",
+            "code": "ERR_IO",
+            "class": "IO",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "path": "<ROOT>/file"
+            },
+            "hints": [
+              "Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry."
+            ],
+            "cause": [
+              {
+                "message": "<IO_CAUSE>",
+                "kind": "NotADirectory",
+                "os_error": "<OS_ERROR>"
+              }
+            ]
           }
         ],
         "payload": {},
@@ -1903,13 +2556,22 @@
       "json": {
         "diagnostics": [
           {
-            "code": "ERR_CONFIG_PARSE",
-            "column": null,
-            "include_chain": [],
-            "line": null,
+            "schema": "sc-error/1",
+            "code": "ERR_ARGUMENT",
+            "class": "ARGUMENT",
+            "severity": "error",
             "message": "",
-            "path": null,
-            "severity": "error"
+            "details": {
+              "argument": {
+                "name": "pack name",
+                "expected": "one normal path component",
+                "given": "../invalid"
+              }
+            },
+            "hints": [
+              "Pass `pack name` as one normal path component."
+            ],
+            "cause": []
           }
         ],
         "payload": {},
@@ -2064,13 +2726,6 @@
       "source": "crates/sc-compose/tests/cli/help.rs::unknown_manual_topic_json_uses_diagnostic_envelope",
       "tests": []
     },
-    "ERR_CONFIG_MODE": {
-      "cases": [
-        "config_mode"
-      ],
-      "source": "crates/sc-compose/tests/json_cli/render.rs::resolve_mode_mismatch_json_reports_config_mode",
-      "tests": []
-    },
     "ERR_CONFIG_PACK_NOT_FOUND": {
       "cases": [],
       "tests": [
@@ -2082,22 +2737,6 @@
       "tests": [
         "crates/sc-compose/tests/cli/templates.rs::examples_named_render_reports_not_renderable_when_example_names_collide"
       ]
-    },
-    "ERR_CONFIG_PARSE": {
-      "cases": [
-        "config_parse",
-        "pack_invalid_name"
-      ],
-      "source": "crates/sc-compose/tests/adr0026_d2_custom_delimiters.rs::invalid_delimiters_remain_configuration_errors",
-      "tests": []
-    },
-    "ERR_CONFIG_READ": {
-      "cases": [
-        "config_read",
-        "pack_store_io"
-      ],
-      "source": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints",
-      "tests": []
     },
     "ERR_CONFIG_READONLY": {
       "cases": [
@@ -2131,13 +2770,6 @@
         "extract_input_limit"
       ],
       "source": "crates/sc-compose/tests/cli/extract.rs::extract_xml_deeply_nested_input_does_not_abort_the_process",
-      "tests": []
-    },
-    "ERR_EXTRACT_INVALID_REQUEST": {
-      "cases": [
-        "extract_invalid_request"
-      ],
-      "source": "crates/sc-compose/tests/cli/extract.rs::extract_text_maps_failures_to_usage_exit_and_actionable_stderr",
       "tests": []
     },
     "ERR_EXTRACT_JSON_DUPLICATE_KEY": {
@@ -2449,6 +3081,30 @@
         "val_conflicting_default_sections"
       ],
       "source": "crates/sc-compose/tests/cli/render.rs::validate_warns_when_defaults_and_input_defaults_both_exist",
+      "tests": []
+    },
+    "ERR_ARGUMENT": {
+      "cases": [
+        "config_parse",
+        "pack_invalid_name",
+        "extract_invalid_request"
+      ],
+      "source": "crates/sc-compose/tests/adr0026_d2_custom_delimiters.rs::invalid_delimiters_remain_configuration_errors; crates/sc-compose/tests/cli/extract.rs::extract_text_maps_failures_to_usage_exit_and_actionable_stderr",
+      "tests": []
+    },
+    "ERR_USAGE": {
+      "cases": [
+        "config_mode"
+      ],
+      "source": "crates/sc-compose/tests/json_cli/render.rs::resolve_mode_mismatch_json_reports_config_mode",
+      "tests": []
+    },
+    "ERR_IO": {
+      "cases": [
+        "config_read",
+        "pack_store_io"
+      ],
+      "source": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints",
       "tests": []
     }
   },

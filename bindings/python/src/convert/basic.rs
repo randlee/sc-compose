@@ -3,79 +3,74 @@ use std::collections::BTreeMap;
 use pyo3::prelude::*;
 use sc_composer::{InputValue, NamedTemplateAsset, ProfileName, VariableName};
 
+use super::arguments::param;
 use crate::convert::helpers::collect_optional;
 use crate::convert::maps::extract_var_map;
-
-use crate::errors::validation_error;
+use crate::convert::{Fail, arg, arg_error};
 use crate::types::{PyNamedTemplateAsset, PyPassConfig, PyProfileName, PyVariableName};
 
 pub(crate) fn extract_supporting_templates(
+    id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Vec<NamedTemplateAsset>> {
-    collect_optional(value, |item| {
-        Ok(item
-            .extract::<PyRef<'_, PyNamedTemplateAsset>>()?
-            .inner
-            .clone())
+) -> Result<Vec<NamedTemplateAsset>, Fail> {
+    collect_optional(id, value, |item| {
+        let asset: PyRef<'_, PyNamedTemplateAsset> =
+            arg("convert.supporting_templates.item", item)?;
+        Ok(asset.inner.clone())
     })
 }
 
-pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> PyResult<ProfileName> {
+pub(crate) fn extract_profile_name(value: &Bound<'_, PyAny>) -> Result<ProfileName, Fail> {
     if let Ok(profile_name) = value.extract::<PyRef<'_, PyProfileName>>() {
         return Ok(profile_name.inner.clone());
     }
-    let value = value.extract::<String>()?;
-    PyProfileName::new(&value).map(|name| name.inner)
+    let value: String = arg("ComposeMode.profile.name", value)?;
+    ProfileName::new(value).map_err(Fail::from)
 }
 
 pub(crate) fn extract_variable_names(
+    outer_id: &'static str,
+    item_id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-    field: &str,
-) -> PyResult<Vec<VariableName>> {
-    collect_optional(value, |item| {
+) -> Result<Vec<VariableName>, Fail> {
+    collect_optional(outer_id, value, |item| {
         if let Ok(variable) = item.extract::<PyRef<'_, PyVariableName>>() {
             return Ok(variable.inner.clone());
         }
-        let raw = item.extract::<String>().map_err(|_error| {
-            validation_error(format!(
-                "{field} entries must be strings or VariableName instances"
-            ))
-        })?;
-        VariableName::new(raw.clone())
-            .map_err(|error| validation_error(format!("invalid variable name `{raw}`: {error}")))
+        let raw: String = arg(item_id, item)?;
+        VariableName::for_argument(&param(item_id).name, raw).map_err(Fail::from)
     })
 }
 
 pub(crate) fn extract_pass_configs(
+    id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Vec<sc_composer::PassConfig>> {
-    collect_optional(value, |item| {
-        item.extract::<PyRef<'_, PyPassConfig>>()
-            .map(|pass| pass.inner.clone())
-            .map_err(|_error| validation_error("passes entries must be PassConfig instances"))
+) -> Result<Vec<sc_composer::PassConfig>, Fail> {
+    collect_optional(id, value, |item| {
+        let pass: PyRef<'_, PyPassConfig> = arg("convert.passes.item", item)?;
+        Ok(pass.inner.clone())
     })
 }
 
+type PassContexts = Vec<(u8, BTreeMap<VariableName, InputValue>)>;
+
 pub(crate) fn extract_pass_contexts(
+    id: &'static str,
     value: &Bound<'_, PyAny>,
-) -> PyResult<Vec<(u8, BTreeMap<VariableName, InputValue>)>> {
+) -> Result<PassContexts, Fail> {
+    let items = value
+        .try_iter()
+        .map_err(|cause| arg_error(id, value, cause))?;
     let mut contexts = Vec::new();
-    for item in value.try_iter()? {
-        let item = item?;
-        let pair = item.cast::<pyo3::types::PyTuple>().map_err(|_error| {
-            validation_error("contexts entries must be (pass_number, variables) tuples")
-        })?;
-        if pair.len() != 2 {
-            return Err(validation_error(
-                "contexts entries must contain exactly two items",
-            ));
-        }
-        let pass_number = pair
-            .get_item(0)?
-            .extract::<u8>()
-            .map_err(|_error| validation_error("context pass numbers must be integers"))?;
-        let variables = extract_var_map(Some(&pair.get_item(1)?))?;
-        contexts.push((pass_number, variables));
+    for item in items {
+        let item = item.map_err(|cause| arg_error(id, value, cause))?;
+        let (pass, variables): (Bound<'_, PyAny>, Bound<'_, PyAny>) =
+            arg("convert.contexts.item", &item)?;
+        let pass_number = arg("convert.contexts.pass_number", &pass)?;
+        contexts.push((
+            pass_number,
+            extract_var_map("convert.variables", Some(&variables))?,
+        ));
     }
     Ok(contexts)
 }

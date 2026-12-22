@@ -1,8 +1,6 @@
 //! Drift-verification entrypoints for deployed template outputs.
 
-use crate::messages::{
-    DEPLOYED_FILE_IS, DEPLOYED_FILE_NOT, FAILED_TO_READ_3, INVALID_BUILTIN_OVERRIDE, USE_ONE_OF,
-};
+use crate::messages::{DEPLOYED_FILE_IS, USE_ONE_OF};
 use std::fs;
 use std::path::Path;
 
@@ -10,7 +8,6 @@ use similar::TextDiff;
 
 use crate::codes;
 use crate::details::ErrorExt;
-use crate::error::{RecoveryHint, RecoveryHintKind};
 use crate::observer::{CompositionObserver, NoopObserver, VerifyEndEvent, VerifyStartEvent};
 use crate::types::{ComposeRequest, VerifyResult};
 use crate::{ComposeError, compose_with_observer};
@@ -71,19 +68,16 @@ pub fn verify_with_observer(
 
 fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
     fs::read_to_string(deployed_path).map_err(|error| {
-        let (code, template) = match error.kind() {
-            std::io::ErrorKind::NotFound => (codes::ERR_RESOLVE_NOT_FOUND, DEPLOYED_FILE_NOT),
-            std::io::ErrorKind::InvalidData => (codes::ERR_CONFIG_READ, DEPLOYED_FILE_IS),
-            _ => (codes::ERR_CONFIG_PARSE, FAILED_TO_READ_3),
-        };
-        let message = sc_error::fill(template, &[&deployed_path.display()]);
-        sc_error::Error::from_code(code, &message)
-            .with_message(&message)
-            .with_class(codes::CONFIG)
+        if error.kind() == std::io::ErrorKind::InvalidData {
+            codes::err_config_read(sc_error::fill(
+                DEPLOYED_FILE_IS,
+                &[&deployed_path.display()],
+            ))
+            .with_field("path", deployed_path)
             .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: deployed_path.to_path_buf(),
-            }))
+        } else {
+            sc_error::Error::io(deployed_path, error)
+        }
     })
 }
 
@@ -124,18 +118,21 @@ pub fn apply_builtin_overrides(
 ) -> Result<(), ComposeError> {
     for (name, value) in overrides {
         if !crate::BUILTIN_VARIABLE_NAMES.contains(&name.as_str()) {
-            return Err(codes::err_config_parse(sc_error::fill(
-                INVALID_BUILTIN_OVERRIDE,
-                &[&name],
-            ))
+            return Err(sc_error::Error::argument(
+                "builtin variable",
+                "a supported builtin variable",
+                name,
+            )
             .with_recovery_hint(crate::RecoveryHint::new(
                 crate::RecoveryHintKind::ReviewConfiguration {
                     key: sc_error::fill(USE_ONE_OF, &[&crate::BUILTIN_VARIABLE_NAMES.join(", ")]),
                 },
             )));
         }
-        let variable = crate::VariableName::new(name.clone())
-            .map_err(|error| codes::err_config_parse(error.to_string()).with_source(error))?;
+        let variable = crate::VariableName::new(name.clone()).map_err(|error| {
+            sc_error::Error::argument("variable name", "a valid variable name", name)
+                .with_source(error)
+        })?;
         request
             .vars_input
             .insert(variable, serde_json::Value::String(value.clone()));
@@ -391,7 +388,7 @@ mod tests {
         {
             let config = error;
             assert_eq!(config.class(), crate::codes::CONFIG);
-            assert_eq!(config.code(), Some(crate::codes::ERR_CONFIG_READ));
+            assert_eq!(config.code(), crate::codes::ERR_CONFIG_READ);
         }
     }
 

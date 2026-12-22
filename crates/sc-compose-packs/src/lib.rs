@@ -12,33 +12,19 @@ mod store;
 pub use catalog::{Example, load_examples, suggest};
 pub use store::{StoreKind, TemplateAddResult, TemplateMeta, TemplatePack, TemplateStore};
 
-use sc_composer::{RecoveryHint, RecoveryHintKind, RecoveryHints};
-use std::fmt::Display;
+use sc_composer::{RecoveryHint, RecoveryHintKind};
 
 /// A pack discovery, parsing, or filesystem failure.
 pub type PackError = sc_error::Error;
 
 type Result<T> = std::result::Result<T, PackError>;
 
-fn review(key: &str) -> RecoveryHints {
-    RecoveryHints(vec![RecoveryHint::new(
-        RecoveryHintKind::ReviewConfiguration {
-            key: key.to_owned(),
-        },
-    )])
+fn review(key: &str) -> RecoveryHint {
+    RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
+        key: key.to_owned(),
+    })
 }
 
-fn ctx<'a, E: std::error::Error + Send + Sync + 'static>(
-    template: &'a str,
-    args: &'a [&'a dyn Display],
-) -> impl FnOnce(E) -> PackError + 'a {
-    move |error| {
-        let message = sc_error::fill(template, args);
-        let error_value = if (&error as &dyn std::error::Error).is::<std::io::Error>() {
-            sc_composer::codes::err_config_read(&message)
-        } else {
-            sc_composer::codes::err_config_parse(&message)
-        };
-        error_value.with_source(error)
-    }
+fn ctx(path: &std::path::Path) -> impl FnOnce(std::io::Error) -> PackError + '_ {
+    move |error| sc_error::Error::io(path, error)
 }

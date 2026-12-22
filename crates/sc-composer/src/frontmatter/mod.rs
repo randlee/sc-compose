@@ -1,6 +1,5 @@
 //! Typed YAML frontmatter parsing and normalization.
 
-pub(crate) mod duplicates;
 mod model;
 mod normalizer;
 mod parser;
@@ -54,6 +53,23 @@ mod tests {
 
         assert_eq!(parsed.passes().len(), 1);
         assert_eq!(parsed.body(), "Hello {{name}}\n");
+    }
+
+    #[test]
+    fn a_duplicate_required_variable_has_exactly_the_catalog_hint() {
+        let Err(error) =
+            parse_template_document("---\nrequired_variables: [a, a]\n---\nHello {{a}}\n")
+        else {
+            panic!("a repeated required variable is rejected")
+        };
+        assert_eq!(error.code(), crate::codes::ERR_VAL_DUPLICATE);
+        assert!(crate::recovery_hints(&error).is_empty());
+        let hints = crate::hints(&error);
+        assert_eq!(hints.len(), 1);
+        assert_eq!(
+            hints[0].to_string(),
+            "Declare the variable once in frontmatter."
+        );
     }
 
     #[test]
@@ -156,7 +172,7 @@ mod tests {
     fn malformed_yaml_fails_closed() {
         let error = parse_template_document("---\ndefaults: [\n---\nbody").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
@@ -164,7 +180,7 @@ mod tests {
         let error =
             parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_DUPLICATE);
     }
 
     #[test]

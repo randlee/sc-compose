@@ -27,6 +27,20 @@ result = render_template("Hello {{ name }}", {"name": "world"})
 print(result)
 ```
 
+## Argument errors
+
+Fallible calls return `ScError` instead of raising. Test
+`isinstance(result, sc_compose.ScError)` and branch on `result.code`. A wrong
+argument type is `ERR_ARGUMENT`, with the offending parameter in
+`result.details`. The constructors of `VariableName`, `ProfileName`,
+`ConfiningRoot`, `ComposePolicy`, `PassConfig`, `ComposeRequest`,
+`NamedTemplateAsset`, and `LoadedTemplateRequest` are `.create(...)`.
+`result.to_json()` is the same document the CLI prints in `diagnostics[0]`.
+Missing arguments, extra positional arguments, and unknown keywords remain
+Python `TypeError`s. For optional typed parameters, explicit `None` selects the
+documented default, just like omitting the argument. Interpreter-level
+exceptions (`KeyboardInterrupt`, `SystemExit`, `MemoryError`) still propagate.
+
 ## Project
 
 - Repository: <https://github.com/randlee/sc-compose>

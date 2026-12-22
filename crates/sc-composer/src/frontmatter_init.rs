@@ -15,16 +15,12 @@ pub fn frontmatter_init(
     force: bool,
     dry_run: bool,
 ) -> Result<FrontmatterInitResult, ComposeError> {
-    let edit = crate::template_edit::TemplateEdit::load(
-        path.as_ref(),
-        force,
-        crate::codes::ERR_RESOLVE_NOT_FOUND,
-    )?;
+    let edit = crate::template_edit::TemplateEdit::load(path.as_ref(), force)?;
     let parsed = &edit.parsed;
     let discovered = discover_tokens(parsed.body())
         .into_iter()
         .collect::<Vec<_>>();
-    let frontmatter_text = crate::template_header::single_pass_header(&discovered, false)?;
+    let frontmatter_text = crate::template_header::single_pass_header(&discovered, false);
     let template_text = format!("{frontmatter_text}{}", parsed.body());
     let would_change = edit.write(&template_text, dry_run)?;
 
@@ -106,7 +102,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_NOT_FOUND));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_NOT_FOUND);
         }
     }
 
@@ -124,7 +120,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::RESOLVE);
-            assert_eq!(error.code(), Some(crate::codes::ERR_RESOLVE_ESCAPE));
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         }
     }
 

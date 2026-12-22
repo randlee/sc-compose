@@ -14,3 +14,6 @@ categories = ["rust-patterns"]
 
 [lints]
 workspace = true
+
+[features]
+conformance = []

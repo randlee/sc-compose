@@ -7,16 +7,16 @@ use serde_json::{Value, json};
 
 /// Wires whose adapter outcome depends on the effective class at the raise site.
 pub const CLASS_OVERRIDDEN: &[&str] = &[
-    "ERR_RENDER_WRITE",
-    "ERR_CONFIG_READ",
+    "ERR_INCLUDE_NOT_FOUND",
     "ERR_INCLUDE_PERMISSION_DENIED",
+    "ERR_INCLUDE_IS_A_DIRECTORY",
     "ERR_INCLUDE_FILESYSTEM_LOOP",
-    "ERR_RESOLVE_NOT_FOUND",
-    "ERR_CONFIG_PARSE",
+    "ERR_CONFIG_READ",
     "ERR_VAL_OBJECT_SHAPE",
     "ERR_RENDER_JSON_MALFORMED",
     "ERR_RENDER_JSON_DEPTH_LIMIT",
     "ERR_VAL_UNBOUND_VARIABLE",
+    // commands/bead.rs uses exit 3 for a direct invalid formula ID.
     "BEADS_GRAPH_ID_INVALID",
 ];
 
@@ -27,14 +27,23 @@ pub fn catalog_value(catalog: &sc_error::Catalog) -> Value {
         "schema": "sc-error/catalog/1",
         "crate": catalog.crate_name,
         "version": catalog.version,
-        "classes": catalog.classes.iter().map(|class| json!({"name": class.name()})).collect::<Vec<_>>(),
+        "classes": catalog.classes.iter().zip(catalog.class_descriptions).map(|(class, text)| {
+            let mut value = json!({"name": class.name()});
+            if !text.is_empty() { value["description"] = json!(text); }
+            value
+        }).collect::<Vec<_>>(),
         "errors": catalog.errors.iter().map(|entry| {
             let code = entry.code;
             json!({
                 "code": code.wire(), "crate": catalog.crate_name, "module": entry.module,
                 "class": code.class().name(), "severity": code.severity().as_str(),
                 "message": code.message(), "hint": code.hint(), "description": entry.description,
-                "placeholders": code.params().iter().map(|name| json!({"name": name})).collect::<Vec<_>>(),
+                "placeholders": entry.placeholders.iter().map(|doc| {
+                    let mut value = json!({"name": doc.name});
+                    if !doc.kind.is_empty() { value["type"] = json!(doc.kind); }
+                    if !doc.description.is_empty() { value["description"] = json!(doc.description); }
+                    value
+                }).collect::<Vec<_>>(),
                 "shares_wire": code.shares_wire(),
             })
         }).collect::<Vec<_>>(),

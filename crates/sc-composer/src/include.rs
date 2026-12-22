@@ -51,11 +51,15 @@ impl SourceOrigins {
         column: Option<usize>,
     ) -> Option<(SourceLocation, Option<usize>)> {
         let origin = self.0.as_ref()?.get(line.checked_sub(1)?)?;
-        let (chain, line, column) = match (column, &origin.directive) {
-            (Some(column), Some((directive, directive_line))) if column <= origin.column_offset => {
-                (directive, *directive_line, None)
-            }
-            (column, _) => (
+        let (chain, line, column) = match column {
+            Some(column) if column <= origin.column_offset => origin
+                .directives
+                .iter()
+                .find(|(end, _, _)| column <= *end)
+                .map_or((&origin.chain, origin.line, None), |(_, chain, line)| {
+                    (chain, *line, None)
+                }),
+            column => (
                 &origin.chain,
                 origin.line,
                 column.and_then(|column| column.checked_sub(origin.column_offset)),
@@ -105,6 +109,8 @@ impl ExpandedTemplate {
     }
 
     /// Find the source file and line of a one-based line of [`Self::text`].
+    /// Synthetic conditional directives retain separate source locations for
+    /// column-aware lookup when they share an expanded line.
     ///
     /// `template_path`, `root` and `policy` must be the values the template
     /// was expanded with. A template with includes is expanded again to
@@ -128,8 +134,8 @@ impl ExpandedTemplate {
     ///
     /// A conditional include writes `{% if %}`, `{% else %}` and
     /// `{% endif %}` text that is in no source file. A column inside that
-    /// text locates the directive line, without a column; a column after it
-    /// locates the source text that follows, shifted to that text's columns.
+    /// text locates that directive's line, without a column; a column after
+    /// the synthetic text locates source text shifted to its columns.
     pub(crate) fn source_location_at(
         &self,
         template_path: &Path,
@@ -615,10 +621,7 @@ mod tests {
             &ComposePolicy::default(),
         )
         .unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::ERR_INCLUDE_DYNAMIC_UNRESOLVED)
-        );
+        assert_eq!(error.code(), crate::codes::ERR_INCLUDE_DYNAMIC_UNRESOLVED);
     }
 
     #[test]
@@ -656,7 +659,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_NOT_FOUND));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_NOT_FOUND);
         }
     }
 
@@ -675,7 +678,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_IS_A_DIRECTORY));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_IS_A_DIRECTORY);
         }
     }
 
@@ -705,7 +708,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_PERMISSION_DENIED);
         }
     }
 
@@ -739,7 +742,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_PERMISSION_DENIED);
             assert!(error.message().contains("nested/private/target.md"));
             assert!(!error.message().contains("DECOY"));
         }
@@ -774,7 +777,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_PERMISSION_DENIED));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_PERMISSION_DENIED);
             assert!(error.message().contains("nested/private/target.md"));
             assert!(!error.message().contains("ERR_INCLUDE_NOT_FOUND"));
         }
@@ -816,7 +819,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_FILESYSTEM_LOOP));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_FILESYSTEM_LOOP);
         }
     }
 
@@ -835,7 +838,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_CYCLE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_CYCLE);
         }
     }
 
@@ -861,7 +864,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 
@@ -881,7 +884,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -899,7 +902,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -938,7 +941,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -962,7 +965,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -991,7 +994,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         }
     }
 
@@ -1054,7 +1057,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 
@@ -1099,7 +1102,7 @@ mod tests {
 
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 
@@ -1135,7 +1138,7 @@ mod tests {
         .unwrap_err();
         {
             assert_eq!(error.class(), crate::codes::INCLUDE);
-            assert_eq!(error.code(), Some(codes::ERR_INCLUDE_DEPTH));
+            assert_eq!(error.code(), codes::ERR_INCLUDE_DEPTH);
         }
     }
 

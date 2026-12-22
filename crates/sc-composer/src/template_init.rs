@@ -1,11 +1,10 @@
 //! Literal-to-variable template initialization (ADR-0006).
 
-use crate::messages::{INVALID_TEMPLATE_INIT, VALUES_COULD_NOT, VALUES_NOT_FOUND};
+use crate::messages::{VALUES_COULD_NOT, VALUES_NOT_FOUND};
 use std::path::Path;
 
-use crate::codes;
 use crate::details::ErrorExt;
-use crate::template_header::{TemplateHeader, serialize_header};
+use crate::template_header::{TemplateHeader, render_header};
 use crate::types::{default_pass_number, normalize_pass_number};
 use crate::{
     ComposeError, FrontmatterInitResult, RecoveryHint, RecoveryHintKind, VariableName,
@@ -34,23 +33,14 @@ impl TemplateInitPass {
     /// Validate literal replacement names without changing order or duplicates.
     ///
     /// # Errors
-    /// Returns `ERR_CONFIG_PARSE` when a variable name is invalid.
+    /// Returns `ERR_ARGUMENT` when a variable name is invalid.
     pub fn try_new(
         pass_number: u8,
         pairs: impl IntoIterator<Item = (String, String)>,
     ) -> Result<Self, ComposeError> {
         let variables = pairs
             .into_iter()
-            .map(|(name, value)| {
-                VariableName::new(name.clone())
-                    .map(|name| (name, value))
-                    .map_err(|error| {
-                        codes::err_config_parse(sc_error::fill(
-                            INVALID_TEMPLATE_INIT,
-                            &[&name, &error],
-                        ))
-                    })
-            })
+            .map(|(name, value)| VariableName::new(name).map(|name| (name, value)))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             pass_number,
@@ -98,7 +88,7 @@ pub fn template_init(
     let TemplateInitOptions { force, dry_run } = options;
     if passes.is_empty() {
         return Err(
-            codes::err_config_parse("template-init requires at least one --pass N group")
+            sc_error::Error::argument("passes", "at least one pass group", "none")
                 .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
                     key:
                         "pass one or more --pass N groups followed by --var key=value replacements"
@@ -106,14 +96,13 @@ pub fn template_init(
                 })),
         );
     }
-    let edit =
-        crate::template_edit::TemplateEdit::load(path.as_ref(), force, codes::ERR_CONFIG_PARSE)?;
+    let edit = crate::template_edit::TemplateEdit::load(path.as_ref(), force)?;
     let canonical = &edit.path;
     let contents = &edit.contents;
     let replacements = plan_replacements(passes);
     let rewritten_body =
         apply_replacements(contents, &replacements, is_json_template_path(canonical))?;
-    let frontmatter_text = build_stacked_frontmatter(passes, is_json_template_path(canonical))?;
+    let frontmatter_text = build_stacked_frontmatter(passes, is_json_template_path(canonical));
     let template_text = format!(
         "{frontmatter_text}{}",
         rewritten_body.trim_start_matches(['\n', '\r'])
@@ -171,10 +160,12 @@ fn apply_replacements(
         }
     }
     if !missing.is_empty() {
-        return Err(codes::err_config_parse(sc_error::fill(
-            VALUES_NOT_FOUND,
-            &[&missing.join(", ")],
-        )));
+        return Err(sc_error::Error::argument(
+            "values",
+            "labels the template declares",
+            missing.join(", "),
+        )
+        .with_message(sc_error::fill(VALUES_NOT_FOUND, &[&missing.join(", ")])));
     }
 
     let mut occupied = Vec::<(usize, usize)>::new();
@@ -199,10 +190,12 @@ fn apply_replacements(
     }
 
     if !unavailable.is_empty() {
-        return Err(codes::err_config_parse(sc_error::fill(
-            VALUES_COULD_NOT,
-            &[&unavailable.join(", ")],
-        )));
+        return Err(sc_error::Error::argument(
+            "values",
+            "labels the template declares",
+            unavailable.join(", "),
+        )
+        .with_message(sc_error::fill(VALUES_COULD_NOT, &[&unavailable.join(", ")])));
     }
 
     planned.sort_by_key(|(start, _, _)| *start);
@@ -257,10 +250,7 @@ fn find_available_spans(
     spans
 }
 
-fn build_stacked_frontmatter(
-    passes: &[TemplateInitPass],
-    is_json_template: bool,
-) -> Result<String, ComposeError> {
+fn build_stacked_frontmatter(passes: &[TemplateInitPass], is_json_template: bool) -> String {
     let single_pass_compat =
         passes.len() == 1 && normalize_pass_number(passes[0].pass_number) == default_pass_number();
     if single_pass_compat {
@@ -288,20 +278,19 @@ fn build_stacked_frontmatter(
                 .collect(),
             json_escape_mode: is_json_template.then_some("auto"),
         };
-        let yaml = serialize_header(&header)?;
+        let yaml = render_header(&header);
         text.push_str("---\n");
         text.push_str(&yaml);
         text.push_str("---\n");
     }
-    Ok(text)
+    text
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{TemplateInitPass, normalize_pass_number, serialize_header, template_init};
+    use super::{TemplateInitPass, normalize_pass_number, template_init};
     use crate::fs_fixture::{temp_root, write_file};
     use crate::{Renderer, VariableName, parse_template_document};
-    use serde::ser::{Error as _, Serializer};
 
     #[test]
     fn template_init_builds_multi_pass_template() {
@@ -509,7 +498,7 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     }
 
     #[test]
@@ -568,33 +557,12 @@ mod tests {
         )
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     }
 
     #[test]
     fn init_pass_zero_normalizes_to_default_pass_number() {
         assert_eq!(normalize_pass_number(0), 1);
-    }
-
-    #[test]
-    fn build_stacked_frontmatter_serialization_failure_is_structured() {
-        struct FailingSerialize;
-
-        impl serde::Serialize for FailingSerialize {
-            fn serialize<S>(&self, _serializer: S) -> Result<S::Ok, S::Error>
-            where
-                S: Serializer,
-            {
-                Err(S::Error::custom("boom"))
-            }
-        }
-
-        let error = serialize_header(&FailingSerialize).unwrap_err();
-        assert!(
-            std::error::Error::source(&error)
-                .unwrap()
-                .is::<serde_yaml::Error>()
-        );
     }
 }
 

@@ -1,12 +1,15 @@
 {
   "classes": [
     {
+      "description": "The Beads request, or its paths or variables, is not valid; nothing ran.",
       "name": "REQUEST"
     },
     {
+      "description": "A step of the composition, or the bd process, failed.",
       "name": "EXECUTION"
     },
     {
+      "description": "An adapter could not convert a value passed to or from the library.",
       "name": "ADAPTER"
     }
   ],
@@ -18,14 +21,11 @@
       "crate": "sc-composer-beads",
       "description": "The Beads request file could not be read. Check that the path exists and is readable UTF-8.",
       "hint": "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.",
-      "message": "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file",
+      "message": "could not read Beads request `{path}`; check that the request path exists and is a readable UTF-8 file",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -53,14 +53,11 @@
       "crate": "sc-composer-beads",
       "description": "The private staging directory for the formula could not be prepared. Check directory permissions.",
       "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
-      "message": "cannot prepare private formula staging at `{path}`: {source}; check directory permissions",
+      "message": "cannot prepare private formula staging at `{path}`; check directory permissions",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -72,14 +69,11 @@
       "crate": "sc-composer-beads",
       "description": "The formula source could not be located. Check the source path and permissions.",
       "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
-      "message": "cannot locate formula source `{path}`: {source}; check the source path and permissions",
+      "message": "cannot locate formula source `{path}`; check the source path and permissions",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -91,14 +85,11 @@
       "crate": "sc-composer-beads",
       "description": "The formula source or its includes could not be copied into staging. Check source includes and destination permissions.",
       "hint": "Check the reported path, source includes, and filesystem permissions, then retry.",
-      "message": "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions",
+      "message": "cannot snapshot formula source `{path}`; check source includes and destination permissions",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "path"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -152,7 +143,9 @@
           "name": "reason"
         },
         {
-          "name": "detail"
+          "description": "The underlying read or expansion error for the sidecar.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -211,7 +204,7 @@
       "code": "BEADS_TEMPLATE_PATH_INVALID",
       "crate": "sc-composer-beads",
       "description": "The template path could not be normalized safely. Check that it names a path the working directory can reach.",
-      "hint": "",
+      "hint": "Check that the template path and its parent exist and are accessible from the working directory.",
       "message": "invalid template path: {path}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -432,15 +425,12 @@
       "code": "BEADS_BD_CAPTURE_FAILED",
       "crate": "sc-composer-beads",
       "description": "The bd process started, but its output could not be captured. Check that bd runs normally and retry.",
-      "hint": "",
-      "message": "failed to capture Beads process `{executable}`: {source}",
+      "hint": "Check the Beads executable and its output streams, then rerun the command.",
+      "message": "failed to capture Beads process `{executable}`",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
           "name": "executable"
-        },
-        {
-          "name": "source"
         }
       ],
       "severity": "error",
@@ -451,7 +441,7 @@
       "code": "BEADS_PROCESS_ARGUMENT_INVALID",
       "crate": "sc-composer-beads",
       "description": "The operating system rejected an argument when starting the bd process, for example an argument it cannot pass. Correct the value named in the message.",
-      "hint": "",
+      "hint": "Remove unsupported bytes from the named argument and retry the Beads command.",
       "message": "invalid argument for Beads executable `{executable}`: {message}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -470,7 +460,7 @@
       "code": "BEADS_PROCESS_OUTPUT_LIMIT",
       "crate": "sc-composer-beads",
       "description": "A bd stage wrote more output than the capture limit allows. Reduce the output of the formula or graph.",
-      "hint": "",
+      "hint": "Reduce the formula or graph output for the reported Beads stage and retry.",
       "message": "Beads {stage} output exceeded the {limit_bytes}-byte capture limit",
       "module": "sc_composer_beads::codes",
       "placeholders": [
@@ -489,8 +479,8 @@
       "code": "BEADS_RENDER_FAILED",
       "crate": "sc-composer-beads",
       "description": "Rendering the formula template failed. Fix the template or its variables.",
-      "hint": "",
-      "message": "formula rendering failed: {message}",
+      "hint": "Correct the formula template or supply its missing variables, then retry rendering.",
+      "message": "formula rendering failed{message}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
@@ -521,7 +511,7 @@
       "code": "BEADS_WHERE_FAILED",
       "crate": "sc-composer-beads",
       "description": "The active Beads registry could not be resolved from bd. Check that bd works in this directory.",
-      "hint": "",
+      "hint": "Check that bd can resolve the active registry from the working directory, then retry.",
       "message": "active Beads registry resolution failed",
       "module": "sc_composer_beads::codes",
       "placeholders": [],
@@ -565,7 +555,7 @@
       "code": "BEADS_PREVIEW_POUR_FAILED",
       "crate": "sc-composer-beads",
       "description": "The bd preview of a pour failed. Fix the bd failure and retry.",
-      "hint": "",
+      "hint": "Correct the reported bd preview failure in the formula or environment and retry.",
       "message": "Beads pour preview failed",
       "module": "sc_composer_beads::codes",
       "placeholders": [],
@@ -577,7 +567,7 @@
       "code": "BEADS_POUR_FAILED",
       "crate": "sc-composer-beads",
       "description": "The bd pour failed. Fix the bd failure and retry.",
-      "hint": "",
+      "hint": "Inspect the bd failure and reconcile any created beads before retrying the pour.",
       "message": "persistent Beads pour failed",
       "module": "sc_composer_beads::codes",
       "placeholders": [],
@@ -881,7 +871,9 @@
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The decoder's error message.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -892,12 +884,14 @@
       "code": "BEADS_OUTPUT_SERIALIZATION_FAILED",
       "crate": "sc-composer-beads",
       "description": "An adapter could not serialize a value it returns to its caller.",
-      "hint": "",
+      "hint": "Check the adapter output value and retry after correcting unsupported data.",
       "message": "{detail}",
       "module": "sc_composer_beads::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The encoder's error message.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",

@@ -134,7 +134,8 @@ fn lint_artifact_write_error_names_path_and_recovery_hint() {
         .join("reports/latest/sc-lint/raw/template-contracts.json");
     fs::create_dir_all(&artifact).unwrap();
     let error = lint_repository_report(root.path(), &[]).unwrap_err();
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(error.class(), sc_error::standard::IO);
+    assert_eq!(error.code(), sc_error::standard::ERR_IO);
     assert!(
         error.message().contains(&artifact.display().to_string()),
         "{error}"

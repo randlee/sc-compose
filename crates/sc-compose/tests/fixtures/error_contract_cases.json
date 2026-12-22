@@ -209,7 +209,7 @@
         "",
         "--json"
       ],
-      "code": "ERR_CONFIG_PARSE",
+      "code": "ERR_ARGUMENT",
       "files": {
         "template.j2": "hello\n"
       },
@@ -358,7 +358,7 @@
         "bad/name",
         "--json"
       ],
-      "code": "ERR_EXTRACT_INVALID_REQUEST",
+      "code": "ERR_ARGUMENT",
       "files": {
         "same-variable-conflicting-occurrences.xml": "<root><item>Ada</item><item>Grace</item></root>\n",
         "same-variable-conflicting-occurrences.xml.j2": "<root><item>{{ name }}</item><item>{{ name }}</item></root>\n"
@@ -388,7 +388,7 @@
         "{root}/missing.json",
         "--json"
       ],
-      "code": "ERR_CONFIG_READ",
+      "code": "ERR_IO",
       "files": {
         "template.json.j2": "{\"name\":\"{{ name }}\"}"
       },
@@ -976,7 +976,7 @@
         "template.md.j2",
         "--json"
       ],
-      "code": "ERR_CONFIG_MODE",
+      "code": "ERR_USAGE",
       "files": {
         "template.md.j2": "hello\n"
       },
@@ -1119,7 +1119,7 @@
         "list",
         "--json"
       ],
-      "code": "ERR_CONFIG_READ",
+      "code": "ERR_IO",
       "files": {
         ".sc/sc-compose.toml": "templates_dir = \"{root}/file\"\n",
         "file": "data"
@@ -1133,7 +1133,7 @@
         "../invalid",
         "--json"
       ],
-      "code": "ERR_CONFIG_PARSE",
+      "code": "ERR_ARGUMENT",
       "files": {
         ".sc/sc-compose.toml": "templates_dir = \"{root}/file\"\n",
         "file": "data"

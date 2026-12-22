@@ -1,6 +1,5 @@
 //! Template source linting and repository contract scans.
 
-use crate::messages::FAILED_TO_SCAN;
 use std::path::{Path, PathBuf};
 
 use crate::{
@@ -214,12 +213,9 @@ pub fn lint_repository_templates(
     root: &Path,
     allowed_roots: &[crate::ConfiningRoot],
 ) -> Result<TemplateContractsReport, ComposeError> {
-    let templates = discover_repository_json_templates(root).map_err(|error| {
-        crate::codes::err_config_read(sc_error::fill(FAILED_TO_SCAN, &[&error.path.display()]))
-            .with_source(error.source)
-    })?;
-    let confining_root = ConfiningRoot::new(root)
-        .map_err(|error| crate::codes::err_config_mode(error.to_string()).with_source(error))?;
+    let templates = discover_repository_json_templates(root)
+        .map_err(|error| sc_error::Error::io(&error.path, error.source))?;
+    let confining_root = ConfiningRoot::new(root)?;
     let mut report = TemplateContractsAccumulator::default();
     let mut policy = ComposePolicy::default();
     policy.allowed_roots.extend_from_slice(allowed_roots);

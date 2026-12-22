@@ -22,14 +22,12 @@ mod observability;
 mod observer_impl;
 mod render_request;
 
-use anyhow::{Result, anyhow};
-use clap::error::ErrorKind;
 use mimalloc::MiMalloc;
 use sc_composer::Diagnostic;
 use serde::Serialize;
 use std::io::Write as _;
 
-use crate::cli::{Cli, parse_cli_from, raw_args_want_json};
+use crate::cli::{Cli, CliError, parse_cli_from, wants_json};
 pub(crate) use crate::command_error::CommandError;
 use sc_observability::v2::Logger;
 
@@ -38,9 +36,12 @@ static GLOBAL: MiMalloc = MiMalloc;
 
 fn main() {
     let raw_args = std::env::args_os().collect::<Vec<_>>();
-    let wants_json = raw_args_want_json(raw_args.iter().cloned());
+    let wants_json = wants_json(&raw_args);
+    if wants_json {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
     let code = match parse_cli_from(raw_args) {
-        Ok(cli) => run_cli(&cli),
+        Ok(cli) => run_guarded(&cli, observability::build_logger_for_root),
         Err(error) => report_cli_parse_error(&error, wants_json),
     };
     std::process::exit(code);
@@ -65,9 +66,15 @@ pub(crate) fn write_stdout(
     } else {
         write!(stdout, "{args}")
     };
-    result
-        .and_then(|()| stdout.flush())
-        .map_err(|error| CommandError::render_write(anyhow!(error)))
+    result.and_then(|()| stdout.flush()).map_err(|error| {
+        CommandError::stdout_write(
+            sc_error::Error::from_code(
+                sc_composer::codes::ERR_RENDER_WRITE,
+                "failed to write stdout",
+            )
+            .with_source(error),
+        )
+    })
 }
 
 #[macro_export]
@@ -87,35 +94,47 @@ macro_rules! checked_print {
     }};
 }
 
-fn report_cli_parse_error(error: &clap::Error, wants_json: bool) -> i32 {
-    let rendered = error.render().to_string();
-    let is_display = matches!(
-        error.kind(),
-        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
-    );
-    if is_display || !wants_json {
-        if let Err(write_error) = print_rendered(&rendered, error.use_stderr()) {
-            eprintln!("{write_error}");
-            return write_error.exit_code;
-        }
-        if is_display {
-            return error.exit_code();
-        }
+fn report_cli_parse_error(error: &CliError, wants_json: bool) -> i32 {
+    if let CliError::Clap(clap_error) = error
+        && CommandError::is_display(clap_error)
+    {
+        return match print_rendered(&clap_error.render().to_string(), clap_error.use_stderr()) {
+            Ok(()) => clap_error.exit_code(),
+            Err(write_error) => {
+                eprintln!("{write_error}");
+                write_error.exit_code
+            }
+        };
     }
-
-    let command_error = CommandError::coded(
-        anyhow!(rendered.trim_end().to_owned()),
-        sc_composer::codes::ERR_CONFIG_PARSE,
-    );
-    if wants_json {
-        report_error(&command_error, true, None)
-    } else {
-        command_error.exit_code
-    }
+    report_error(&CommandError::parse(error), wants_json, None)
 }
 
-fn run_cli(cli: &Cli) -> i32 {
-    run_cli_with_logger(cli, observability::build_logger_for_root)
+pub(crate) fn run_guarded<F>(cli: &Cli, build_logger: F) -> i32
+where
+    F: FnOnce(std::path::PathBuf, bool) -> Result<Logger, CommandError>,
+{
+    run_guarded_with_report(cli, build_logger, |error, json| {
+        report_error(error, json, None)
+    })
+}
+
+fn run_guarded_with_report<F>(
+    cli: &Cli,
+    build_logger: F,
+    report: impl FnOnce(&CommandError, bool) -> i32,
+) -> i32
+where
+    F: FnOnce(std::path::PathBuf, bool) -> Result<Logger, CommandError>,
+{
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        run_cli_with_logger(cli, build_logger)
+    }))
+    .unwrap_or_else(|payload| {
+        report(
+            &CommandError::new(sc_error::Error::from_panic(payload.as_ref())),
+            cli.json,
+        )
+    })
 }
 
 fn run_cli_with_logger<F>(cli: &Cli, build_logger: F) -> i32
@@ -126,13 +145,12 @@ where
     let context = match config_context::CommandContext::load(cli) {
         Ok(context) => context,
         Err(error) => {
-            let error = CommandError::coded(error, sc_composer::codes::ERR_CONFIG_PARSE);
-            return report_error(&error, wants_json, None);
+            return report_error(&CommandError::new(error), wants_json, None);
         }
     };
     if !wants_json {
-        for warning in &context.settings.warnings {
-            eprintln!("{}", warning.coded_message());
+        for diagnostic in &context.diagnostics {
+            eprintln!("{}", crate::commands::compose::diagnostic_text(diagnostic));
         }
     }
     let logger = match build_logger(context.settings.log_root.clone(), wants_json) {
@@ -170,7 +188,7 @@ fn run_cli_with_observer_and_context(
 
 pub(crate) fn print_diagnostic_messages(diagnostics: &[Diagnostic]) -> Result<(), CommandError> {
     for diagnostic in diagnostics {
-        checked_println!("{}", diagnostic.message);
+        checked_println!("{}", crate::commands::compose::diagnostic_text(diagnostic));
     }
     Ok(())
 }
@@ -193,47 +211,59 @@ fn with_context(
     }
 }
 
-fn write_json_to(
+fn write_json_to<D: Serialize>(
     writer: &mut impl std::io::Write,
     payload: impl Serialize,
-    diagnostics: Vec<Diagnostic>,
+    diagnostics: Vec<D>,
 ) -> Result<(), CommandError> {
     let output =
         serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(payload, diagnostics))
-            .map_err(|error| CommandError::render_write(error.into()))?;
+            .map_err(|error| {
+            CommandError::new(
+                sc_error::Error::from_code(
+                    sc_composer::codes::ERR_RENDER_WRITE,
+                    "failed to write JSON output",
+                )
+                .with_source(error),
+            )
+        })?;
     writeln!(writer, "{output}")
         .and_then(|()| writer.flush())
-        .map_err(|error| CommandError::render_write(error.into()))
+        .map_err(|error| {
+            CommandError::stdout_write(
+                sc_error::Error::from_code(
+                    sc_composer::codes::ERR_RENDER_WRITE,
+                    "failed to write JSON output",
+                )
+                .with_source(error),
+            )
+        })
 }
 
 fn print_json_error(
+    writer: &mut impl std::io::Write,
     context: Option<&config_context::CommandContext>,
     error: &CommandError,
-    mut diagnostics: Vec<Diagnostic>,
 ) -> Result<(), CommandError> {
-    with_context(context, &mut diagnostics);
-    let mut causes = Vec::<String>::new();
-    for cause in error.error.chain().skip(1) {
-        let message = cause.to_string();
-        if causes.last() != Some(&message) {
-            causes.push(message);
+    let raw =
+        serde_json::value::RawValue::from_string(error.error.to_json()).map_err(|source| {
+            CommandError::new(
+                sc_composer::codes::err_render_write("failed to encode error document")
+                    .with_source(source),
+            )
+        })?;
+    let mut diagnostics = vec![raw];
+    if let Some(context) = context {
+        for warning in &context.diagnostics {
+            diagnostics.push(serde_json::value::to_raw_value(warning).map_err(|source| {
+                CommandError::new(
+                    sc_composer::codes::err_render_write("failed to encode configuration warning")
+                        .with_source(source),
+                )
+            })?);
         }
     }
-    let hints = error
-        .recovery_hints
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-    sc_composer::DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
-        &mut diagnostics,
-        &causes,
-        &hints,
-    );
-    write_json_to(
-        &mut std::io::stdout().lock(),
-        serde_json::json!({}),
-        diagnostics,
-    )
+    write_json_to(writer, serde_json::json!({}), diagnostics)
 }
 
 fn report_error(
@@ -241,34 +271,13 @@ fn report_error(
     wants_json: bool,
     context: Option<&config_context::CommandContext>,
 ) -> i32 {
-    let mut diagnostics = error.diagnostics.clone();
-    let is_escape = |diagnostic: &Diagnostic| {
-        diagnostic.code == sc_composer::codes::ERR_RESOLVE_ESCAPE
-            || diagnostic.code == sc_composer::codes::ERR_INCLUDE_ESCAPE
-    };
-    let escaped = error.show_allowed_roots && diagnostics.iter().any(is_escape);
-    let roots = context
-        .map(|context| context.settings.root_report().join("\n"))
-        .unwrap_or_default();
-    if escaped && !roots.is_empty() {
-        for diagnostic in diagnostics
-            .iter_mut()
-            .filter(|diagnostic| is_escape(diagnostic))
-        {
-            diagnostic.message.push_str("\nAllowed roots:\n");
-            diagnostic.message.push_str(&roots);
-        }
-    }
-    if wants_json {
-        if let Err(print_error) = print_json_error(context, error, diagnostics) {
+    if wants_json && !error.stdout_failed {
+        if let Err(print_error) = print_json_error(&mut std::io::stdout().lock(), context, error) {
             eprintln!("{error}\n{print_error:#}");
             return print_error.exit_code;
         }
     } else {
         eprintln!("{error}");
-        if escaped && !roots.is_empty() {
-            eprintln!("Allowed roots:\n{roots}");
-        }
     }
     error.exit_code
 }
@@ -290,8 +299,13 @@ mod serialization_failure_regression {
             error.exit_code,
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
-        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
-        assert!(error.error.downcast_ref::<serde_json::Error>().is_some());
+        assert_eq!(error.error.code(), sc_composer::codes::ERR_RENDER_WRITE);
+        assert!(
+            std::error::Error::source(&error.error)
+                .unwrap()
+                .downcast_ref::<serde_json::Error>()
+                .is_some()
+        );
     }
 }
 
@@ -314,16 +328,20 @@ mod json_write_failure_tests {
         let error = super::write_json_to(
             &mut ClosedWriter,
             serde_json::json!({"ok":true}),
-            Vec::new(),
+            Vec::<sc_composer::Diagnostic>::new(),
         )
         .unwrap_err();
         assert_eq!(
             error.exit_code,
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
-        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(error.error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(
-            error.error.downcast_ref::<std::io::Error>().unwrap().kind(),
+            std::error::Error::source(&error.error)
+                .unwrap()
+                .downcast_ref::<std::io::Error>()
+                .unwrap()
+                .kind(),
             std::io::ErrorKind::BrokenPipe
         );
     }
@@ -350,6 +368,7 @@ mod catalog_overlay_tests {
             .iter()
             .chain(sc_composer_beads::codes::ALL)
             .chain(sc_compose_config::codes::ALL)
+            .chain(sc_error::standard::ALL)
             .collect();
         for wire in CLASS_OVERRIDDEN {
             assert!(
@@ -391,7 +410,7 @@ mod catalog_overlay_tests {
             })
             .sum();
         assert_eq!(
-            sites, 14,
+            sites, 6,
             "reconcile CLASS_OVERRIDDEN with composer-sites.md section 2"
         );
     }

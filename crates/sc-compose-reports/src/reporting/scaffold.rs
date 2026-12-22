@@ -27,7 +27,11 @@ fn ensure_dir(
     let path = workspace_root.join(relative);
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|error| {
-            error::render_write(sc_error::fill(FAILED_TO_CREATE, &[&path.display()]), error)
+            error::render_write(
+                &path,
+                sc_error::fill(FAILED_TO_CREATE, &[&path.display()]),
+                error,
+            )
         })?;
         created_paths.push(format!("{relative}/"));
     }

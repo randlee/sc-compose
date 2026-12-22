@@ -1,6 +1,3 @@
-use anyhow::anyhow;
-use sc_composer::{RecoveryHint, RecoveryHintKind};
-
 use crate::CommandError;
 use crate::cli::{CommonArgs, VerifyArgs};
 use crate::commands::emit;
@@ -50,27 +47,24 @@ pub(crate) fn run_verify(
                 eprintln!("{diff}");
             }
         }
-        Ok(())
+        crate::print_diagnostic_messages(&result.warnings)
     })
 }
 
 fn effective_common_args(args: &VerifyArgs) -> Result<CommonArgs, CommandError> {
     if args.common.file.is_some() && args.against.is_some() {
-        return Err(CommandError::coded(
-            anyhow!("pass only one of --file or --against for verify"),
-            sc_composer::codes::ERR_CONFIG_PARSE,
-        ));
+        return Err(CommandError::new(sc_error::Error::usage(
+            "pass only one of --file or --against for verify",
+        )));
     }
     if matches!(args.common.mode, crate::cli::Mode::File)
         && args.common.file.is_none()
         && args.against.is_none()
     {
-        return Err(CommandError::coded_with_hints(
-            anyhow!("--against is required in file mode"),
-            sc_composer::codes::ERR_CONFIG_MODE,
-            vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                key: "pass --against <template> when verify runs in file mode".to_owned(),
-            })],
+        return Err(CommandError::new(
+            sc_error::Error::usage("--against is required in file mode").with_hint(
+                "review configuration: pass --against <template> when verify runs in file mode",
+            ),
         ));
     }
 

@@ -139,10 +139,10 @@ mod tests {
                 .to_string()
                 .matches("controlled snapshot failure")
                 .count(),
-            1
+            0
         );
         assert_eq!(
-            crate::execute::error_chain(&error)
+            crate::error::error_chain(&error)
                 .matches("controlled snapshot failure")
                 .count(),
             1
@@ -163,12 +163,8 @@ mod tests {
             .expect("filesystem source")
             .to_string();
 
-        assert!(error.to_string().contains(&cause));
-        assert_eq!(error.to_string().matches(&cause).count(), 1);
-        assert_eq!(
-            crate::execute::error_chain(&error).matches(&cause).count(),
-            1
-        );
+        assert_eq!(error.to_string().matches(&cause).count(), 0);
+        assert_eq!(crate::error::error_chain(&error).matches(&cause).count(), 1);
     }
 
     #[test]

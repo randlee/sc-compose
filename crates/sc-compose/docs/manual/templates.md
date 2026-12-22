@@ -70,9 +70,10 @@ A directory pack can include a root-level template and `template.json`:
 - A pack with no root-level `*.j2` file, or with more than one, reports
   `ERR_CONFIG_PACK_NOT_RENDERABLE`. Nested templates do not count as the
   pack's render entrypoint.
-- Invalid or unreadable `template.json`, invalid variable names, and malformed
-  pack configuration report `ERR_CONFIG_PARSE`.
-- A missing var-file reports `ERR_CONFIG_READ`; malformed or non-object
+- Invalid `template.json` contents and malformed pack configuration report
+  `ERR_CONFIG_PARSE`; unreadable files report `ERR_IO`. Invalid caller-supplied
+  values report `ERR_ARGUMENT`.
+- A missing var-file reports `ERR_IO`; malformed or non-object
   variable data reports `ERR_CONFIG_PARSE` or `ERR_CONFIG_VARFILE`.
 
 Set `SC_COMPOSE_TEMPLATE_DIR` consistently for `add`, `list`, and rendering;

@@ -1,6 +1,6 @@
 //! Format-aware checks that must complete before rendered output is emitted.
 
-use crate::messages::{AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES, FAILED_TO_READ_2};
+use crate::messages::{AFTER_RENDER_PASS, EXPLICIT_CALLER_VALUES};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Write;
@@ -34,10 +34,11 @@ pub fn check_composed_output(
     };
     checked.map_err(|error| {
         let error = error.with_failing_pass(result.failing_pass);
-        crate::validation::validation_error(error.diagnostics.clone())
+        let diagnostics = error.diagnostics.clone();
+        error
+            .into_error()
             .with_class(crate::codes::VALIDATION)
-            .with_detail(error.clone())
-            .with_source(error)
+            .with_detail(crate::ValidationDiagnostics(diagnostics))
     })
 }
 
@@ -104,16 +105,7 @@ impl RenderCheckMeta {
         let meta = Self::for_template(template);
         let mode = if meta.output_format == OutputFormat::Json {
             let source = std::fs::read_to_string(template).map_err(|error| {
-                crate::codes::err_config_read(sc_error::fill(
-                    FAILED_TO_READ_2,
-                    &[&template.display()],
-                ))
-                .with_source(error)
-                .with_recovery_hint(crate::RecoveryHint::new(
-                    crate::RecoveryHintKind::InspectPath {
-                        path: template.to_owned(),
-                    },
-                ))
+                sc_error::Error::io(template, error).with_inspect_path(template)
             })?;
             Some(resolve_json_escape_mode(
                 request.policy.json_escape_mode,
@@ -301,6 +293,30 @@ pub struct OutputCheckError {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+impl sc_error::Detail for OutputCheckError {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use sc_error::Field;
+        let diagnostics = crate::ValidationDiagnostics(self.diagnostics.clone())
+            .field()
+            .1;
+        let mut fields = vec![("diagnostics".into(), diagnostics)];
+        if let OutputCheckReason::JsonDepthLimit {
+            line,
+            column,
+            byte_offset,
+            ..
+        } = self.reason
+        {
+            fields.extend([
+                ("line".into(), Field::UInt(line as u64)),
+                ("column".into(), Field::UInt(column as u64)),
+                ("byte_offset".into(), Field::UInt(byte_offset as u64)),
+            ]);
+        }
+        ("output_check", Field::Object(fields))
+    }
+}
+
 impl OutputCheckError {
     /// Attach the pass whose final output was rejected, when rendering used
     /// stacked passes. The parser location remains the authoritative source
@@ -325,6 +341,44 @@ impl fmt::Display for OutputCheckError {
 
 impl std::error::Error for OutputCheckError {}
 
+impl OutputCheckError {
+    /// Convert this rejection to the shared error while retaining its path,
+    /// location, typed diagnostics, and complete source.
+    #[must_use]
+    pub fn into_error(self) -> sc_error::Error {
+        let error = self;
+        let mut shared = match error.diagnostics.first() {
+            Some(diagnostic) => {
+                let mut shared = sc_error::Error::from_code(diagnostic.code, &diagnostic.message)
+                    .with_message(&diagnostic.message);
+                if let Some(path) = &diagnostic.path {
+                    shared = shared.with_field("path", path.as_path());
+                }
+                shared.with_detail(crate::RenderLocation {
+                    template_name: None,
+                    line: diagnostic.line,
+                    column: diagnostic.column,
+                    line_text: None,
+                    source: diagnostic
+                        .path
+                        .as_ref()
+                        .zip(diagnostic.line)
+                        .map(|(path, line)| crate::SourceLocation {
+                            path: path.clone(),
+                            line,
+                            include_chain: diagnostic.include_chain.clone(),
+                        }),
+                    pass_input_path: diagnostic.path.clone(),
+                    pass: None,
+                })
+            }
+            None => sc_error::Error::internal("checked-render rejection carries no diagnostic"),
+        };
+        shared = shared.with_detail(error.clone());
+        shared.with_source(error)
+    }
+}
+
 /// Stable reason for a checked-render failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OutputCheckReason {
@@ -341,6 +395,12 @@ pub enum OutputCheckReason {
     JsonDepthLimit {
         /// Maximum supported number of nested objects and arrays.
         limit: usize,
+        /// One-based source line.
+        line: usize,
+        /// One-based source column.
+        column: usize,
+        /// Zero-based byte offset of the excessive opening container.
+        byte_offset: usize,
     },
 }
 
@@ -398,6 +458,9 @@ pub fn check_rendered_output_with_meta(
             return Err(OutputCheckError {
                 reason: OutputCheckReason::JsonDepthLimit {
                     limit: MAX_JSON_NESTING_DEPTH,
+                    line,
+                    column,
+                    byte_offset,
                 },
                 diagnostics: vec![
                     Diagnostic::new(
@@ -424,7 +487,10 @@ pub fn check_rendered_output_with_meta(
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Error,
                 crate::codes::ERR_RENDER_JSON_MALFORMED,
-                format!("rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"),
+                crate::codes::err_render_json_malformed(format!(
+                    "rendered JSON is invalid at line {line}, column {column}, byte offset {byte_offset}"
+                ))
+                .message(),
             )
             .with_path(&meta.template)
             .with_location(line, column);
@@ -546,7 +612,7 @@ mod tests {
             check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
         assert_eq!(
             error.diagnostics[0].message,
-            "rendered JSON is invalid at line 1, column 1, byte offset 1"
+            "the rendered output failed its checked-render contract: rendered JSON is invalid at line 1, column 1, byte offset 1"
         );
     }
 
@@ -604,12 +670,36 @@ mod tests {
             .expect_err("depth remains bounded");
         assert_eq!(
             error.reason,
-            super::OutputCheckReason::JsonDepthLimit { limit: 127 }
+            super::OutputCheckReason::JsonDepthLimit {
+                limit: 127,
+                line: 1,
+                column: 128,
+                byte_offset: 127
+            }
         );
         assert_eq!(
             error.diagnostics[0].code,
             crate::codes::ERR_RENDER_JSON_DEPTH_LIMIT
         );
+    }
+
+    #[test]
+    fn depth_limit_conversion_preserves_the_exact_diagnostic_message() {
+        let body = format!("\n{}0{}", "[".repeat(128), "]".repeat(128));
+        let rejection = check_rendered_output(OutputFormat::Json, Path::new("deep.json.j2"), &body)
+            .expect_err("depth remains bounded");
+        let diagnostic = rejection.diagnostics[0].clone();
+        let error = rejection.into_error();
+        assert_eq!(error.message(), diagnostic.message);
+        assert!(!error.message().contains(['{', '}']));
+        assert!(!error.message().contains("<missing:"));
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(document["message"], diagnostic.message);
+        assert_eq!(document["details"]["location"]["line"], 2);
+        assert_eq!(document["details"]["location"]["column"], 128);
+        assert_eq!(document["details"]["output_check"]["line"], 2);
+        assert_eq!(document["details"]["output_check"]["column"], 128);
+        assert_eq!(document["details"]["output_check"]["byte_offset"], 128);
     }
 
     #[test]
@@ -625,7 +715,12 @@ mod tests {
                     let error = result.expect_err("bounded JSON depth");
                     assert_eq!(
                         error.reason,
-                        super::OutputCheckReason::JsonDepthLimit { limit: 127 }
+                        super::OutputCheckReason::JsonDepthLimit {
+                            limit: 127,
+                            line: 1,
+                            column: 127 * open.len() + 1,
+                            byte_offset: 127 * open.len()
+                        }
                     );
                     assert_eq!(
                         error.diagnostics[0].code,

@@ -64,7 +64,7 @@ pub(crate) const GRAPH_ID_FIELD_RULES: [&str; 7] = [
     "ref is [A-Za-z0-9_-]{1,32}",
     "step is [A-Za-z0-9_]{1,64}; hyphens are forbidden",
     "digest is sha256: plus exactly 64 lowercase hex digits",
-    "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots",
+    "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots; an operand that is not an existing file or a registry formula is read as a formula name, so check the path too",
     "dependency_type starts with an ASCII letter followed by ASCII letters, digits, underscores or hyphens",
     "parent bead id must be non-empty and contain no whitespace or control characters",
 ];
@@ -161,3 +161,6 @@ pub(crate) const CHILD_STDOUT_UNCAPTURED: &str = "child stdout was not captured"
 pub(crate) const CHILD_STDERR_UNCAPTURED: &str = "child stderr was not captured";
 /// Refusal of an unknown `render_by` value.
 pub(crate) const RENDER_BY_INVALID: &str = "render_by must be sc-compose or bd";
+
+/// An integer token that cannot be represented exactly by the request format.
+pub(crate) const INTEGER_OUT_OF_RANGE: &str = "integer {value} is outside the supported range";

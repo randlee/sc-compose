@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::details::ErrorExt;
 use crate::{
     ComposeError, ComposePolicy, ComposeRequest, ConfiningRoot, Diagnostic, DiagnosticSeverity,
-    RenderCheckMeta, RenderCheckReport, codes, lint_repository_templates,
+    RenderCheckMeta, RenderCheckReport, lint_repository_templates,
 };
 
 /// Lint result for named templates or a repository sweep.
@@ -207,9 +207,7 @@ pub fn lint_repository_report(
 }
 
 fn configuration_payload(error: &ComposeError) -> Value {
-    let mut message = error
-        .code()
-        .map_or_else(String::new, |code| format!("{}: ", code.wire()));
+    let mut message = format!("{}: ", error.code().wire());
     message.push_str(&error.to_string());
     crate::error::append_source_chain(&mut message, error);
     json!({
@@ -230,7 +228,7 @@ fn write_repository_lint_artifacts(
         .and_then(|()| std::fs::write(&raw_path, &result.stdout))
         .map_err(|error| report_write_error("raw", &raw_path, error))?;
     let payload = serde_json::to_value(result).map_err(|error| {
-        codes::err_config_parse("serialize repository lint report").with_source(error)
+        sc_error::Error::internal("serialize repository lint report").with_source(error)
     })?;
     std::fs::create_dir_all(report_path.parent().expect("report has a parent"))
         .and_then(|()| {
@@ -243,17 +241,12 @@ fn write_repository_lint_artifacts(
 }
 
 fn report_write_error(kind: &str, path: &Path, error: std::io::Error) -> ComposeError {
-    codes::err_render_write(sc_error::fill(
-        WRITE_TEMPLATE_LINT,
-        &[&kind, &path.display()],
-    ))
-    .with_class(codes::CONFIG)
-    .with_source(error)
-    .with_recovery_hint(crate::RecoveryHint::new(
-        crate::RecoveryHintKind::InspectPath {
-            path: path.to_path_buf(),
-        },
-    ))
+    sc_error::Error::io(path, error)
+        .with_message(sc_error::fill(
+            WRITE_TEMPLATE_LINT,
+            &[&kind, &path.display()],
+        ))
+        .with_inspect_path(path)
 }
 
 fn render_repository_lint_report(result: &RepositoryLintReport, payload: &Value) -> String {

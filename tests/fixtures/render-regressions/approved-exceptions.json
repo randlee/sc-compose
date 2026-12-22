@@ -112,11 +112,11 @@
     },
     {
       "id": "Z2.1-PASS-INPUTS",
-      "decision": "Pass groups without --all, global inputs before --pass without --all, and global inputs mixed with --all fail with exit 3 and ERR_CONFIG_PARSE.",
+      "decision": "Pass groups without --all, global inputs before --pass without --all, and global inputs mixed with --all fail with exit 3 and ERR_USAGE.",
       "issue": "https://github.com/randlee/sc-compose/issues/1203",
       "approval": {
         "kind": "explicit-user",
-        "reference": "Rand comp-phase-z.14 option A (issue #1203), relayed by team-lead in ATM 01M9TRP5WN2SEABG0FW0AXDA3P; initial Z2.1 approval relayed in ATM 01M9T0VNKBTB7385B321TBBY1N",
+        "reference": "Rand comp-phase-z.14 option A (issue #1203), relayed by team-lead in ATM 01M9TRP5WN2SEABG0FW0AXDA3P; initial Z2.1 approval relayed in ATM 01M9T0VNKBTB7385B321TBBY1N; code renamed from ERR_CONFIG_PARSE to ERR_USAGE, exit unchanged, Rand 2026-12-21 'both approved' to arch-comp (comp-phase-ab.258)",
         "date": "2026-12-14"
       },
       "reproduction": {
@@ -135,7 +135,7 @@
           },
           "after": {
             "exit": 3,
-            "code": "ERR_CONFIG_PARSE"
+            "code": "ERR_USAGE"
           },
           "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
         },
@@ -149,7 +149,7 @@
           },
           "after": {
             "exit": 3,
-            "code": "ERR_CONFIG_PARSE"
+            "code": "ERR_USAGE"
           },
           "regression_test": "crates/sc-compose/tests/cli/render.rs::render_validate_and_verify_reject_pass_groups_without_all"
         },
@@ -163,7 +163,7 @@
           },
           "after": {
             "exit": 3,
-            "code": "ERR_CONFIG_PARSE"
+            "code": "ERR_USAGE"
           },
           "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_vars_mixed_with_all_pass_inputs"
         }
@@ -350,6 +350,187 @@
         ]
       },
       "regression_test": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints"
+    },
+    {
+      "id": "PNZ27-F7-ROOT-TOKEN-LOCATION",
+      "decision": "A root-file ERR_VAL_UNDECLARED_TOKEN diagnostic carries the token's line, column and include chain, as an included file's already does.",
+      "issue": "https://github.com/randlee/sc-compose/pull/1258 (comp-pnz27 F7/FUZZ-011; TP-RC4-001)",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand ruling relayed by arch-comp via team-lead message 01MABNABRZYF4ZB74SF19HV2W7 (FR-24.2 field-presence change)",
+        "date": "2026-12-20"
+      },
+      "case": "every error_contract case whose --json output has an ERR_VAL_UNDECLARED_TOKEN diagnostic: val_undeclared_token, json_legacy_escape_mode, val_missing_frontmatter, json_escape_mode_non_json, json_legacy_non_string, json_mode_include_conflict, json_quoted_placeholder (crates/sc-compose/tests/fixtures/error_contract_v190.json; only the line, column and include_chain fields of that diagnostic changed)",
+      "before": {
+        "exit": 0,
+        "code": "ERR_VAL_UNDECLARED_TOKEN",
+        "line": null,
+        "column": null,
+        "include_chain": []
+      },
+      "after": {
+        "exit": 0,
+        "code": "ERR_VAL_UNDECLARED_TOKEN",
+        "line": "1-based line of the token reference",
+        "column": "1-based column of the token reference",
+        "include_chain": "[<root file>]"
+      },
+      "regression_test": "crates/sc-compose/tests/error_contract.rs::every_case_matches_the_captured_contract"
+    },
+    {
+      "id": "sc-compose-beads-json-workflow.formula.json",
+      "case_id": "sc-compose-beads-json-workflow.formula.json",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/json-workflow.formula.json.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-beads-json-workflow.formula.json",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-beads-toml-workflow.formula.toml",
+      "case_id": "sc-compose-beads-toml-workflow.formula.toml",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/toml-workflow.formula.toml.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-beads-toml-workflow.formula.toml",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-diagram-report.html",
+      "case_id": "sc-compose-diagram-report.html",
+      "origin": "sc-compose:crates/sc-compose/assets/reports/templates/diagram/report.html.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this missing included template as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-diagram-report.html",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-release-under-epic-release.formula.toml",
+      "case_id": "sc-compose-release-under-epic-release.formula.toml",
+      "origin": "sc-compose:examples/beads/release-under-epic/release.formula.toml.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-release-under-epic-release.formula.toml",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "case_id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-delimiter-count.raw.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "PNZ27-FUZZ-013-LONE-DASH-FLOW-ENTRY",
+      "decision": "A lone '-' as a YAML flow-collection entry ([-], {a: -}) is invalid YAML 1.2 and is rejected in a --var-file and in frontmatter with ERR_CONFIG_PARSE, and in a YAML extraction template with ERR_EXTRACT_TEMPLATE_UNSUPPORTED. It is not a quirk to preserve; v1.7.0 and v1.9.0 accepted it.",
+      "issue": "comp-pnz27 FUZZ-013; PR https://github.com/randlee/sc-compose/pull/1258",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand 2026-12-20 'y/y/y' item 3, relayed by arch-comp via team-lead (a var-file can feed a schema-less template, so v1.7.0's acceptance is an FR-24.2-visible difference); extended to frontmatter and YAML extraction, Rand 2026-12-21 'both approved' to arch-comp (comp-phase-ab.258)",
+        "date": "2026-12-20"
+      },
+      "case": "sc-compose render --var-file <YAML with a lone '-' flow entry: [-], v: [-], v: {a: -}>",
+      "before": {
+        "exit": 0,
+        "code": null
+      },
+      "after": {
+        "exit": 3,
+        "code": "ERR_CONFIG_PARSE"
+      },
+      "regression_test": "crates/sc-compose/tests/fuzz_pnz27_fixes.rs::a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error"
     }
   ]
 }

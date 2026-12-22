@@ -2264,3 +2264,11 @@ Beads epic `comp-phase-aa`; integration branch `integrate/phase-aa`. Release 1.1
 | 1 | `crates/sc-error` (contract bead); v1.9.0 error contract fixture and CLI reader test |
 | 2 | sc-composer, sc-composer-beads, sc-compose-config, reports and packs converted onto `sc-error`; the CLI `CLASS_EXIT` table and the compose wheel `CLASS_EXCEPTION` table; the record amendments (one landing unit, gated by the workspace validation bead) |
 | 3 | beads wheel export list and parity test; requirements section 6 exception; error catalog files and schema for docli; version 1.10.0 |
+
+## Phase AB — 1.10.0 Fixes
+
+Phase ab fixes the root causes the fuzz campaign and the bad-pattern sweep found before 1.10.0
+ships, and applies ADR-0029 D9: standard error codes, one error document on every surface, and
+wheels that return `T | ScError`. It replaces the phase aa statement that Python exception types
+stay as in v1.9.0. YAML input moves to one decoder (FR-7a). Live Beads epic `comp-phase-ab`;
+integration branch `integrate/phase-ab`.

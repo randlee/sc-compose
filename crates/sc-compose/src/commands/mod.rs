@@ -10,9 +10,6 @@ pub(crate) mod templates;
 pub(crate) mod verify;
 pub(crate) mod workspace;
 
-use anyhow::anyhow;
-use sc_composer::{RecoveryHint, RecoveryHintKind};
-
 use crate::{CommandError, print_json};
 use sc_compose_packs::TemplateMeta;
 use sc_composer::to_forward_slash;
@@ -70,22 +67,8 @@ fn print_pack_list(
     })
 }
 
-fn pack_not_found_error(kind: &str, name: &str, list_command: &str) -> CommandError {
-    CommandError::coded_with_hints(
-        anyhow!("{kind} pack `{name}` was not found"),
-        sc_composer::codes::ERR_CONFIG_PACK_NOT_FOUND,
-        vec![RecoveryHint::new(RecoveryHintKind::RunCommand {
-            command: list_command.to_owned(),
-        })],
-    )
-}
-
-fn store_root_error(error: anyhow::Error, env_var: &'static str) -> CommandError {
-    CommandError::coded_with_hints(
-        error,
-        sc_composer::codes::ERR_CONFIG_PARSE,
-        vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: format!("set {env_var}"),
-        })],
-    )
+fn pack_not_found_error(kind: &str, name: &str) -> CommandError {
+    CommandError::new(sc_composer::codes::err_config_pack_not_found(format!(
+        "{kind} pack `{name}` was not found"
+    )))
 }

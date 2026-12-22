@@ -4,7 +4,6 @@ import builtins
 import inspect
 import json
 import os
-import pickle
 import shutil
 import stat
 import subprocess
@@ -251,7 +250,7 @@ def _request(root: Path, executable: Path, *, operation: str = "validate") -> be
     shutil.copy2(FIXTURE_ROOT / template.name, template)
     output = root / ".beads" / "formulas" / "toml-workflow.formula.toml"
     output.parent.mkdir(parents=True, exist_ok=True)
-    return beads.BeadComposeRequest(
+    return beads.BeadComposeRequest.create(
         root,
         template,
         output,
@@ -328,40 +327,25 @@ def test_wire_constants_match_stub_names_and_values(class_name: str) -> None:
     assert actual == _stub_string_constants(class_name)
 
 
-def test_bead_exception_constructor_preserves_native_contract() -> None:
-    error = beads.BeadComposeError("CODE", "message", "render", {"b": "2", "a": "1"})
-    assert isinstance(error, Exception)
-    assert error.args == ("CODE", "message", "render", {"b": "2", "a": "1"})
-    assert str(error) == "message"
-    assert (error.code, error.message, error.stage, error.details) == (
-        "CODE", "message", "render", {"a": "1", "b": "2"}
-    )
-    assert str(inspect.signature(beads.BeadComposeError)) == "(code, message, stage=None, details=None)"
-    for attribute in ("code", "message", "stage", "details"):
+def test_scerror_preserves_native_document_contract() -> None:
+    error = beads.BeadComposeReceipt.from_json("{}")
+    assert type(error) is beads.ScError
+    assert not isinstance(error, BaseException)
+    assert error.code == "BEADS_RECEIPT_DESERIALIZATION_FAILED"
+    assert str(error) == error.message
+    document = json.loads(error.to_json())
+    assert document["code"] == error.code
+    assert document["message"] == error.message
+    assert document["details"] == error.details
+    assert document["hints"] == error.hints
+    assert document["cause"] == error.cause
+    assert error.details["stage"] == "receipt"
+    for attribute in ("code", "message", "details", "hints", "cause"):
         with pytest.raises(AttributeError):
             setattr(error, attribute, "changed")
-    with pytest.raises(TypeError):
-        beads.BeadComposeError(code="CODE", message="message")
-    with pytest.raises(TypeError):
-        beads.BeadComposeError("CODE", "message", None, {"bad": 1})
-    for details in ([("a", "1")], (("a", "1"),)):
-        with pytest.raises(TypeError):
-            beads.BeadComposeError("CODE", "message", None, details)
-    supplied = {"a": "1"}
-    copied = beads.BeadComposeError("CODE", "message", None, supplied)
-    supplied["a"] = "changed"
-    assert copied.details == {"a": "1"}
-    result = copied.details
-    result["a"] = "local"
-    assert copied.details == {"a": "1"}
-    with pytest.raises(TypeError):
-        type("Derived", (beads.BeadComposeError,), {})
-    restored = pickle.loads(pickle.dumps(error))
-    assert type(restored) is beads.BeadComposeError
-    assert type(restored).__module__ == "sc_composer_beads"
-    assert (restored.code, restored.message, restored.stage, restored.details) == (
-        error.code, error.message, error.stage, error.details
-    )
+    detached = error.details
+    detached["stage"] = "changed"
+    assert error.details["stage"] == "receipt"
 
 
 @pytest.mark.parametrize(
@@ -388,7 +372,7 @@ def test_graph_receipt_fixtures_remain_json_contracts(
 
 def test_request_getters_expose_parent_ref_and_relations(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path,
         tmp_path / "template.formula.toml.j2",
         tmp_path / "output.formula.toml",
@@ -407,7 +391,7 @@ def test_request_getters_expose_parent_ref_and_relations(tmp_path: Path) -> None
         {"from": "step:child", "to": "bead:comp-dependency", "type": "blocks"}
     ]
 
-    empty_request = beads.BeadComposeRequest(
+    empty_request = beads.BeadComposeRequest.create(
         tmp_path,
         tmp_path / "template.formula.toml.j2",
         tmp_path / "output.formula.toml",
@@ -422,7 +406,7 @@ def test_request_getters_expose_parent_ref_and_relations(tmp_path: Path) -> None
 
 def test_pour_authorization_getter_returns_the_stored_token(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path,
         tmp_path / "template.formula.toml.j2",
         tmp_path / "output.formula.toml",
@@ -435,16 +419,16 @@ def test_pour_authorization_getter_returns_the_stored_token(tmp_path: Path) -> N
 
 
 def test_receipt_decode_errors_have_a_receipt_code_and_stage() -> None:
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeReceipt.from_json("{}")
+    raised = beads.BeadComposeReceipt.from_json("{}")
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_RECEIPT_DESERIALIZATION_FAILED"
-    assert raised.value.stage == "receipt"
+    assert raised.code == "BEADS_RECEIPT_DESERIALIZATION_FAILED"
+    assert raised.details["stage"] == "receipt"
 
 
 @pytest.mark.parametrize("name", ["render", "validate", "preview_pour", "pour", "preview_attach", "attach"])
 def test_operation_names_preserve_the_wire_contract(tmp_path: Path, name: str) -> None:
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, tmp_path / "template.j2", tmp_path / "output.toml", {}, operation=name
     )
     fixture = json.loads((GRAPH_FIXTURE_ROOT / "receipt-registry.json").read_text(encoding="utf-8"))
@@ -488,29 +472,27 @@ def test_receipt_outcome_names_preserve_the_wire_contract(kind: str) -> None:
 
 @pytest.mark.parametrize("name", ["", "unknown", "preview-attach", "Render"])
 def test_unknown_operation_preserves_the_request_error(tmp_path: Path, name: str) -> None:
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
+    raised = beads.BeadComposeRequest.create(
             tmp_path, tmp_path / "template.j2", tmp_path / "output.toml", {}, operation=name
         )
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
-    assert raised.value.stage == "request"
+    assert raised.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert raised.details["stage"] == "request"
     if name == "unknown":
-        assert "preview_repour" in raised.value.message
+        assert "preview_repour" in raised.message
 
 
-def test_cyclic_compose_variables_raise_typed_request_error_in_child() -> None:
+def test_cyclic_compose_variables_return_an_argument_error_in_child() -> None:
     code = """\
 import sc_composer_beads as b
 x = []
 x.append(x)
-try:
-    b.BeadComposeRequest('.', '.', '.', {'cycle': x})
-except b.BeadComposeError as error:
-    assert error.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED'
-    print('typed-cycle-rejected')
-else:
-    raise AssertionError('cycle was accepted')
+error = b.BeadComposeRequest.create('.', '.', '.', {'cycle': x})
+assert type(error) is b.ScError and error.code == 'ERR_ARGUMENT', error
+assert error.details['argument']['name'] == 'compose_variables'
+assert 'Circular reference' in str(error.cause), error.cause
+print('typed-cycle-rejected')
 """
     completed = _run_cli_with_failure_output(
         [sys.executable, "-c", code], purpose="cyclic request child", cwd=REPOSITORY_ROOT,
@@ -545,12 +527,9 @@ def test_graph_receipt_conversion_failures_raise_bead_compose_error(
 
         monkeypatch.setattr(json, "loads", fail_json_loads)
 
-    with pytest.raises(beads.BeadComposeError) as raised:
+    exception_type = ImportError if failure == "import" else ValueError
+    with pytest.raises(exception_type, match=message):
         beads.BeadComposeReceipt.from_json(wire)
-
-    assert raised.value.code == "BEADS_OUTPUT_SERIALIZATION_FAILED"
-    assert raised.value.stage == "output"
-    assert message in raised.value.message
 
 
 def test_validate_and_preview_preserve_stage_receipts(tmp_path: Path) -> None:
@@ -770,7 +749,7 @@ def test_python_and_cli_render_use_the_same_configured_peer_root(
         "path": str(peer.resolve()),
         "source": f"project:{config}",
     }]
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         root,
         template,
         root / "output.formula.toml",
@@ -817,25 +796,32 @@ def test_pour_formula_rejects_misspelled_keyword() -> None:
         beads.pour_formula("x", dryrun=True)
 
 
-def test_pour_formula_rejects_invalid_variables_with_request_code() -> None:
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.pour_formula("x", variables={1: 2})
+def _assert_argument(value: object, name: str, expected: str, given: str) -> None:
+    assert type(value) is beads.ScError
+    assert (value.code, value.class_name) == ("ERR_ARGUMENT", "ARGUMENT")
+    assert value.details["argument"] == {"name": name, "expected": expected, "given": given}
 
-    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+
+def test_pour_formula_returns_an_argument_error_for_invalid_variables() -> None:
+    _assert_argument(
+        beads.pour_formula("x", variables={1: 2}),
+        "variables",
+        "a mapping of strings to strings",
+        "dict",
+    )
 
 
 def test_pour_formula_rejects_non_bool_dry_run() -> None:
-    with pytest.raises(TypeError):
-        beads.pour_formula("x", dry_run="bad")
+    _assert_argument(beads.pour_formula("x", dry_run="bad"), "dry_run", "a bool", "str")
 
 
 def test_pour_refuses_before_starting_the_runner(tmp_path: Path) -> None:
     executable, trace = _write_fake_bd(tmp_path)
 
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.pour(_request(tmp_path, executable, operation="pour"))
+    raised = beads.pour(_request(tmp_path, executable, operation="pour"))
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_POUR_AUTH_REQUIRED"
+    assert raised.code == "BEADS_POUR_AUTH_REQUIRED"
     assert not trace.exists()
 
 
@@ -854,34 +840,107 @@ def test_execute_preserves_the_request_operation(tmp_path: Path) -> None:
 
 def test_compose_variables_reject_unsupported_python_values(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
-
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
-            tmp_path,
-            tmp_path / "template.toml.j2",
-            tmp_path / "output.toml",
-            {"unsupported": {1, 2, 3}},
-            bd_executable=executable,
-        )
-
-    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
-    assert raised.value.stage == "request"
+    value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "template.toml.j2", tmp_path / "output.toml", {"unsupported": {1, 2, 3}}, bd_executable=executable)
+    _assert_argument(value, "compose_variables", "a JSON-compatible value", "dict")
 
 
 def test_compose_variables_reject_non_string_object_keys(tmp_path: Path) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
+    value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "template.toml.j2", tmp_path / "output.toml", {"nested": {1: "value"}}, bd_executable=executable)
+    _assert_argument(value, "compose_variables", "a JSON-compatible value", "dict")
 
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
-            tmp_path,
-            tmp_path / "template.toml.j2",
-            tmp_path / "output.toml",
-            {"nested": {1: "value"}},
-            bd_executable=executable,
-        )
 
-    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
-    assert raised.value.stage == "request"
+def test_compose_variables_that_are_not_a_mapping_return_an_argument_error(tmp_path: Path) -> None:
+    value = beads.BeadComposeRequest.create(tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", [1])
+    _assert_argument(value, "compose_variables", "a mapping of strings to JSON-compatible values", "list")
+
+
+_REVISION_FUNCTIONS = {
+    "execute": (), "render": (), "validate": (), "preview_attach": (), "attach": (),
+    "preview_pour": ("root",), "pour": ("root", "dry_run"),
+    "repour": ("root", "dry_run", "allow_uncommitted"),
+    "preview_repour": ("root", "allow_uncommitted"),
+}
+_WRONG = {
+    "request": (object(), "a BeadComposeRequest", "object"),
+    "render_by": (1, "a str", "int"), "strict": ("yes", "a bool", "str"),
+    "root": (1, "a str", "int"), "dry_run": (None, "a bool", "NoneType"),
+    "allow_uncommitted": ("yes", "a bool", "str"),
+}
+
+_CREATE_WRONG = {
+    **dict.fromkeys(
+        ("working_directory", "template", "rendered_formula", "bd_executable"),
+        (1, "a path-like value", "int"),
+    ),
+    "compose_variables": ([1], "a mapping of strings to JSON-compatible values", "list"),
+    **dict.fromkeys(
+        ("operation", "formula_name", "pour_authorization", "parent", "ref", "schema"),
+        (1, "a str", "int"),
+    ),
+    "bead_variables": (1, "a mapping of strings to strings", "int"),
+    "relations": ({1}, "a JSON-compatible value", "set"),
+}
+
+_ARGUMENT_CASES = [
+    ("create", name, *wrong)
+    for name, wrong in _CREATE_WRONG.items()
+] + [
+    (name, parameter, *_WRONG[parameter])
+    for name, extra in _REVISION_FUNCTIONS.items()
+    for parameter in ("request", "render_by", "strict", *extra)
+] + [
+    ("pour_formula", "formula", 1, "a path-like value", "int"),
+    ("pour_formula", "variables", 1, "a mapping of strings to strings", "int"),
+    ("pour_formula", "root", 1, "a path-like value", "int"),
+    ("pour_formula", "dry_run", "bad", "a bool", "str"),
+    ("pour_formula", "render_by", 1, "a str", "int"),
+    ("pour_formula", "strict", 1, "a bool", "int"),
+    ("pour_formula", "allow_uncommitted", 1, "a bool", "int"),
+    ("load_allowed_roots", "start", 1, "a path-like value", "int"),
+]
+
+
+@pytest.mark.parametrize(("function", "parameter", "wrong", "expected", "given"), _ARGUMENT_CASES)
+def test_public_functions_return_argument_errors_for_wrong_types(
+    tmp_path: Path, function: str, parameter: str, wrong: object, expected: str, given: str
+) -> None:
+    executable, trace = _write_fake_bd(tmp_path)
+    request = _request(tmp_path, executable)
+    if function == "create":
+        arguments = {
+            "working_directory": tmp_path, "template": tmp_path / "template.toml.j2",
+            "rendered_formula": tmp_path / "output.toml", "compose_variables": {},
+            "bd_executable": executable,
+        }
+        arguments[parameter] = wrong
+        value = beads.BeadComposeRequest.create(**arguments)
+    elif function == "pour_formula":
+        arguments = {"formula": "x"}
+        arguments[parameter] = wrong
+        value = beads.pour_formula(**arguments)
+    elif function == "load_allowed_roots":
+        value = beads.load_allowed_roots(**{parameter: wrong})
+    elif parameter == "request":
+        value = getattr(beads, function)(wrong)
+    else:
+        value = getattr(beads, function)(request, **{parameter: wrong})
+    _assert_argument(value, parameter, expected, given)
+    assert not trace.exists()
+
+
+def test_keyboard_interrupt_from_an_argument_still_raises(tmp_path: Path) -> None:
+    class Interrupting:
+        def __fspath__(self) -> str:
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        beads.BeadComposeRequest.create(Interrupting(), tmp_path, tmp_path, {})
+
+
+def test_missing_argument_still_raises_type_error() -> None:
+    with pytest.raises(TypeError):
+        beads.render()
 
 
 def test_attach_request_fields_reach_the_rust_graph_plan(tmp_path: Path) -> None:
@@ -925,7 +984,7 @@ def test_attach_request_fields_reach_the_rust_graph_plan(tmp_path: Path) -> None
         executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
     template = tmp_path / "release.formula.json.j2"
     template.write_text(json.dumps(cooked), encoding="utf-8")
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path,
         template,
         tmp_path / "release.formula.json",
@@ -965,8 +1024,7 @@ def test_attach_request_fields_reach_the_rust_graph_plan(tmp_path: Path) -> None
 def test_attach_request_rejects_invalid_parent_and_ref(
     tmp_path: Path, parent: str, reference: str
 ) -> None:
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
+    raised = beads.BeadComposeRequest.create(
             tmp_path,
             tmp_path / "template.toml.j2",
             tmp_path / "output.toml",
@@ -975,15 +1033,16 @@ def test_attach_request_rejects_invalid_parent_and_ref(
             parent=parent,
             ref=reference,
         )
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_GRAPH_ID_INVALID"
-    assert raised.value.stage == "validate"
+    assert raised.code == "BEADS_GRAPH_ID_INVALID"
+    assert raised.details["stage"] == "validate"
     if parent != "proj-100":
-        assert {key: value for key, value in raised.value.details.items() if key != "rule"} == {'field': 'bead', 'value': parent}
-        assert isinstance(raised.value.details["rule"], str)
+        assert {key: value for key, value in raised.details.items() if key not in {"rule", "stage"}} == {'field': 'bead', 'value': parent}
+        assert isinstance(raised.details["rule"], str)
     else:
-        assert {key: value for key, value in raised.value.details.items() if key != "rule"} == {'field': 'ref', 'value': reference}
-        assert isinstance(raised.value.details["rule"], str)
+        assert {key: value for key, value in raised.details.items() if key not in {"rule", "stage"}} == {'field': 'ref', 'value': reference}
+        assert isinstance(raised.details["rule"], str)
 
 
 
@@ -1000,8 +1059,7 @@ def test_relations_reject_malformed_endpoints_and_unknown_types(
 ) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
 
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
+    raised = beads.BeadComposeRequest.create(
             tmp_path,
             tmp_path / "template.toml.j2",
             tmp_path / "output.toml",
@@ -1009,33 +1067,34 @@ def test_relations_reject_malformed_endpoints_and_unknown_types(
             relations=[relation],
             bd_executable=executable,
         )
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == expected_code
-    assert raised.value.stage == "request"
+    assert raised.code == expected_code
+    assert raised.details["stage"] == "request"
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
 def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float) -> None:
     executable, _trace = _write_fake_bd(tmp_path)
 
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
+    raised = beads.BeadComposeRequest.create(
             tmp_path,
             tmp_path / "template.toml.j2",
             tmp_path / "output.toml",
             {"value": value},
             bd_executable=executable,
         )
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
-    assert raised.value.stage == "request"
+    assert raised.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert raised.details["stage"] == "request"
 
 
 @pytest.mark.skipif(
     "BD_EXECUTABLE" not in os.environ,
     reason="the pinned Beads executable is configured by the CI wheel job",
 )
-def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_home: Path) -> None:
     """Exercise the installed wheel with the same canonical fixture as R.1/R.2."""
     if os.environ.get(PINNED_FIXTURE_CHILD_ENV) != "1":
         environment = os.environ.copy()
@@ -1067,8 +1126,7 @@ def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypat
 
 def test_invalid_authorization_uses_stable_error_code(tmp_path: Path) -> None:
     output = tmp_path / "output.formula.toml"
-    with pytest.raises(beads.BeadComposeError) as caught:
-        beads.BeadComposeRequest(
+    caught = beads.BeadComposeRequest.create(
             tmp_path,
             tmp_path / "template.formula.toml.j2",
             output,
@@ -1077,8 +1135,9 @@ def test_invalid_authorization_uses_stable_error_code(tmp_path: Path) -> None:
             formula_name="workflow",
             pour_authorization="invalid",
         )
-    assert caught.value.code == "BEADS_POUR_AUTH_INVALID"
-    assert caught.value.stage == "request"
+    assert type(caught) is beads.ScError
+    assert caught.code == "BEADS_POUR_AUTH_INVALID"
+    assert caught.details["stage"] == "request"
     assert not output.exists()
 
 
@@ -1098,7 +1157,7 @@ def test_identifier_refused_receipt_accepts_additive_canonical_error() -> None:
 @pytest.mark.parametrize("operation", ["render", "validate", "preview_pour", "pour"])
 @pytest.mark.parametrize("name", ["café", "re g0", "a+b", "workflow"])
 def test_constructor_keeps_legacy_formula_names_for_non_attach(tmp_path, operation, name) -> None:
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, tmp_path / "f.formula.toml.j2", tmp_path / "f.formula.toml", {},
         operation=operation, formula_name=name,
     )
@@ -1107,7 +1166,7 @@ def test_constructor_keeps_legacy_formula_names_for_non_attach(tmp_path, operati
 
 @pytest.mark.parametrize("operation", ["render", "validate", "preview_pour", "pour"])
 def test_constructor_treats_empty_formula_name_as_absent_for_non_attach(tmp_path, operation) -> None:
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, tmp_path / "f.formula.toml.j2", tmp_path / "f.formula.toml", {},
         operation=operation, formula_name="",
     )
@@ -1117,15 +1176,15 @@ def test_constructor_treats_empty_formula_name_as_absent_for_non_attach(tmp_path
 @pytest.mark.parametrize("operation", ["attach", "preview_attach"])
 @pytest.mark.parametrize("name", ["café", "a+b", ""])
 def test_constructor_requires_portable_formula_name_for_attach(tmp_path, operation, name) -> None:
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.BeadComposeRequest(
+    raised = beads.BeadComposeRequest.create(
             tmp_path, tmp_path / "f.formula.toml.j2", tmp_path / "f.formula.toml", {},
             operation=operation, parent="proj-1", ref="valid", formula_name=name,
         )
-    assert raised.value.code == "BEADS_GRAPH_ID_INVALID"
-    assert raised.value.details["field"] == "formula"
-    assert raised.value.details["value"] == name
-    assert raised.value.details["rule"]
+    assert type(raised) is beads.ScError
+    assert raised.code == "BEADS_GRAPH_ID_INVALID"
+    assert raised.details["field"] == "formula"
+    assert raised.details["value"] == name
+    assert raised.details["rule"]
 
 
 def test_receipt_exposes_missing_edges_without_to_json() -> None:
@@ -1161,22 +1220,22 @@ def test_advanced_attach_authorization_and_variable_conflicts_write_nothing(tmp_
     template = tmp_path / "release.formula.toml.j2"
     template.write_text('formula = "release"\n', encoding="utf-8")
     destination = tmp_path / "release.formula.toml"
-    unauthorized = beads.BeadComposeRequest(
+    unauthorized = beads.BeadComposeRequest.create(
         tmp_path, template, destination, {}, operation="attach", parent="proj-1", ref="release",
         bd_executable=executable,
     )
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.attach(unauthorized)
-    assert raised.value.code == "BEADS_POUR_AUTH_REQUIRED"
+    raised = beads.attach(unauthorized)
+    assert type(raised) is beads.ScError
+    assert raised.code == "BEADS_POUR_AUTH_REQUIRED"
     assert not destination.exists() and not trace.exists()
 
-    duplicate = beads.BeadComposeRequest(
+    duplicate = beads.BeadComposeRequest.create(
         tmp_path, template, destination, {"name": "first"}, operation="preview_attach",
         parent="proj-1", ref="release", bead_variables={"name": "second"}, bd_executable=executable,
     )
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.preview_attach(duplicate)
-    assert raised.value.code == "BEADS_VARIABLE_KEY_DUPLICATE"
+    raised = beads.preview_attach(duplicate)
+    assert type(raised) is beads.ScError
+    assert raised.code == "BEADS_VARIABLE_KEY_DUPLICATE"
     assert not destination.exists() and not trace.exists()
 
 
@@ -1184,7 +1243,7 @@ def test_python_strict_is_explicit_and_schema_scoped(tmp_path: Path) -> None:
     template = tmp_path / "strict.formula.toml.j2"
     destination = tmp_path / "strict.formula.toml"
     template.write_text('---\nrequired_variables: []\n---\ntitle = "{{ value }}"\n', encoding="utf-8")
-    request = beads.BeadComposeRequest(tmp_path, template, destination, {"value": "allowed"}, operation="render")
+    request = beads.BeadComposeRequest.create(tmp_path, template, destination, {"value": "allowed"}, operation="render")
     assert beads.render(request).outcome.kind == "succeeded"
     assert beads.render(request, strict=True).outcome.kind == "failed"
     template.write_text('title = "{{ value }}"\n', encoding="utf-8")
@@ -1193,7 +1252,7 @@ def test_python_strict_is_explicit_and_schema_scoped(tmp_path: Path) -> None:
 
 def test_repour_wire_values_and_additive_actions(tmp_path: Path) -> None:
     assert beads.BeadOperation.REPOUR == beads.BeadStage.REPOUR == "repour"
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, tmp_path / "template.formula.toml.j2", tmp_path / "formula.toml",
         {}, operation=beads.BeadOperation.REPOUR, parent="project-1",
         pour_authorization=beads.PourAuthorization.CREATE_PERSISTENT_BEADS,
@@ -1212,57 +1271,56 @@ def test_revision_preview_preserves_policy_error_and_changes(tmp_path: Path) -> 
     executable, config, trace = _write_revision_bd(tmp_path)
     template = tmp_path / "sample.formula.toml.j2"
     template.write_text('formula = "sample"\n', encoding="utf-8")
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, template, tmp_path / "sample.formula.toml", {},
         formula_name="sample", bd_executable=executable, parent="proj-1",
         pour_authorization=beads.PourAuthorization.CREATE_PERSISTENT_BEADS,
     )
-    with pytest.raises(beads.BeadComposeError) as conflict:
-        beads.preview_pour(request)
-    assert conflict.value.code == beads.BEADS_GRAPH_CONFLICT
-    assert conflict.value.details["reason"] == "plan_changed"
-    assert "repour" in conflict.value.recovery
-    with pytest.raises(beads.BeadComposeError) as refused:
-        beads.repour(request, dry_run=True)
-    assert refused.value.code == beads.BEADS_GRAPH_DIRTY_UNKNOWN
-    assert refused.value.details["reason"] == "unknown"
-    assert "--allow-uncommitted" in refused.value.recovery
+    conflict = beads.preview_pour(request)
+    assert type(conflict) is beads.ScError
+    assert conflict.code == beads.BEADS_GRAPH_CONFLICT
+    assert conflict.details["reason"] == "plan_changed"
+    assert "repour" in conflict.hints[-1]
+    refused = beads.repour(request, dry_run=True)
+    assert type(refused) is beads.ScError
+    assert refused.code == beads.BEADS_GRAPH_DIRTY_UNKNOWN
+    assert refused.details["reason"] == "unknown"
+    assert "--allow-uncommitted" in refused.hints[-1]
     receipt = beads.preview_repour(request, allow_uncommitted=True)
     assert receipt.operation == "preview_repour"
     assert {"change": "add_node", "step": "build"} in receipt.graph["changes"]
     field = {"change": "field_change", "bead": "proj-1", "status": "open", "field": "title", "before": "old", "after": "sample"}
     assert field in receipt.graph["changes"]
     assert receipt.to_json()["graph"]["changes"] == receipt.graph["changes"]
-    with pytest.raises(beads.BeadComposeError) as partial:
-        beads.repour(request, allow_uncommitted=True)
-    assert partial.value.code == beads.BEADS_GRAPH_APPLY_PARTIAL
-    assert {"change": "add_node", "step": "build"} in partial.value.details["applied"]
-    assert field in partial.value.details["pending"]
-    detached = partial.value.details
-    detached["applied"].clear()
-    assert partial.value.details["applied"]
-    assert "pending" in partial.value.details
-    assert "rerun" in partial.value.recovery
-    restored = pickle.loads(pickle.dumps(partial.value))
-    assert type(restored) is type(partial.value)
-    assert (restored.code, restored.message, restored.stage) == (
-        partial.value.code, partial.value.message, partial.value.stage
+    partial = beads.repour(request, allow_uncommitted=True)
+    assert type(partial) is beads.ScError
+    assert partial.code == beads.BEADS_GRAPH_APPLY_PARTIAL
+    assert {"change": "add_node", "step": "build"} in partial.details["partial"]["applied"]
+    assert field in partial.details["partial"]["pending"]
+    detached = partial.details
+    detached["partial"]["applied"].clear()
+    assert partial.details["partial"]["applied"]
+    assert "pending" in partial.details["partial"]
+    assert "rerun" in partial.hints[-1]
+    document = json.loads(partial.to_json())
+    assert (document["code"], document["message"], document["details"]["stage"]) == (
+        partial.code, partial.message, partial.details["stage"]
     )
-    assert restored.details == partial.value.details
-    assert restored.recovery == partial.value.recovery
+    assert document["details"] == partial.details
+    assert document["hints"] == partial.hints
     # Known-dirty apply refuses without writing; an explicit override reaches apply.
     trace.unlink()
     settings = json.loads(config.read_text(encoding="utf-8"))
     settings["sql"] = "dirty"
     config.write_text(json.dumps(settings), encoding="utf-8")
-    with pytest.raises(beads.BeadComposeError) as dirty:
-        beads.repour(request)
-    assert dirty.value.code == beads.BEADS_GRAPH_DIRTY
-    assert "bd dolt commit" in dirty.value.recovery and "--allow-uncommitted" in dirty.value.recovery
+    dirty = beads.repour(request)
+    assert type(dirty) is beads.ScError
+    assert dirty.code == beads.BEADS_GRAPH_DIRTY
+    assert "bd dolt commit" in dirty.hints[-1] and "--allow-uncommitted" in dirty.hints[-1]
     assert not any(line.startswith(("create ", "update ", "dep add ", "dep remove ")) for line in trace.read_text().splitlines())
-    with pytest.raises(beads.BeadComposeError) as overridden:
-        beads.repour(request, allow_uncommitted=True)
-    assert overridden.value.code == beads.BEADS_GRAPH_APPLY_PARTIAL
+    overridden = beads.repour(request, allow_uncommitted=True)
+    assert type(overridden) is beads.ScError
+    assert overridden.code == beads.BEADS_GRAPH_APPLY_PARTIAL
     assert any(line.startswith("create ") for line in trace.read_text().splitlines())
     # Validation failure occurs before any bead or dependency write.
     trace.unlink()
@@ -1292,22 +1350,22 @@ def test_revision_blocked_graph_path_has_a_typed_diagnostic(tmp_path: Path) -> N
     template = tmp_path / "sample.formula.toml.j2"
     template.write_text('formula = "sample"\n', encoding="utf-8")
     (tmp_path / "sample.formula.toml.graph.json").mkdir()
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, template, tmp_path / "sample.formula.toml", {},
         formula_name="sample", bd_executable=tmp_path / "must-not-run",
         parent="proj-1", pour_authorization=beads.PourAuthorization.CREATE_PERSISTENT_BEADS,
     )
-    with pytest.raises(beads.BeadComposeError) as refused:
-        beads.preview_repour(request)
-    assert refused.value.code == "BEADS_OUTPUT_PATH_INVALID"
-    assert refused.value.details["field"] == "graph_plan"
+    refused = beads.preview_repour(request)
+    assert type(refused) is beads.ScError
+    assert refused.code == "BEADS_OUTPUT_PATH_INVALID"
+    assert refused.details["field"] == "graph_plan"
 
 
 def test_revision_execution_reports_exact_graph_changes(tmp_path: Path) -> None:
     executable, _config, _trace = _write_revision_bd(tmp_path, scenario="graph")
     template = tmp_path / "sample.formula.toml.j2"
     template.write_text('formula = "sample"\n', encoding="utf-8")
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, template, tmp_path / "sample.formula.toml", {},
         formula_name="sample", bd_executable=executable, parent="proj-1",
         pour_authorization=beads.PourAuthorization.CREATE_PERSISTENT_BEADS,
@@ -1329,7 +1387,7 @@ def test_revision_refusal_is_exposed_on_receipt_and_json(tmp_path: Path) -> None
     config.write_text(json.dumps(settings), encoding="utf-8")
     template = tmp_path / "sample.formula.toml.j2"
     template.write_text('formula = "sample"\n', encoding="utf-8")
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path, template, tmp_path / "sample.formula.toml", {},
         operation="repour", formula_name="sample", bd_executable=executable,
         parent="proj-1",
@@ -1365,17 +1423,88 @@ def test_pour_formula_propagates_registry_discovery_failure(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.pour_formula("missing", dry_run=True)
-    assert raised.value.code == "BEADS_WHERE_FAILED"
+    raised = beads.pour_formula("missing", dry_run=True)
+    assert type(raised) is beads.ScError
+    assert raised.code == "BEADS_WHERE_FAILED"
 
 
 def test_missing_working_directory_uses_template_path_error(tmp_path: Path) -> None:
     missing = tmp_path / "missing-workspace"
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         missing, "sample.formula.toml.j2", "sample.formula.toml", {},
     )
-    with pytest.raises(beads.BeadComposeError) as caught:
-        beads.render(request)
-    assert caught.value.code == "BEADS_TEMPLATE_PATH_INVALID"
-    assert str(missing) in caught.value.message
+    caught = beads.render(request)
+    assert type(caught) is beads.ScError
+    assert caught.code == "BEADS_TEMPLATE_PATH_INVALID"
+    assert str(missing) in caught.message
+
+
+@pytest.mark.parametrize("value", [None, 1, b"{}", {}, "\ud800"], ids=["none", "integer", "bytes", "dict", "surrogate"])
+def test_receipt_from_json_bad_argument_returns_coded_error(value: object) -> None:
+    result = beads.BeadComposeReceipt.from_json(value)
+    _assert_argument(result, "receipt_json", "a str", type(value).__name__)
+    assert result.cause
+    assert result.hints == ["Pass `receipt_json` as a str."]
+
+
+@pytest.mark.parametrize("value", [["ab"], [["a", "b"]]], ids=["string-pair", "list-pair"])
+def test_bead_variables_refuses_pair_lists_and_keeps_mapping_proxy(
+    tmp_path: Path, value: object
+) -> None:
+    from collections import UserDict
+    from types import MappingProxyType
+
+    # Mapping acceptance is already-green safety coverage; list refusal is the regression.
+    for mapping in [MappingProxyType({"a": "b"}), UserDict({"a": "b"})]:
+        accepted = beads.BeadComposeRequest.create(
+            tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", {}, bead_variables=mapping,
+        )
+        assert type(accepted) is beads.BeadComposeRequest
+        assert accepted.bead_variables == {"a": "b"}
+    result = beads.BeadComposeRequest.create(
+        tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", {}, bead_variables=value,
+    )
+    _assert_argument(result, "bead_variables", "a mapping of strings to strings", "list")
+    assert result.cause
+    assert result.hints == ["Pass `bead_variables` as a mapping of strings to strings."]
+
+
+def test_ten_thousand_level_compose_variable_returns_refusal_without_crashing() -> None:
+    script = """\
+import json
+import sys
+import sc_composer_beads as beads
+sys.setrecursionlimit(50000)
+value = None
+for _ in range(10000):
+    value = [value]
+result = beads.BeadComposeRequest.create('.', '.', '.', {'deep': value})
+assert type(result) is beads.ScError, type(result)
+assert result.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED', result.to_json()
+assert result.details['stage'] == 'request', result.to_json()
+print(json.dumps({'code': result.code, 'stage': result.details['stage']}))
+"""
+    completed = _run_cli_with_failure_output(
+        [sys.executable, "-c", script], purpose="deep compose variable child",
+        cwd=REPOSITORY_ROOT, capture_output=True, text=True, check=False,
+        timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS,
+    )
+    assert completed.returncode == 0, (
+        f"deep input child exited {completed.returncode}; "
+        f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+    )
+    assert json.loads(completed.stdout) == {
+        "code": "BEADS_REQUEST_DESERIALIZATION_FAILED", "stage": "request",
+    }
+
+
+def test_compose_variable_integer_outside_json_range_is_refused(tmp_path: Path) -> None:
+    result = beads.BeadComposeRequest.create(
+        tmp_path, tmp_path / "t.j2", tmp_path / "o.toml",
+        {"value": 1180591620717411303424},
+    )
+    assert type(result) is beads.ScError
+    assert result.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert result.details["stage"] == "request"
+    assert "1180591620717411303424" in result.message
+    assert result.hints

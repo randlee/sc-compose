@@ -43,8 +43,7 @@ fn composer_rows_match_v190_wire_and_class() {
         Notice,
     }
     use V190Class::*;
-    let rows: &[(&str, V190Class, i32, Option<&str>)] =
-        include!("../tests/data/error_class_v190.in");
+    let rows: &[(&str, V190Class, i32)] = include!("../tests/data/error_class_v190.in");
     let excluded = [
         "WARN_CONFIG_FILE_UNPARSABLE",
         "WARN_CONFIG_FILE_UNREADABLE",
@@ -55,8 +54,8 @@ fn composer_rows_match_v190_wire_and_class() {
     ];
     let expected: Vec<_> = rows
         .iter()
-        .filter(|(wire, _, _, _)| !excluded.contains(wire))
-        .map(|(wire, class, _, _)| (*wire, format!("{class:?}").to_uppercase()))
+        .filter(|(wire, _, _)| !excluded.contains(wire))
+        .map(|(wire, class, _)| (*wire, format!("{class:?}").to_uppercase()))
         .collect();
     let actual: Vec<_> = crate::codes::ALL
         .iter()

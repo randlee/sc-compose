@@ -1,10 +1,10 @@
 use pyo3::prelude::*;
 use sc_composer::{
-    DiagnosticSeverity, ExtractFormat, JsonEscapeMode, ProfileKind, RuntimeKind,
-    UnknownVariablePolicy, VariableSource,
+    DiagnosticSeverity, JsonEscapeMode, ProfileKind, RuntimeKind, UnknownVariablePolicy,
+    VariableSource,
 };
 
-use crate::errors::compose_error_to_pyerr;
+use crate::convert::Fail;
 
 macro_rules! enum_classes {
     ($($wrapper:ident = $name:literal: $core:ident),+ $(,)?) => {
@@ -17,7 +17,7 @@ macro_rules! enum_classes {
             $(add_values(module, $name, $core::ALL.iter().map(crate::wire::enum_string))?;)+
             module.add_class::<PyDiagnosticCode>()?;
             add_values(module, "DiagnosticCode", sc_composer::codes::ALL.iter()
-                .chain(sc_compose_config::codes::ALL).map(|code| code.wire().to_owned()))?;
+                .chain(sc_compose_config::codes::ALL).chain(sc_error::standard::ALL).map(|code| code.wire().to_owned()))?;
             Ok(())
         }
     };
@@ -47,48 +47,23 @@ fn add_values(
     Ok(())
 }
 
-fn parse_enum<T: serde::de::DeserializeOwned>(
-    value: &str,
-    error: impl FnOnce() -> PyErr,
-) -> PyResult<T> {
-    T::deserialize(serde::de::value::StrDeserializer::<serde::de::value::Error>::new(value))
-        .map_err(|_error| error())
+pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> Result<RuntimeKind, Fail> {
+    let value: String = crate::convert::arg("enum.runtime", value)?;
+    sc_composer::parse_enum("runtime kind", &value, RuntimeKind::ALL).map_err(Fail::from)
 }
 
-fn parse_mode<T: serde::de::DeserializeOwned>(value: &str, noun: &str) -> PyResult<T> {
-    parse_enum(value, || {
-        compose_error_to_pyerr(sc_composer::codes::err_config_mode(format!(
-            "unknown {noun}: {value}"
-        )))
-    })
+pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> Result<ProfileKind, Fail> {
+    let value: String = crate::convert::arg("enum.profile", value)?;
+    sc_composer::parse_enum("profile kind", &value, ProfileKind::ALL).map_err(Fail::from)
 }
 
-pub(crate) fn parse_runtime_kind(value: &Bound<'_, PyAny>) -> PyResult<RuntimeKind> {
-    parse_mode(&value.extract::<String>()?, "runtime kind")
+pub(crate) fn parse_unknown_variable_policy(value: &str) -> Result<UnknownVariablePolicy, Fail> {
+    sc_composer::parse_enum("unknown-variable policy", value, UnknownVariablePolicy::ALL)
+        .map_err(Fail::from)
 }
 
-pub(crate) fn parse_profile_kind(value: &Bound<'_, PyAny>) -> PyResult<ProfileKind> {
-    parse_mode(&value.extract::<String>()?, "profile kind")
-}
-
-pub(crate) fn parse_unknown_variable_policy(value: &str) -> PyResult<UnknownVariablePolicy> {
-    parse_mode(value, "unknown-variable policy")
-}
-
-pub(crate) fn parse_json_escape_mode(value: &str) -> PyResult<JsonEscapeMode> {
-    parse_mode(value, "JSON escape mode")
-}
-
-pub(crate) fn parse_extract_format(value: &str) -> PyResult<ExtractFormat> {
-    parse_enum(value, || {
-        crate::errors::coded_error_with_hints(
-            format!(
-                "unsupported extraction format `{value}`; use `xml`, `json`, `yaml`, `toml`, or `raw`"
-            ),
-            Some(sc_composer::codes::ERR_EXTRACT_FORMAT_UNSUPPORTED),
-            vec!["set format to `xml`, `json`, `yaml`, `toml`, or `raw`".to_owned()],
-        )
-    })
+pub(crate) fn parse_json_escape_mode(value: &str) -> Result<JsonEscapeMode, Fail> {
+    sc_composer::parse_enum("JSON escape mode", value, JsonEscapeMode::ALL).map_err(Fail::from)
 }
 
 #[cfg(test)]
@@ -143,6 +118,7 @@ mod tests {
         let mut canonical_codes = sc_composer::codes::ALL
             .iter()
             .chain(sc_compose_config::codes::ALL)
+            .chain(sc_error::standard::ALL)
             .map(|code| code.wire())
             .collect::<Vec<_>>();
         let mut stub_codes = stub_codes;
@@ -188,13 +164,12 @@ mod tests {
     }
 
     #[test]
-    fn invalid_unknown_variable_policy_maps_to_config_error() {
-        Python::initialize();
-        Python::attach(|py| {
-            let err = parse_unknown_variable_policy("bogus").unwrap_err();
-            let exc = err.value(py);
-
-            assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
-        });
+    fn invalid_unknown_variable_policy_returns_the_library_argument_error() {
+        let err = parse_unknown_variable_policy("bogus").unwrap_err();
+        let Fail::Error(error) = err else {
+            panic!("expected native error")
+        };
+        assert_eq!(error.code().wire(), "ERR_ARGUMENT");
+        assert!(error.message().contains("bogus"));
     }
 }

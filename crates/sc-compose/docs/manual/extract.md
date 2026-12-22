@@ -33,15 +33,14 @@ occurrences may be reported as ambiguous instead of silently choosing one.
 
 ## Common failures
 
-- `ERR_CONFIG_READ` means either input file could not be read; check both
+- `ERR_IO` means either input file could not be read; check both
   paths and their permissions.
 - Invalid include/exclude variable names use
-  `ERR_EXTRACT_INVALID_REQUEST`.
+  `ERR_ARGUMENT`.
 - Malformed, unsupported, or ambiguous inputs use
   `ERR_EXTRACT_MALFORMED`, `ERR_EXTRACT_UNSUPPORTED`, or
   `ERR_EXTRACT_AMBIGUOUS`.
-- Format-specific diagnostics include `ERR_EXTRACT_JSON_*`,
-  `ERR_EXTRACT_YAML_*`, `ERR_EXTRACT_TOML_*`, and `ERR_EXTRACT_XML_*`.
+- Format-specific diagnostics distinguish JSON, YAML, TOML, and XML failures.
 
 Use JSON mode when downstream tooling needs occurrence paths, source spans,
 or confidence without scraping human-readable output.

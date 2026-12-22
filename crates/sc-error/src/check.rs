@@ -35,3 +35,15 @@ pub fn duplicate_wires(lists: &[&[Code]]) -> Vec<&'static str> {
     }
     bad
 }
+
+/// Returns wires whose catalog row has no corrective hint.
+#[must_use]
+pub fn empty_hints(lists: &[&[Code]]) -> Vec<&'static str> {
+    lists
+        .iter()
+        .copied()
+        .flatten()
+        .filter(|code| code.hint().is_empty())
+        .map(|code| code.wire())
+        .collect()
+}

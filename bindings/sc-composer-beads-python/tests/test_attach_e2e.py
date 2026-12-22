@@ -35,7 +35,7 @@ def _worker(root: Path, bd: str) -> None:
     parent = json.loads(run("create", "Release", "--type", "epic", "--json"))["id"]
     template = root / "release.formula.toml.j2"
     template.write_text('formula = "release"\nversion = 1\ntype = "workflow"\n[[steps]]\nid = "build"\ntitle = "Build {{{ version }}}"\n[[steps]]\nid = "verify"\ntitle = "Verify"\nneeds = ["build"]\n', encoding="utf-8")
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         root, template, root / "release.formula.toml", {"version": "1.6.1"},
         operation="attach", formula_name="release", bd_executable=bd,
         pour_authorization="CreatePersistentBeads", parent=parent, ref="release",
@@ -81,7 +81,7 @@ def _worker(root: Path, bd: str) -> None:
 def test_attach_rejects_invalid_render_by_with_typed_request_error(
     tmp_path: Path, operation_name: str
 ) -> None:
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path,
         tmp_path / "release.formula.toml.j2",
         tmp_path / "release.formula.toml",
@@ -92,14 +92,14 @@ def test_attach_rejects_invalid_render_by_with_typed_request_error(
         ref="release",
     )
 
-    with pytest.raises(beads.BeadComposeError) as raised:
-        getattr(beads, operation_name)(request, render_by="invalid")
+    raised = getattr(beads, operation_name)(request, render_by="invalid")
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
-    assert raised.value.stage == "request"
+    assert raised.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert raised.details["stage"] == "request"
 
 
-def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(tmp_path: Path) -> None:
+def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(tmp_path: Path, isolated_home: Path) -> None:
     bd = os.environ.get("BD_EXECUTABLE")
     if bd is None:
         pytest.skip("BD_EXECUTABLE is not configured")

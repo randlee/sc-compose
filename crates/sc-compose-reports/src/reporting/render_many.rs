@@ -8,8 +8,7 @@ use serde_json::Value;
 
 use crate::ReportsError;
 use crate::messages::{
-    RENDER_MANY_DUPLICATE, RENDER_MANY_ENTRY, RENDER_MANY_GLOB, RENDER_MANY_PATH, RENDER_MANY_ROOT,
-    RENDER_MANY_SERIALIZE, RENDER_MANY_SOURCE, RENDER_MANY_TEMPLATE, RENDER_MANY_WALK,
+    RENDER_MANY_ENTRY, RENDER_MANY_SERIALIZE, RENDER_MANY_SOURCE, RENDER_MANY_TEMPLATE,
 };
 use crate::path_utils::{is_normalized_relative_path, to_forward_slash, to_forward_slash_all};
 use crate::reporting::report_context::context_from_source_entry;
@@ -63,7 +62,7 @@ fn resolve_template(
         Some(TemplateChoice::Family(family)) => resolve_template_family(root, family),
         None => resolve_template_selector(root, ""),
     }
-    .map_err(|source| crate::error::config(RENDER_MANY_TEMPLATE.to_owned(), source))
+    .map_err(|source| crate::error::classify(source, RENDER_MANY_TEMPLATE))
 }
 
 // This source-collection and render-many path is generic across text inputs.
@@ -74,11 +73,10 @@ pub fn render_many(
     source_set: &SourceSetDefinition,
 ) -> Result<RenderManyResult, ReportsError> {
     if !is_normalized_relative_path(&source_set.output_dir) {
-        return Err(crate::error::config(
-            sc_error::fill(RENDER_MANY_PATH, &[&source_set.output_dir.display()]),
-            sc_composer::codes::err_config_parse(
-                "output directory must be a normalized relative path",
-            ),
+        return Err(sc_error::Error::argument(
+            "output_dir",
+            "a normalised relative path",
+            source_set.output_dir.display(),
         ));
     }
     let resolved_template = resolve_template(root, source_set.template.as_ref())?;
@@ -88,10 +86,11 @@ pub fn render_many(
     let mut outputs = BTreeSet::from([manifest_path.clone()]);
     for entry in &discovered {
         if !outputs.insert(entry.record.output_path.clone()) {
-            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-                RENDER_MANY_DUPLICATE,
-                &[&entry.record.output_path.display()],
-            )));
+            return Err(sc_error::Error::argument(
+                "sources",
+                "distinct output paths",
+                entry.record.output_path.display(),
+            ));
         }
     }
 
@@ -100,12 +99,12 @@ pub fn render_many(
 
     for source_entry in discovered {
         let rendered = render_entry(&source_entry, &resolved_template).map_err(|source| {
-            crate::error::config(
-                sc_error::fill(
+            crate::error::classify(
+                source,
+                &sc_error::fill(
                     RENDER_MANY_SOURCE,
                     &[&to_forward_slash(&source_entry.record.source_path)],
                 ),
-                source,
             )
         })?;
         crate::path_utils::write_creating_parent(
@@ -131,19 +130,21 @@ fn discover_sources(
     source_set: &SourceSetDefinition,
     output_extension: &str,
 ) -> Result<Vec<SourceEntry>, ReportsError> {
-    let canonical_root = root.canonicalize().map_err(|source| {
-        crate::error::config(sc_error::fill(RENDER_MANY_ROOT, &[&root.display()]), source)
-    })?;
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|source| sc_error::Error::io(root, source))?;
     let requested_glob = Path::new(&source_set.glob);
     let relative_glob = if requested_glob.is_absolute() {
         requested_glob
             .strip_prefix(&canonical_root)
             .or_else(|_| requested_glob.strip_prefix(root))
             .map_err(|source| {
-                crate::error::config(
-                    sc_error::fill(RENDER_MANY_GLOB, &[&source_set.glob]),
-                    source,
+                sc_error::Error::argument(
+                    "glob",
+                    "a source glob within the workspace",
+                    &source_set.glob,
                 )
+                .with_source(source)
             })?
     } else {
         requested_glob
@@ -154,39 +155,34 @@ fn discover_sources(
         to_forward_slash(relative_glob)
     );
     let paths = glob(&pattern).map_err(|source| {
-        crate::error::config(
-            sc_error::fill(RENDER_MANY_GLOB, &[&source_set.glob]),
-            source,
-        )
+        sc_error::Error::argument("glob", "a valid source glob", &source_set.glob)
+            .with_source(source)
     })?;
 
     let mut entries = Vec::new();
     for path in paths {
         let source_path = path.map_err(|source| {
-            crate::error::config(
-                sc_error::fill(RENDER_MANY_WALK, &[&source_set.glob]),
-                source,
-            )
+            let path = source.path().to_path_buf();
+            sc_error::Error::io(&path, source.into()).with_field("glob", source_set.glob.clone())
         })?;
-        let absolute_source = source_path.canonicalize().map_err(|source| {
-            crate::error::config(
-                sc_error::fill(RENDER_MANY_PATH, &[&source_path.display()]),
-                source,
-            )
-        })?;
+        let absolute_source = source_path
+            .canonicalize()
+            .map_err(|source| sc_error::Error::io(&source_path, source))?;
         let relative_source = absolute_source
             .strip_prefix(&canonical_root)
             .map_err(|source| {
-                crate::error::config(
-                    sc_error::fill(RENDER_MANY_PATH, &[&absolute_source.display()]),
-                    source,
+                sc_error::Error::argument(
+                    "source path",
+                    "a path under the workspace root",
+                    absolute_source.display(),
                 )
+                .with_source(source)
             })?;
         let mut output_path = source_set.output_dir.join(relative_source);
         output_path.set_extension(output_extension);
         entries.push(
             SourceEntry::load(&absolute_source, relative_source, output_path)
-                .map_err(|source| crate::error::config(RENDER_MANY_ENTRY.to_owned(), source))?,
+                .map_err(|source| crate::error::classify(source, RENDER_MANY_ENTRY))?,
         );
     }
     Ok(entries)
@@ -198,7 +194,7 @@ fn write_manifest(
     entries: &[RenderManyManifestEntry],
 ) -> Result<(), ReportsError> {
     let manifest_bytes = serde_json::to_vec_pretty(entries)
-        .map_err(|source| crate::error::config(RENDER_MANY_SERIALIZE.to_owned(), source))?;
+        .map_err(|source| sc_error::Error::internal(RENDER_MANY_SERIALIZE).with_source(source))?;
     crate::path_utils::write_creating_parent(&root.join(manifest_path), &manifest_bytes)?;
     Ok(())
 }
@@ -283,11 +279,14 @@ mod tests {
         assert_eq!(source_count::<glob::PatternError>(&invalid_glob), 1);
         assert_eq!(source_count::<std::io::Error>(&missing_root), 1);
         assert_eq!(source_count::<toml::de::Error>(&invalid_metadata), 1);
-        assert_eq!(invalid_glob.to_string(), "invalid source glob '['");
+        assert_eq!(
+            invalid_glob.to_string(),
+            "argument `glob` must be a valid source glob; got ["
+        );
         assert!(
             missing_root
                 .to_string()
-                .starts_with("failed to canonicalize render-many workspace root ")
+                .starts_with("I/O failed: failed to access ")
         );
         assert_eq!(
             invalid_metadata.to_string(),
@@ -305,9 +304,12 @@ mod tests {
             output_dir: PathBuf::from("out"),
         };
         let error = super::discover_sources(&root, &source_set, "html").unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
-        assert_eq!(error.to_string(), "invalid source glob '['");
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(error.class(), sc_error::standard::ARGUMENT);
+        assert_eq!(
+            error.to_string(),
+            "argument `glob` must be a valid source glob; got ["
+        );
         assert!(
             error
                 .source()
@@ -324,7 +326,7 @@ mod tests {
         let mut request = request("template.html.j2");
         request.glob = "[".to_owned();
         let error = crate::report_render_many(&root, &request).unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
         let source = error.source().expect("whole render-many source");
         assert!(source.is::<sc_error::Error>());
         assert!(
@@ -342,12 +344,12 @@ mod tests {
         let error =
             super::discover_sources(&root.join("absent"), &request("template.html.j2"), "html")
                 .unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
+        assert_eq!(error.class(), sc_error::standard::IO);
         assert_eq!(
             error.to_string(),
             format!(
-                "failed to canonicalize render-many workspace root {}",
+                "I/O failed: failed to access {}",
                 root.join("absent").display()
             )
         );
@@ -382,8 +384,8 @@ mod tests {
 
         let error = render_many(&root, &request("reports/templates/missing.html.j2")).unwrap_err();
 
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
+        assert_eq!(error.class(), sc_error::standard::IO);
         assert_eq!(error.to_string(), "failed to resolve render-many template");
         assert!(std::error::Error::source(&error).is_some());
         assert!(!root.join("reports").join("latest").join("panels").exists());
@@ -407,8 +409,8 @@ mod tests {
 
         let error = render_many(&root, &request("reports/templates/panel.html.j2")).unwrap_err();
 
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.code(), sc_composer::codes::ERR_RENDER_TEMPLATE);
+        assert_eq!(error.class(), sc_composer::codes::RENDER);
         assert_eq!(
             error.to_string(),
             "failed to render source entry docs/b.txt"
@@ -481,10 +483,7 @@ mod tests {
         let mut output_request = request("template.html.j2");
         output_request.glob = "docs/*.txt".to_owned();
         let output_error = render_many(&output_root, &output_request).unwrap_err();
-        assert_eq!(
-            output_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(output_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_io_source(&output_error);
 
         let manifest_root = temp_root("render-many-manifest-write-failure");
@@ -499,10 +498,7 @@ mod tests {
         )
         .unwrap();
         let manifest_error = render_many(&manifest_root, &manifest_request).unwrap_err();
-        assert_eq!(
-            manifest_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(manifest_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_io_source(&manifest_error);
 
         let metadata_root = temp_root("render-many-metadata-error");
@@ -511,10 +507,7 @@ mod tests {
         let mut metadata_request = request("template.html.j2");
         metadata_request.glob = "docs/*.toml".to_owned();
         let metadata_error = render_many(&metadata_root, &metadata_request).unwrap_err();
-        assert_eq!(
-            metadata_error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
-        );
+        assert_eq!(metadata_error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(
             metadata_error.to_string(),
             "failed to load render-many source entry"
@@ -531,20 +524,19 @@ mod tests {
         let mut template_request = request("");
         template_request.glob = "docs/*.txt".to_owned();
         let template_error = render_many(&template_root, &template_request).unwrap_err();
-        assert_eq!(
-            template_error.code(),
-            Some(sc_composer::codes::ERR_CONFIG_PARSE)
-        );
+        assert_eq!(template_error.code(), sc_error::standard::ERR_ARGUMENT);
         assert_eq!(
             template_error.to_string(),
             "failed to resolve render-many template"
         );
-        assert_source_contains(&template_error, "template selector must not be empty");
-
-        let serialize_error = crate::error::config(
-            crate::messages::RENDER_MANY_SERIALIZE.to_owned(),
-            serde_json::from_str::<serde_json::Value>("{").unwrap_err(),
+        assert_source_contains(
+            &template_error,
+            "argument `template selector` must be a non-empty selector; got ",
         );
+
+        let serialize_error = sc_error::Error::internal(crate::messages::RENDER_MANY_SERIALIZE)
+            .with_message(crate::messages::RENDER_MANY_SERIALIZE)
+            .with_source(serde_json::from_str::<serde_json::Value>("{").unwrap_err());
         assert_source_contains(&serialize_error, "EOF while parsing");
     }
 }

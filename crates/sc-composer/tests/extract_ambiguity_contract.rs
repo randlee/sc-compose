@@ -18,10 +18,7 @@ fn scalar_ambiguity_preserves_registered_code_and_kind() {
     ] {
         let error = extract(&ExtractRequest::new(template, rendered, format, &[], &[]))
             .expect_err("ambiguous scalar boundary");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_AMBIGUOUS)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_AMBIGUOUS);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()

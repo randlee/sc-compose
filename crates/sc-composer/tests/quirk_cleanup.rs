@@ -3,12 +3,16 @@ use sc_composer::{ExtractFormat, ExtractRequest, extract};
 
 #[test]
 fn invalid_request_display_and_code_are_separate() {
-    let error = sc_composer::codes::err_extract_invalid_request("controlled invalid request");
-    assert_eq!(error.to_string(), "controlled invalid request");
+    let error = ExtractRequest::new("", "rendered", ExtractFormat::Json, &[], &[])
+        .validate()
+        .unwrap_err();
     assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST)
+        error.to_string(),
+        "argument `template` must be nonempty source; got "
     );
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(document["details"]["argument"]["name"], "template");
 }
 
 #[test]
@@ -29,7 +33,7 @@ fn null_mismatch_uses_generic_shape_mismatch_code() {
     ] {
         let error =
             extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
-        assert_eq!(error.code(), Some(code));
+        assert_eq!(error.code(), code);
     }
 }
 
@@ -49,7 +53,7 @@ fn toml_array_length_mismatch_has_one_code() {
         .unwrap_err();
         assert_eq!(
             error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH)
+            sc_composer::codes::ERR_EXTRACT_TOML_SHAPE_MISMATCH
         );
     }
 }

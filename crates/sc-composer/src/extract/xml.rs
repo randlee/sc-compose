@@ -6,7 +6,6 @@ use std::error::Error as StdError;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
 
 use super::confidence::evidence_confidence;
@@ -81,11 +80,7 @@ pub(crate) fn extract_xml(
     validate_input_size(request.template, "template")?;
     validate_input_size(request.rendered, "rendered XML")?;
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        crate::extract::error::unsupported(
-            sc_error::fill(TEMPLATE_FRONTMATTER_IS_2, &[&error]),
-            unsupported_hint(),
-        )
-        .with_source(error)
+        crate::extract::error::unsupported(TEMPLATE_FRONTMATTER_IS_2.to_owned()).with_source(error)
     })?;
     let template_source = parsed_template.body();
     let normalized = normalize_rendered(request.rendered)?;
@@ -243,7 +238,6 @@ fn map_raw_text_error(error: raw_text::RawTextMatchError, path: &[XmlPathSegment
         &ERRORS.template,
         &ERRORS.shape,
         Some(&format_path(path)),
-        Some("select one XML occurrence path or rename the repeated variable"),
     )
 }
 
@@ -278,25 +272,12 @@ fn validate_input_size(source: &str, label: &str) -> Result<(), ComposeError> {
 }
 
 fn malformed(message: String) -> ComposeError {
-    crate::extract::error::malformed(message, malformed_hint())
+    crate::extract::error::malformed(message)
 }
 
-fn malformed_with_source<E>(message: String, source: E) -> ComposeError
-where
-    E: StdError + Send + Sync + 'static,
-{
-    crate::extract::error::malformed(message, malformed_hint()).with_source(source)
-}
-
-pub(super) fn unsupported_hint() -> RecoveryHintKind {
-    RecoveryHintKind::UnsupportedConstruct {
-        description: "replace it with supported XML scalar placeholders and static structure"
-            .to_owned(),
-    }
-}
-
-pub(super) fn malformed_hint() -> RecoveryHintKind {
-    RecoveryHintKind::InspectInput {
-        description: "inspect the rendered XML for well-formed elements and entities".to_owned(),
-    }
+fn malformed_with_source(
+    message: String,
+    source: impl Into<Box<dyn StdError + Send + Sync>>,
+) -> ComposeError {
+    crate::extract::error::malformed(message).with_source(source)
 }

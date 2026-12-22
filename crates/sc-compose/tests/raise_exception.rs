@@ -3,6 +3,14 @@ mod support;
 
 use support::{sc_compose, temp_root, write_file};
 
+fn location(diagnostic: &serde_json::Value) -> &serde_json::Value {
+    if diagnostic["schema"] == "sc-error/1" {
+        &diagnostic["details"]["location"]
+    } else {
+        diagnostic
+    }
+}
+
 #[test]
 fn raised_exception_has_location_for_render_and_checked_validation() {
     let root_fixture = temp_root("raised-exception");
@@ -37,10 +45,10 @@ fn raised_exception_has_location_for_render_and_checked_validation() {
             "{json}"
         );
         assert_eq!(
-            diagnostic["path"],
+            location(diagnostic)["path"],
             root.join("child.md.j2").display().to_string()
         );
-        assert_eq!(diagnostic["line"], 2);
+        assert_eq!(location(diagnostic)["line"], 2);
         assert!(
             !json["diagnostics"]
                 .as_array()
@@ -141,12 +149,12 @@ fn later_pass_path_is_present_without_all_and_for_checked_validate() {
             .find(|d| d["code"] == "ERR_RENDER_RAISED")
             .unwrap_or_else(|| panic!("{json}"));
         assert_eq!(
-            diagnostic["path"],
+            location(diagnostic)["path"],
             root.join("multi.j2").display().to_string(),
             "{json}"
         );
-        assert!(diagnostic["line"].is_null());
-        assert!(diagnostic["column"].is_null());
+        assert!(location(diagnostic)["line"].is_null());
+        assert!(location(diagnostic)["column"].is_null());
     }
 }
 
@@ -174,25 +182,25 @@ fn later_pass_raise_exception_json_includes_pass_location() {
         .find(|d| d["code"] == "ERR_RENDER_RAISED")
         .unwrap();
     assert_eq!(
-        diagnostic["path"],
+        location(diagnostic)["path"],
         root.join("multi.j2").display().to_string()
     );
-    assert!(diagnostic["line"].is_null());
-    assert!(diagnostic["column"].is_null());
-    assert!(
-        diagnostic["cause"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|cause| cause.as_str().unwrap().contains("pass 2 input")),
-        "{json}"
+    assert!(location(diagnostic)["line"].is_null());
+    assert!(location(diagnostic)["column"].is_null());
+    assert_eq!(
+        location(diagnostic)["site"],
+        "multi.j2:2 of the pass 2 input"
     );
-    assert!(
-        diagnostic["cause"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|cause| cause.as_str().unwrap().contains(":2")),
-        "{json}"
+    // The engine text is the message and its site is in the location; only the nested cause stays.
+    assert_eq!(
+        diagnostic["cause"],
+        serde_json::json!([{"message":"template raised an exception"}])
     );
+    let text = sc_compose()
+        .args(["render", "--root"])
+        .arg(&root)
+        .args(["--file", "multi.j2", "--all", "--pass", "1", "--pass", "2"])
+        .run();
+    let stderr = String::from_utf8_lossy(&text.stderr);
+    assert!(stderr.contains(":2 of the pass 2 input)"), "{stderr}");
 }

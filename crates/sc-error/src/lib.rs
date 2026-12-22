@@ -19,24 +19,30 @@
 //! }
 //!
 //! let err = graph_cycle("a", "a->b");
-//! assert_eq!(err.code(), Some(GRAPH_CYCLE));
+//! assert_eq!(err.code(), GRAPH_CYCLE);
 //! assert_eq!(err.class(), GRAPH);
 //! assert_eq!(err.to_string(), "graph has a cycle through a");
-//! assert_eq!(err.hint(), "remove the edge a->b");
+//! assert_eq!(err.fields().hints.last().unwrap(), "remove the edge a->b");
 //! ```
 
 #![deny(missing_docs)]
 
 mod check;
+#[cfg(feature = "conformance")]
+pub mod conformance;
 mod error;
+mod field;
 mod fill;
 mod macros;
 mod row;
+/// Standard cross-product codes and constructors.
+pub mod standard;
 
-pub use check::{duplicate_wires, uncovered_classes};
-pub use error::{Error, ErrorFields};
+pub use check::{duplicate_wires, empty_hints, uncovered_classes};
+pub use error::{Cause, Error, ErrorFields};
+pub use field::{Detail, Field, Finite};
 pub use fill::fill;
-pub use macros::{Catalog, CatalogEntry};
+pub use macros::{Catalog, CatalogEntry, PlaceholderDoc};
 pub use row::{Class, ClassRow, Code, CodeRow, Severity};
 
 #[doc(hidden)]

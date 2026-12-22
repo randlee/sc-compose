@@ -76,6 +76,7 @@ pub(crate) fn validate_with_source(
         expanded,
         resolve_result,
         variable_delimiters,
+        &source.origins,
     );
     if let Some(warning) = crate::multi_pass::check(
         policy,
@@ -112,6 +113,7 @@ pub fn validate_expanded_with_context(
         expanded,
         resolve_result,
         Some(variable_delimiters),
+        &crate::include::SourceOrigins::default(),
     );
     let context = state
         .context

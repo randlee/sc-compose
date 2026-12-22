@@ -14,5 +14,7 @@ refusal for a dirty or unknown database state. A request can name its existing
 pour root with `parent`, or callers can supply `root=`. For an attached graph,
 keep the request's `parent` and `ref`. Use `pour`, `pour(..., dry_run=True)` or `preview_pour` with an
 existing target to check whether a changed graph requires repour. Revision
-receipts expose `graph["changes"]`; typed `BeadComposeError` values expose
-structured `details` and `recovery` for refusals and partial failures.
+receipts expose `graph["changes"]`; failures return `ScError` values with `code`,
+`message`, `details`, `hints`, `cause` and `to_json()`. Create requests with
+`BeadComposeRequest.create(...)` and check for `ScError` before using the result.
+Python runtime and argument conversion errors retain their original exceptions.

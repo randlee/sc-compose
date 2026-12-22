@@ -158,9 +158,12 @@ fn invalid_files_and_keys_warn_without_blocking_other_layers() {
             .iter()
             .any(|w| matches!(w, ConfigWarning::UnknownKey { key, .. } if key == "strict"))
     );
-    assert!(settings.warnings.iter().any(
-        |w| matches!(w, ConfigWarning::InvalidValue { key, .. } if key == "allowed_roots.bad")
-    ));
+    assert!(
+        settings
+            .warnings
+            .iter()
+            .any(|w| matches!(w, ConfigWarning::InvalidRoot { name, .. } if name == "bad"))
+    );
     assert!(
         settings
             .warnings
@@ -169,9 +172,9 @@ fn invalid_files_and_keys_warn_without_blocking_other_layers() {
     );
     assert!(
         settings
-            .root_report()
+            .skipped_roots()
             .iter()
-            .any(|line| line.contains("missing") && line.contains("skipped"))
+            .any(|root| root.name == "missing" && root.reason.contains("does not exist"))
     );
 }
 
@@ -450,7 +453,7 @@ fn root_canonicalization_loop_reports_invalid_value_with_io_cause() {
     );
     let settings = load(&context(dir.path(), None));
     assert!(settings.warnings.iter().any(|warning| matches!(warning,
-        ConfigWarning::InvalidValue { key, message, .. } if key == "allowed_roots.looping" && message.contains(&io_error.to_string())
+        ConfigWarning::InvalidRoot { name, message, .. } if name == "looping" && message.contains(&io_error.to_string())
     )), "{:?}", settings.warnings);
     assert!(settings.warnings.iter().any(|warning| matches!(warning,
         ConfigWarning::RootMissing { name, .. } if name == "missing"
@@ -460,7 +463,7 @@ fn root_canonicalization_loop_reports_invalid_value_with_io_cause() {
 
 #[cfg(unix)]
 #[test]
-fn root_report_preserves_symlink_parent_components() {
+fn typed_allowed_root_preserves_symlink_parent_components() {
     use std::os::unix::fs::symlink;
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");
@@ -484,9 +487,9 @@ fn root_report_preserves_symlink_parent_components() {
     let expected = project.join("alias/../child");
     assert!(
         settings
-            .root_report()
+            .allowed_roots
             .iter()
-            .any(|line| line.contains(&expected.display().to_string()))
+            .any(|root| root.display_path == expected)
     );
 }
 
@@ -569,4 +572,116 @@ fn mixed_case_log_root_is_consistent_between_builtin_and_load() {
     let loaded = load(&ctx);
     assert_eq!(builtin.log_root, Path::new("chosen-logs"));
     assert_eq!(loaded.log_root, builtin.log_root);
+}
+
+#[test]
+fn invalid_root_displays_like_the_old_key_form() {
+    let warning = ConfigWarning::InvalidRoot {
+        name: "bad".into(),
+        source: SettingSource::BuiltIn,
+        message: "expected a path or false".into(),
+    };
+    assert_eq!(
+        warning.to_string(),
+        format!(
+            "invalid allowed_roots.bad ({}): expected a path or false",
+            SettingSource::BuiltIn
+        )
+    );
+}
+
+#[test]
+fn skipped_roots_lists_an_invalid_root() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nbad = 3\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    assert!(
+        settings
+            .skipped_roots()
+            .iter()
+            .any(|root| root.name == "bad" && root.reason.contains("allowed_roots.bad"))
+    );
+}
+
+#[test]
+fn bare_allowed_roots_table_error_is_not_a_skipped_root() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        &dir.path().join(".sc/sc-compose.toml"),
+        "allowed_roots = 3\n",
+    );
+    let settings = load(&context(dir.path(), None));
+    assert!(settings.warnings.iter().any(|warning| matches!(
+        warning,
+        ConfigWarning::InvalidValue { key, .. } if key == "allowed_roots"
+    )));
+    assert!(settings.skipped_roots().is_empty());
+}
+
+#[test]
+fn invalid_local_root_replaces_the_existing_project_root() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir(directory.path().join("shared")).unwrap();
+    write(
+        &directory.path().join(".sc/sc-compose.toml"),
+        "[allowed_roots]\nshared = 'shared'\n",
+    );
+    let local = directory.path().join(".sc/sc-compose.local.toml");
+    write(&local, "[allowed_roots]\nshared = 3\n");
+    let mut ctx = context(directory.path(), None);
+    ctx.workspace_display_root = Some(directory.path().to_path_buf());
+    let settings = load(&ctx);
+    assert!(
+        !settings
+            .allowed_roots
+            .iter()
+            .any(|root| root.name == "shared")
+    );
+    let warnings: Vec<_> = settings
+        .warnings
+        .iter()
+        .filter(|warning| {
+            matches!(
+                warning, ConfigWarning::InvalidRoot { name, .. } if name == "shared"
+            )
+        })
+        .collect();
+    assert_eq!(warnings.len(), 1);
+    assert!(
+        matches!(warnings[0], ConfigWarning::InvalidRoot { source: SettingSource::Local(path), message, .. }
+        if path == &local && message == "expected a path or false")
+    );
+    let skipped: Vec<_> = settings
+        .skipped_roots()
+        .into_iter()
+        .filter(|root| root.name == "shared")
+        .collect();
+    assert_eq!(skipped.len(), 1);
+    assert_eq!(skipped[0].reason, warnings[0].to_string());
+}
+
+#[test]
+fn lowercase_environment_root_names_follow_platform_case_rules() {
+    let directory = tempfile::tempdir().unwrap();
+    let shared = directory.path().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let mut ctx = context(directory.path(), None);
+    let name = "sc_compose__allowed_roots__shared";
+    ctx.environment
+        .push((name.into(), shared.as_os_str().to_owned()));
+    let settings = load(&ctx);
+    let roots: Vec<_> = settings
+        .allowed_roots
+        .iter()
+        .filter(|root| root.name == "shared")
+        .collect();
+    assert_eq!(roots.len(), usize::from(cfg!(windows)));
+    if cfg!(windows) {
+        assert_eq!(roots[0].path, shared.canonicalize().unwrap());
+        assert_eq!(roots[0].source, SettingSource::Env(name.to_owned()));
+    }
+    assert!(settings.warnings.is_empty());
 }

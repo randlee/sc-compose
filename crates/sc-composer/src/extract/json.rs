@@ -3,14 +3,12 @@
 use crate::messages::{
     JSON_PARSER_REJECTED, JSON_RENDERED_INPUT, JSON_TEMPLATE_CONTAINS, JSON_TEMPLATE_IS,
 };
-use std::cell::{Cell, RefCell};
+use serde::{Deserialize, Serialize, de::Error as _};
 
-use serde::{Deserialize, Serialize};
-
-use crate::frontmatter::duplicates::CheckedValue;
+use crate::json_strict::StrictJsonError;
 
 use super::error::{DecodeFailure, JSON as ERRORS};
-use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
+use super::{ComposeError, ExtractRequest, ExtractionReport, placeholder, structural};
 
 #[path = "json_limits.rs"]
 mod limits;
@@ -74,14 +72,13 @@ fn map_parse_error(
     source: &str,
     duplicate_key: Option<&str>,
 ) -> ComposeError {
-    let message = error.to_string();
     if matches!(failure, Some(DecodeFailure::Duplicate)) {
         let context = duplicate_key.map_or_else(
-            || "duplicate key in extracted input".to_owned(),
+            || crate::messages::DUPLICATE_KEY_UNNAMED.to_owned(),
             |key| sc_error::fill(crate::messages::DUPLICATE_KEY_IN_EXTRACTED_INPUT, &[&key]),
         );
         ERRORS.duplicate.with_source(context, error)
-    } else if template && source.contains("{{") {
+    } else if template && placeholder::json_error_in_placeholder(source, &error) {
         ERRORS.value.with_source(
             "JSON placeholders are only supported in string values",
             error,
@@ -89,43 +86,37 @@ fn map_parse_error(
     } else if template {
         ERRORS
             .template
-            .with_source(sc_error::fill(JSON_TEMPLATE_IS, &[&message]), error)
+            .with_source(JSON_TEMPLATE_IS.to_owned(), error)
     } else {
         ERRORS
             .malformed
-            .with_source(sc_error::fill(JSON_PARSER_REJECTED, &[&message]), error)
+            .with_source(JSON_PARSER_REJECTED.to_owned(), error)
     }
 }
 
 fn parse_document(source: &str, template: bool) -> Result<serde_json::Value, ComposeError> {
-    let mut deserializer = serde_json::Deserializer::from_str(source);
-    let duplicate = Cell::new(false);
-    let duplicate_key = RefCell::new(None);
-    let CheckedValue(value) =
-        CheckedValue::deserialize_checked(&mut deserializer, &duplicate, &duplicate_key).map_err(
-            |error| {
-                map_parse_error(
-                    error,
-                    duplicate.get().then_some(DecodeFailure::Duplicate),
-                    template,
-                    source,
-                    duplicate_key.borrow().as_deref(),
-                )
-            },
-        )?;
-    deserializer.end().map_err(|error| {
-        if template {
-            ERRORS
-                .template
-                .with_source(sc_error::fill(JSON_TEMPLATE_CONTAINS, &[&error]), error)
-        } else {
-            ERRORS
-                .malformed
-                .with_source(sc_error::fill(JSON_RENDERED_INPUT, &[&error]), error)
+    crate::json_strict::parse(source).map_err(|error| match error {
+        StrictJsonError::DuplicateKey { key, source: error } => map_parse_error(
+            error,
+            Some(DecodeFailure::Duplicate),
+            template,
+            source,
+            Some(&key),
+        ),
+        StrictJsonError::Syntax(error) => map_parse_error(error, None, template, source, None),
+        StrictJsonError::TrailingData => {
+            let error = serde_json::Error::custom("trailing characters");
+            if template {
+                ERRORS
+                    .template
+                    .with_source(JSON_TEMPLATE_CONTAINS.to_owned(), error)
+            } else {
+                ERRORS
+                    .malformed
+                    .with_source(JSON_RENDERED_INPUT.to_owned(), error)
+            }
         }
-    })?;
-    serde_json::to_value(value)
-        .map_err(|error| map_parse_error(error, None, template, source, None))
+    })
 }
 
 #[cfg(test)]
@@ -142,10 +133,7 @@ mod typed_parse_tests {
             &[],
         ))
         .unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY)
-        );
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_JSON_DUPLICATE_KEY);
         assert!(
             error.message().contains("part at line \"雪\""),
             "{}",
@@ -171,7 +159,7 @@ mod typed_parse_tests {
             ] {
                 let source = <serde_json::Error as serde::de::Error>::custom(message);
                 let error = map_parse_error(source, failure, false, "{}", None);
-                assert_eq!(error.code(), Some(code));
+                assert_eq!(error.code(), code);
                 assert_eq!(
                     error.detail::<crate::ExtractionDiagnostic>().unwrap().kind,
                     ExtractionDiagnosticKind::Malformed

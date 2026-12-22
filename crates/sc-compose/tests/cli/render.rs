@@ -53,7 +53,7 @@ fn render_validate_and_verify_reject_pass_groups_without_all() {
             String::from_utf8_lossy(&output.stdout)
         );
         let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_USAGE");
     }
 }
 
@@ -81,7 +81,7 @@ fn render_rejects_global_input_before_pass_without_all() {
 
         assert_eq!(output.status.code(), Some(3), "{flag}");
         let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_USAGE");
     }
 }
 
@@ -126,7 +126,7 @@ fn render_rejects_global_vars_mixed_with_all_pass_inputs() {
                 String::from_utf8_lossy(&output.stdout)
             );
             let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+            assert_eq!(envelope["diagnostics"][0]["code"], "ERR_USAGE");
         }
     }
 }
@@ -139,7 +139,7 @@ fn nested_bead_validate_does_not_strip_pass_options() {
 
     assert_eq!(output.status.code(), Some(3));
     let envelope: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_USAGE");
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn render_append_rejects_output_conflict_without_changing_destination() {
     assert_eq!(json_output.status.code(), Some(3));
     assert!(json_output.stderr.is_empty());
     let envelope: Value = serde_json::from_slice(&json_output.stdout).unwrap();
-    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_USAGE");
     assert_eq!(fs::read(&destination).unwrap(), original);
     assert!(!output_path.exists());
 }
@@ -410,7 +410,7 @@ fn render_append_rejects_dry_run_conflict_without_changing_destination() {
     assert_eq!(json_output.status.code(), Some(3));
     assert!(json_output.stderr.is_empty());
     let envelope: Value = serde_json::from_slice(&json_output.stdout).unwrap();
-    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(envelope["diagnostics"][0]["code"], "ERR_USAGE");
     assert_eq!(fs::read(&destination).unwrap(), original);
 }
 
@@ -733,7 +733,7 @@ fn empty_custom_variable_delimiters_report_source_once() {
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert_eq!(output.status.code(), Some(3), "stderr: {stderr}");
-    assert!(stderr.contains("ERR_CONFIG_PARSE"), "{stderr}");
+    assert!(stderr.contains("ERR_ARGUMENT"), "{stderr}");
 }
 
 #[test]
@@ -896,7 +896,7 @@ fn render_sprint_plan_yaml_safe_cli_regression() {
     let end = body
         .find("\n---\n")
         .expect("generated sprint plan frontmatter must close");
-    let frontmatter: serde_yaml::Value = serde_yaml::from_str(&body[..end]).unwrap();
+    let frontmatter = sc_composer::var_file::parse_input_value_contents(&body[..end]).unwrap();
     assert_eq!(frontmatter["title"], "Architecture: plan");
 }
 
@@ -1585,9 +1585,38 @@ fn render_variable_delimiters_reports_invalid_delimiters_without_panicking() {
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("ERR_CONFIG_PARSE"));
+    assert!(stderr.contains("ERR_ARGUMENT"));
     assert!(!stderr.contains("panicked at"));
     assert!(!stderr.contains("stack backtrace"));
+}
+
+#[test]
+fn render_variable_delimiters_the_engine_cannot_use_fail_at_build() {
+    let root = temp_root("variable-delimiters-whitespace");
+    write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
+
+    for (open, close) in [(" ", " "), ("{{", " }}"), ("{{", "\t}}"), ("{{", "")] {
+        let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
+            .arg("--variable-delimiters")
+            .arg(open)
+            .arg(close)
+            .arg("--var")
+            .arg("name=world")
+            .run();
+        assert_eq!(
+            output.status.code(),
+            Some(3),
+            "{open:?} {close:?}: {output:?}"
+        );
+        assert!(output.stdout.is_empty(), "{open:?} {close:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            stderr.contains(&format!(
+                "argument `delimiters` must be valid delimiter tokens; got {open:?}, {close:?}"
+            )),
+            "{open:?} {close:?}: {stderr}"
+        );
+    }
 }
 
 #[test]
@@ -2705,7 +2734,7 @@ fn init_with_nonexistent_root_preserves_error_and_loads_cwd_config() {
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let diagnostics = envelope["diagnostics"].as_array().unwrap();
-    assert!(diagnostics.iter().any(|d| d["code"] == "ERR_CONFIG_PARSE"));
+    assert!(diagnostics.iter().any(|d| d["code"] == "ERR_IO"));
     assert!(
         diagnostics
             .iter()
@@ -2796,7 +2825,7 @@ fn assert_structured_cause_once(payload: &Value, code: &str, cause: &str) {
     assert_eq!(
         causes
             .iter()
-            .filter(|value| value.as_str() == Some(cause))
+            .filter(|value| value["message"].as_str() == Some(cause))
             .count(),
         1,
         "{causes:?}"
@@ -2816,7 +2845,7 @@ fn json_var_file_error_preserves_the_io_cause() {
         .run();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
-    assert_structured_cause_once(&payload, "ERR_CONFIG_READ", &cause);
+    assert_structured_cause_once(&payload, "ERR_IO", &cause);
 }
 
 #[test]
@@ -2832,7 +2861,7 @@ fn json_template_init_error_preserves_the_io_cause() {
         .run();
     assert_eq!(output.status.code(), Some(3));
     let payload = parse_stdout(&output);
-    assert_structured_cause_once(&payload, "ERR_CONFIG_PARSE", &cause);
+    assert_structured_cause_once(&payload, "ERR_RESOLVE_NOT_FOUND", &cause);
 }
 
 #[test]
@@ -2881,28 +2910,34 @@ fn json_escape_diagnostic_preserves_configured_root_paths() {
         .run();
     assert!(!output.status.success());
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let diagnostics = envelope["diagnostics"].as_array().unwrap();
-    let message = diagnostics
+    let error = &envelope["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_INCLUDE_ESCAPE");
+    assert!(
+        !error["message"]
+            .as_str()
+            .unwrap()
+            .contains("Allowed roots:")
+    );
+    let roots = error["details"]["allowed_roots"].as_array().unwrap();
+    let configured_peer = roots
         .iter()
-        .filter_map(|item| item["message"].as_str())
-        .find(|message| message.contains("peer:"))
-        .expect("root report");
+        .find(|item| item["name"] == "peer")
+        .expect("configured peer root");
+    assert_eq!(
+        configured_peer,
+        &serde_json::json!({
+            "name": "peer",
+            "path": root.join("..").join("peer"),
+            // isolated_config_command makes this directory HOME, so the file is the user layer.
+            "source": format!("user:{}", root.join(".sc").join("sc-compose.toml").display()),
+        })
+    );
     #[cfg(windows)]
-    assert!(!message.contains(r"\\?\"), "{message}");
     assert!(
-        message.contains(&root.join("..").join("peer").display().to_string()),
-        "{message}"
+        !configured_peer["path"].as_str().unwrap().contains(r"\\?\"),
+        "{configured_peer}"
     );
-    assert!(
-        message.contains(
-            &root
-                .join(".sc")
-                .join("sc-compose.toml")
-                .display()
-                .to_string()
-        ),
-        "{message}"
-    );
+    assert!(error["details"].get("skipped_roots").is_none());
 }
 
 #[test]
@@ -2963,6 +2998,191 @@ fn verify_all_binds_every_group_without_an_all_warning() {
                 .unwrap()
                 .iter()
                 .any(|d| d["code"] == "WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK")
+        );
+    }
+}
+
+#[test]
+fn plain_config_warning_prints_the_catalog_hint_json_carries() {
+    let root = temp_root("config-warning-hint");
+    write_file(
+        &root.join(".sc/sc-compose.toml"),
+        "unknown_setting = true\n",
+    );
+    write_file(&root.join("t.md"), "x");
+    let plain = isolated_config_command(&root)
+        .current_dir(&root)
+        .args(["render", "--file", "t.md"])
+        .run();
+    let json = isolated_config_command(&root)
+        .current_dir(&root)
+        .args(["render", "--file", "t.md", "--json"])
+        .run();
+    assert!(plain.status.success());
+    assert!(json.status.success());
+    let document = parse_stdout(&json);
+    let warning = document["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == "WARN_CONFIG_UNKNOWN_KEY")
+        .expect("unknown-key warning");
+    let hints = warning["hints"].as_array().unwrap();
+    assert!(!hints.is_empty());
+    let text = String::from_utf8(plain.stderr).unwrap();
+    assert!(text.contains("WARN_CONFIG_UNKNOWN_KEY"), "{text}");
+    for hint in hints {
+        assert!(
+            text.contains(&format!("recovery: {}", hint.as_str().unwrap())),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn ambiguous_profile_text_lists_every_json_attempted_path() {
+    let root = temp_root("ambiguous-profile-paths");
+    write_file(&root.join(".claude/agents/example.md"), "one");
+    write_file(&root.join(".claude/agents/example.md.j2"), "two");
+    let run = |json| {
+        let mut command = sc_compose();
+        command.current_dir(&root).args([
+            "render", "--mode", "profile", "--agent", "example", "--root", ".",
+        ]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert_eq!(plain.status.code(), json.status.code());
+    assert!(!plain.status.success());
+    let document = parse_stdout(&json);
+    let error = &document["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_RESOLVE_AMBIGUOUS");
+    let paths = error["details"]["attempted_paths"].as_array().unwrap();
+    assert!(paths.len() >= 2);
+    let text = String::from_utf8(plain.stderr).unwrap();
+    let (_, block) = text
+        .split_once("Attempted paths:\n")
+        .expect("attempted paths block");
+    let actual: Vec<_> = block.lines().take(paths.len()).collect();
+    let expected: Vec<_> = paths
+        .iter()
+        .map(|path| sc_composer::escape_human_text(path.as_str().unwrap()))
+        .collect();
+    assert_eq!(actual, expected);
+    // This safety assertion already passes at the base: a message path is not repeated.
+    let missing = root.join("missing-vars.json");
+    let io = sc_compose()
+        .current_dir(&root)
+        .args([
+            "render",
+            "--file",
+            ".claude/agents/example.md",
+            "--var-file",
+        ])
+        .arg(&missing)
+        .run();
+    assert!(!io.status.success());
+    let text = String::from_utf8(io.stderr).unwrap();
+    assert!(text.starts_with("ERR_IO:"), "{text}");
+    let diagnostic = text.split("\nrecovery: ").next().unwrap();
+    assert_eq!(
+        diagnostic.matches(&missing.display().to_string()).count(),
+        1,
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("recovery: inspect {}", missing.display())),
+        "{text}"
+    );
+}
+
+#[test]
+fn malformed_second_variable_file_is_named_in_plain_error() {
+    let root = temp_root("second-varfile-path");
+    write_file(&root.join("t.md.j2"), "{{ name }}");
+    write_file(&root.join("first.json"), "{\"name\":\"Ada\"}");
+    write_file(&root.join("second.json"), "{");
+    let run = |json| {
+        let mut command = sc_compose();
+        command.current_dir(&root).args([
+            "render",
+            "--file",
+            "t.md.j2",
+            "--var-file",
+            "first.json",
+            "--var-file",
+            "second.json",
+        ]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert!(!plain.status.success());
+    assert_eq!(plain.status.code(), json.status.code());
+    let document = parse_stdout(&json);
+    let path = document["diagnostics"][0]["details"]["path"]
+        .as_str()
+        .unwrap();
+    assert!(path.ends_with("second.json"));
+    let text = String::from_utf8(plain.stderr).unwrap();
+    assert!(
+        text.contains(&format!("path: {}", sc_composer::escape_human_text(path))),
+        "{text}"
+    );
+}
+
+#[test]
+fn verify_text_prints_unknown_frontmatter_warning_code_and_recovery() {
+    let root = temp_root("verify-frontmatter-warning");
+    write_file(
+        &root.join("t.md.j2"),
+        "---\nunknown_setting: true\n---\nhello",
+    );
+    write_file(&root.join("deployed.md"), "hello");
+    let run = |json| {
+        let mut command = sc_compose();
+        command.current_dir(&root).args([
+            "verify",
+            "--mode",
+            "file",
+            "--against",
+            "t.md.j2",
+            "deployed.md",
+        ]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert!(json.status.success(), "{json:?}");
+    assert!(plain.status.success(), "{plain:?}");
+    let document = parse_stdout(&json);
+    let warning = document["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|warning| warning["code"] == "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY")
+        .expect("unknown key warning");
+    let text = String::from_utf8(plain.stdout).unwrap();
+    assert!(
+        text.contains("WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY"),
+        "{text}"
+    );
+    let hints = warning["hints"].as_array().unwrap();
+    assert!(!hints.is_empty());
+    for hint in hints {
+        assert!(
+            text.contains(&format!("recovery: {}", hint.as_str().unwrap())),
+            "{text}"
         );
     }
 }

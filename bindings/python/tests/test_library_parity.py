@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 import sc_compose
+from _errors import expect_error
 from _cli import cli_payload as _cli_payload
 from _cli import cli_run as _cli_run
 
@@ -76,7 +77,7 @@ def test_collect_variables_uses_library_precedence_with_controlled_environment(
     template = root / "parity.md.j2"
     template.write_text("{{ greeting }} {{ name }}", encoding="utf-8")
     try:
-        request = sc_compose.ComposeRequest(
+        request = sc_compose.ComposeRequest.create(
             root=root,
             mode=sc_compose.ComposeMode.file(template.name),
             vars_input=variables,
@@ -119,7 +120,7 @@ def test_load_var_file_preserves_json_value_types(tmp_path: Path, sc_compose_cli
         encoding="utf-8",
     )
     variables = sc_compose.load_var_file(path)
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file(template.name),
         vars_input=variables,
@@ -146,7 +147,7 @@ def test_compose_request_guidance_and_prompt_match_cli(
 ) -> None:
     template = tmp_path / "guidance.md.j2"
     template.write_text("hello {{ name }}", encoding="utf-8")
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file(template.name),
         vars_input={"name": "Ada"},
@@ -181,14 +182,16 @@ def test_malformed_json_template_is_rejected_by_wheel_and_cli(
 ) -> None:
     template = tmp_path / "malformed.json.j2"
     template.write_text('{"value": {{ value }},}', encoding="utf-8")
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file(template.name),
         vars_input={"value": 1},
     )
 
-    with pytest.raises(sc_compose.ScRenderError) as wheel_error:
-        sc_compose.compose(request)
+    wheel_error = expect_error(sc_compose.compose(request), "ERR_RENDER_JSON_MALFORMED")
+    assert type(wheel_error) is sc_compose.ScError
+    assert wheel_error.class_name == "VALIDATION"
+    assert json.loads(wheel_error.to_json())["code"] == wheel_error.code
 
     output = _cli_run(
         sc_compose_cli,
@@ -207,8 +210,8 @@ def test_malformed_json_template_is_rejected_by_wheel_and_cli(
     )
     assert output.returncode == 2
     cli_envelope = json.loads(output.stdout)
-    assert cli_envelope["diagnostics"][0]["code"] == wheel_error.value.code
-    assert wheel_error.value.code == "ERR_RENDER_JSON_MALFORMED"
+    assert cli_envelope["diagnostics"][0]["code"] == wheel_error.code
+    assert wheel_error.code == "ERR_RENDER_JSON_MALFORMED"
     assert not (tmp_path / "output.json").exists()
 
 
@@ -263,7 +266,7 @@ def test_template_init_matches_cli_result_and_written_template(
 def test_write_composed_wraps_file_dry_run_and_append_operations(tmp_path: Path) -> None:
     template = tmp_path / "result.json.j2"
     template.write_text('{"name": {{ name }}}', encoding="utf-8")
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file(template.name),
         vars_input={"name": "Ada"},
@@ -292,7 +295,7 @@ def test_write_composed_preserves_io_error_message_and_cause(tmp_path: Path) -> 
     template = tmp_path / "result.md.j2"
     template.write_text("hello", encoding="utf-8")
     result = sc_compose.compose(
-        sc_compose.ComposeRequest(
+        sc_compose.ComposeRequest.create(
             root=tmp_path,
             mode=sc_compose.ComposeMode.file(template.name),
         )
@@ -300,14 +303,19 @@ def test_write_composed_preserves_io_error_message_and_cause(tmp_path: Path) -> 
     output_directory = tmp_path / "output-directory"
     output_directory.mkdir()
 
-    with pytest.raises(sc_compose.ScRenderError) as caught:
-        sc_compose.write_composed(result, output=output_directory)
-
-    assert caught.value.code == "ERR_RENDER_WRITE"
-    assert "failed to write" in str(caught.value)
-    assert isinstance(caught.value.__cause__, Exception)
-    assert str(caught.value.__cause__)
-    assert str(caught.value.__cause__) in str(caught.value)
+    error = expect_error(sc_compose.write_composed(result, output=output_directory), "ERR_RENDER_WRITE")
+    assert type(error) is sc_compose.ScError
+    assert error.code == "ERR_RENDER_WRITE"
+    assert error.class_name == "RENDER"
+    assert "failed to write" in str(error)
+    assert error.cause
+    assert error.cause[0]["message"]
+    assert error.cause[0]["message"] not in error.message
+    document = json.loads(error.to_json())
+    assert document["code"] == error.code
+    assert document["details"] == error.details
+    assert document["hints"] == error.hints
+    assert document["cause"] == error.cause
 
 
 def test_python_validate_check_render_matches_cli_report(
@@ -318,10 +326,10 @@ def test_python_validate_check_render_matches_cli_report(
         "---\nrequired_variables:\n  - name\n---\n{{ name }}\n",
         encoding="utf-8",
     )
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file(template.name),
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+        policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
     )
 
     wheel_report = sc_compose.validate(request, check_render=True)
@@ -354,7 +362,7 @@ def test_write_composed_file_dry_run_and_append_match_cli(
 ) -> None:
     template = tmp_path / "result.json.j2"
     template.write_text('{"name": {{ name }}}', encoding="utf-8")
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=tmp_path,
         mode=sc_compose.ComposeMode.file(template.name),
         vars_input={"name": "Ada"},

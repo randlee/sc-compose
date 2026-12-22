@@ -1,5 +1,3 @@
-use sc_composer::{RecoveryHint, RecoveryHintKind};
-
 use crate::CommandError;
 use crate::cli::{FrontmatterInitArgs, TemplateInitArgs};
 use crate::commands::emit;
@@ -9,8 +7,8 @@ pub(crate) fn run_frontmatter_init(
     args: &FrontmatterInitArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = sc_composer::frontmatter_init(&args.file, args.force, args.dry_run)
-        .map_err(|error| CommandError::compose(error).without_allowed_roots())?;
+    let result =
+        sc_composer::frontmatter_init(&args.file, args.force, args.dry_run).map_err(init_error)?;
     present_init(
         ("frontmatter-init", "frontmatter_added"),
         (
@@ -32,12 +30,8 @@ pub(crate) fn run_template_init(
     let pass_inputs = &context.passes;
     let init_passes = pass_inputs
         .iter()
-        .map(|pass| sc_composer::TemplateInitPass::try_new(pass.pass_number, pass.vars.clone())
-            .map_err(|error| CommandError::coded_with_hints(error.into(), sc_composer::codes::ERR_CONFIG_PARSE,
-                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: "use variable names containing only ASCII letters, digits, ., _, or -".to_owned(),
-                })])))
-        .collect::<Result<Vec<_>, CommandError>>()?;
+        .map(|pass| sc_composer::TemplateInitPass::try_new(pass.pass_number, pass.vars.clone()))
+        .collect::<Result<Vec<_>, sc_error::Error>>()?;
 
     let result = sc_composer::template_init(
         &args.file,
@@ -47,7 +41,7 @@ pub(crate) fn run_template_init(
             dry_run: args.dry_run,
         },
     )
-    .map_err(|error| CommandError::compose(error).without_allowed_roots())?;
+    .map_err(init_error)?;
     present_init(
         ("template-init", "template_added"),
         (
@@ -60,6 +54,15 @@ pub(crate) fn run_template_init(
         args.dry_run,
         context,
     )
+}
+
+fn init_error(error: sc_error::Error) -> CommandError {
+    let error = if error.code() == sc_composer::codes::ERR_CONFIG_READONLY {
+        error.with_hint("use --dry-run to inspect, --force to rewrite existing frontmatter")
+    } else {
+        error
+    };
+    CommandError::new(error)
 }
 
 fn present_init(

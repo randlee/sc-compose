@@ -21,7 +21,7 @@ fn validate_lint_auto_mode_quoted_placeholder_is_nonzero_with_location() {
 
     assert_eq!(output.status.code(), Some(2));
     let envelope = parse_stdout(&output);
-    assert_eq!(envelope["payload"]["valid"], true);
+    assert_eq!(envelope["payload"]["valid"], false);
     let diagnostic = envelope["diagnostics"]
         .as_array()
         .expect("diagnostics")

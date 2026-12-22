@@ -37,72 +37,20 @@ where
     Ok(normalize_pass_number(pass_number))
 }
 
-/// Validate a caller-provided input value against the supported render-context
-/// model.
-///
-/// # Errors
-///
-/// Returns [`InvalidInputValueError`] when the value contains a shape that
-/// cannot be represented by the structured-input contract.
-pub fn validate_input_value(_value: &InputValue) -> Result<(), InvalidInputValueError> {
-    Ok(())
-}
-
-/// Convert a YAML value into a supported caller-provided input value.
-///
-/// # Errors
-///
-/// Returns [`InvalidInputValueError`] when the YAML value uses non-string
-/// object keys or contains an unsupported scalar representation.
-pub fn input_value_from_yaml(
-    value: serde_yaml::Value,
-) -> Result<InputValue, InvalidInputValueError> {
-    match value {
-        serde_yaml::Value::Null => Ok(serde_json::Value::Null),
-        serde_yaml::Value::Bool(value) => Ok(serde_json::Value::Bool(value)),
-        serde_yaml::Value::Number(value) => {
-            match serde_json::from_str::<serde_json::Value>(&value.to_string()) {
-                Ok(serde_json::Value::Number(number)) => Ok(serde_json::Value::Number(number)),
-                _ => Err(InvalidInputValueError::new(
-                    crate::codes::ERR_VAL_OBJECT_SHAPE,
-                    "expected a JSON-compatible number",
-                )),
-            }
-        }
-        serde_yaml::Value::String(value) => Ok(serde_json::Value::String(value)),
-        serde_yaml::Value::Sequence(values) => values
-            .into_iter()
-            .map(input_value_from_yaml)
-            .collect::<Result<Vec<_>, _>>()
-            .map(serde_json::Value::Array),
-        serde_yaml::Value::Tagged(tagged) => input_value_from_yaml(tagged.value),
-        serde_yaml::Value::Mapping(mapping) => mapping
-            .into_iter()
-            .map(|(key, value)| {
-                let serde_yaml::Value::String(key) = key else {
-                    return Err(InvalidInputValueError::new(
-                        crate::codes::ERR_VAL_OBJECT_SHAPE,
-                        "expected object/map keys to be strings",
-                    ));
-                };
-                let value = input_value_from_yaml(value)?;
-                Ok((key, value))
-            })
-            .collect::<Result<serde_json::Map<String, serde_json::Value>, _>>()
-            .map(serde_json::Value::Object),
-    }
-}
-
 /// Arbitrary metadata value used only for descriptive frontmatter fields.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct MetadataValue(serde_yaml::Value);
+pub struct MetadataValue(InputValue);
 
-impl MetadataValue {
-    /// Create a metadata value from an internal YAML representation.
-    pub(crate) fn new(value: serde_yaml::Value) -> Self {
+impl From<serde_json::Value> for MetadataValue {
+    fn from(value: serde_json::Value) -> Self {
         Self(value)
     }
+}
+
+/// Character rule shared by variable names and discovery candidates.
+pub(crate) const fn is_variable_name_char(character: char) -> bool {
+    character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
 }
 
 /// Validated variable identifier used in the public API.
@@ -115,19 +63,28 @@ impl VariableName {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidVariableNameError`] when the name is empty or contains
+    /// Returns [`sc_error::Error`] when the name is empty or contains
     /// characters outside the supported identifier set.
-    pub fn new(name: impl Into<String>) -> Result<Self, InvalidVariableNameError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, sc_error::Error> {
+        Self::for_argument("variable name", name)
+    }
+
+    /// Validate a variable name while retaining the caller's argument name.
+    ///
+    /// # Errors
+    /// Returns [`sc_error::standard::ERR_ARGUMENT`] for an invalid variable name.
+    pub fn for_argument(argument: &str, name: impl Into<String>) -> Result<Self, sc_error::Error> {
         let name = name.into();
-        let is_valid = !name.is_empty()
-            && name
-                .chars()
-                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'));
+        let is_valid = !name.is_empty() && name.chars().all(is_variable_name_char);
 
         if is_valid {
             Ok(Self(name))
         } else {
-            Err(InvalidVariableNameError { name })
+            Err(sc_error::Error::argument(
+                argument,
+                "a non-empty name containing only ASCII letters, digits, '.', '_' or '-'",
+                name,
+            ))
         }
     }
 
@@ -145,7 +102,7 @@ impl fmt::Display for VariableName {
 }
 
 impl TryFrom<String> for VariableName {
-    type Error = InvalidVariableNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -153,7 +110,7 @@ impl TryFrom<String> for VariableName {
 }
 
 impl TryFrom<&str> for VariableName {
-    type Error = InvalidVariableNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -191,9 +148,12 @@ impl ConfiningRoot {
     ///
     /// # Errors
     ///
-    /// Returns [`std::io::Error`] when the path cannot be canonicalized.
-    pub fn new(path: impl AsRef<Path>) -> Result<Self, std::io::Error> {
-        std::fs::canonicalize(path).map(Self)
+    /// Returns [`sc_error::standard::ERR_IO`] when the path cannot be canonicalized.
+    pub fn new(path: impl AsRef<Path>) -> Result<Self, sc_error::Error> {
+        let path = path.as_ref();
+        std::fs::canonicalize(path)
+            .map(Self::from_path_buf)
+            .map_err(|source| sc_error::Error::io(path, source))
     }
 
     /// Create a confinement root from an already-canonical path.
@@ -247,12 +207,16 @@ impl ProfileName {
     ///
     /// # Errors
     ///
-    /// Returns [`InvalidProfileNameError`] when the name is empty or contains
+    /// Returns [`sc_error::Error`] when the name is empty or contains
     /// path separators.
-    pub fn new(name: impl Into<String>) -> Result<Self, InvalidProfileNameError> {
+    pub fn new(name: impl Into<String>) -> Result<Self, sc_error::Error> {
         let name = name.into();
         if name.is_empty() || name.contains('/') || name.contains('\\') {
-            Err(InvalidProfileNameError { name })
+            Err(sc_error::Error::argument(
+                "profile name",
+                "a non-empty name without path separators",
+                name,
+            ))
         } else {
             Ok(Self(name))
         }
@@ -272,7 +236,7 @@ impl fmt::Display for ProfileName {
 }
 
 impl TryFrom<String> for ProfileName {
-    type Error = InvalidProfileNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -280,7 +244,7 @@ impl TryFrom<String> for ProfileName {
 }
 
 impl TryFrom<&str> for ProfileName {
-    type Error = InvalidProfileNameError;
+    type Error = sc_error::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -317,13 +281,121 @@ crate::wire_enum! {
     }
 }
 
-/// Data-driven resolver policy placeholder carried through request types.
+/// Diagnostic provenance attached to a canonical confinement path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RootLabel {
+    /// Configured root name.
+    pub name: String,
+    /// User-facing spelling of the canonical path.
+    pub display_path: PathBuf,
+    /// Configuration layer that supplied the root.
+    pub source: String,
+}
+
+/// A configured root omitted from the effective confinement policy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedRoot {
+    /// Configuration key naming the omitted root.
+    pub name: String,
+    /// Explanation supplied by the configuration loader.
+    pub reason: String,
+}
+
+impl SkippedRoot {
+    pub(crate) fn fields(roots: &[Self]) -> sc_error::Field {
+        sc_error::Field::List(
+            roots
+                .iter()
+                .map(|root| {
+                    sc_error::Field::Object(vec![
+                        ("name".into(), root.name.clone().into()),
+                        ("reason".into(), root.reason.clone().into()),
+                    ])
+                })
+                .collect(),
+        )
+    }
+}
+
+/// Data-driven resolver policy carried through request types.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolverPolicy {
     /// Ordered candidate directories used for resolution.
     pub candidate_directories: Vec<PathBuf>,
     /// Ordered filename probes used within each candidate directory.
     pub filename_probes: Vec<String>,
+    /// Configured roots skipped while loading the policy.
+    #[serde(default)]
+    pub skipped_roots: Vec<SkippedRoot>,
+    /// Diagnostic-only provenance keyed by canonical root path.
+    #[serde(skip)]
+    pub root_labels: BTreeMap<PathBuf, RootLabel>,
+}
+
+impl ResolverPolicy {
+    pub(crate) fn with_root_details(
+        &self,
+        mut error: sc_error::Error,
+        root: &Path,
+        allowed: &[ConfiningRoot],
+    ) -> sc_error::Error {
+        error = error.with_field("allowed_roots", self.allowed_root_fields(root, allowed));
+        if !self.skipped_roots.is_empty() {
+            error = error.with_field("skipped_roots", SkippedRoot::fields(&self.skipped_roots));
+        }
+        error
+    }
+
+    fn allowed_root_fields(&self, root: &Path, allowed: &[ConfiningRoot]) -> sc_error::Field {
+        let mut seen = std::collections::BTreeSet::new();
+        sc_error::Field::List(
+            std::iter::once(root)
+                .chain(allowed.iter().map(ConfiningRoot::as_path))
+                .filter(|path| seen.insert(*path))
+                .map(|path| {
+                    let enforced = path == root;
+                    let (name, display, source) = self.root_labels.get(path).map_or(
+                        (
+                            enforced.then_some("root"),
+                            path,
+                            enforced.then_some("enforced root"),
+                        ),
+                        |label| {
+                            (
+                                Some(label.name.as_str()),
+                                label.display_path.as_path(),
+                                Some(label.source.as_str()),
+                            )
+                        },
+                    );
+                    sc_error::Field::Object(vec![
+                        ("name".into(), name.into()),
+                        ("path".into(), display.into()),
+                        ("source".into(), source.into()),
+                    ])
+                })
+                .collect(),
+        )
+    }
+}
+
+/// Parse a declared enum wire name and retain the allowed values on failure.
+///
+/// # Errors
+/// Returns [`sc_error::standard::ERR_ARGUMENT`] for an unsupported wire name.
+pub fn parse_enum<T: serde::de::DeserializeOwned + fmt::Display>(
+    name: &str,
+    value: &str,
+    allowed: &[T],
+) -> Result<T, sc_error::Error> {
+    T::deserialize(serde::de::value::StrDeserializer::new(value)).map_err(
+        |_error: serde::de::value::Error| {
+            // Serde repeats the supplied value and allowed variants.
+            let names = allowed.iter().map(ToString::to_string).collect::<Vec<_>>();
+            sc_error::Error::argument(name, format!("one of {}", names.join(", ")), value)
+                .with_field("allowed", names)
+        },
+    )
 }
 
 /// Per-pass configuration carried through the multi-pass composition pipeline.
@@ -577,76 +649,13 @@ pub struct InitResult {
     pub validation_passed: bool,
 }
 
-/// Error returned when a render-context value uses an unsupported input shape.
-#[derive(Clone, Debug, thiserror::Error)]
-#[error("{message}")]
-pub struct InvalidInputValueError {
-    code: sc_error::Code,
-    message: String,
-}
-
-impl InvalidInputValueError {
-    /// Create a new input-value validation error.
-    #[must_use]
-    pub fn new(code: sc_error::Code, message: impl Into<String>) -> Self {
-        Self {
-            code,
-            message: message.into(),
-        }
-    }
-
-    /// Return the stable diagnostic code describing the invalid shape.
-    #[must_use]
-    pub const fn code(&self) -> sc_error::Code {
-        self.code
-    }
-
-    /// Return the human-readable error message.
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-/// Error returned when a variable name fails public API validation.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid variable name `{name}`")]
-pub struct InvalidVariableNameError {
-    name: String,
-}
-
-impl InvalidVariableNameError {
-    /// Return the rejected variable name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-}
-
-/// Error returned when a profile name fails public API validation.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid profile name `{name}`")]
-pub struct InvalidProfileNameError {
-    name: String,
-}
-
-impl InvalidProfileNameError {
-    /// Return the rejected profile name.
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-    use serde_yaml::from_str;
-
     use super::{
         PassConfig, ProfileKind, ProfileName, RuntimeKind, UnknownVariablePolicy, VariableName,
-        default_pass_number, input_value_from_yaml, validate_input_value,
+        default_pass_number,
     };
+    use serde_json::json;
 
     #[test]
     fn init_result_deserializes_legacy_data_without_created() {
@@ -699,6 +708,20 @@ mod tests {
     }
 
     #[test]
+    fn variable_name_rule_is_the_one_char_predicate() {
+        for byte in 0u8..128 {
+            let character = char::from(byte);
+            assert_eq!(
+                VariableName::new(character.to_string()).is_ok(),
+                super::is_variable_name_char(character),
+                "{byte}"
+            );
+        }
+        assert!(!super::is_variable_name_char('é'));
+        assert!(!super::is_variable_name_char('雪'));
+    }
+
+    #[test]
     fn variable_name_round_trips_for_valid_identifier() {
         let variable = VariableName::new("profile.name_1").unwrap();
         assert_eq!(variable.as_str(), "profile.name_1");
@@ -708,138 +731,27 @@ mod tests {
     #[test]
     fn variable_name_rejects_empty_string() {
         let error = VariableName::new("").unwrap_err();
-        assert_eq!(error.name(), "");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            ""
+        );
     }
 
     #[test]
     fn variable_name_rejects_invalid_characters() {
         let error = VariableName::new("bad name!").unwrap_err();
-        assert_eq!(error.name(), "bad name!");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            "bad name!"
+        );
     }
 
     #[test]
     fn variable_name_display_matches_inner_string() {
         let variable = VariableName::new("agent.name").unwrap();
         assert_eq!(format!("{variable}"), "agent.name");
-    }
-
-    #[test]
-    fn validate_input_value_accepts_serde_json_object() {
-        let value = json!({
-            "pr": {
-                "number": 43,
-                "url": "https://example.test/pr/43",
-                "labels": ["bug", "release"]
-            }
-        });
-
-        validate_input_value(&value).unwrap();
-    }
-
-    #[test]
-    fn input_value_from_yaml_mapping_becomes_object() {
-        let yaml = from_str::<serde_yaml::Value>(
-            "pr:\n  number: 43\n  url: https://example.test/pr/43\n  labels:\n    - bug\n    - release\n",
-        )
-        .unwrap();
-
-        let value = input_value_from_yaml(yaml).unwrap();
-
-        assert_eq!(
-            value,
-            json!({
-                "pr": {
-                    "number": 43,
-                    "url": "https://example.test/pr/43",
-                    "labels": ["bug", "release"]
-                }
-            })
-        );
-    }
-
-    #[test]
-    fn validate_input_value_accepts_array_of_objects() {
-        let value = json!([
-            {
-                "id": "S1",
-                "stage": "qa",
-                "pr": { "number": 43 }
-            },
-            {
-                "id": "S2",
-                "stage": "merged",
-                "pr": { "number": 44 }
-            }
-        ]);
-
-        validate_input_value(&value).unwrap();
-    }
-
-    #[test]
-    fn input_value_from_yaml_sequence_of_objects_becomes_array() {
-        let yaml = from_str::<serde_yaml::Value>(
-            "- id: S1\n  stage: qa\n  pr:\n    number: 43\n- id: S2\n  stage: merged\n  pr:\n    number: 44\n",
-        )
-        .unwrap();
-
-        let value = input_value_from_yaml(yaml).unwrap();
-
-        assert_eq!(
-            value,
-            json!([
-                { "id": "S1", "stage": "qa", "pr": { "number": 43 } },
-                { "id": "S2", "stage": "merged", "pr": { "number": 44 } }
-            ])
-        );
-    }
-
-    #[test]
-    fn validate_input_value_accepts_recursive_arrays_and_objects() {
-        let value = json!({
-            "categories": [
-                {
-                    "name": "Added",
-                    "items": [
-                        {"summary": "new feature", "prs": [588, 589]},
-                        {"summary": "documentation", "prs": []}
-                    ]
-                }
-            ],
-            "rows": [[1, 2, 3], [4, 5]],
-            "mixed": [null, true, {"nested": [["value"]]}]
-        });
-
-        validate_input_value(&value).unwrap();
-    }
-
-    #[test]
-    fn input_value_from_yaml_accepts_recursive_arrays_and_objects() {
-        let yaml = from_str::<serde_yaml::Value>(
-            "categories:\n  - name: Added\n    items:\n      - summary: new feature\n        prs: [588, 589]\nrows:\n  - [1, 2, 3]\n  - [4, 5]\n",
-        )
-        .unwrap();
-
-        let value = input_value_from_yaml(yaml).unwrap();
-
-        assert_eq!(
-            value,
-            json!({
-                "categories": [{
-                    "name": "Added",
-                    "items": [{"summary": "new feature", "prs": [588, 589]}]
-                }],
-                "rows": [[1, 2, 3], [4, 5]]
-            })
-        );
-    }
-
-    #[test]
-    fn input_value_from_yaml_rejects_non_string_map_keys() {
-        let yaml = from_str::<serde_yaml::Value>("1: invalid-key\n").unwrap();
-
-        let error = input_value_from_yaml(yaml).unwrap_err();
-
-        assert_eq!(error.code(), crate::codes::ERR_VAL_OBJECT_SHAPE);
     }
 
     #[test]
@@ -852,13 +764,21 @@ mod tests {
     #[test]
     fn profile_name_rejects_empty_string() {
         let error = ProfileName::new("").unwrap_err();
-        assert_eq!(error.name(), "");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            ""
+        );
     }
 
     #[test]
     fn profile_name_rejects_path_separators() {
         let error = ProfileName::new("agent/name").unwrap_err();
-        assert_eq!(error.name(), "agent/name");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["argument"]
+                ["given"],
+            "agent/name"
+        );
     }
 
     #[test]
@@ -868,8 +788,8 @@ mod tests {
 
     #[test]
     fn pass_config_explicit_zero_normalizes_to_default_pass_number() {
-        let pass_config = serde_yaml::from_str::<PassConfig>(
-            "pass_number: 0\nrequired_variables: []\ndefaults: {}\n",
+        let pass_config = serde_json::from_str::<PassConfig>(
+            r#"{"pass_number":0,"required_variables":[],"defaults":{}}"#,
         )
         .unwrap();
 

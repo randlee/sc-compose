@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
-fn frontmatter_non_utf8_content_stays_parse_error_json() {
+fn frontmatter_non_utf8_content_uses_content_read_code_json() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("template.md.j2");
     fs::write(&file, [0xff]).unwrap();
@@ -25,7 +25,7 @@ fn frontmatter_non_utf8_content_stays_parse_error_json() {
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let value = parse_stdout(&output);
-    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_READ");
     assert_eq!(fs::read(file).unwrap(), [0xff]);
 }
 
@@ -44,7 +44,7 @@ fn frontmatter_read_io_failure_uses_read_code_json() {
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let value = parse_stdout(&output);
-    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_READ");
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_IO");
     assert!(directory.is_dir());
 }
 
@@ -81,6 +81,26 @@ fn template_init_relative_path_edits_that_file() {
     assert!(output.status.success(), "{output:?}");
     assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
     assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
+}
+
+#[test]
+fn template_init_json_reports_library_argument_error_for_invalid_variable_name() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("template.md");
+    write_file(&file, "deploy test\n");
+
+    let output = sc_compose()
+        .arg("template-init")
+        .arg(&file)
+        .args(["--pass", "1", "--var", "bad name=x", "--json"])
+        .run();
+
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let error = &value["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_ARGUMENT");
+    assert!(error["details"]["argument"].is_object(), "{error}");
 }
 
 fn sprint_report_html_sample_vars() -> PathBuf {
@@ -820,7 +840,7 @@ fn templates_reject_names_that_escape_the_store() {
                 .run();
             assert_eq!(output.status.code(), Some(3), "name={name:?} {output:?}");
             let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(stderr.contains("ERR_CONFIG_PARSE"), "{stderr}");
+            assert!(stderr.contains("ERR_ARGUMENT"), "{stderr}");
         }
         let output = sc_compose()
             .arg("templates")
@@ -1120,7 +1140,7 @@ fn init_dry_run_text_reports_recommendations() {
 
 #[cfg(unix)]
 #[test]
-fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
+fn init_symlink_escape_prints_only_enforced_roots() {
     use std::os::unix::fs::symlink;
     let root = temp_root("init-symlink-escape");
     let outside = temp_root("init-symlink-outside");
@@ -1133,7 +1153,7 @@ fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
     write_file(&outside.join("target.md"), "hello\n");
     symlink(outside.join("target.md"), root.join("link.md")).unwrap();
     for command in ["template-init", "frontmatter-init"] {
-        for json in [false, true] {
+        let run = |json| {
             let mut cli = sc_compose();
             cli.current_dir(&root).arg(command);
             if command == "frontmatter-init" {
@@ -1145,15 +1165,48 @@ fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
             if json {
                 cli.arg("--json");
             }
-            let output = cli.run();
-            assert!(!output.status.success(), "{command}: {output:?}");
-            let text = if json {
-                String::from_utf8_lossy(&output.stdout)
-            } else {
-                String::from_utf8_lossy(&output.stderr)
-            };
-            assert!(text.contains("ERR_RESOLVE_ESCAPE"), "{command}: {text}");
-            assert!(!text.contains("Allowed roots:"), "{command}: {text}");
-        }
+            cli.run()
+        };
+        let json = run(true);
+        let plain = run(false);
+        assert!(!plain.status.success(), "{command}: {plain:?}");
+        assert!(!json.status.success(), "{command}: {json:?}");
+        assert_eq!(plain.status.code(), json.status.code());
+        let document = parse_stdout(&json);
+        let error = &document["diagnostics"][0];
+        assert_eq!(error["code"], "ERR_RESOLVE_ESCAPE");
+        let roots = error["details"]["allowed_roots"].as_array().unwrap();
+        assert!(!roots.is_empty());
+        let text = String::from_utf8(plain.stderr).unwrap();
+        assert!(text.contains("ERR_RESOLVE_ESCAPE"), "{command}: {text}");
+        let expected: Vec<_> = roots
+            .iter()
+            .map(|root| {
+                let name = root["name"]
+                    .as_str()
+                    .map(|name| format!("{name}: "))
+                    .unwrap_or_default();
+                let source = root["source"]
+                    .as_str()
+                    .map(|source| format!(" ({source})"))
+                    .unwrap_or_default();
+                format!("{name}{}{source}", root["path"].as_str().unwrap())
+            })
+            .collect();
+        let block = text
+            .split_once("Allowed roots:\n")
+            .expect("enforced roots block")
+            .1;
+        assert_eq!(
+            block.lines().take(expected.len()).collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(text.matches("Allowed roots:").count(), 1);
+        let unrelated = root.join("allowed").display().to_string();
+        assert!(!text.contains(&unrelated), "{command}: {text}");
+        assert!(
+            !String::from_utf8_lossy(&json.stdout).contains(&unrelated),
+            "{command}: {document}"
+        );
     }
 }

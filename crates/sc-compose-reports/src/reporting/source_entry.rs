@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::messages::{SOURCE_ENTRY_METADATA, SOURCE_ENTRY_READ};
+use crate::messages::SOURCE_ENTRY_METADATA;
 use crate::reporting::mermaid::render_mermaid;
 use crate::reporting::spec::parse_report_spec;
 
@@ -31,10 +31,11 @@ fn invalid_metadata<E: Into<Box<dyn std::error::Error + Send + Sync>>>(
     path: &Path,
 ) -> impl Fn(E) -> crate::ReportsError + '_ {
     move |source| {
-        crate::error::config(
+        crate::error::config_parse(
+            path,
             sc_error::fill(SOURCE_ENTRY_METADATA, &[&path.display()]),
-            source.into(),
         )
+        .with_source(source)
     }
 }
 
@@ -44,13 +45,10 @@ impl SourceEntry {
         source_path: &Path,
         output_path: PathBuf,
     ) -> Result<Self, crate::ReportsError> {
-        let raw_source = std::fs::read_to_string(absolute_source_path).map_err(|source| {
-            crate::error::config(
-                sc_error::fill(SOURCE_ENTRY_READ, &[&source_path.display()]),
-                source,
-            )
-        })?;
-        let (metadata, sets, body) = parse_metadata(source_path, &raw_source)?;
+        let raw_source = std::fs::read_to_string(absolute_source_path)
+            .map_err(|source| sc_error::Error::io(absolute_source_path, source))?;
+        let (metadata, sets, body) = parse_metadata(source_path, &raw_source)
+            .map_err(|error| error.with_field("path", absolute_source_path))?;
 
         Ok(Self {
             record: SourceEntryRecord {
@@ -69,22 +67,28 @@ fn parse_metadata(
     source_path: &Path,
     raw_source: &str,
 ) -> Result<ParsedMetadata, crate::ReportsError> {
+    let ctx = |error| {
+        crate::error::classify(
+            error,
+            &sc_error::fill(SOURCE_ENTRY_METADATA, &[&source_path.display()]),
+        )
+    };
     if source_path.extension().and_then(|value| value.to_str()) == Some("toml")
         && let Some(spec) = parse_report_spec(raw_source).map_err(invalid_metadata(source_path))?
     {
-        let metadata = spec
-            .report_metadata()
-            .map_err(invalid_metadata(source_path))?;
-        let body = render_mermaid(&spec).map_err(invalid_metadata(source_path))?;
+        let metadata = spec.report_metadata().map_err(ctx)?;
+        let body = render_mermaid(&spec).map_err(ctx)?;
         return Ok((metadata, spec.sets(), body));
     }
     if let Some((metadata_text, body)) = parse_block_comment_metadata(raw_source)
-        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(metadata_text)
+        && let Some(mapping) =
+            sc_composer::parse_yaml_mapping(metadata_text).map_err(invalid_metadata(source_path))?
     {
         return finalize_metadata(source_path, mapping, body);
     }
     if let Some((metadata_text, body)) = parse_comment_prefix_metadata(raw_source)
-        && let Ok(serde_yaml::Value::Mapping(mapping)) = serde_yaml::from_str(&metadata_text)
+        && let Some(mapping) = sc_composer::parse_yaml_mapping(&metadata_text)
+            .map_err(invalid_metadata(source_path))?
     {
         return finalize_metadata(source_path, mapping, body);
     }
@@ -135,17 +139,14 @@ fn strip_comment_prefix(line: &str) -> Option<&str> {
 
 fn finalize_metadata(
     source_path: &Path,
-    mapping: serde_yaml::Mapping,
+    mapping: serde_json::Map<String, Value>,
     body: String,
 ) -> Result<ParsedMetadata, crate::ReportsError> {
     let mut metadata = BTreeMap::new();
     let mut sets = None;
     for (key, value) in mapping {
-        let key = key
-            .as_str()
-            .ok_or_else(|| invalid_metadata(source_path)("metadata keys must be strings"))?;
         if key == "sets" {
-            let serde_yaml::Value::Sequence(sequence) = value else {
+            let Value::Array(sequence) = value else {
                 return Err(invalid_metadata(source_path)(
                     "metadata field 'sets' must be a YAML sequence of strings",
                 ));
@@ -164,8 +165,7 @@ fn finalize_metadata(
             continue;
         }
 
-        let json_value = serde_json::to_value(value).map_err(invalid_metadata(source_path))?;
-        metadata.insert(key.to_owned(), json_value);
+        metadata.insert(key, value);
     }
 
     Ok((metadata, sets, body))
@@ -179,7 +179,7 @@ mod tests {
     fn semantic_metadata_preserves_the_report_spec_error_and_parser_cause() {
         use std::error::Error;
         let error = parse_metadata(Path::new("broken.toml"), "[spec").unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.to_string(), "invalid metadata in broken.toml");
         let source = error.source().unwrap();
         assert!(source.is::<sc_error::Error>());
@@ -216,5 +216,74 @@ mod tests {
         assert!(metadata.is_empty());
         assert!(sets.is_none());
         assert_eq!(body, source);
+    }
+
+    #[test]
+    fn nested_null_metadata_key_becomes_text() {
+        let raw = "/*\na: {~: x}\n*/\nbody\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), raw).unwrap();
+        assert_eq!(
+            serde_json::to_value(metadata).unwrap(),
+            serde_json::json!({"a": {"null": "x"}})
+        );
+        assert!(sets.is_none());
+        assert_eq!(body, "body\n");
+    }
+
+    #[test]
+    fn metadata_bytes_match_the_v190_decoder_output() {
+        let cases = [
+            (
+                "title: Example\nn: 18446744073709551615\nneg: -9223372036854775808\nf: 1.50\nb: true\nz: ~\nq: '012'",
+                "{\"b\":true,\"f\":1.5,\"n\":18446744073709551615,\"neg\":-9223372036854775808,\"q\":\"012\",\"title\":\"Example\",\"z\":null}",
+            ),
+            ("t: !foo 1", "{\"t\":{\"!foo\":1}}"),
+            ("m: {<<: {a: 1}}", "{\"m\":{\"<<\":{\"a\":1}}}"),
+            ("a: &x [1]\nb: *x", "{\"a\":[1],\"b\":[1]}"),
+            ("f: .inf", "{\"f\":null}"),
+            ("f: .nan", "{\"f\":null}"),
+            ("a: {1: x, true: y}", "{\"a\":{\"1\":\"x\",\"true\":\"y\"}}"),
+            ("a: {1.5: x}", "{\"a\":{\"1.5\":\"x\"}}"),
+        ];
+
+        for (yaml, expected_json) in cases {
+            let raw = format!("/*\n{yaml}\n*/\nbody\n");
+            let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), &raw).unwrap();
+            assert_eq!(
+                serde_json::to_string(&metadata).unwrap(),
+                expected_json,
+                "{yaml}"
+            );
+            assert!(sets.is_none(), "{yaml}");
+            assert_eq!(body, "body\n", "{yaml}");
+        }
+
+        let raw = "/*\nsets: [a, b]\n*/\nbody\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), raw).unwrap();
+        assert!(metadata.is_empty());
+        assert_eq!(sets, Some(vec!["a".to_owned(), "b".to_owned()]));
+        assert_eq!(body, "body\n");
+
+        for yaml in ["n: 18446744073709551616", "1: v\nbroken: ["] {
+            let raw = format!("/*\n{yaml}\n*/\nbody\n");
+            let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), &raw).unwrap();
+            assert!(metadata.is_empty(), "{yaml}");
+            assert!(sets.is_none(), "{yaml}");
+            assert_eq!(body, raw, "{yaml}");
+        }
+
+        for (yaml, expected_source) in [
+            ("a: {~: x}\n1: v", "metadata keys must be strings"),
+            ("1: v", "metadata keys must be strings"),
+        ] {
+            let raw = format!("/*\n{yaml}\n*/\nbody\n");
+            let error = parse_metadata(Path::new("query.sql"), &raw).unwrap_err();
+            assert_eq!(error.to_string(), "invalid metadata in query.sql", "{yaml}");
+            assert_eq!(
+                std::error::Error::source(&error).unwrap().to_string(),
+                expected_source,
+                "{yaml}"
+            );
+        }
     }
 }

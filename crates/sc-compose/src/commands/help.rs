@@ -1,5 +1,3 @@
-use anyhow::anyhow;
-
 use crate::CommandError;
 use crate::cli::HelpArgs;
 use crate::commands::emit;
@@ -25,14 +23,8 @@ pub(crate) fn run_help(
         }
 
         let valid_topics = help_topics::topic_names().join(", ");
-        return Err(CommandError::coded_with_hints(
-            anyhow!("unknown manual topic `{topic}`; valid topics: {valid_topics}"),
-            sc_composer::codes::ERR_CONFIG_HELP_TOPIC_NOT_FOUND,
-            vec![sc_composer::RecoveryHint::new(
-                sc_composer::RecoveryHintKind::RunCommand {
-                    command: "sc-compose help --list".to_owned(),
-                },
-            )],
+        return Err(CommandError::new(
+            sc_composer::codes::err_config_help_topic_not_found(topic, &valid_topics),
         ));
     }
 

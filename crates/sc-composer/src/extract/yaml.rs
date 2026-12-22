@@ -3,18 +3,10 @@
 use crate::messages::{
     DUPLICATE_YAML_MAPPING, YAML_NESTING_DEPTH, YAML_PARSER_REJECTED, YAML_TEMPLATE_IS,
 };
-use std::cell::Cell;
+use crate::yaml_events::{Policy, Yaml};
 
-use std::collections::HashSet;
-use std::fmt;
+use super::error::YAML as ERRORS;
 
-use serde::Deserialize;
-use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess, Visitor};
-
-use super::error::{DecodeFailure, YAML as ERRORS};
-
-#[path = "yaml_limits.rs"]
-mod limits;
 use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
 
 use super::pipeline::MAXIMUM_NESTING_DEPTH;
@@ -44,169 +36,6 @@ pub enum YamlExtractionSource {
 /// YAML report alias over the generic extraction report.
 pub type YamlExtractionReport = ExtractionReport<YamlPathSegment, YamlExtractionSource>;
 
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum YamlNode {
-    Mapping(Vec<(String, YamlNode)>),
-    Sequence(Vec<YamlNode>),
-    String(String),
-    Other(YamlScalar),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum YamlScalar {
-    Bool(bool),
-    Number(String),
-    Null,
-}
-
-struct YamlKey(String);
-
-impl<'de> Deserialize<'de> for YamlKey {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct KeyVisitor;
-
-        impl Visitor<'_> for KeyVisitor {
-            type Value = YamlKey;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a YAML string mapping key")
-            }
-
-            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Ok(YamlKey(v.to_owned()))
-            }
-        }
-
-        deserializer.deserialize_any(KeyVisitor)
-    }
-}
-
-struct YamlNodeSeed<'a> {
-    depth: usize,
-    failure: &'a Cell<Option<DecodeFailure>>,
-}
-
-impl<'de> DeserializeSeed<'de> for YamlNodeSeed<'_> {
-    type Value = YamlNode;
-
-    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        if self.depth > MAXIMUM_NESTING_DEPTH {
-            self.failure.set(Some(DecodeFailure::Depth));
-            return Err(D::Error::custom(sc_error::fill(
-                YAML_NESTING_DEPTH,
-                &[&MAXIMUM_NESTING_DEPTH],
-            )));
-        }
-        deserializer.deserialize_any(NodeVisitor {
-            depth: self.depth,
-            failure: self.failure,
-        })
-    }
-}
-
-struct NodeVisitor<'a> {
-    depth: usize,
-    failure: &'a Cell<Option<DecodeFailure>>,
-}
-
-impl<'de> Visitor<'de> for NodeVisitor<'_> {
-    type Value = YamlNode;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a YAML document value")
-    }
-
-    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-    where
-        A: MapAccess<'de>,
-    {
-        let mut entries = Vec::new();
-        let mut keys = HashSet::new();
-        while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
-            if !keys.insert(key.clone()) {
-                self.failure.set(Some(DecodeFailure::Duplicate));
-                return Err(de::Error::custom(sc_error::fill(
-                    DUPLICATE_YAML_MAPPING,
-                    &[&key],
-                )));
-            }
-            entries.push((
-                key,
-                map.next_value_seed(YamlNodeSeed {
-                    depth: self.depth + 1,
-                    failure: self.failure,
-                })?,
-            ));
-        }
-        Ok(YamlNode::Mapping(entries))
-    }
-
-    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        let mut values = Vec::new();
-        while let Some(value) = seq.next_element_seed(YamlNodeSeed {
-            depth: self.depth + 1,
-            failure: self.failure,
-        })? {
-            values.push(value);
-        }
-        Ok(YamlNode::Sequence(values))
-    }
-
-    fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::String(v.to_owned()))
-    }
-
-    fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Bool(v)))
-    }
-
-    fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_unit<E>(self) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Null))
-    }
-}
-
 pub(crate) fn extract_yaml(
     request: &ExtractRequest<'_>,
 ) -> Result<YamlExtractionReport, ComposeError> {
@@ -226,130 +55,39 @@ pub(crate) fn extract_yaml(
     )
 }
 
-fn parse_input(source: &str, template: bool) -> Result<YamlNode, ComposeError> {
-    limits::validate_parse_depth(source)?;
+fn parse_input(source: &str, template: bool) -> Result<Yaml, ComposeError> {
     if template {
         structural::Format::Yaml.reject_statements(source)?;
     }
-    parse_document(source, template)
+    match crate::yaml_events::parse(source, Policy::EXTRACT) {
+        Ok(Some(value)) => Ok(value),
+        Ok(None) => Err(ERRORS
+            .malformed
+            .error("YAML input must contain one document")),
+        Err(error) => Err(map_yaml_error(error, template)),
+    }
 }
 
-fn map_parse_error(
-    error: &serde_yaml::Error,
-    failure: Option<DecodeFailure>,
-    template: bool,
-) -> ComposeError {
+fn map_yaml_error(error: crate::yaml_events::YamlError, template: bool) -> ComposeError {
     let message = error.to_string();
-    if matches!(failure, Some(DecodeFailure::Depth)) {
-        ERRORS.input_limit.error(message)
-    } else if matches!(failure, Some(DecodeFailure::Duplicate)) {
-        ERRORS.duplicate.error(message)
-    } else if template {
-        ERRORS
+    match error.kind {
+        crate::yaml_events::YamlErrorKind::TooDeep => ERRORS.input_limit.error(sc_error::fill(
+            YAML_NESTING_DEPTH,
+            &[&MAXIMUM_NESTING_DEPTH],
+        )),
+        crate::yaml_events::YamlErrorKind::DuplicateKey(key) => ERRORS
+            .duplicate
+            .error(sc_error::fill(DUPLICATE_YAML_MAPPING, &[&key])),
+        crate::yaml_events::YamlErrorKind::MultipleDocuments => document_stream_error(),
+        crate::yaml_events::YamlErrorKind::UnresolvedAlias => super::error::YAML_ALIAS
+            .error("YAML anchors, aliases, or tags are unsupported in extraction input"),
+        _ if template => ERRORS
             .template
-            .error(sc_error::fill(YAML_TEMPLATE_IS, &[&message]))
-    } else {
-        ERRORS
+            .error(sc_error::fill(YAML_TEMPLATE_IS, &[&message])),
+        _ => ERRORS
             .malformed
-            .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message]))
+            .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message])),
     }
-}
-
-fn parse_document(source: &str, template: bool) -> Result<YamlNode, ComposeError> {
-    if contains_yaml_features(source) {
-        return Err(alias_error(
-            "YAML anchors, aliases, or tags are unsupported in extraction input",
-        ));
-    }
-    let mut documents = serde_yaml::Deserializer::from_str(source);
-    let Some(document) = documents.next() else {
-        return Err(ERRORS
-            .malformed
-            .error("YAML input must contain one document"));
-    };
-    let failure = Cell::new(None);
-    let node = YamlNodeSeed {
-        depth: 0,
-        failure: &failure,
-    }
-    .deserialize(document)
-    .map_err(|error| map_parse_error(&error, failure.get(), template))?;
-    if documents.next().is_some() {
-        return Err(document_stream_error());
-    }
-    Ok(node)
-}
-
-fn contains_yaml_features(source: &str) -> bool {
-    let bytes = source.as_bytes();
-    let mut quote = None;
-    let mut index = 0;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        match quote {
-            Some(b'"') => {
-                if byte == b'\\' {
-                    index += 2;
-                } else {
-                    if byte == b'"' {
-                        quote = None;
-                    }
-                    index += 1;
-                }
-            }
-            Some(b'\'') => {
-                if byte == b'\'' && bytes.get(index + 1) == Some(&b'\'') {
-                    index += 2;
-                } else {
-                    if byte == b'\'' {
-                        quote = None;
-                    }
-                    index += 1;
-                }
-            }
-            Some(_) => index += 1,
-            None => {
-                match byte {
-                    b'"' | b'\'' => quote = Some(byte),
-                    b'#' if is_yaml_comment_boundary(bytes, index) => {
-                        while index < bytes.len() && bytes[index] != b'\n' {
-                            index += 1;
-                        }
-                        continue;
-                    }
-                    b'&' | b'*' | b'!' if is_yaml_feature_boundary(bytes, index) => {
-                        let is_named_feature = bytes.get(index + 1).is_some_and(|next| {
-                            next.is_ascii_alphanumeric() || *next == b'_' || *next == b'-'
-                        });
-                        let is_tag = byte == b'!';
-                        if is_named_feature || is_tag {
-                            return true;
-                        }
-                    }
-                    _ => {}
-                }
-                index += 1;
-            }
-        }
-    }
-    false
-}
-
-fn is_yaml_feature_boundary(bytes: &[u8], index: usize) -> bool {
-    index == 0
-        || bytes[index - 1].is_ascii_whitespace()
-        || matches!(
-            bytes[index - 1],
-            b'[' | b']' | b'{' | b'}' | b',' | b':' | b'?' | b'-'
-        )
-}
-
-fn is_yaml_comment_boundary(bytes: &[u8], index: usize) -> bool {
-    index == 0 || bytes[index - 1].is_ascii_whitespace()
-}
-
-fn alias_error(message: impl Into<String>) -> ComposeError {
-    super::error::YAML_ALIAS.error(message)
 }
 
 fn document_stream_error() -> ComposeError {
@@ -409,7 +147,7 @@ mod tests {
 
         let error = extract_yaml(&request).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_EXTRACT_AMBIGUOUS));
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_AMBIGUOUS);
     }
 
     #[test]
@@ -418,7 +156,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 
@@ -434,7 +172,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 
@@ -450,42 +188,75 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            Some(crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED)
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
-}
 
-#[cfg(test)]
-mod typed_parse_tests {
-    use super::*;
+    fn run(template: &str, rendered: &str) -> Result<(), crate::ComposeError> {
+        extract_yaml(&ExtractRequest::new(
+            template,
+            rendered,
+            ExtractFormat::Yaml,
+            &[],
+            &[],
+        ))
+        .map(|_| ())
+    }
 
     #[test]
-    fn yaml_custom_parse_error_category_does_not_depend_on_message() {
-        use crate::ExtractionDiagnosticKind;
-        for message in [
-            "renamed parser failure",
-            "duplicate YAML object key",
-            "YAML nesting depth exceeds the maximum",
+    fn scalar_equality_follows_the_extract_contract() {
+        for (template, rendered, matches) in [
+            ("1", "1.0", true),
+            ("1e3", "1000", true),
+            ("0x10", "16", true),
+            (".nan", ".nan", true),
+            (".nan", "null", false),
+            ("null", ".nan", false),
+            (".inf", "null", false),
+            ("null", ".inf", false),
+            (".inf", ".nan", false),
+            ("0.0", "-0.0", false),
         ] {
-            for (failure, code) in [
-                (
-                    Some(DecodeFailure::Depth),
-                    crate::codes::ERR_EXTRACT_INPUT_LIMIT,
-                ),
-                (
-                    Some(DecodeFailure::Duplicate),
-                    crate::codes::ERR_EXTRACT_YAML_DUPLICATE_KEY,
-                ),
-                (None, crate::codes::ERR_EXTRACT_YAML_MALFORMED),
-            ] {
-                let source = <serde_yaml::Error as serde::de::Error>::custom(message);
-                let error = map_parse_error(&source, failure, false);
-                assert_eq!(error.code(), Some(code));
-                assert_eq!(
-                    error.detail::<crate::ExtractionDiagnostic>().unwrap().kind,
-                    ExtractionDiagnosticKind::Malformed
-                );
+            let result = run(&format!("v: {template}\n"), &format!("v: {rendered}\n"));
+            match result {
+                Ok(()) => assert!(matches, "{template} vs {rendered} must mismatch"),
+                Err(error) => {
+                    assert!(!matches, "{template} vs {rendered}: {error:?}");
+                    assert_eq!(error.code(), crate::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH);
+                }
             }
         }
+    }
+
+    #[test]
+    fn plain_and_block_scalars_with_feature_characters_are_accepted() {
+        for value in ["salt &pepper", "a !b"] {
+            let document = format!("v: {value}\n");
+            run(&document, &document).unwrap();
+        }
+        for document in [
+            "v: |\n  &a *b !c\n  ! & *\n",
+            "v: ['[[[', []]\n",
+            "v: \"text\\\"\n  [[[\"\n",
+        ] {
+            run(document, document).unwrap();
+        }
+    }
+
+    #[test]
+    fn undefined_alias_after_non_ascii_text_is_refused() {
+        let error = run("é: 1\n", "é: *x\n").unwrap_err();
+        assert_eq!(
+            error.code(),
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
+        );
+    }
+
+    #[test]
+    fn decoder_depth_is_the_only_yaml_depth_limit() {
+        let nested = |depth: usize| format!("{}1{}\n", "[".repeat(depth), "]".repeat(depth));
+        run(&nested(64), &nested(64)).unwrap();
+        let error = run(&nested(65), &nested(65)).unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_INPUT_LIMIT);
     }
 }

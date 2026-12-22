@@ -1,0 +1,10 @@
+{
+  "binary": "binary-value",
+  "description": "description-value",
+  "extract_dir": "extract_dir-value",
+  "homepage": "homepage-value",
+  "license": "license-value",
+  "version": "version-value",
+  "windows_sha256": "windows_sha256-value",
+  "windows_url": "windows_url-value"
+}

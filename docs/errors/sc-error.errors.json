@@ -1,0 +1,101 @@
+{
+  "classes": [
+    {
+      "description": "An unexpected internal failure, including a panic caught at an adapter boundary.",
+      "name": "INTERNAL"
+    },
+    {
+      "description": "An argument does not satisfy the stated input contract.",
+      "name": "ARGUMENT"
+    },
+    {
+      "description": "A filesystem operation failed at the path in details.",
+      "name": "IO"
+    },
+    {
+      "description": "The invocation violates the tool's usage contract.",
+      "name": "USAGE"
+    }
+  ],
+  "crate": "sc-error",
+  "errors": [
+    {
+      "class": "INTERNAL",
+      "code": "ERR_INTERNAL",
+      "crate": "sc-error",
+      "description": "An unexpected internal failure, including a panic caught at an adapter boundary.",
+      "hint": "This is a bug in the tool, not in your input. Retry once; if it repeats, report the message and the command that caused it.",
+      "message": "internal error: {detail}",
+      "module": "sc_error::standard",
+      "placeholders": [
+        {
+          "description": "The internal failure's message, or the text of a panic caught at an adapter boundary.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "ARGUMENT",
+      "code": "ERR_ARGUMENT",
+      "crate": "sc-error",
+      "description": "An argument does not satisfy the stated input contract.",
+      "hint": "Pass `{name}` as {expected}.",
+      "message": "argument `{name}` must be {expected}; got {given}",
+      "module": "sc_error::standard",
+      "placeholders": [
+        {
+          "name": "name"
+        },
+        {
+          "name": "expected"
+        },
+        {
+          "name": "given"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "IO",
+      "code": "ERR_IO",
+      "crate": "sc-error",
+      "description": "A filesystem operation failed at the path in details; the cause carries the operating-system failure.",
+      "hint": "Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry.",
+      "message": "I/O failed: {detail}",
+      "module": "sc_error::standard",
+      "placeholders": [
+        {
+          "description": "What failed to be accessed, with the path.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    },
+    {
+      "class": "USAGE",
+      "code": "ERR_USAGE",
+      "crate": "sc-error",
+      "description": "The requested invocation violates the tool's usage contract.",
+      "hint": "Correct the arguments the message names; the command's usage text lists the valid ones.",
+      "message": "usage error: {detail}",
+      "module": "sc_error::standard",
+      "placeholders": [
+        {
+          "description": "The usage problem the argument parser or the command reports.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "error",
+      "shares_wire": false
+    }
+  ],
+  "schema": "sc-error/catalog/1",
+  "version": "0.1.0"
+}

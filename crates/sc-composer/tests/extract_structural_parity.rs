@@ -54,7 +54,7 @@ fn compare_cases(format: ExtractFormat, cases: &[(&str, &str, &str, bool)]) {
                     "adjacent" => ExtractionDiagnosticKind::Ambiguous,
                     _ => ExtractionDiagnosticKind::Unsupported,
                 };
-                assert_eq!(error.code(), Some(code), "{format:?}/{label}");
+                assert_eq!(error.code(), code, "{format:?}/{label}");
                 assert_eq!(
                     error
                         .detail::<sc_composer::ExtractionDiagnostic>()
@@ -284,10 +284,7 @@ fn toml_depth_guards_cover_arrays_and_dotted_tables() {
             &[],
         ))
         .expect_err("deep TOML input");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()
@@ -310,10 +307,7 @@ fn xml_parser_enforces_removed_duplicate_and_end_name_guards() {
             &[],
         ))
         .expect_err("malformed XML");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_MALFORMED)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_MALFORMED);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()
@@ -354,12 +348,12 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
             );
             for format in [ExtractFormat::Json, ExtractFormat::Yaml] {
                 let result = extract(&ExtractRequest::new(&flow, &flow, format, &[], &[]));
-                if containers == 64 {
-                    result.expect("64 flow containers");
+                if containers == 64 || (empty && matches!(format, ExtractFormat::Yaml)) {
+                    result.expect("accepted flow containers");
                 } else {
                     assert_eq!(
                         result.expect_err("65 flow containers").code(),
-                        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+                        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
                     );
                 }
             }
@@ -372,13 +366,13 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
                 &[],
             ));
             if containers == 64 || empty {
-                result.expect("legacy block-YAML boundary");
+                result.expect("accepted block-YAML boundary");
             } else {
                 assert_eq!(
                     result
                         .expect_err("65 block containers and scalar leaf")
                         .code(),
-                    Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+                    sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
                 );
             }
         }
@@ -392,7 +386,24 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
         &[],
     ))
     .expect("block root with 64 empty flow containers");
-    let rendered = format!("---\n# root document\n{}{}", "[".repeat(65), "]".repeat(65));
+    let too_open = format!("{}{}", "[".repeat(66), "]".repeat(66));
+    assert_eq!(
+        extract(&ExtractRequest::new(
+            &too_open,
+            &too_open,
+            ExtractFormat::Yaml,
+            &[],
+            &[]
+        ))
+        .expect_err("66 empty flow containers")
+        .code(),
+        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
+    );
+    let rendered = format!(
+        "---\n# root document\n{}1{}",
+        "[".repeat(65),
+        "]".repeat(65)
+    );
     assert_eq!(
         extract(&ExtractRequest::new(
             "[]",
@@ -403,30 +414,26 @@ fn sixty_four_and_sixty_five_container_boundaries_use_input_limit() {
         ))
         .expect_err("65 flow containers after a document marker")
         .code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
+        sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT
     );
 }
 
 #[test]
-fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
+fn literal_block_indentation_is_text_and_rendered_depth_is_limited() {
     let mut literal = String::from("value: |\n");
     for level in 0..66 {
         writeln!(literal, "{}text", " ".repeat(level + 2)).unwrap();
     }
-    let parsed: serde_yaml::Value = serde_yaml::from_str(&literal).unwrap();
+    let parsed = sc_composer::var_file::parse_input_value_contents(&literal).unwrap();
     assert_eq!(parsed["value"].as_str().unwrap().lines().count(), 66);
-    let error = extract(&ExtractRequest::new(
+    extract(&ExtractRequest::new(
         &literal,
         &literal,
         ExtractFormat::Yaml,
         &[],
         &[],
     ))
-    .expect_err("legacy literal-indentation heuristic");
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    .expect("literal block indentation is text");
     let block = block_yaml(65, false);
     let error = extract(&ExtractRequest::new(
         "{}",
@@ -436,10 +443,7 @@ fn legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible() {
         &[],
     ))
     .expect_err("rendered block depth limit");
-    assert_eq!(
-        error.code(),
-        Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-    );
+    assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
 }
 
 #[test]
@@ -454,10 +458,7 @@ fn hundred_thousand_json_containers_return_input_limit_without_stack_overflow() 
             &[],
         ))
         .expect_err("bounded JSON parsing path");
-        assert_eq!(
-            error.code(),
-            Some(sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT)
-        );
+        assert_eq!(error.code(), sc_composer::codes::ERR_EXTRACT_INPUT_LIMIT);
         assert_eq!(
             error
                 .detail::<sc_composer::ExtractionDiagnostic>()
@@ -498,6 +499,6 @@ fn nested_yaml_duplicate_keys_use_one_code() {
             &[],
         ))
         .expect_err("nested duplicate classification");
-        assert_eq!(error.code(), Some(code));
+        assert_eq!(error.code(), code);
     }
 }

@@ -17,7 +17,7 @@ fn graph_errors_preserve_typed_details_and_recovery() {
         ),
         (
             sc_composer_beads::error::graph_id_invalid(GraphIdField::Ref, "bad ref"),
-            json!({"field":"ref","value":"bad ref"}),
+            json!({"field":"ref","value":"bad ref","rule":GraphIdField::Ref.rule()}),
         ),
         (
             sc_composer_beads::error::graph_scope_mismatch(GraphIdField::Parent, "other"),
@@ -47,7 +47,7 @@ fn graph_errors_preserve_typed_details_and_recovery() {
                 existing: related,
                 requested: blocks.clone(),
             }),
-            json!({"from":"parent.build","to":"parent.test","existing":"related","requested":"blocks"}),
+            json!({"conflict":{"from":"parent.build","to":"parent.test","existing":"related","requested":"blocks"}}),
         ),
         (
             sc_composer_beads::error::graph_edge_missing(vec![
@@ -62,7 +62,7 @@ fn graph_errors_preserve_typed_details_and_recovery() {
                     kind: blocks,
                 },
             ]),
-            json!({"edges":[{"from":"parent.build","to":"parent.test","type":"blocks"},{"from":"parent.test","to":"parent.build","type":"blocks"}]}),
+            json!({"missing_edges":[{"from":"parent.build","to":"parent.test","command":"bd dep add 'parent.build' 'parent.test' --type 'blocks'"},{"from":"parent.test","to":"parent.build","command":"bd dep add 'parent.test' 'parent.build' --type 'blocks'"}]}),
         ),
         (
             sc_composer_beads::error::graph_read_failed(sc_composer_beads::error::GraphCommand {
@@ -70,7 +70,7 @@ fn graph_errors_preserve_typed_details_and_recovery() {
                 status: Some(7),
                 cause: "malformed JSON".into(),
             }),
-            json!({"command":["bd","show","parent.build"],"status":7,"cause":"malformed JSON"}),
+            json!({"graph_command":{"command":["bd","show","parent.build"],"status":7,"cause":"malformed JSON"}}),
         ),
         (
             sc_composer_beads::error::graph_apply_failed(sc_composer_beads::error::GraphCommand {
@@ -78,15 +78,30 @@ fn graph_errors_preserve_typed_details_and_recovery() {
                 status: None,
                 cause: "bd rejected the graph".into(),
             }),
-            json!({"command":["bd","create","--graph"],"status":null,"cause":"bd rejected the graph"}),
+            json!({"graph_command":{"command":["bd","create","--graph"],"status":null,"cause":"bd rejected the graph"}}),
         ),
     ];
-    for (error, details) in cases {
-        let serialized = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
+    for (error, mut details) in cases {
+        if let Some(stage) = sc_composer_beads::error_stage(&error) {
+            details
+                .as_object_mut()
+                .unwrap()
+                .insert("stage".into(), json!(stage.as_str()));
+        }
+        let serialized = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(serialized["code"], sc_composer_beads::error_code(&error));
         assert_eq!(serialized["message"], error.to_string());
         assert_eq!(serialized["details"], details);
-        assert!(!serialized["recovery"].as_str().unwrap().is_empty());
+        assert!(
+            !serialized["hints"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .is_empty()
+        );
     }
 }
 
@@ -94,17 +109,23 @@ fn graph_errors_preserve_typed_details_and_recovery() {
 fn non_graph_error_preserves_existing_fields_and_adds_context_fields() {
     let error = sc_composer_beads::codes::beads_pour_failed();
     assert_eq!(
-        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["code"],
+        serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["code"],
         "BEADS_POUR_FAILED"
     );
     assert!(
-        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["message"].is_string()
+        serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["message"].is_string()
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["stage"],
+        "pour"
     );
     assert!(
-        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["details"].is_null()
-    );
-    assert!(
-        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["recovery"].is_null()
+        serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["hints"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .is_string()
     );
 }
 
@@ -119,11 +140,11 @@ fn request_read_errors_preserve_native_sources_and_recovery() {
             "requests/input.json".as_ref(),
             std::io::Error::new(kind, "read diagnostic"),
         );
-        let document = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
+        let document = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(document["code"], "BEADS_REQUEST_READ_FAILED");
         assert_eq!(
             document["details"],
-            json!({"path": "requests/input.json", "kind": format!("{kind:?}")})
+            json!({"path": "requests/input.json", "kind": format!("{kind:?}"), "stage":"request"})
         );
         let source = std::error::Error::source(&error)
             .unwrap()
@@ -142,7 +163,7 @@ fn output_path_invalid_serializes_non_utf8_path_lossily() {
     ));
     let error = sc_composer_beads::error::output_path_invalid(&path, "parent must exist");
     let document =
-        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).expect("lossy envelope");
+        serde_json::from_str::<serde_json::Value>(&error.to_json()).expect("lossy envelope");
     assert_eq!(document["code"], "BEADS_OUTPUT_PATH_INVALID");
     assert!(
         document["details"]["value"]
@@ -161,19 +182,25 @@ fn unconfirmed_apply_never_promises_nothing_was_written() {
             "bd create --graph response is missing ids".into(),
             &ids,
         );
-        let serialized = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
+        let serialized = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(serialized["code"], "BEADS_GRAPH_APPLY_UNCONFIRMED");
         assert_eq!(serialized["message"], error.to_string());
         assert_eq!(
             serialized["details"],
             json!({
-                "command": ["bd", "create", "--graph"],
-                "cause": "bd create --graph response is missing ids",
+                "graph_command": {"command": ["bd", "create", "--graph"],
+                "cause": "bd create --graph response is missing ids", "status": null},
                 "ids": ids_json,
             })
         );
         let message = serialized["message"].as_str().unwrap();
-        let recovery = serialized["recovery"].as_str().unwrap();
+        let recovery = serialized["hints"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .unwrap();
         for text in [message, recovery] {
             assert!(!text.contains("nothing was written"), "{text}");
         }
@@ -186,14 +213,14 @@ fn conflict_and_dry_run_recovery_describe_the_actual_operation() {
         &BeadId::new("parent.step").unwrap(),
         GraphConflictReason::NotOwned,
     );
-    serde_json::to_value(sc_composer_beads::ErrorJson(&conflict)).unwrap();
+    serde_json::from_str::<serde_json::Value>(&conflict.to_json()).unwrap();
     let preview =
         sc_composer_beads::error::graph_apply_failed(sc_composer_beads::error::GraphCommand {
             command: vec!["bd".into(), "create".into(), "--dry-run".into()],
             status: Some(1),
             cause: "invalid".into(),
         });
-    let json = serde_json::to_value(sc_composer_beads::ErrorJson(&preview)).unwrap();
+    let json = serde_json::from_str::<serde_json::Value>(&preview.to_json()).unwrap();
     assert!(!json.to_string().contains("earlier writes"));
 }
 
@@ -201,7 +228,17 @@ fn conflict_and_dry_run_recovery_describe_the_actual_operation() {
 fn error_json_preserves_key_order_and_null_fields() {
     let error = sc_composer_beads::codes::beads_pour_failed();
     assert_eq!(
-        serde_json::to_string(&sc_composer_beads::ErrorJson(&error)).unwrap(),
-        r#"{"code":"BEADS_POUR_FAILED","message":"persistent Beads pour failed","details":null,"recovery":null}"#,
+        error.to_json(),
+        r#"{"schema":"sc-error/1","code":"BEADS_POUR_FAILED","class":"EXECUTION","severity":"error","message":"persistent Beads pour failed","details":{"stage":"pour"},"hints":["Inspect the bd failure and reconcile any created beads before retrying the pour."],"cause":[]}"#,
     );
+}
+
+#[test]
+fn full_failure_uses_the_production_document_serializer_without_reencoding() {
+    let error = sc_error::conformance::full_failure();
+    let document = sc_composer_beads::contract::ErrorDocument::from_error(&error);
+    assert_eq!(document.0.get(), error.to_json());
+    assert_eq!(serde_json::to_string(&document).unwrap(), error.to_json());
+    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(&error);
+    assert_eq!(diagnostic.error.unwrap().0.get(), error.to_json());
 }

@@ -9,6 +9,7 @@ use serde_json::Value;
 use support::{TempRoot, sc_compose, temp_root, write_file};
 
 struct Run {
+    command: String,
     code: Option<i32>,
     text: String,
     json: Value,
@@ -31,6 +32,7 @@ fn run(root: &Path, command: &str, file: &str, extra: &[&str]) -> Run {
     let json_output = json_cli.run();
     assert_eq!(text_output.status.code(), json_output.status.code());
     Run {
+        command: command.to_owned(),
         code: text_output.status.code(),
         text: format!(
             "{}{}",
@@ -80,15 +82,32 @@ fn assert_located(
     assert_eq!(run.code, Some(2), "{}", run.text);
     let diagnostic = only_diagnostic(run);
     assert_eq!(diagnostic["code"], "ERR_RENDER_TEMPLATE", "{diagnostic}");
-    assert_eq!(diagnostic["path"], root.join(file).display().to_string());
-    assert_eq!(diagnostic["line"], line, "{diagnostic}");
-    assert_eq!(
-        diagnostic["column"],
-        column.map_or(Value::Null, Value::from)
-    );
-    assert_eq!(diagnostic["include_chain"], chain(root, files));
+    let location = if diagnostic["schema"] == "sc-error/1" {
+        &diagnostic["details"]["location"]
+    } else {
+        diagnostic
+    };
+    assert_eq!(location["path"], root.join(file).display().to_string());
+    assert_eq!(location["line"], line, "{diagnostic}");
+    assert_eq!(location["column"], column.map_or(Value::Null, Value::from));
+    let include_chain = if diagnostic["schema"] == "sc-error/1" {
+        &diagnostic["details"]["include_chain"]
+    } else {
+        &diagnostic["include_chain"]
+    };
+    assert_eq!(include_chain, &chain(root, files));
     let native_file = file.split('/').collect::<PathBuf>();
-    let location = format!("(in {}:{line})", native_file.display());
+    // `validate` prints its diagnostic list (`location=<path>:<line>[:<column>]`); every other
+    // command prints the error line, which ends `(in <file>:<line>)`.
+    let location = if run.command == "validate" {
+        let column = column.map_or_else(String::new, |column| format!(":{column}"));
+        format!(
+            "location={}:{line}{column}",
+            root.join(&native_file).display()
+        )
+    } else {
+        format!("(in {}:{line})", native_file.display())
+    };
     assert!(run.text.contains(&location), "{}", run.text);
 }
 
@@ -153,8 +172,8 @@ fn error_in_parent_counts_frontmatter_lines() {
     );
     let run = run(&root, "render", "main.md", &[]);
     assert_located(&run, &root, "main.md", 6, Some(8), &["main.md"]);
-    // Without includes the chain is the template alone; text output adds none.
-    assert!(!run.text.contains("include_chain="), "{}", run.text);
+    // A one-element chain is printed too: one rule for every error.
+    assert!(run.text.contains("include_chain="), "{}", run.text);
 }
 
 #[test]
@@ -182,12 +201,12 @@ fn undefined_variable_in_child_names_child_line() {
         "{diagnostic}"
     );
     assert_eq!(
-        diagnostic["path"],
+        diagnostic["details"]["location"]["path"],
         root.join("child.md").display().to_string()
     );
-    assert_eq!(diagnostic["line"], 2);
+    assert_eq!(diagnostic["details"]["location"]["line"], 2);
     assert_eq!(
-        diagnostic["include_chain"],
+        diagnostic["details"]["include_chain"],
         chain(&root, &["main.md", "child.md"])
     );
     assert!(run.text.contains("child.md:2)"), "{}", run.text);

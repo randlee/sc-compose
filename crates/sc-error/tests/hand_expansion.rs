@@ -2,8 +2,8 @@
 
 mod generated {
     sc_error::error_codes! {
-        classes { GRAPH }
-        GRAPH_CYCLE as graph_cycle(node, edge) => GRAPH, Error,
+        classes { GRAPH = "Graph rows." }
+        GRAPH_CYCLE as graph_cycle(node: "text" = "The graph node.", edge) => GRAPH, Error,
             "graph has a cycle through {node}", "remove the edge {edge}",
             description = "Raised when the pour graph contains a cycle.";
     }
@@ -23,6 +23,7 @@ mod by_hand {
             message: "graph has a cycle through {node}",
             hint: "remove the edge {edge}",
             params: &["node", "edge"],
+            details: &[],
             shares_wire: false,
         };
         sc_error::Code::new(&ROW)
@@ -53,10 +54,23 @@ mod by_hand {
         crate_name: env!("CARGO_PKG_NAME"),
         version: env!("CARGO_PKG_VERSION"),
         classes: CLASSES,
+        class_descriptions: &["Graph rows."],
         errors: &[sc_error::CatalogEntry {
             code: GRAPH_CYCLE,
             module: module_path!(),
             description: "Raised when the pour graph contains a cycle.",
+            placeholders: &[
+                sc_error::PlaceholderDoc {
+                    name: "node",
+                    kind: "text",
+                    description: "The graph node.",
+                },
+                sc_error::PlaceholderDoc {
+                    name: "edge",
+                    kind: "",
+                    description: "",
+                },
+            ],
         }],
     };
 }
@@ -77,7 +91,10 @@ fn macro_output_has_the_same_data_and_behaviour_as_the_hand_expansion() {
         by_hand::graph_cycle("n", "e"),
     );
     assert_eq!(a.message(), b.message());
-    assert_eq!(a.hint(), b.hint());
+    assert_eq!(
+        a.fields().hints.pop().unwrap_or_default(),
+        b.fields().hints.pop().unwrap_or_default()
+    );
     assert_eq!(a.message(), "graph has a cycle through n");
 }
 
@@ -85,6 +102,7 @@ fn macro_output_has_the_same_data_and_behaviour_as_the_hand_expansion() {
 fn catalog_differs_only_in_the_module_path() {
     let (made, hand) = (generated::CATALOG, by_hand::CATALOG);
     assert_eq!(made.crate_name, hand.crate_name);
+    assert_eq!(made.class_descriptions, hand.class_descriptions);
     assert_eq!(
         made.classes
             .iter()
@@ -105,6 +123,7 @@ fn catalog_differs_only_in_the_module_path() {
     assert_eq!(m.code.hint(), h.code.hint());
     assert_eq!(m.code.shares_wire(), h.code.shares_wire());
     assert_eq!(m.description, h.description);
+    assert_eq!(m.placeholders, h.placeholders);
     assert!(m.module.ends_with("::generated"), "{}", m.module);
     assert!(h.module.ends_with("by_hand"), "{}", h.module);
 }

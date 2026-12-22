@@ -1,10 +1,9 @@
-use anyhow::anyhow;
 use sc_composer::CompositionObserver;
 
 use crate::CommandError;
 use crate::cli::{TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{emit, pack_not_found_error, print_pack_list, store_root_error};
+use crate::commands::{emit, pack_not_found_error, print_pack_list};
 use crate::render_request::{build_named_request, read_block_pair};
 use sc_compose_packs::{StoreKind, TemplateStore};
 use sc_composer::to_forward_slash;
@@ -12,15 +11,8 @@ use sc_composer::to_forward_slash;
 fn templates_store(
     context: &crate::config_context::CommandContext,
 ) -> Result<TemplateStore, CommandError> {
-    TemplateStore::from_settings(&context.settings, StoreKind::Templates).ok_or_else(|| {
-        store_root_error(
-            anyhow!(sc_error::fill(
-                crate::messages::FAILED_TO_DETERMINE,
-                &[&"platform user-data directory"],
-            )),
-            sc_compose_config::TEMPLATE_DIR_ENV,
-        )
-    })
+    TemplateStore::from_settings(&context.settings, StoreKind::Templates)
+        .map_err(CommandError::from)
 }
 
 pub(crate) fn run_templates_list(
@@ -39,11 +31,11 @@ pub(crate) fn run_templates_render(
     let name = args
         .name
         .as_deref()
-        .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
+        .ok_or_else(|| CommandError::new(sc_error::Error::usage("missing template pack name")))?;
     let store = templates_store(context)?;
     let pack = store
         .get_template(name)?
-        .ok_or_else(|| pack_not_found_error("template", name, "sc-compose templates list"))?;
+        .ok_or_else(|| pack_not_found_error("template", name))?;
     let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
     context.apply_roots(&mut request);
     execute_render(&request, &args.render, observer, context)
@@ -93,18 +85,17 @@ mod injected_settings_tests {
         };
         let error = super::templates_store(&context).unwrap_err();
         assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-        assert_eq!(error.code, Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert!(matches!(&error.recovery_hints[0].kind,
+        assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(
+            error.error.message(),
+            "failed to determine platform user-data directory"
+        );
+        assert!(
+            matches!(&error.error.detail::<sc_composer::RecoveryHints>().unwrap().0[0].kind,
             sc_composer::RecoveryHintKind::ReviewConfiguration { key }
-                if key == "set SC_COMPOSE_TEMPLATE_DIR"));
-        let envelope: serde_json::Value = serde_json::from_str(
-            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-                serde_json::json!({}),
-                error.diagnostics,
-            ))
-            .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(envelope["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+                if key == "set SC_COMPOSE_TEMPLATE_DIR")
+        );
+        let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+        assert_eq!(document["code"], "ERR_ARGUMENT");
     }
 }

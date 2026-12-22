@@ -31,27 +31,30 @@ class PreflightTemplateTests(unittest.TestCase):
                 variables = dict(context)
                 if value is not None:
                     variables["already_published_channels"] = value
-                request = sc_compose.ComposeRequest(
+                request = sc_compose.ComposeRequest.create(
                     root=PACKAGE_ROOT,
                     mode=sc_compose.ComposeMode.file(
                         ".claude/skills/publishing/preflight.xml.j2"
                     ),
                     vars_input=variables,
-                    policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+                    policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
                 )
-                document = ET.fromstring(sc_compose.compose_file(request).rendered_text)
+                result = sc_compose.compose_file(request)
+                self.assertNotIsInstance(result, sc_compose.ScError)
+                document = ET.fromstring(result.rendered_text)
                 self.assertEqual(
                     document.findtext("release/already-published-channels") or "",
                     value or "",
                 )
         del context["recipient"]
-        request = sc_compose.ComposeRequest(
+        request = sc_compose.ComposeRequest.create(
             root=PACKAGE_ROOT,
             mode=sc_compose.ComposeMode.file(
                 ".claude/skills/publishing/preflight.xml.j2"
             ),
             vars_input=context,
-            policy=sc_compose.ComposePolicy(strict_undeclared_variables=True),
+            policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=True),
         )
-        with self.assertRaises(sc_compose.ScValidationError):
-            sc_compose.compose_file(request)
+        result = sc_compose.compose_file(request)
+        self.assertIsInstance(result, sc_compose.ScError)
+        self.assertEqual(result.code, "ERR_VAL_MISSING_REQUIRED")

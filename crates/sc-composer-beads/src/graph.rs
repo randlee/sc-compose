@@ -74,6 +74,7 @@ pub(crate) fn execute(
             Err(error)
         }
     };
+    let result = result.map_err(|error| crate::error::with_default_stage(error, stage));
     let missing_edges = missing_edges(result.as_ref().err());
     let (graph, outcome) = match result {
         Ok(graph) => (Some(graph), BeadOutcome::Succeeded),
@@ -237,7 +238,7 @@ fn execute_revision_plan(
                 failed_operation: "read-back".into(),
                 outcome_uncertain: true,
                 cause_code: error_code(&error).into(),
-                cause: error.to_string(),
+                cause: crate::error::error_chain(&error),
             })
         })?;
     }
@@ -394,7 +395,7 @@ fn partial_error(
         failed_operation: failed_operation(runtime, prior_stages),
         outcome_uncertain,
         cause_code: error_code(&error).into(),
-        cause: command_cause.unwrap_or_else(|| error.to_string()),
+        cause: command_cause.unwrap_or_else(|| crate::error::error_chain(&error)),
     })
 }
 
@@ -722,10 +723,10 @@ fn graph_plan_path(runtime: &Runtime<'_>) -> Result<(PathBuf, PathBuf), BeadComp
 
 fn graph_plan_path_error(error: BeadComposeError) -> BeadComposeError {
     match (error.code(), error.detail::<PathRule>()) {
-        (Some(code), Some(PathRule { path, rule })) if code == codes::BEADS_OUTPUT_PATH_INVALID => {
+        (code, Some(PathRule { path, rule })) if code == codes::BEADS_OUTPUT_PATH_INVALID => {
             graph_plan_path_invalid(path, rule)
         }
-        (Some(code), Some(PathRule { path, .. })) if code == codes::BEADS_OUTPUT_PATH_SYMLINK => {
+        (code, Some(PathRule { path, .. })) if code == codes::BEADS_OUTPUT_PATH_SYMLINK => {
             graph_plan_path_invalid(path, crate::error::messages::PLAN_SYMLINK)
         }
         _ => error,
@@ -835,7 +836,7 @@ mod presentation_tests {
             compare_only: false,
             applied_changes: Vec::new(),
         };
-        let failure = crate::codes::beads_bd_capture_failed("bd", "controlled capture failure")
+        let failure = crate::codes::beads_bd_capture_failed("bd")
             .with_source(crate::runner::controlled_capture_failure());
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("first").unwrap(),
@@ -893,7 +894,7 @@ mod presentation_tests {
         let pending = [crate::GraphChange::AddNode {
             step: crate::StepId::new("new").unwrap(),
         }];
-        let error = crate::codes::beads_bd_capture_failed("bd", "controlled capture failure")
+        let error = crate::codes::beads_bd_capture_failed("bd")
             .with_source(crate::runner::controlled_capture_failure());
 
         let partial = partial_error(error, &applied, &pending, Some(1), 1, 2, &runtime);
@@ -972,6 +973,8 @@ mod presentation_tests {
         let error = crate::render::validate_output_destination(&path)
             .map_err(graph_plan_path_error)
             .unwrap_err();
+        assert_eq!(crate::error_code(&error), "BEADS_OUTPUT_PATH_INVALID");
+        assert_eq!(crate::error_stage(&error), Some(BeadStage::Repour));
         let diagnostic = crate::BeadDiagnostic::refused(&error).unwrap();
         let wire = serde_json::to_value(diagnostic).unwrap();
         assert_eq!(wire["code"], "BEADS_OUTPUT_PATH_INVALID");
@@ -1074,11 +1077,12 @@ mod presentation_tests {
                 Some(&paths),
             )
             .unwrap_err();
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_PROCESS_ARGUMENT_INVALID)
-        );
-        let wire = serde_json::to_string(&(crate::ErrorJson(&error), runtime.stages)).unwrap();
+        assert_eq!(error.code(), crate::codes::BEADS_PROCESS_ARGUMENT_INVALID);
+        let wire = serde_json::to_string(&(
+            serde_json::value::RawValue::from_string(error.to_json()).unwrap(),
+            runtime.stages,
+        ))
+        .unwrap();
         assert!(wire.contains(public.to_string_lossy().as_ref()), "{wire}");
         assert!(!wire.contains(".sc-compose-input-"), "{wire}");
     }

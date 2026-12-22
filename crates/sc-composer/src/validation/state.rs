@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use time::OffsetDateTime;
@@ -6,7 +6,7 @@ use time::format_description::well_known::Rfc3339;
 use time::macros::format_description;
 
 use crate::ExpandedTemplate;
-use crate::discovery::{ScanMode, discover_all_pass_tokens_for, discover_tokens_for};
+use crate::discovery::{ScanMode, discover_all_pass_offsets_for, discover_offsets_for};
 use crate::frontmatter::Frontmatter;
 use crate::types::{ComposeRequest, VariableName, VariableSource};
 
@@ -90,12 +90,23 @@ fn populate_pass_validation_maps(
         .first()
         .map_or(&[][..], |root| expanded.root_passes(&[root]));
     if root_passes.is_empty() {
-        state.referenced_variables = discover_tokens_for(&expanded.text, 2, mode);
+        state.reference_offsets = discover_offsets_for(&expanded.text, 2, mode);
+        state.referenced_variables = state.reference_offsets.keys().cloned().collect();
         return;
     }
 
-    let referenced_variables_by_pass =
-        discover_all_pass_tokens_for(root_passes, &expanded.text, mode);
+    let offsets_by_pass = discover_all_pass_offsets_for(root_passes, &expanded.text, mode);
+    for (variable, offset) in offsets_by_pass.values().flatten() {
+        let first = state
+            .reference_offsets
+            .entry(variable.clone())
+            .or_insert(*offset);
+        *first = (*first).min(*offset);
+    }
+    let referenced_variables_by_pass = offsets_by_pass
+        .into_iter()
+        .map(|(pass, offsets)| (pass, offsets.into_keys().collect::<BTreeSet<_>>()))
+        .collect::<BTreeMap<_, _>>();
     let root_pass_declared = root_passes
         .iter()
         .flat_map(|pass| {

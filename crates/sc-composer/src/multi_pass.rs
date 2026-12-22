@@ -1,5 +1,4 @@
 //! Shared all-pass request contract.
-use crate::messages::ALL_REQUIRES_EXACTLY;
 use crate::{ComposeError, ComposeRequest, Diagnostic, DiagnosticSeverity, ExpandedTemplate};
 
 pub(crate) fn check(
@@ -21,10 +20,11 @@ pub(crate) fn check(
         )));
     }
     if render && request.policy.passes.len() != count {
-        return Err(crate::codes::err_config_parse(sc_error::fill(
-            ALL_REQUIRES_EXACTLY,
-            &[&count, &request.policy.passes.len()],
-        )));
+        return Err(sc_error::Error::argument(
+            "passes",
+            format!("exactly {count} pass entries"),
+            request.policy.passes.len(),
+        ));
     }
     Ok(None)
 }
@@ -52,7 +52,7 @@ impl crate::MultiPassPolicy {
     /// Bind ordered rows without emitting all-pass warnings.
     /// Rows without an explicit number use the matching expanded header.
     /// # Errors
-    /// Returns `ERR_CONFIG_PARSE` if an explicit number exceeds the supported range.
+    /// Returns `ERR_ARGUMENT` if an explicit number exceeds the supported range.
     pub fn bind(
         &self,
         request: &ComposeRequest,
@@ -64,7 +64,8 @@ impl crate::MultiPassPolicy {
             let mut pass = row.clone();
             pass.pass_number = match number {
                 Some(number) => u8::try_from(*number).map_err(|error| {
-                    crate::codes::err_config_parse(error.to_string()).with_source(error)
+                    sc_error::Error::argument("pass number", "an integer 0..=255", number)
+                        .with_source(error)
                 })?,
                 None => headers.get(index).map_or_else(
                     crate::types::default_pass_number,

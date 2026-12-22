@@ -123,13 +123,23 @@ def main() -> int:
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     variables = json.loads(Path(args.var_file).read_text(encoding="utf-8"))
-    request = sc_compose.ComposeRequest(
+
+    # Remove the 1.9.0 fallback when SC_COMPOSE_VERSION is 1.10.0 or later.
+    def checked(value):
+        if isinstance(value, getattr(sc_compose, "ScError", ())):
+            raise SystemExit(value.message)
+        return value
+
+    policy = getattr(sc_compose.ComposePolicy, "create", sc_compose.ComposePolicy)
+    request = getattr(sc_compose.ComposeRequest, "create", sc_compose.ComposeRequest)
+    compose_request = checked(request(
         root=args.root,
-        mode=sc_compose.ComposeMode.file(args.file),
+        mode=checked(sc_compose.ComposeMode.file(args.file)),
         vars_input=variables,
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=False),
-    )
-    Path(args.output).write_text(sc_compose.compose_file(request).rendered_text, encoding="utf-8")
+        policy=checked(policy(strict_undeclared_variables=False)),
+    ))
+    rendered = checked(sc_compose.compose_file(compose_request)).rendered_text
+    Path(args.output).write_text(rendered, encoding="utf-8")
     return 0
 
 

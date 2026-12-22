@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use crate::messages::MANIFEST_ARCHIVE_ROOT;
 use crate::reporting::output::ARCHIVE_ROOT_RELATIVE_PATH;
 
 pub(super) fn latest_archive_root(
@@ -12,20 +11,12 @@ pub(super) fn latest_archive_root(
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(source) => {
-            return Err(crate::error::config(
-                sc_error::fill(MANIFEST_ARCHIVE_ROOT, &[&archive_root.display()]),
-                source,
-            ));
+            return Err(sc_error::Error::io(&archive_root, source));
         }
     };
     let mut candidates = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|source| {
-            crate::error::config(
-                sc_error::fill(MANIFEST_ARCHIVE_ROOT, &[&archive_root.display()]),
-                source,
-            )
-        })?;
+        let entry = entry.map_err(|source| sc_error::Error::io(&archive_root, source))?;
         let report_root = entry.path().join(report_id);
         match std::fs::metadata(&report_root) {
             Ok(metadata) if metadata.is_dir() => candidates.push(
@@ -36,10 +27,7 @@ pub(super) fn latest_archive_root(
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(source) => {
-                return Err(crate::error::config(
-                    sc_error::fill(MANIFEST_ARCHIVE_ROOT, &[&report_root.display()]),
-                    source,
-                ));
+                return Err(sc_error::Error::io(&report_root, source));
             }
         }
     }
@@ -56,12 +44,12 @@ mod tests {
         std::fs::create_dir(root.join("reports")).unwrap();
         std::fs::write(root.join("reports/archive"), "file").unwrap();
         let error = super::latest_archive_root(&root, "test").unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
+        assert_eq!(error.class(), sc_error::standard::IO);
         assert_eq!(
             error.to_string(),
             format!(
-                "failed to inspect archive root {}",
+                "I/O failed: failed to access {}",
                 root.join("reports/archive").display()
             )
         );

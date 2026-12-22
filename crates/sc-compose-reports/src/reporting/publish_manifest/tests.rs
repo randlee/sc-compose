@@ -22,8 +22,8 @@ fn artifact_publish_error_preserves_typed_output_source() {
         Path::new("reports/smoke"),
     )
     .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
     assert_eq!(
         error.to_string(),
         "invalid publish-manifest artifact path for smoke reports/latest/other/index.html"
@@ -57,8 +57,8 @@ fn artifact_publish_path_rejects_parent_escaped_artifact() {
     )
     .unwrap_err();
 
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
     assert_eq!(
         error.to_string(),
         "invalid publish-manifest artifact path for smoke reports/latest/../escape.html"
@@ -78,8 +78,8 @@ fn artifact_publish_path_rejects_empty_remainder_at_report_root() {
     )
     .unwrap_err();
 
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
     assert_eq!(
         error.to_string(),
         format!(
@@ -100,8 +100,8 @@ fn artifact_publish_path_rejects_absolute_artifact_at_manifest_surface() {
     let error =
         artifact_publish_path("smoke", &artifact, &latest_report_root, &publish_root).unwrap_err();
 
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-    assert_eq!(error.class(), sc_composer::codes::CONFIG);
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
     assert!(
         error
             .to_string()
@@ -224,46 +224,30 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
 
     fn check<E: Error + 'static>(error: &sc_error::Error, message: &str, code: sc_error::Code) {
         assert_eq!(error.to_string(), message);
-        assert_eq!(error.code(), Some(code));
-        assert_eq!(
-            error.class(),
-            if code == sc_composer::codes::ERR_RENDER_WRITE {
-                sc_composer::codes::RENDER
-            } else {
-                sc_composer::codes::CONFIG
-            }
-        );
+        assert_eq!(error.code(), code);
+        assert_eq!(error.class(), code.class());
         assert!(error.source().expect("original cause").is::<E>());
     }
 
     check::<std::io::Error>(
-        &crate::error::config(
-            sc_error::fill(
-                crate::messages::MANIFEST_ARCHIVE_ROOT,
-                &[&Path::new("archive").display()],
-            ),
-            std::io::Error::other("read denied"),
-        ),
-        "failed to inspect archive root archive",
-        sc_composer::codes::ERR_CONFIG_PARSE,
+        &sc_error::Error::io(Path::new("archive"), std::io::Error::other("read denied")),
+        "I/O failed: failed to access archive",
+        sc_error::standard::ERR_IO,
     );
     check::<serde_json::Error>(
-        &crate::error::config(
-            crate::messages::MANIFEST_SERIALIZE.to_owned(),
-            serde_json::from_str::<serde_json::Value>("{").unwrap_err(),
-        ),
-        "failed to serialize publish manifest",
-        sc_composer::codes::ERR_CONFIG_PARSE,
+        &sc_error::Error::internal(crate::messages::MANIFEST_SERIALIZE)
+            .with_source(serde_json::from_str::<serde_json::Value>("{").unwrap_err()),
+        "internal error: failed to serialize publish manifest",
+        sc_error::standard::ERR_INTERNAL,
     );
     check::<time::error::Format>(
-        &crate::error::config(
-            crate::messages::MANIFEST_TIME_FORMAT.to_owned(),
+        &sc_error::Error::internal(crate::messages::MANIFEST_TIME_FORMAT).with_source(
             time::Date::MIN
                 .format(&time::macros::format_description!("[hour]"))
                 .unwrap_err(),
         ),
-        "failed to format publish-manifest timestamp",
-        sc_composer::codes::ERR_CONFIG_PARSE,
+        "internal error: failed to format publish-manifest timestamp",
+        sc_error::standard::ERR_INTERNAL,
     );
     check::<std::io::Error>(
         &crate::error::write(
@@ -288,10 +272,10 @@ fn publish_manifest_error_messages_and_sources_stay_compatible() {
     check::<std::io::Error>(
         &index_error,
         &format!(
-            "failed to read report metadata {}",
+            "I/O failed: failed to access {}",
             root.join(SMOKE_METADATA_PATH).display()
         ),
-        sc_composer::codes::ERR_CONFIG_PARSE,
+        sc_error::standard::ERR_IO,
     );
 
     let invalid_root = temp_root("publish-manifest-index-invalid-metadata");

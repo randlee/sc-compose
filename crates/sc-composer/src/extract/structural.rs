@@ -40,7 +40,8 @@ impl Format {
 pub(super) enum Scalar<'a> {
     Json(&'a serde_json::Value),
     Toml(&'a toml::Value),
-    Yaml(&'a super::yaml::YamlScalar),
+    /// Canonical text of a YAML bool or number: `1` and `1.0` share one, `NaN` equals `NaN`.
+    Yaml(String),
 }
 
 pub(super) enum Node<'a> {
@@ -79,19 +80,33 @@ impl<'a> Node<'a> {
             value => Self::Scalar(Scalar::Toml(value)),
         }
     }
-    pub(super) fn yaml(value: &'a super::yaml::YamlNode) -> Self {
-        use super::yaml::{YamlNode, YamlScalar};
+    pub(super) fn yaml(value: &'a crate::yaml_events::Yaml) -> Self {
+        use crate::yaml_events::{Resolved, Yaml};
         match value {
-            YamlNode::Other(YamlScalar::Null) => Self::Null,
-            YamlNode::Other(value) => Self::Scalar(Scalar::Yaml(value)),
-            YamlNode::String(value) => Self::String(value),
-            YamlNode::Sequence(values) => Self::List(values.iter().map(Self::yaml).collect()),
-            YamlNode::Mapping(values) => Self::Map(
+            Yaml::Scalar(_, Resolved::Null, _) => Self::Null,
+            Yaml::Scalar(_, Resolved::Bool(value), _) => {
+                Self::Scalar(Scalar::Yaml(value.to_string()))
+            }
+            Yaml::Scalar(_, Resolved::Int(value), _) => {
+                Self::Scalar(Scalar::Yaml(value.to_string()))
+            }
+            Yaml::Scalar(_, Resolved::Float(value), _) => {
+                Self::Scalar(Scalar::Yaml(value.to_string()))
+            }
+            Yaml::Scalar(text, Resolved::Str, _) => Self::String(text),
+            Yaml::Seq(values, _) => Self::List(values.iter().map(Self::yaml).collect()),
+            Yaml::Map(values, _) => Self::Map(
                 values
                     .iter()
-                    .map(|(key, value)| (key.as_str(), Self::yaml(value)))
+                    .map(|(key, value)| {
+                        let Yaml::Scalar(key, ..) = key else {
+                            unreachable!("Policy::EXTRACT refuses non-string keys")
+                        };
+                        (key.as_str(), Self::yaml(value))
+                    })
                     .collect(),
             ),
+            Yaml::Tagged(_, value, _) => Self::yaml(value),
         }
     }
 }
