@@ -149,7 +149,7 @@ jobs:
             --workspace-toml Cargo.toml
 
       - name: Run publish-kit regression tests
-        run: python3 -m pytest .github/scripts/tests
+        run: python3 -m pytest .github/scripts/tests scripts/tests/test_fuzz_suite.py
 
       # Root tests cover these identical vendored implementations. Fail on drift
       # rather than executing the same behavioral suite a second time.

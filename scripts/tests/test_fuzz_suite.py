@@ -1,0 +1,136 @@
+"""The shared fuzz runner must classify evidence without timing-dependent tests."""
+from __future__ import annotations
+
+import importlib
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+FUZZ = Path(__file__).resolve().parents[1] / "fuzz"
+sys.path.insert(0, str(FUZZ))
+import harness  # noqa: E402
+import run  # noqa: E402
+
+
+def _case_snapshot(cases):
+    return [(case.id, case.files, case.args, case.python, case.baseline) for case in cases]
+
+
+def test_all_installed_probes_are_seed_deterministic(tmp_path):
+    for number in range(12):
+        (tmp_path / f"template-{number}.md.j2").write_text(f"Hello {number}: {{{{ name }}}}\n")
+    roots = [{"name": "fixture", "path": str(tmp_path), "commit": "fixture"}]
+    for name in run.modules():
+        module = importlib.import_module(f"probes.{name}")
+        make = (lambda seed: module.cases_from_roots(seed, 8, roots)) if name == "corpus" else (lambda seed: module.cases(seed, 8))
+        first = _case_snapshot(make(17))
+        assert first == _case_snapshot(make(17)), name
+        assert first != _case_snapshot(make(18)), name
+
+
+def _fake_cli(path: Path, code: int, text: str):
+    path.write_text(f"#!{sys.executable}\nimport sys\nif '--version' in sys.argv: print('fake 1'); sys.exit(0)\nprint({text!r})\nsys.exit({code})\n")
+    path.chmod(0o755)
+    return path
+
+
+def _run_with_probe(tmp_path, monkeypatch, case, head_code=0, head_text="head", base_code=0, base_text="base"):
+    head = _fake_cli(tmp_path / "head", head_code, head_text)
+    base = _fake_cli(tmp_path / "base", base_code, base_text)
+    monkeypatch.setattr(run, "modules", lambda: ["shape"])
+    original = run.importlib.import_module
+    monkeypatch.setattr(run.importlib, "import_module", lambda name: SimpleNamespace(cases=lambda _seed, _count: [case]) if name == "probes.shape" else original(name))
+    out = tmp_path / "out"
+    exit_code = run.main(["--head-cli", str(head), "--base-cli", str(base), "--seed", "7", "--cases", "0", "--probe", "shape", "--out", str(out)])
+    return exit_code, json.loads((out / "shape.json").read_text())
+
+
+def test_different_head_output_is_one_candidate(tmp_path, monkeypatch):
+    status, report = _run_with_probe(tmp_path, monkeypatch, harness.Case("one", {}, []))
+    assert status == 1
+    assert report["data"]["summary"]["candidates"] == 1
+    assert report["data"]["findings"][0]["reproduction_count"] == 3
+
+
+def test_unsupported_baseline_is_void(tmp_path, monkeypatch):
+    status, report = _run_with_probe(tmp_path, monkeypatch, harness.Case("one", {}, []), base_code=2, base_text="Usage: old")
+    assert status == 0
+    assert report["data"]["summary"]["void"] == 1
+    assert report["data"]["findings"] == []
+
+
+def test_unstable_candidate_is_inconclusive(tmp_path):
+    case = harness.Case("one", {}, [], baseline=False, oracle=lambda _: "bad")
+    target = harness.Target(Path("head"), tmp_path)
+    outputs = iter([b"one", b"two", b"one"])
+    report = harness.run_probe("shape", [case], 7, target, target,
+                               runner=lambda _case, _target, _timeout: harness.Result(0, next(outputs), b"", tmp_path))
+    assert report["data"]["summary"]["inconclusive"] == 1
+    assert report["data"]["findings"][0]["status"] == "inconclusive"
+
+
+def test_timeout_is_a_candidate_with_injected_runner(tmp_path):
+    case = harness.Case("timeout", {}, [], baseline=False)
+    target = harness.Target(Path("head"), tmp_path)
+    report = harness.run_probe("shape", [case], 7, target, target,
+                               runner=lambda _case, _target, _timeout: harness.Result(None, b"", b"", tmp_path))
+    assert report["data"]["summary"]["candidates"] == 1
+    assert report["data"]["findings"][0]["observed"]["exit"] is None
+
+
+def test_corpus_without_roots_is_not_run(tmp_path):
+    cli = _fake_cli(tmp_path / "cli", 0, "ok")
+    out = tmp_path / "out"
+    status = run.main(["--head-cli", str(cli), "--base-cli", str(cli), "--seed", "7", "--cases", "1", "--probe", "corpus", "--out", str(out)])
+    report = json.loads((out / "corpus.json").read_text())
+    assert status == 2
+    assert report["data"]["status"] == "not run"
+    assert report["data"]["cases_run"] == 0
+
+
+def test_python_without_interpreter_is_skipped(tmp_path):
+    target = harness.Target(Path("head"), tmp_path)
+    report = harness.run_probe("boundary", [harness.Case("python", {}, [], python="print(1)")], 1, target, target,
+                               runner=lambda *_: (_ for _ in ()).throw(AssertionError("must not run")))
+    assert report["data"]["cases_run"] == 0
+    assert report["data"]["summary"]["skipped"] == 1
+
+
+def test_normalizes_timestamps_and_directories_for_reproduction(tmp_path):
+    case = harness.Case("panic", {}, [], baseline=False)
+    target = harness.Target(Path("head"), tmp_path)
+    results = iter([harness.Result(101, f"{tmp_path / str(i)} 2026-12-22T09:00:0{i}Z".encode(), b"", tmp_path / str(i)) for i in range(3)])
+    report = harness.run_probe("shape", [case], 7, target, target, runner=lambda *_: next(results))
+    assert report["data"]["summary"]["candidates"] == 1
+    assert report["data"]["findings"][0]["reproduction_count"] == 3
+
+
+def test_each_execution_has_isolated_files_and_home(tmp_path):
+    cli = _fake_cli(tmp_path / "cli", 0, "ok")
+    target = harness.Target(cli, tmp_path / "cases")
+    case = harness.Case("files", {"nested/input.txt": "example"}, ["@DIR"])
+    first, second = harness.execute(case, target, 5), harness.execute(case, target, 5)
+    assert first.directory != second.directory
+    for result in (first, second):
+        assert (result.directory / "nested/input.txt").read_text() == "example"
+        assert (result.directory / ".home").is_dir()
+        assert result.exit == 0
+
+
+def test_parent_escape_is_refused(tmp_path):
+    import pytest
+    cli = _fake_cli(tmp_path / "cli", 0, "ok")
+    with pytest.raises(ValueError, match="unsafe case path"):
+        harness.execute(harness.Case("escape", {"../outside": "bad"}, []), harness.Target(cli, tmp_path / "cases"), 5)
+    assert not (tmp_path / "outside").exists()
+
+
+def test_changed_oracle_result_is_inconclusive_even_if_output_matches(tmp_path):
+    reasons = iter(["bad", None, "bad"])
+    case = harness.Case("unstable-oracle", {}, [], baseline=False, oracle=lambda _: next(reasons))
+    target = harness.Target(Path("head"), tmp_path)
+    report = harness.run_probe("shape", [case], 1, target, target,
+                               runner=lambda *_: harness.Result(0, b"same", b"", tmp_path))
+    assert report["data"]["summary"]["inconclusive"] == 1
+    assert report["data"]["findings"][0]["reproduction_count"] == 2
