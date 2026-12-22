@@ -58,7 +58,8 @@ traversal, missing target, invalid numeric limits, or more than four workers.
 10. Generate and validate the report package and add its index line, following
     the skill's step 10. The report is required: if the caller asks to skip it,
     refuse that instruction and produce it.
-11. Commit the report package, its index line and the promoted tests on a
+11. Write the aggregation to `site/reports/<stem>/campaign.json`, in the shape
+    the skill defines. Commit it with the report package, its index line and the promoted tests on a
     campaign branch and push the branch. Always do this, even with no findings.
 12. Open one PR to the branch that holds the fuzzed code: `develop` if the code
     is there, otherwise the `integrate/phase-x` branch that has it.
@@ -103,7 +104,7 @@ the command under Completion in the skill. Paste the rendered file unchanged
 and add nothing around it. Never write the report by hand: if `sc-compose`
 refuses the render, do the missing work and render again.
 
-The complete aggregation goes in the report package's JSON sidecar, not in the
+The complete aggregation goes in `site/reports/<stem>/campaign.json`, not in the
 reply.
 
 For invalid input, an unrecoverable coordinator failure, or malformed worker

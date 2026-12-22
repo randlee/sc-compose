@@ -49,3 +49,12 @@ def test_final_report_is_refused_when_a_value_is_missing(missing):
     result = render(variables)
     assert isinstance(result, sc_compose.ScError)
     assert result.code == "ERR_VAL_MISSING_REQUIRED"
+
+
+@pytest.mark.parametrize("missing", COUNTS)
+def test_final_report_is_refused_when_a_count_is_missing(missing):
+    variables = values()
+    del variables["summary"][missing]
+    result = render(variables)
+    assert isinstance(result, sc_compose.ScError)
+    assert result.code == "ERR_VAL_MISSING_NESTED_FIELD"

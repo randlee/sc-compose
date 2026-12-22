@@ -91,8 +91,9 @@ campaign and its classify/minimize/promote evidence.
 Retain the normal quality-mgr `verdict`, `severity`, finding counts, and merge
 readiness fields. Add an `adversarial_campaign` object to the report using the
 canonical durable report shape defined by the adversarial-fuzzing skill. The
-coordinator returns only the final report; take the object from the JSON sidecar
-of the report package at the commit it names. The
+coordinator returns only the final report; take the object from
+`site/reports/<stem>/campaign.json` at the commit it names, where `<stem>` is the
+report's file name without `.html`. The
 object below is an exact copy of that contract; quality-mgr adds no derived or
 alternative `adversarial-fuzzing/v1` schema:
 

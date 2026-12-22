@@ -59,6 +59,8 @@ one PR is merged to its base branch that contains:
 
 - the validated report package from step 10: HTML page, JSON sidecar and one
   XHTML panel per worker;
+- the campaign aggregation, `site/reports/<stem>/campaign.json`, in the shape
+  under First-Campaign Checklist And Evidence;
 - its line in `site/reports/fuzz/index.html`;
 - every regression test the campaign promoted.
 
@@ -116,14 +118,15 @@ rendered file unchanged.
 ### After the campaign
 
 The caller plans fixes for the confirmed bugs, and verifies that the report
-exists. Take `<pr>`, `<commit>` and `<report_path>` from the final report. Every
-command must succeed, and the PR state must be `OPEN` or `MERGED`:
+exists. Take `<pr>`, `<commit>` and `<report_path>` from the final report;
+`<stem>` is the report's file name without `.html`. Every command must succeed, and the PR state must be `OPEN` or `MERGED`:
 
 ```bash
 gh pr view <pr> --json state
 git fetch origin pull/<pr>/head
 git merge-base --is-ancestor <commit> FETCH_HEAD
 git cat-file -e <commit>:<report_path>
+git cat-file -e <commit>:site/reports/<stem>/campaign.json
 ```
 
 If one fails, the campaign is not complete: send it back to whoever ran it.
@@ -198,7 +201,7 @@ Changes to this skill always go through a PR.
     never edit `site/reports/index.html` and never put hashes, paths or
     versions in the list. See `html-report/fuzz-run-agent-contract.md`,
     Report index.
-11. Commit, push and open the PR, then return the rendered final report, as
+11. Write `campaign.json`, commit, push and open the PR, then return the rendered final report, as
     described under Completion.
 
 ## Release-corpus gate (O.5)
@@ -337,8 +340,9 @@ promoted as a flaky regression.
 
 ## Aggregation contract
 
-The aggregation is the durable JSON report below. It goes in the report
-package's JSON sidecar; the final report is the only reply. Represent timeouts
+The aggregation is the durable JSON report below. Write it to
+`site/reports/<stem>/campaign.json`. It is separate from the page generator's
+`<stem>.json` sidecar, which does not hold it. The final report is the only reply. Represent timeouts
 as recoverable worker failures and do not retry more than once.
 
 ## First-Campaign Checklist And Evidence
