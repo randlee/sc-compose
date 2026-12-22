@@ -23,6 +23,22 @@ def modules() -> list[str]:
     return sorted(m.name for m in pkgutil.iter_modules(probes.__path__) if not m.name.startswith("_"))
 
 
+def process_env(out: Path) -> dict:
+    env = os.environ.copy()
+    env.update(HOME=str(out), USERPROFILE=str(out), TMPDIR=str(out), TEMP=str(out), TMP=str(out))
+    return env
+
+
+def python_info(path: Path, timeout: float, out: Path) -> dict:
+    code = 'import importlib.metadata as m, sc_compose; print(m.version("sc-compose"))'
+    result = subprocess.run([str(path), "-I", "-c", code], cwd=out, env=process_env(out),
+                            capture_output=True, text=True, timeout=timeout, check=False)
+    if result.returncode != 0:
+        lines = result.stderr.strip().splitlines()
+        raise ValueError(f"--head-python cannot import sc_compose: {lines[-1] if lines else 'no diagnostic'}")
+    return {"version": result.stdout.strip()}
+
+
 def binary_info(path: Path, timeout: float, out: Path) -> dict:
     if not path.is_file() or not os.access(path, os.X_OK):
         raise ValueError(f"not an executable file: {path}")
@@ -30,9 +46,7 @@ def binary_info(path: Path, timeout: float, out: Path) -> dict:
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
-    env = os.environ.copy()
-    env.update(HOME=str(out), USERPROFILE=str(out), TMPDIR=str(out), TEMP=str(out), TMP=str(out))
-    version = subprocess.run([str(path), "--version"], cwd=out, env=env, capture_output=True, timeout=timeout, check=True)
+    version = subprocess.run([str(path), "--version"], cwd=out, env=process_env(out), capture_output=True, timeout=timeout, check=True)
     return {"sha256": digest.hexdigest(), "version": version.stdout.decode("utf-8", errors="replace").strip()}
 
 
@@ -75,17 +89,20 @@ def main(argv: list[str] | None = None) -> int:
         base_info = binary_info(base_path, args.timeout, out)
         if args.head_python is not None and (not args.head_python.is_file() or not os.access(args.head_python, os.X_OK)):
             raise ValueError("--head-python must be an executable file")
+        python_path = args.head_python.absolute() if args.head_python else None
+        python_version = python_info(python_path, args.timeout, out) if python_path else None
         roots = load_roots(args.roots) if args.roots else None
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[2],
                                 capture_output=True, text=True, check=True).stdout.strip()
-        suite = {"commit": commit, "seed": args.seed, "cases": args.cases, "head": head_info, "base": base_info, "probes": {}}
+        suite = {"commit": commit, "seed": args.seed, "cases": args.cases, "head": head_info, "base": base_info,
+                 "head_python": python_version, "probes": {}}
         available = modules()
         selected = available if args.probe == "all" else [args.probe]
         if not selected:
             raise ValueError("no probe modules installed")
         head = harness.Target(head_path, out / "cases" / "head")
         base = harness.Target(base_path, out / "cases" / "base")
-        head_python = harness.Target(args.head_python.resolve(), out / "cases" / "python", True) if args.head_python else None
+        head_python = harness.Target(python_path, out / "cases" / "python", True) if python_path else None
         exit_code = 0
         for name in selected:
             if name == "corpus" and roots is None:

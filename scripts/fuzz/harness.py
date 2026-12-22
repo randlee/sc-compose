@@ -84,7 +84,7 @@ def _bad(result: Result) -> bool:
 
 def _usage(result: Result) -> bool:
     combined = result.stdout + result.stderr
-    return result.exit == 2 and (b"Usage:" in combined or b"unexpected argument" in combined)
+    return result.exit == 3 and (b"Usage:" in combined or b"unexpected argument" in combined)
 
 
 def _safe_text(data: bytes, directory: Path) -> str:
