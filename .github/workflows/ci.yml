@@ -282,6 +282,7 @@ jobs:
         run: |
           python3 bindings/sc-sha-go/tests/test_release_layout.py
           python3 bindings/sc-sha-go/tests/test_clean_archive.py
+          python3 bindings/sc-sha-go/tests/test_native_release_setup.py
 
       - name: Run real-bd qualification (ignored tests; fails if bd is absent)
         run: python3 scripts/test_real_bd.py
