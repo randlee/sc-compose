@@ -455,10 +455,11 @@ py_request_getters! {
         pour_authorization -> Option<&'static str>: |this: &PyBeadComposeRequest| this.inner.pour_authorization.map(PourAuthorization::as_str)
         parent -> Option<String>: |this: &PyBeadComposeRequest| this.inner.parent.as_ref().map(ToString::to_string)
         r#ref -> Option<String>: |this: &PyBeadComposeRequest| this.inner.ref_.as_ref().map(ToString::to_string)
+        expand_relation_rules -> bool: |this: &PyBeadComposeRequest| this.inner.expand_relation_rules
     }
     extra {
     #[staticmethod]
-    #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=Arg(Ok(BeadOperation::Render.as_str().to_owned())), formula_name=Arg(Ok(None)), bead_variables=None, bd_executable=None, pour_authorization=Arg(Ok(None)), parent=Arg(Ok(None)), r#ref=Arg(Ok(None)), relations=None, schema=Arg(Ok(BEADS_SCHEMA_V1.to_owned()))), text_signature = "(working_directory, template, rendered_formula, compose_variables, *, operation=..., formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, ref=None, relations=None, schema=...)")]
+    #[pyo3(signature = (working_directory, template, rendered_formula, compose_variables, *, operation=Arg(Ok(BeadOperation::Render.as_str().to_owned())), formula_name=Arg(Ok(None)), bead_variables=None, bd_executable=None, pour_authorization=Arg(Ok(None)), parent=Arg(Ok(None)), r#ref=Arg(Ok(None)), relations=None, expand_relation_rules=Arg(Ok(false)), schema=Arg(Ok(BEADS_SCHEMA_V1.to_owned()))), text_signature = "(working_directory, template, rendered_formula, compose_variables, *, operation=..., formula_name=None, bead_variables=None, bd_executable=None, pour_authorization=None, parent=None, ref=None, relations=None, expand_relation_rules=False, schema=...)")]
     #[allow(
         clippy::too_many_arguments,
         reason = "The Python constructor mirrors the complete versioned Rust request contract."
@@ -477,6 +478,7 @@ py_request_getters! {
         parent: Arg<Option<String>>,
         r#ref: Arg<Option<String>>,
         relations: Option<&Bound<'_, PyAny>>,
+        expand_relation_rules: Arg<bool>,
         schema: Arg<String>,
     ) -> Reply<Self> {
         reply(|| {
@@ -516,6 +518,7 @@ py_request_getters! {
                 pour_authorization,
                 parent: parent.map(sc_composer_beads::BeadId::new).transpose()?,
                 ref_: r#ref.map(sc_composer_beads::GraphRef::new).transpose()?,
+                expand_relation_rules: expand_relation_rules.get(py, "expand_relation_rules", A_BOOL)?,
                 relations: relations
                     .map(|value| {
                         py_to_json(py, "relations", value).and_then(|value| {
@@ -850,6 +853,7 @@ mod tests {
                     Arg(Ok(parent.map(str::to_owned))),
                     Arg(Ok(None)),
                     None,
+                    Arg(Ok(false)),
                     Arg(Ok(BEADS_SCHEMA_V1.to_owned())),
                 );
                 let Err(Fail::Error(actual)) = result.0 else {
@@ -1044,6 +1048,7 @@ mod tests {
             pour_authorization: None,
             parent: None,
             ref_: None,
+            expand_relation_rules: false,
             relations: Vec::new(),
         };
 

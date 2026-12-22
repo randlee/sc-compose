@@ -148,6 +148,9 @@ pub struct BeadComposeRequest {
     /// Attachment identity within the parent.
     #[serde(default, rename = "ref")]
     pub ref_: Option<GraphRef>,
+    /// Expand the formula's `<formula>.relations.json` rules into relations.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expand_relation_rules: bool,
     /// Additional dependencies between steps and existing beads.
     #[serde(default)]
     pub relations: Vec<BeadRelation>,

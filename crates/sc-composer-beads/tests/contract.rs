@@ -1220,6 +1220,7 @@ impl AdvancedFixture {
             pour_authorization: None,
             parent: attach.then(|| BeadId::new("proj-1").unwrap()),
             ref_: attach.then(|| GraphRef::new("contract").unwrap()),
+            expand_relation_rules: false,
             relations: Vec::new(),
         };
         Self { root, request }

@@ -68,6 +68,7 @@ impl Workspace {
                 pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
                 parent: Some(BeadId::new("proj-1").expect("parent")),
                 ref_: Some(GraphRef::new("chain").expect("ref")),
+                expand_relation_rules: false,
                 relations: Vec::new(),
             },
             _root: root,

@@ -1508,3 +1508,54 @@ def test_compose_variable_integer_outside_json_range_is_refused(tmp_path: Path) 
     assert result.details["stage"] == "request"
     assert "1180591620717411303424" in result.message
     assert result.hints
+
+
+def test_relation_sidecar_expansion_is_opt_in(tmp_path: Path) -> None:
+    executable, _config, _trace = _write_revision_bd(tmp_path, scenario="graph")
+    template = tmp_path / "sample.formula.toml.j2"
+    template.write_text('formula = "sample"\n', encoding="utf-8")
+    (tmp_path / "sample.relations.json").write_text(
+        json.dumps({"relations": [{"from": "step:build", "to": "step:{each}", "type": "related", "each": "targets"}]}),
+        encoding="utf-8",
+    )
+    args = (tmp_path, template, tmp_path / "sample.formula.toml", {"targets": ["verify"]})
+    kwargs = {"operation": "preview_attach", "parent": "proj-1", "ref": "chain", "bd_executable": executable}
+    default = beads.BeadComposeRequest.create(*args, **kwargs)
+    enabled = beads.BeadComposeRequest.create(*args, **kwargs, expand_relation_rules=True)
+    assert default.expand_relation_rules is False
+    assert enabled.expand_relation_rules is True
+    error = beads.BeadComposeRequest.create(*args, **kwargs, expand_relation_rules="true")
+    assert isinstance(error, beads.ScError)
+    assert error.code == "ERR_ARGUMENT" and error.details["argument"]["name"] == "expand_relation_rules"
+    default_result = beads.preview_attach(default)
+    enabled_result = beads.preview_attach(enabled)
+    assert not isinstance(default_result, beads.ScError), default_result
+    assert not isinstance(enabled_result, beads.ScError), enabled_result
+    default_json = default_result.to_json()
+    enabled_json = enabled_result.to_json()
+    assert default_json["outcome"] == "succeeded", default_json
+    assert enabled_json["outcome"] == "succeeded", enabled_json
+    def related(result):
+        return [edge for edge in result["graph"]["edges"] if edge["type"] == "related"]
+    assert related(default_json) == []
+    assert [(edge["from"], edge["to"]) for edge in related(enabled_json)] == [
+        ("proj-1.chain-build", "proj-1.chain-verify")
+    ]
+
+
+def test_relation_rule_flag_type_corpus(tmp_path: Path) -> None:
+    import random
+    import string
+
+    rng = random.Random(2112)
+    candidates = [None, [], {}, 1.5] + [
+        "".join(rng.choices(string.ascii_letters, k=length)) for length in range(48)
+    ]
+    for value in candidates:
+        result = beads.BeadComposeRequest.create(
+            tmp_path, tmp_path / "sample.formula.toml.j2", tmp_path / "sample.formula.toml", {},
+            expand_relation_rules=value,
+        )
+        assert isinstance(result, beads.ScError), repr(value)
+        assert result.code == "ERR_ARGUMENT"
+        assert result.details["argument"]["name"] == "expand_relation_rules"

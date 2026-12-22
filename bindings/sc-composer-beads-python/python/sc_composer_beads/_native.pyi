@@ -117,6 +117,7 @@ class BeadComposeRequest:
         parent: str | None = None,
         ref: str | None = None,
         relations: list[Mapping[str, str]] | None = None,
+        expand_relation_rules: bool = False,
         schema: str = BEADS_SCHEMA_V1,
     ) -> BeadComposeRequest | ScError: ...
 
@@ -133,6 +134,8 @@ class BeadComposeRequest:
     parent: str | None
     ref: str | None
     relations: list[dict[str, str]]
+    @property
+    def expand_relation_rules(self) -> bool: ...
 
 
 def execute(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt | ScError: ...

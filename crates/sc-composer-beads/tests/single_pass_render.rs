@@ -48,6 +48,7 @@ impl Case {
             pour_authorization: None,
             parent: None,
             ref_: None,
+            expand_relation_rules: false,
             relations: Vec::new(),
         };
         let options = BeadExecutionOptions {
