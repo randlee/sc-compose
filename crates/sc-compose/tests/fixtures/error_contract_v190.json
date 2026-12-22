@@ -330,7 +330,6 @@
               "path": "<ROOT>"
             },
             "hints": [
-              "Use append mode to add to an existing output.",
               "Check that the destination exists and is writable."
             ],
             "cause": [

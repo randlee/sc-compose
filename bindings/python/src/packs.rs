@@ -93,10 +93,9 @@ fn store(
             StoreKind::Examples => sc_compose_config::DATA_DIR_ENV,
             StoreKind::Templates => sc_compose_config::TEMPLATE_DIR_ENV,
         };
-        context.environment.retain(|(name, _)| name != key);
         context
             .environment
-            .push((key.into(), path.into_os_string()));
+            .insert(0, (key.into(), path.into_os_string()));
     }
     let settings = sc_compose_config::load(&context);
     crate::config::warn_all(py, &settings.warnings)?;
