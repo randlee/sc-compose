@@ -281,16 +281,22 @@ def test_mapping_mutation_during_conversion_does_not_panic() -> None:
         import pathlib
         import sc_compose
 
+        holder = {}
+
         class MutatingMap(dict):
             def items(self):
-                outer['later'] = 'added'
+                holder['outer']['later'] = 'added'
                 return dict.items(self)
 
-        outer = {'nested': MutatingMap(value='ok')}
-        rendered = sc_compose.render_template('constant', outer)
+        def make_outer():
+            outer = {'nested': MutatingMap(value='ok')}
+            holder['outer'] = outer
+            return outer
+
+        rendered = sc_compose.render_template('constant', make_outer())
         request = sc_compose.ComposeRequest.create(
             pathlib.Path('.'), sc_compose.ComposeMode.file('template.md.j2'),
-            vars_input=outer,
+            vars_input=make_outer(),
         )
         assert type(rendered) is sc_compose.ScError
         assert rendered.code != "ERR_INTERNAL"
