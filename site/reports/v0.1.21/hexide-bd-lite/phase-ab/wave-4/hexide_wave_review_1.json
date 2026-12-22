@@ -1,0 +1,266 @@
+{
+  "area_verdicts": {
+    "sc-composer yaml/frontmatter/var-file/include": "pass: line offsets, BOM strip, surrogate join (get(..12) guarded), directive column list traced; tests cover each fix",
+    "sc-composer-beads + python binding": "pass: integer range ordering, PyMapping gate, from_json Arg<String>; tests present",
+    "sc-compose CLI": "pass: allowed-roots flag removed, attempted_paths/path printing, verify/extract warnings; tests present",
+    "sc-compose-reports": "pass with A-1",
+    "python binding src": "pass: dict.copy() guards mutation; to_forward_slash refusal tested (Unix only)",
+    "docs/CHANGELOG": "minor gap A-2"
+  },
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 2694,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5112,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 689,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 576,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2100,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 12644,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6666,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 794,
+      "limit": 0
+    },
+    {
+      "crate": "sc-error",
+      "lines": 912,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha",
+      "lines": 340,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha-go",
+      "lines": 267,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha-python",
+      "lines": 312,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "A-1",
+      "severity": "minor",
+      "file": "crates/sc-compose-reports/src/reporting/index.rs",
+      "line": "37-45",
+      "evidence": "sc_error::Error::io(&self.missing_paths[0], std::io::ErrorKind::NotFound.into())\n    .with_message(sc_error::fill(crate::messages::INDEX_MISSING_EVIDENCE, ...",
+      "rule": "Registry must match emitted codes: docs/error-code-registry.md ERR_IO row reads 'an I/O operation failed'; it was not touched in this range although reports verify/publish-manifest now emit ERR_IO (CHANGELOG records it).",
+      "fix": "Extend the ERR_IO row with 'a file a report requires is missing (reports verify, publish-manifest)', in the plan worktree per the spec-change rule. No code change.",
+      "removes": 0
+    },
+    {
+      "id": "A-2",
+      "severity": "minor",
+      "file": "crates/sc-composer/src/yaml_events.rs",
+      "line": "Policy::FRONTMATTER; tagged_empty removed",
+      "evidence": "-        tagged_empty: true,  /  -            && tag.is_some() && text.is_empty() && style == ScalarStyle::Plain",
+      "rule": "CHANGELOG must record behaviour changes. Frontmatter `value: !custom` (empty tagged plain scalar) was ERR_CONFIG_PARSE and is now accepted; core tags on mismatched collections (`!!map [1]`) are also accepted. Only 'Core YAML tags in verbatim form are honoured' is listed.",
+      "fix": "Add one Behavior-changes bullet in CHANGELOG.md stating that v1.9.0 refused these forms and frontmatter now accepts them.",
+      "removes": 0
+    },
+    {
+      "id": "B-1",
+      "severity": "minor",
+      "file": "crates/sc-composer-beads/src/request.rs",
+      "line": "133-136",
+      "evidence": "parse_json_value(input)?;\n        let preflight: RequestPreflight =\n            serde_json::from_str(input).map_err(|error| request_error(&error))?;",
+      "rule": "Clear excess: a full serde_json::Value is built and discarded, then the request is parsed again.",
+      "fix": "Run only sc_composer::out_of_range_json_integer(input) after the typed parse succeeds and delete the discarded parse; one fewer full parse per request.",
+      "removes": 0
+    }
+  ],
+  "frozen_head": "921c9f3964c43e9a8e515fc662185b693e98c097",
+  "lines_removable_by_crate": {
+    "sc-composer": 0,
+    "sc-composer-beads": 0,
+    "sc-compose": 0,
+    "sc-compose-reports": 0,
+    "bindings/python": 0,
+    "bindings/sc-composer-beads-python": 0
+  },
+  "mode": "conservative",
+  "net_line_delta": 83,
+  "not_reviewed": [
+    {
+      "what": "build, lint and test execution",
+      "why": "read-only review; builds_allowed not given"
+    },
+    {
+      "what": "net_line_delta exactness",
+      "why": "non-test source lines (text before first #[cfg(test)], excluding *_tests.rs) at 921c9f39 minus fc4ffa44; sc-lint counting not applied, may differ from the gate figure"
+    },
+    {
+      "what": "new pub items out_of_range_json_integer, parse_json_value",
+      "why": "treated as internal workspace structure per context.md; atm-core and atm-bd do not use them"
+    }
+  ],
+  "reviewer": "hexide-bd-reviewer",
+  "rh1_gate_edit_audit": [
+    {
+      "file": "crates/sc-compose-reports/tests/public_api.rs",
+      "weakened": false,
+      "note": "ERR_ARGUMENT to ERR_IO follows the code change"
+    },
+    {
+      "file": "bindings/python/tests/test_reports_parity.py",
+      "weakened": false,
+      "note": "three expectations moved to ERR_IO/IO together"
+    },
+    {
+      "file": "bindings/python/tests/test_scerror_packs_reports.py",
+      "weakened": false,
+      "note": "one-line ERR_ARGUMENT to ERR_IO"
+    },
+    {
+      "file": "crates/sc-compose/tests/cli/templates.rs",
+      "weakened": false,
+      "note": "no-allowed-roots test replaced by a stronger one: roots block equals JSON roots, exit codes equal, unrelated root absent"
+    },
+    {
+      "file": "crates/sc-composer/tests/yaml_differential.rs",
+      "weakened": false,
+      "note": "expected line 1 to 2 (file-line offset)"
+    },
+    {
+      "file": "crates/sc-composer/src/frontmatter/parser.rs (inline tests)",
+      "weakened": false,
+      "note": "expected lines +1 for file lines; null-key negative case replaced by positive tests"
+    },
+    {
+      "file": "crates/sc-compose-reports/src/reporting/source_entry.rs (inline tests)",
+      "weakened": false,
+      "note": "null-key rejection case replaced by acceptance test with the behaviour change"
+    },
+    {
+      "file": "crates/sc-composer/src/yaml_events.rs (inline tests)",
+      "weakened": false,
+      "note": "tagged_empty test replaced by core-tag matrix over two policies; null-key expectation flipped with behaviour"
+    },
+    {
+      "file": "crates/sc-compose/src/command_error.rs (inline tests)",
+      "weakened": false,
+      "note": "hide-roots assertion removed with the flag; order assertion kept"
+    },
+    {
+      "file": "bindings/sc-composer-beads-python/tests/test_attach_e2e.py",
+      "weakened": false,
+      "note": "isolated_home fixture added"
+    },
+    {
+      "file": "bindings/sc-composer-beads-python/tests/conftest.py",
+      "weakened": false,
+      "note": "XDG_CONFIG_HOME set"
+    },
+    {
+      "file": "bindings/sc-composer-beads-python/tests/test_contract.py",
+      "weakened": false,
+      "note": "additions only"
+    },
+    {
+      "file": "bindings/python/tests/test_smoke.py",
+      "weakened": false,
+      "note": "additions only"
+    },
+    {
+      "file": "bindings/python/tests/test_removal_defects.py",
+      "weakened": false,
+      "note": "addition only"
+    },
+    {
+      "file": "crates/sc-compose/tests/cli/extract.rs, render.rs, reports.rs",
+      "weakened": false,
+      "note": "additions only"
+    },
+    {
+      "file": "crates/sc-composer-beads/tests/adr0026_d6_request_contract.rs, wave3_frontmatter_causes.rs",
+      "weakened": false,
+      "note": "additions only"
+    },
+    {
+      "file": "include/source_location_tests.rs, var_file/mod.rs tests, discovery.rs tests, beads error/messages_tests.rs",
+      "weakened": false,
+      "note": "additions only"
+    }
+  ],
+  "scope": [
+    "CHANGELOG.md",
+    "bindings/python/src/convert/maps.rs",
+    "bindings/python/src/functions.rs",
+    "bindings/python/tests/test_removal_defects.py",
+    "bindings/python/tests/test_reports_parity.py",
+    "bindings/python/tests/test_scerror_packs_reports.py",
+    "bindings/python/tests/test_smoke.py",
+    "bindings/sc-composer-beads-python/python/sc_composer_beads/_native.pyi",
+    "bindings/sc-composer-beads-python/src/lib.rs",
+    "bindings/sc-composer-beads-python/tests/conftest.py",
+    "bindings/sc-composer-beads-python/tests/test_attach_e2e.py",
+    "bindings/sc-composer-beads-python/tests/test_contract.py",
+    "crates/sc-compose-reports/src/messages.rs",
+    "crates/sc-compose-reports/src/reporting/index.rs",
+    "crates/sc-compose-reports/src/reporting/source_entry.rs",
+    "crates/sc-compose-reports/tests/public_api.rs",
+    "crates/sc-compose/src/command_error.rs",
+    "crates/sc-compose/src/commands/extract.rs",
+    "crates/sc-compose/src/commands/template_init.rs",
+    "crates/sc-compose/src/commands/verify.rs",
+    "crates/sc-compose/tests/cli/extract.rs",
+    "crates/sc-compose/tests/cli/render.rs",
+    "crates/sc-compose/tests/cli/reports.rs",
+    "crates/sc-compose/tests/cli/templates.rs",
+    "crates/sc-composer-beads/src/error.rs",
+    "crates/sc-composer-beads/src/error/messages.rs",
+    "crates/sc-composer-beads/src/error/messages_tests.rs",
+    "crates/sc-composer-beads/src/lib.rs",
+    "crates/sc-composer-beads/src/request.rs",
+    "crates/sc-composer-beads/tests/adr0026_d6_request_contract.rs",
+    "crates/sc-composer-beads/tests/wave3_frontmatter_causes.rs",
+    "crates/sc-composer/src/discovery.rs",
+    "crates/sc-composer/src/frontmatter/model.rs",
+    "crates/sc-composer/src/frontmatter/parser.rs",
+    "crates/sc-composer/src/include.rs",
+    "crates/sc-composer/src/include/expansion.rs",
+    "crates/sc-composer/src/include/source_location_tests.rs",
+    "crates/sc-composer/src/lib.rs",
+    "crates/sc-composer/src/messages.rs",
+    "crates/sc-composer/src/render_error.rs",
+    "crates/sc-composer/src/var_file/decode.rs",
+    "crates/sc-composer/src/var_file/mod.rs",
+    "crates/sc-composer/src/yaml_events.rs",
+    "crates/sc-composer/tests/yaml_differential.rs",
+    "crates/sc-composer-beads/src/error.rs",
+    "crates/sc-compose-reports/src/reporting/source_entry.rs",
+    "crates/sc-composer/src/messages.rs"
+  ]
+}
