@@ -5,12 +5,44 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-21
+
+### Upgrading from 1.9
+
+The `sc_compose` and `sc_composer_beads` Python wheels return their own module's `ScError` value on fallible calls instead of raising a library-specific exception. Check each result with `isinstance(result, sc_compose.ScError)` or `isinstance(result, sc_composer_beads.ScError)` before using it, and read `code`, `message`, `details`, `hints`, or `to_json()` for diagnostics. Replace catches and imports of the removed `ScComposeError`, `ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`, `InvalidVariableNameError`, and `InvalidProfileNameError` classes. The Beads `BeadComposeError` is no longer raisable or picklable; check the returned Beads `ScError` instead. Python call-signature errors still raise `TypeError`.
+
+Replace direct construction of `VariableName`, `ProfileName`, `ConfiningRoot`, `ComposePolicy`, `PassConfig`, `ComposeRequest`, `NamedTemplateAsset`, and `LoadedTemplateRequest` with their `.create(...)` methods; likewise use `BeadComposeRequest.create(...)` in the Beads wheel. Check factory results for the appropriate module's `ScError` before passing them on. CLI JSON failure readers must also handle the `sc-error/1` document and updated error codes listed below.
+
 ### Added
+
 - Error catalogs carry class descriptions and placeholder types and descriptions for the standard, composer, Beads and configuration codes (`classes[].description`, `placeholders[].type`/`description`; sc-error adds `PlaceholderDoc`).
 - sc-compose-config adds `ConfigWarning::InvalidRoot` for an invalid allowed-roots entry; its code and message are unchanged.
 - Error hints added for 107 codes.
 
+- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools.
+
+- Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
+
+- Added the `sc-error` shared error crate, version 0.1.0.
+
+- Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
+- Rust `Settings::allowed_root_paths`, `BeadOperation::{pour, repour}`, and composer `lint` with `LintReport` share adapter operations.
+
+- `sc-composer-beads` provides `ReceiptOutput`, the printed receipt envelope shared by the CLI and the wheel.
+
+- Bundled benchmark summary and run report examples render standalone HTML charts.
+- Python `validate` and `verify` accept multi-pass inputs; `verify` also accepts built-in overrides. The Rust `MultiPassPolicy::bind_resolved` binds ordered inputs to template headers.
+
+- The unreleased `sc-compose-config` crate provides `Settings::builtin` for fileless settings.
+- `sc-composer-beads` exposes `ALL`, `as_str`, and `Display` for its wire-named enums.
+- Beads graph operations expand optional `<formula>.relations.json` sidecars into stable, deduplicated relation edges.
+- `sc-compose lint [<template>...]` runs the existing template analyzer for named templates, or the repository template-contract sweep with no template. The Python wheel exposes the same behavior as `sc_compose.lint_templates()`.
+- Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
+- A direct-pour formula operand that names no existing file or registry formula and is not a valid formula name (for example `..`, `-x`, `a/b`) reports `BEADS_GRAPH_ID_INVALID` instead of `BEADS_DIRECT_SOURCE_FAILED`; exit status is unchanged.
+- Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
+
 ### Changed
+
 - Plain dry-run and scaffold warnings, workspace recommendations and configuration warnings print the code, location, `caused by:` and `recovery:` lines their `--json` carries. Beads errors print every cause and hint. Codes, exit status and `--json` output are unchanged.
 - Plain error text prints each cause on its own `caused by:` line, the include chain for every error that carries one, and the allowed roots before the `recovery:` lines. Codes, exit status and `--json` output are unchanged.
 - A render error's `cause` no longer repeats its message and engine location; `details.location` adds `site`, the `file:line` that plain output prints (null when unknown). `sc_composer::is_render_engine_cause` is removed (never released).
@@ -34,105 +66,6 @@ All notable changes to this project will be documented in this file.
 - Breaking: `sc-error::Error::code()` now returns `Code`; `Error::uncoded`, `Error::hint`, and `ErrorFields::{hint,sources}` are removed. Read occurrence hints, structured details, and recursive typed causes through `fields()`. Typed payloads attached by `with_detail` implement `Detail`.
 - `sc-error` adds neutral standard codes (`ERR_INTERNAL`, `ERR_ARGUMENT`, `ERR_IO`, `ERR_USAGE`), path-carrying `Error::io`, and the dependency-free `sc-error/1` JSON document, schema, and reusable conformance reference. Structured maps preserve runtime keys and signed, unsigned, and finite floating-point numbers.
 - JSON envelope keys now follow declaration order.
-
-### Fixed
-- Checked-output depth failures preserve their exact diagnostic message through conversion and expose the typed line, column, and byte offset.
-- JSON and TOML extraction reports `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` for a template syntax error outside every placeholder; `ERR_EXTRACT_*_VALUE_UNSUPPORTED` is reported only when the parser stops inside a placeholder.
-
-## [1.10.0]
-
-### Added
-- Error catalog files docs/errors/*.errors.json and schemas/catalog-1.json for documentation tools.
-
-- Diagnostic deserialization no longer accepts the six moved `WARN_CONFIG_*` wires; these codes live in `sc-compose-config`.
-
-- Added the `sc-error` shared error crate, version 0.1.0.
-
-- Rust `ExtractFormat` and Beads `PourAuthorization` expose `ALL` and `Display` for their wire names.
-- Rust `Settings::allowed_root_paths`, `BeadOperation::{pour, repour}`, and composer `lint` with `LintReport` share adapter operations.
-
-- `sc-composer-beads` provides `ReceiptOutput`, the printed receipt envelope shared by the CLI and the wheel.
-
-- Bundled benchmark summary and run report examples render standalone HTML charts.
-- Python `validate` and `verify` accept multi-pass inputs; `verify` also accepts built-in overrides. The Rust `MultiPassPolicy::bind_resolved` binds ordered inputs to template headers.
-
-- The unreleased `sc-compose-config` crate provides `Settings::builtin` for fileless settings.
-- `sc-composer-beads` exposes `ALL`, `as_str`, and `Display` for its wire-named enums.
-- Beads graph operations expand optional `<formula>.relations.json` sidecars into stable, deduplicated relation edges.
-- `sc-compose lint [<template>...]` runs the existing template analyzer for named templates, or the repository template-contract sweep with no template. The Python wheel exposes the same behavior as `sc_compose.lint_templates()`.
-- Beads composition requests accept optional `allowed_roots` for confined template reads. Output and Beads operations remain confined to the working directory; existing requests remain compatible.
-- A direct-pour formula operand that names no existing file or registry formula and is not a valid formula name (for example `..`, `-x`, `a/b`) reports `BEADS_GRAPH_ID_INVALID` instead of `BEADS_DIRECT_SOURCE_FAILED`; exit status is unchanged.
-- Layered sc-compose configuration supplies read roots and optional path overrides to the CLI and Python bindings.
-
-### Behavior changes
-
-- YAML integers of 2^128 and above and frontmatter defaults outside the i64 and u64 ranges are refused; v1.9.0 rounded them to floats.
-- Normal terminal execution now writes command logs and INFO lines to stderr for `help` and `bead render`, like other commands.
-- Multi-pass `template-init` indents list items by two spaces and may quote with double quotes; the YAML has the same meaning.
-- The reference model lists `--json` as a global option.
-
-- Beads requests refuse integers outside the i64 and u64 ranges instead of rounding them.
-
-- A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Frontmatter also rejects it with `ERR_CONFIG_PARSE` (exit 3); YAML extraction rejects a template containing it with `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` (exit 2).
-
-### Error code changes
-
-Codes are contract. Each row is a failure whose code changed from v1.9.0 (the old code was wrong for that failure).
-
-| Command or call | Old code | New code |
-|---|---|---|
-| `sc-compose bead render` with an invalid `ref` | `BEADS_REQUEST_DESERIALIZATION_FAILED` | `BEADS_GRAPH_ID_INVALID` |
-| `sc-compose reports verify` and `reports publish-manifest` with missing required evidence | `ERR_CONFIG_PARSE` | `ERR_IO` |
-| `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
-| `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
-| `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
-| `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
-| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a bare relative filename such as `has.md` (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
-| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a relative path that has a directory component, such as `fm/has.md` | `ERR_RESOLVE_NOT_FOUND` | `ERR_CONFIG_READONLY` |
-| `sc-compose template-init <directory> --pass 1 --var x=y` | `ERR_CONFIG_PARSE` | `ERR_IO` |
-| `sc-compose init --root <root with an unreadable subdirectory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
-| `sc-compose render --var-file <YAML integer above u64::MAX>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
-| `sc-compose render --var-file <YAML integer below i64::MIN>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
-| `sc-compose render --var-file <nesting deeper than 128>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
-| `sc-compose render --var-file <top-level non-string key, such as 1: x>` | `ERR_CONFIG_VARFILE` | `ERR_VAL_OBJECT_SHAPE` (configuration class, exit 3) |
-| `sc-compose render --var-file` with `v: [-]` | none (exit 0) | `ERR_CONFIG_PARSE` |
-
-### Fixed
-
-- `BeadComposeReceipt.from_json` returns `ScError` for a wrong-typed argument; deeply nested compose variables no longer crash Python, and `bead_variables` refuses lists of pairs.
-
-- A huge brace count no longer aborts Python discovery; `to_forward_slash` refuses an undecodable path.
-
-- Beads render failures name the template file and line.
-
-- Frontmatter errors report file lines, var-file syntax errors retain parser reasons, and JSON var-file errors after escaped emoji identify the real problem.
-
-- Errors in adjacent or nested conditional includes name the right file and line; `details.location.line_text` is source text; frontmatter errors in an included file carry the include chain.
-
-- Core YAML tags in verbatim form are honoured; frontmatter and report source metadata accept null and complex nested keys.
-
-- Beads diagnostics retain the complete error document without panicking when deeply nested details exceed the JSON parser depth limit.
-
-- `frontmatter-init` on a valid file succeeds when it is given as a relative path. v1.9.0 failed a bare relative filename such as `ok.md` with `ERR_CONFIG_PARSE` (`failed to canonicalize root`), and a relative path with a directory component such as `fm2/ok.md` with `ERR_RESOLVE_NOT_FOUND`.
-- Template-edit content read failures and workspace template-directory scan failures now report `ERR_IO` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
-- Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
-- Windows Beads allowed-root path errors omit the verbatim path prefix.
-- Human-readable Beads diagnostics use display names for error kinds and stages.
-- Beads graph creation failures report a named failed operation when no command was recorded.
-- Direct Beads formula discovery limits failure-cause text to the shared short diagnostic.
-- Beads subprocesses receive closed standard input rather than inheriting the caller's input, so they cannot wait for an interactive response.
-- Directive inspection recognizes directives after an `endraw` inside a literal `{# #}` in a raw block, matching the renderer.
-- Beads render failures retain their underlying error source.
-- Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
-
-- Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 could panic with exit 101; `extract --json` exited 3).
-
-- Lint findings template paths no longer show the Windows verbatim prefix.
-
-- Pass-2+ render diagnostics now carry the template path.
-- `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
-
-### Changed
 
 - Plain error text prints `details.path` and every `details.attempted_paths` entry, and template-init prints the allowed roots carried by an error. `extract` and `verify` print their warnings with recovery lines.
 
@@ -196,6 +129,80 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 - Direct Beads formula discovery reports a failed `bd where` command with code `BEADS_WHERE_FAILED`; failed `bd formula list` commands retain their underlying cause.
 - The Beads Python `pour_formula` entry point now uses its native keyword signature.
 - Beads wheel staging cleanup warnings are emitted as Python warnings.
+
+### Fixed
+
+- Checked-output depth failures preserve their exact diagnostic message through conversion and expose the typed line, column, and byte offset.
+- JSON and TOML extraction reports `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` for a template syntax error outside every placeholder; `ERR_EXTRACT_*_VALUE_UNSUPPORTED` is reported only when the parser stops inside a placeholder.
+
+- `BeadComposeReceipt.from_json` returns `ScError` for a wrong-typed argument; deeply nested compose variables no longer crash Python, and `bead_variables` refuses lists of pairs.
+
+- A huge brace count no longer aborts Python discovery; `to_forward_slash` refuses an undecodable path.
+
+- Beads render failures name the template file and line.
+
+- Frontmatter errors report file lines, var-file syntax errors retain parser reasons, and JSON var-file errors after escaped emoji identify the real problem.
+
+- Errors in adjacent or nested conditional includes name the right file and line; `details.location.line_text` is source text; frontmatter errors in an included file carry the include chain.
+
+- Core YAML tags in verbatim form are honoured; frontmatter and report source metadata accept null and complex nested keys.
+
+- Beads diagnostics retain the complete error document without panicking when deeply nested details exceed the JSON parser depth limit.
+
+- `frontmatter-init` on a valid file succeeds when it is given as a relative path. v1.9.0 failed a bare relative filename such as `ok.md` with `ERR_CONFIG_PARSE` (`failed to canonicalize root`), and a relative path with a directory component such as `fm2/ok.md` with `ERR_RESOLVE_NOT_FOUND`.
+- Template-edit content read failures and workspace template-directory scan failures now report `ERR_IO` instead of `ERR_CONFIG_PARSE`; malformed input still reports `ERR_CONFIG_PARSE`.
+- Beads request validation checks all variable names before values, restoring the v1.9.0 error precedence when both are invalid.
+- Windows Beads allowed-root path errors omit the verbatim path prefix.
+- Human-readable Beads diagnostics use display names for error kinds and stages.
+- Beads graph creation failures report a named failed operation when no command was recorded.
+- Direct Beads formula discovery limits failure-cause text to the shared short diagnostic.
+- Beads subprocesses receive closed standard input rather than inheriting the caller's input, so they cannot wait for an interactive response.
+- Directive inspection recognizes directives after an `endraw` inside a literal `{# #}` in a raw block, matching the renderer.
+- Beads render failures retain their underlying error source.
+- Report error messages no longer repeat their causes; causes remain available through error sources and the `cause` field.
+
+- Commands report `ERR_RENDER_WRITE` and exit 2 on a broken stdout pipe (v1.9.0 could panic with exit 101; `extract --json` exited 3).
+
+- Lint findings template paths no longer show the Windows verbatim prefix.
+
+- Pass-2+ render diagnostics now carry the template path.
+- `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
+
+- An invalid later configured root replaces the earlier root of the same name instead of leaving it active. On Windows, `SC_COMPOSE__` environment names are matched case-insensitively; explicit Python wheel store paths take precedence over inherited environment aliases.
+- Write failures no longer suggest append mode; they retain the applicable catalog recovery hint.
+
+### Behavior changes
+
+- YAML integers of 2^128 and above and frontmatter defaults outside the i64 and u64 ranges are refused; v1.9.0 rounded them to floats.
+- Normal terminal execution now writes command logs and INFO lines to stderr for `help` and `bead render`, like other commands.
+- Multi-pass `template-init` indents list items by two spaces and may quote with double quotes; the YAML has the same meaning.
+- The reference model lists `--json` as a global option.
+
+- Beads requests refuse integers outside the i64 and u64 ranges instead of rounding them.
+
+- A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Frontmatter also rejects it with `ERR_CONFIG_PARSE` (exit 3); YAML extraction rejects a template containing it with `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` (exit 2).
+
+### Error code changes
+
+Codes are contract. Each row is a failure whose code changed from v1.9.0 (the old code was wrong for that failure).
+
+| Command or call | Old code | New code |
+|---|---|---|
+| `sc-compose bead render` with an invalid `ref` | `BEADS_REQUEST_DESERIALIZATION_FAILED` | `BEADS_GRAPH_ID_INVALID` |
+| `sc-compose reports verify` and `reports publish-manifest` with missing required evidence | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
+| `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose frontmatter-init --file <directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a bare relative filename such as `has.md` (an absolute path is unchanged) | `ERR_CONFIG_PARSE` | `ERR_CONFIG_READONLY` |
+| `sc-compose frontmatter-init --file <file that already has frontmatter>` with a relative path that has a directory component, such as `fm/has.md` | `ERR_RESOLVE_NOT_FOUND` | `ERR_CONFIG_READONLY` |
+| `sc-compose template-init <directory> --pass 1 --var x=y` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose init --root <root with an unreadable subdirectory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
+| `sc-compose render --var-file <YAML integer above u64::MAX>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
+| `sc-compose render --var-file <YAML integer below i64::MIN>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
+| `sc-compose render --var-file <nesting deeper than 128>` | `ERR_CONFIG_PARSE` | `ERR_CONFIG_VARFILE` |
+| `sc-compose render --var-file <top-level non-string key, such as 1: x>` | `ERR_CONFIG_VARFILE` | `ERR_VAL_OBJECT_SHAPE` (configuration class, exit 3) |
+| `sc-compose render --var-file` with `v: [-]` | none (exit 0) | `ERR_CONFIG_PARSE` |
 
 ### Removed
 
