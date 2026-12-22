@@ -114,6 +114,14 @@ def test_normalizes_timestamps_and_directories_for_reproduction(tmp_path):
     assert report["data"]["findings"][0]["reproduction_count"] == 3
 
 
+def test_normalizes_elapsed_receipt_time_without_hiding_other_changes(tmp_path):
+    first = b'{"elapsed_ms": 11, "exit_status": 0}'
+    different_time = b'{"elapsed_ms": 927, "exit_status": 0}'
+    different_result = b'{"elapsed_ms": 927, "exit_status": 1}'
+    assert harness.normalize(first, tmp_path) == harness.normalize(different_time, tmp_path)
+    assert harness.normalize(first, tmp_path) != harness.normalize(different_result, tmp_path)
+
+
 def test_each_execution_has_isolated_files_and_home(tmp_path):
     cli = _fake_cli(tmp_path / "cli", 0, "ok")
     target = harness.Target(cli, tmp_path / "cases")
