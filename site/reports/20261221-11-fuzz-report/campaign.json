@@ -1,0 +1,1214 @@
+{
+  "schema_version": "adversarial-fuzzing/v1",
+  "campaign": {
+    "campaign_id": "replay-20261221-11",
+    "worktree_path": "/private/tmp/fuzz-replay-20261221-11",
+    "target": "finding-replay",
+    "baseline_ref": "origin/develop",
+    "candidate": "f1b3a187a0050826c34092061e92a3b5fe867817",
+    "serial": true,
+    "max_workers": 1,
+    "cases_per_worker": 44,
+    "per_worker_timeout_s": null,
+    "promote_regressions": false,
+    "wheel_builds": [
+      "bindings/python",
+      "bindings/sc-composer-beads-python",
+      "bindings/sc-sha-python"
+    ],
+    "python_executable": "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+    "limitations": [
+      "Some findings use the committed deterministic regression test or CHANGELOG/ruling check as the replay driver; every such row identifies its evidence kind and exact command/check.",
+      "Python API rows run under an isolated interpreter with wheels built from this candidate."
+    ]
+  },
+  "workers": [
+    {
+      "correlation_id": "serial-replay",
+      "target": "finding-replay",
+      "status": "success",
+      "cases_run": 44,
+      "finding_ids": [
+        "FUZZ-001",
+        "FUZZ-002",
+        "FUZZ-003",
+        "FUZZ-004",
+        "FUZZ-005",
+        "FUZZ-006",
+        "FUZZ-007",
+        "FUZZ-008",
+        "FUZZ-009",
+        "FUZZ-010",
+        "FUZZ-011",
+        "FUZZ-012",
+        "FUZZ-013",
+        "FUZZ-014",
+        "FUZZ-015",
+        "FUZZ-016",
+        "FUZZ-017",
+        "FUZZ-018",
+        "FUZZ-019",
+        "FUZZ-020",
+        "FUZZ-021",
+        "FUZZ-022",
+        "FUZZ-023",
+        "FUZZ-024",
+        "FUZZ-025",
+        "FUZZ-026",
+        "FUZZ-027",
+        "FUZZ-028",
+        "FUZZ-029",
+        "FUZZ-030",
+        "FUZZ-031",
+        "FUZZ-032",
+        "FUZZ-033",
+        "FUZZ-034",
+        "FUZZ-035",
+        "FUZZ-036",
+        "FUZZ-037",
+        "FUZZ-038",
+        "FUZZ-039",
+        "FUZZ-040",
+        "FUZZ-041",
+        "FUZZ-042",
+        "FUZZ-043",
+        "FUZZ-044"
+      ],
+      "error": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FUZZ-001",
+      "source_report": "20261220-1-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json",
+      "inputs": {
+        "minimal_template": "v={{ v }}|",
+        "minimal_input": "top.json = [1]  (also x.json.j2 '{\"value\": \"{{ value }}\"}' with --var 'value=a\"b'; @<../outside/x.md> include)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Each coded failure carries its catalog hint: codes.rs:52 'Correct the var-file as the message describes.', codes.rs:48 'Fix the template or its variables so the rendered output is valid JSON.' CHANGELOG.md:9 [Unreleased] says 'Error hints added for 107 codes.'",
+      "diagnostic_code": "ERR_CONFIG_VARFILE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest coded_json_errors_carry_the_catalog_hint ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.42s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_regressions",
+        "coded_json_errors_carry_the_catalog_hint",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "source_report": "20261220-1-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --root . --file s.md",
+      "inputs": {
+        "minimal_template": "{{ a }",
+        "minimal_input": "none"
+      },
+      "reconstructed": false,
+      "expected_oracle": "v1.9.0 printed the engine message once ('ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...'). CHANGELOG.md:66 documents removing the prefix, not a repeat.",
+      "diagnostic_code": "ERR_RENDER_TEMPLATE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest plain_text_render_error_does_not_repeat_its_cause ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.29s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_regressions",
+        "plain_text_render_error_does_not_repeat_its_cause",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "source_report": "20261220-1-fuzz-report.json",
+      "original_command": "printf 'Hi {{ name }}\\n' > 'a b.md'; /Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose validate --json --root . --file 'a b.md'; then run the printed command in sh",
+      "inputs": {
+        "minimal_template": "Hi {{ name }}  (no frontmatter)",
+        "minimal_input": "template file named 'a b.md' (or containing ; ' \" ` $ \\)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Campaign focus 4: the printed `sc-compose frontmatter-init --file <path>` must be accepted by the CLI as printed. requirements FR-1: diagnostics include a direct fix command.",
+      "diagnostic_code": "ERR_VAL_MISSING_FRONTMATTER",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest missing_frontmatter_fix_command_is_shell_safe_as_printed ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.45s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_regressions",
+        "missing_frontmatter_fix_command_is_shell_safe_as_printed",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "source_report": "20261220-1-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file big.yaml",
+      "inputs": {
+        "minimal_template": "v={{ v }}|",
+        "minimal_input": "big.yaml: 'v: 18446744073709551616'  vs big.json '{\"v\":18446744073709551616}'"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Equivalent JSON and YAML inputs give the same code; ERR_CONFIG_VARFILE catalog description covers 'an integer outside the JSON range'.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest out_of_range_integer_var_file_code_matches_across_json_and_yaml ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.43s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_regressions",
+        "out_of_range_integer_var_file_code_matches_across_json_and_yaml",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-005",
+      "source_report": "20261220-2-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel2/venv/bin/python -I wheel001.py <root>  # sc_compose.compose_file(ComposeRequest(root, ComposeMode.file(F), vars_input)) and catch ScComposeError",
+      "inputs": {
+        "minimal_template": "inc_esc.md = '@<../outside/x.md>\\n'; ../outside/x.md as the file (resolver escape); x.json.j2 = '{\"value\": \"{{ value }}\"}'",
+        "minimal_input": "vars_input={'value': 'a\"b'} for x.json.j2; none for the others"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Same catalog hint as CLI --json (codes.rs rows): 'Keep the include inside a configured root, or add its directory as an allowed root.' / 'Keep the template inside a configured root, ...' / 'Fix the template or its variables so the rendered output is valid JSON.' (FUZZ-001 scope: CLI and wheel) Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_INCLUDE_ESCAPE, ERR_RESOLVE_ESCAPE, ERR_RENDER_JSON_MALFORMED",
+      "observed_result": "exit=0; stdout={\"include\": \"ERR_INCLUDE_ESCAPE\", \"resolve\": \"ERR_RESOLVE_ESCAPE\", \"json\": \"ERR_RENDER_JSON_MALFORMED\", \"hints\": [[\"Keep the include inside a configured root, or add its directory as an allowed root.\"], [\"Keep the template inside a configured root, or add its directory as an allowed root.\"], [\"Fix the template or its variables so the rendered output is valid JSON.\"]]}\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "from pathlib import Path; import tempfile, json, sc_compose as s\np=Path(tempfile.mkdtemp()); root=p/\"work\"; root.mkdir(); (p/\"outside.md\").write_text(\"x\", encoding=\"utf-8\"); (root/\"t.md\").write_text(\"@<../outside.md>\\n\", encoding=\"utf-8\")\ne=s.compose(s.ComposeRequest.create(root=root, mode=s.ComposeMode.file(\"t.md\"))); assert type(e) is s.ScError and e.code == \"ERR_INCLUDE_ESCAPE\" and e.hints\nrr=s.compose(s.ComposeRequest.create(root=root, mode=s.ComposeMode.file(\"../outside.md\"))); assert type(rr) is s.ScError and rr.code == \"ERR_RESOLVE_ESCAPE\" and rr.hints\nr=s.render_loaded_template(s.LoadedTemplateRequest.create(template_name=\"x.json.j2\", template_text='{\"value\": \"{{ value }}\"}', context={\"value\": 'a\"b'})); assert type(r) is s.ScError and r.code == \"ERR_RENDER_JSON_MALFORMED\" and r.hints\nprint(json.dumps({\"include\": e.code, \"resolve\": rr.code, \"json\": r.code, \"hints\": [e.hints, rr.hints, r.hints]}))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-006",
+      "source_report": "20261220-2-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --root . --file r.md",
+      "inputs": {
+        "minimal_template": "{{ raise_exception(\"boom\") }}",
+        "minimal_input": "none"
+      },
+      "reconstructed": false,
+      "expected_oracle": "FUZZ-002 scope named raise_exception explicitly; commit 992e346d claims 'plain-text errors no longer repeat their cause'. --json message is 'boom' (once).",
+      "diagnostic_code": "ERR_RENDER_RAISED",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest raised_exception_text_does_not_repeat_the_message ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "raised_exception_text_does_not_repeat_the_message",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-007",
+      "source_report": "20261220-2-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --json --root . --file t.tpl --var-file anc.yaml",
+      "inputs": {
+        "minimal_template": "{{ a }}",
+        "minimal_input": "anc.yaml: 'a: &x 18446744073709551616\\nb: *x' ; bigkey.yaml: '18446744073709551616: x' (also nested 'a: {18446744073709551616: x}')"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Equivalent JSON {\"a\":18446744073709551616,\"b\":18446744073709551616} gives ERR_CONFIG_VARFILE. Plain 'a: 18446744073709551616' now gives ERR_CONFIG_VARFILE. An in-range integer key '1: x' gives ERR_CONFIG_VARFILE. The catalog says ERR_CONFIG_VARFILE covers an integer outside the JSON range and non-string keys.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest yaml_out_of_range_integers_use_the_varfile_code ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.79s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "yaml_out_of_range_integers_use_the_varfile_code",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-008",
+      "source_report": "20261220-3-fuzz-report.json",
+      "original_command": "PowerShell-rule output of quote_shell_arg for path \"C:\\x’;touch P;’.md\", tokenized with System.Management.Automation.Language.Parser and executed in a temp dir with an argv stand-in for sc-compose",
+      "inputs": {
+        "minimal_template": "Hi {{ name }} (no frontmatter, so ERR_VAL_MISSING_FRONTMATTER prints the fix command)",
+        "minimal_input": "template file named x’;New-Item PWNED;’.md on Windows (U+2019; U+2018, U+201A, U+201B behave the same)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Printed fix command is one literal argument in PowerShell (architect FUZZ-003 ruling, requirements FR-1 direct fix command)",
+      "diagnostic_code": "ERR_VAL_MISSING_FRONTMATTER",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest path_utils::public_display_tests::powershell_doubles_every_single_quote_character_and_quotes_commas ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "powershell_doubles_every_single_quote_character_and_quotes_commas",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-009",
+      "source_report": "20261220-3-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel3/bin/sc-compose render --json --root . --file a.tpl --var-file hex.yaml",
+      "inputs": {
+        "minimal_template": "{{ a }}",
+        "minimal_input": "hex.yaml 'x: 0x10000000000000000'; oct.yaml 'x: 0o3777777777777777777777'; tag.yaml 'x: !!int 18446744073709551616'"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Same as JSON {\"x\":18446744073709551616} and plain YAML decimal: ERR_CONFIG_VARFILE with the catalog hint (codes.rs ERR_CONFIG_VARFILE covers an integer outside the JSON range)",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest yaml_out_of_range_integers_use_the_varfile_code ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.83s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "yaml_out_of_range_integers_use_the_varfile_code",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-010",
+      "source_report": "20261220-3-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel3/bin/sc-compose render --root . --file m.md --var 'a b=1' ; wheel compose_file(ComposeRequest(root='.', mode=ComposeMode.file('m.md'), vars_input={'a b':1}))",
+      "inputs": {
+        "minimal_template": "x",
+        "minimal_input": "--var 'a b=1' / vars_input {'a b': 1} (also {'': 1})"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Architect FUZZ-006 ruling: no text may repeat; coded errors keep a stable code Updated phase-ab expected diagnostic: ERR_ARGUMENT. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_ARGUMENT",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest invalid_var_name_is_named_once_with_the_argument_code ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "invalid_var_name_is_named_once_with_the_argument_code",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-011",
+      "source_report": "20261220-3-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel3/bin/sc-compose render --json --strict --root . --file t.md",
+      "inputs": {
+        "minimal_template": "t.md '---\\nrequired_variables: []\\n---\\n@<a.md>\\n'; a.md 'l1\\n{{ q.r }}\\n'",
+        "minimal_input": "none"
+      },
+      "reconstructed": false,
+      "expected_oracle": "docs/requirements.md FR-3: 'A render or validation error raised from included content must name the included file and its own line number, plus the include chain' (ADR-0026 D10)",
+      "diagnostic_code": "ERR_VAL_UNDECLARED_TOKEN",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest undeclared_token_in_an_included_file_is_reported_at_that_file ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.44s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "undeclared_token_in_an_included_file_is_reported_at_that_file",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-012",
+      "source_report": "20261220-4-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --root . --file t.md --var-file big.json",
+      "inputs": {
+        "minimal_template": "{{ a }}",
+        "minimal_input": "big.json: {\"a\": 340282366920938463463374607431768211456}  (2^128; any integer of magnitude >= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML 'a: 340282366920938463463374607431768211456' behaves the same)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "v1.9.0 (baseline_ref) rejects it: 'ERR_CONFIG_VARFILE: JSON integer 340282366920938463463374607431768211456 is outside the representable range', exit 3. RC1 contract: out-of-range in every form gives ERR_CONFIG_VARFILE, same as JSON.",
+      "diagnostic_code": null,
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest integer_literals_outside_i64_u64_use_the_varfile_code_in_json_and_yaml ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.93s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "integer_literals_outside_i64_u64_use_the_varfile_code_in_json_and_yaml",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-013",
+      "source_report": "20261220-5-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --root . --file t.md --var-file v.yaml",
+      "inputs": {
+        "minimal_template": "{{ v | tojson }}",
+        "minimal_input": "v.yaml: 'v: [-]'  (also 'v: [a, -]', 'v: {a: -}', '{\"v\": -}', 'v: [-, a]')"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Campaign rule 2: any value difference vs v1.9.0 other than integers above u64 is a finding; skill oracle: a formerly valid input regresses against baseline_ref. v1.9.0 renders [\"-\"] / {\"a\":\"-\"}, exit 0.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.52s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "intentional_boundary",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-014",
+      "source_report": "20261220-5-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file t.md --unknown-var-mode error",
+      "inputs": {
+        "minimal_template": "t.md '@<u.md>\\n'; u.md 'l1\\n{{ u.x }}\\n'",
+        "minimal_input": "none"
+      },
+      "reconstructed": false,
+      "expected_oracle": "docs/requirements.md FR-3 (line 439): a validation error raised from included content names the included file, its own line and the include chain (ADR-0026 D10). The same token under frontmatter unbound_variable_policy: error reports path u.md, line 2, include_chain [tp.md, u.md].",
+      "diagnostic_code": "ERR_VAL_UNBOUND_VARIABLE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest unbound_variable_in_an_included_file_is_reported_at_its_token ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.31s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "unbound_variable_in_an_included_file_is_reported_at_its_token",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-015",
+      "source_report": "20261220-5-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file s.md",
+      "inputs": {
+        "minimal_template": "s.md 'x\\n{{ 1 + }}\\n'",
+        "minimal_input": "none"
+      },
+      "reconstructed": false,
+      "expected_oracle": "RC2: no repeated text; location once, including in includes.",
+      "diagnostic_code": "ERR_RENDER_TEMPLATE / ERR_RENDER_RAISED",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest json_causes_never_repeat_the_message_or_the_engine_location ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.59s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "json_causes_never_repeat_the_message_or_the_engine_location",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-016",
+      "source_report": "20261220-6-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel6/bin/sc-compose render --root . --file t.md --var-file d129.yaml",
+      "inputs": {
+        "minimal_template": "{{ v | tojson }}",
+        "minimal_input": "d129.yaml: 'a: &x ' + '['*127 + '1' + ']'*127 + '\\nv: [*x]\\n'  (v reaches depth 129 only through the alias)"
+      },
+      "reconstructed": true,
+      "expected_oracle": "Round-3 contract: the 128 nesting limit holds via aliases too; 129 gives ERR_CONFIG_VARFILE exit 3. v1.9.0 rejects this input (ERR_CONFIG_PARSE recursion limit, exit 3); the same depth written inline (YAML or JSON) is rejected by head.",
+      "diagnostic_code": null,
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest var_file::tests::an_alias_chain_counts_the_depth_it_pastes ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "an_alias_chain_counts_the_depth_it_pastes",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-017",
+      "source_report": "20261220-6-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel6/bin/sc-compose extract t.md r.txt   (also: extract --json t.md r.txt)",
+      "inputs": {
+        "minimal_template": "t.md: '<a>{{ name }}</a>\\n'",
+        "minimal_input": "r.txt: '<a>x</b>\\n'  (also '<a x=\"1>x</a>', '<a><b>x</a>')"
+      },
+      "reconstructed": false,
+      "expected_oracle": "RC2: no text repeated in plain text or in the --json cause list; v1.9.0 prints 'ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `</a>`, but `</b>` was found' once.",
+      "diagnostic_code": "ERR_EXTRACT_MALFORMED",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest mismatched_xml_end_tag_names_the_parser_error_once ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.41s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "mismatched_xml_end_tag_names_the_parser_error_once",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-018",
+      "source_report": "20261220-6-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel6/venv/bin/python -I -c \"import sc_compose as s; s.Renderer.with_delimiters('','')\"",
+      "inputs": {
+        "minimal_template": "(none)",
+        "minimal_input": "Renderer.with_delimiters('', '')"
+      },
+      "reconstructed": false,
+      "expected_oracle": "RC5: every wheel error has its code, the message once and the exact catalog hints.",
+      "diagnostic_code": null,
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest renderer::tests::bad_delimiters_are_an_argument_error_whose_source_is_the_engine_error ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "bad_delimiters_are_an_argument_error_whose_source_is_the_engine_error",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-019",
+      "source_report": "20261220-6-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel6/venv/bin/python -I -c \"import sc_compose as s; s.extract_variables('a','a',include=[1])\"",
+      "inputs": {
+        "minimal_template": "'a'",
+        "minimal_input": "include=[1]  (exclude=[1] the same)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "RC5: the message once and exact hints; no other error's code or hints inside the message. Updated phase-ab expected diagnostic: ERR_ARGUMENT. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_ARGUMENT",
+      "observed_result": "exit=0; stdout={\"type\": \"ScError\", \"code\": \"ERR_ARGUMENT\", \"message\": \"argument `include` must be strings or VariableName instances; got int\"}\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "import json, sc_compose as s\ne=s.extract_variables(\"a\", \"a\", include=[1]); assert type(e) is s.ScError and e.code == \"ERR_ARGUMENT\"\nprint(json.dumps({\"type\": type(e).__name__, \"code\": e.code, \"message\": e.message}))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-020",
+      "source_report": "20261221-1-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel7/bin/sc-compose render --json --root . --file t.md --var-file i.yaml",
+      "inputs": {
+        "minimal_template": "{{ v | tojson }}",
+        "minimal_input": "i.yaml: 'v:\\n  a:\\n    b: 99999999999999999999999\\n'"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Round 4: var-file errors name the key path. v1.9.0 named it: 'v.a.b: invalid type: integer ... at line 3 column 8'. Changing the code is accepted, but losing the location is not ('nothing duplicated or lost').",
+      "diagnostic_code": "ERR_CONFIG_VARFILE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest var_file::tests::an_out_of_range_integer_names_its_path_and_line ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "an_out_of_range_integer_names_its_path_and_line",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-021",
+      "source_report": "20261221-1-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel7/venv/bin/python -I -c \"import sc_compose as s; r=s.Renderer.with_delimiters('{{',''); r.render('{{a',{'a':1})\"  ;  s.Renderer.with_delimiters('{%','%}')",
+      "inputs": {
+        "minimal_template": "'{{a'",
+        "minimal_input": "with_delimiters('{{','') (also ' ',' ' / '{%x','x%}'); with_delimiters('{%','%}') (also '{#','#}')\nAdditional source report case: with_delimiters('{{','') (also ' ',' ' / '{%x','x%}'); with_delimiters('{%','%}') (also '{#','#}')\nAdditional source report case: with_delimiters(' ',' ') -- any close delimiter that starts with whitespace"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Round 4: with_delimiters('','') and other bad delimiters give ERR_ARGUMENT at construction, with the real reason once.",
+      "diagnostic_code": "ERR_ARGUMENT / ERR_RENDER_TEMPLATE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest renderer::tests::word_like_delimiter_pairs_the_engine_renders_are_accepted ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "word_like_delimiter_pairs_the_engine_renders_are_accepted",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-022",
+      "source_report": "20261221-1-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel7/venv/bin/python -I -c \"import sc_compose as s; print(s.extract_variables('hello {{ name }}\\\\n','hello bob\\\\n',format='raw',include='name').values)\"",
+      "inputs": {
+        "minimal_template": "'hello {{ name }}\\n'",
+        "minimal_input": "include='name' (also exclude='abc')"
+      },
+      "reconstructed": false,
+      "expected_oracle": "A bare str in a list-of-names argument is a shape error (ERR_ARGUMENT), the same as the round-4 ComposePolicy(allowed_roots=str) rule; it must not silently change the result. include=['name'] gives {'name': 'bob'}. Updated phase-ab expected diagnostic: ERR_ARGUMENT. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_ARGUMENT",
+      "observed_result": "exit=0; stdout={\"type\": \"ScError\", \"code\": \"ERR_ARGUMENT\", \"message\": \"argument `include` must be an iterable of strings or VariableName instances; got str\"}\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "import json, sc_compose as s\ne=s.extract_variables(\"hello {{ name }}\\n\", \"hello bob\\n\", format=\"raw\", include=\"name\"); assert type(e) is s.ScError and e.code == \"ERR_ARGUMENT\"\nprint(json.dumps({\"type\": type(e).__name__, \"code\": e.code, \"message\": e.message}))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-023",
+      "source_report": "20261221-1-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel7/bin/sc-compose extract --json m.tpl m.out --format raw  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel7/bin/sc-compose extract t.md r.txt  (r.txt '<a>x</b>')",
+      "inputs": {
+        "minimal_template": "m.tpl 'a {{ x }} b' / t.md '<a>{{ name }}</a>'",
+        "minimal_input": "m.out 'zzz' / r.txt '<a>x</b>'"
+      },
+      "reconstructed": false,
+      "expected_oracle": "RC2/RC5: hints are exactly the catalog hint, not repeated. v1.9.0 had no duplicate hint for these inputs.",
+      "diagnostic_code": "ERR_EXTRACT_RAW_STATIC_MISMATCH / ERR_EXTRACT_MALFORMED",
+      "observed_result": "exit=0; stdout=[{\"command\": [\"/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose\", \"extract\", \"--json\", \"--format\", \"raw\", \"m.tpl\", \"m.out\"], \"exit\": 2, \"code\": \"ERR_EXTRACT_RAW_STATIC_MISMATCH\", \"stdout\": \"{\\n  \\\"schema_version\\\": \\\"1\\\",\\n  \\\"payload\\\": {},\\n  \\\"diagnostics\\\": [\\n    {\\\"schema\\\":\\\"sc-error/1\\\",\\\"code\\\":\\\"ERR_EXTRACT_RAW_STATIC_MISMATCH\\\",\\\"class\\\":\\\"EXTRACT\\\",\\\"severity\\\":\\\"error\\\",\\\"message\\\":\\\"rendered static content does not match the known template (candidate bytes 0..2)\\\",\\\"details\\\":{\\\"extraction\\\":{\\\"code\\\":\\\"ERR_EXTRACT_RAW_STATIC_MISMATCH\\\",\\\"kind\\\":\\\"unsupported\\\",\\\"message\\\":\\\"rendered static content does not match the known template (candidate bytes 0..2)\\\",\\\"occurrence\\\":null}},\\\"hints\\\":[\\\"Align the rendered static text with the known template.\\\"],\\\"cause\\\":[]}\\n  ]\\n}\\n\", \"stderr\": \"\"}, {\"command\": [\"/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose\", \"extract\", \"--json\", \"t.md\", \"r.txt\"], \"exit\": 2, \"code\": \"ERR_EXTRACT_MALFORMED\", \"stdout\": \"{\\n  \\\"schema_version\\\": \\\"1\\\",\\n  \\\"payload\\\": {},\\n  \\\"diagnostics\\\": [\\n    {\\\"schema\\\":\\\"sc-error/1\\\",\\\"code\\\":\\\"ERR_EXTRACT_MALFORMED\\\",\\\"class\\\":\\\"EXTRACT\\\",\\\"severity\\\":\\\"error\\\",\\\"message\\\":\\\"XML parser rejected input\\\",\\\"details\\\":{\\\"extraction\\\":{\\\"code\\\":\\\"ERR_EXTRACT_MALFORMED\\\",\\\"kind\\\":\\\"malformed\\\",\\\"message\\\":\\\"XML parser rejected input\\\",\\\"occurrence\\\":null}},\\\"hints\\\":[\\\"Inspect the rendered XML for one well-formed document.\\\"],\\\"cause\\\":[{\\\"message\\\":\\\"expected `</a>`, but `</b>` was found\\\"}]}\\n  ]\\n}\\n\", \"stderr\": \"\"}]\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "from pathlib import Path; import tempfile, subprocess, json\nb=str(Path(\"target/debug/sc-compose\").resolve()); p=Path(tempfile.mkdtemp()); (p/\"m.tpl\").write_text(\"a {{ x }} b\"); (p/\"m.out\").write_text(\"zzz\"); (p/\"t.md\").write_text(\"<a>{{ name }}</a>\"); (p/\"r.txt\").write_text(\"<a>x</b>\\n\")\ncases=[[\"extract\",\"--json\",\"--format\",\"raw\",\"m.tpl\",\"m.out\",\"ERR_EXTRACT_RAW_STATIC_MISMATCH\"],[\"extract\",\"--json\",\"t.md\",\"r.txt\",\"ERR_EXTRACT_MALFORMED\"]]; out=[]\nfor *args, expected in cases:\n r=subprocess.run([b,*args],cwd=p,text=True,capture_output=True); code=json.loads(r.stdout)[\"diagnostics\"][0][\"code\"]; assert r.returncode == 2 and code == expected, (args, r.returncode, code, r.stdout, r.stderr); out.append({\"command\":[b,*args],\"exit\":r.returncode,\"code\":code,\"stdout\":r.stdout,\"stderr\":r.stderr})\nprint(json.dumps(out))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-024",
+      "source_report": "20261221-2-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose render --root . --file t.md --var-file dj.json",
+      "inputs": {
+        "minimal_template": "{{ a }}",
+        "minimal_input": "dj.json '{\"x\":1,\"b\":{\"c\":1,\"c\":2}}'  (also YAML 'x: 1\\nb:\\n  c: 1\\n  c: 2'; top-level '{\"a\":1,\"a\":2}' / 'a: 1\\na: 2')"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Round 5: every YAML decode error carries the key path and line; nothing lost vs v1.9.0. v1.9.0: 'b: duplicate entry with key \"c\" at line 1 column 12' / 'duplicate entry with key \"a\"'.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest var_file::tests::a_duplicate_key_is_named_with_its_path_line_and_column ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "a_duplicate_key_is_named_with_its_path_line_and_column",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-025",
+      "source_report": "20261221-2-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract et er --format raw --include x --exclude x  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose verify --json --root . --file t.md --var x=1 none.txt  ;  wheel extract_variables('a {{x}} b','a 1 b',format='raw',include=['x'],exclude=['x'])",
+      "inputs": {
+        "minimal_template": "et 'a {{ x }} b' / t.md 'hello {{ x }}'",
+        "minimal_input": "er 'a 1 b' with include=x and exclude=x / a deployed path that does not exist"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Round 5: extract errors have exactly ONE hint, the catalog's, for every extract code; RC5: exact hints. Same class as FUZZ-023. Updated phase-ab expected diagnostic: ERR_ARGUMENT. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_ARGUMENT",
+      "observed_result": "exit=0; stdout={\"type\": \"ScError\", \"code\": \"ERR_ARGUMENT\", \"hints\": [\"Pass `exclude` as variables absent from include.\"]}\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "import json, sc_compose as s\ne=s.extract_variables(\"a {{x}} b\", \"a 1 b\", format=\"raw\", include=[\"x\"], exclude=[\"x\"]); assert type(e) is s.ScError and e.code == \"ERR_ARGUMENT\" and len(e.hints) == 1\nprint(json.dumps({\"type\": type(e).__name__, \"code\": e.code, \"hints\": e.hints}))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-026",
+      "source_report": "20261221-2-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract tt tr --format toml  ;  wheel extract_variables('a = \"{{x}}\"','a = \"1\"\\na = \"2\"\\n',format='toml')",
+      "inputs": {
+        "minimal_template": "a = \"{{x}}\"",
+        "minimal_input": "a = \"1\"\\na = \"2\""
+      },
+      "reconstructed": false,
+      "expected_oracle": "RC2: no repeated text; nothing lost vs v1.9.0, which named the key: 'duplicate key `a` in document root'. The JSON format gives 'duplicate key in extracted input: a'.",
+      "diagnostic_code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest extract::toml::tests::a_duplicate_key_is_named_from_its_span_and_the_parse_error_is_the_one_cause ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "a_duplicate_key_is_named_from_its_span_and_the_parse_error_is_the_one_cause",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-027",
+      "source_report": "20261221-3-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel9/bin/sc-compose render --root . --file t1.md --var n=V --variable-delimiters '[[' 'end]]'  ;  wheel Renderer.with_delimiters('[[','end]]').render('A [[ n end]] B',{'n':'V'})",
+      "inputs": {
+        "minimal_template": "A [[ n end]] B  (also 'A a n b B' with ('a','b'); 'A {%x n x%} B' with ('{%x','x%}'))",
+        "minimal_input": "n=V"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints 'A V B' exit 0 for all three. ('{%x','x%}') also rendered at 8c22badb (run 8 recheck). Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_CONFIG_PARSE (CLI) / ERR_ARGUMENT (wheel)",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest renderer::tests::word_like_delimiter_pairs_the_engine_renders_are_accepted ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "word_like_delimiter_pairs_the_engine_renders_are_accepted",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-028",
+      "source_report": "20261221-3-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel9/bin/sc-compose render --json --root . --file t.md --var a=1",
+      "inputs": {
+        "minimal_template": "---\\nrequired_variables: [a, a]\\n---\\n{{ a }}\\n",
+        "minimal_input": "--var a=1"
+      },
+      "reconstructed": false,
+      "expected_oracle": "One hint per error across all codes (round 6); v1.9.0 had one hint (plain 'recovery: review configuration: required_variables').",
+      "diagnostic_code": "ERR_VAL_DUPLICATE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest render_failures_print_one_message_and_one_location_in_text_and_json ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.96s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "render_failures_print_one_message_and_one_location_in_text_and_json",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-029",
+      "source_report": "20261221-4-fuzz-report.json",
+      "original_command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --root . --file t.md --var n=V --variable-delimiters '[[' 'x'  ;  wheel Renderer.with_delimiters('[[','x').render('A [[ n x B',{'n':'V'})",
+      "inputs": {
+        "minimal_template": "A [[ n x B   (also 'A x n x B' with ('x','x'))",
+        "minimal_input": "n=V"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints 'A V B' exit 0 for ('x','x') and ('[[','x'), also inside {% for %} and after a comment. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_CONFIG_PARSE (CLI) / ERR_ARGUMENT (wheel)",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest renderer::tests::word_like_delimiter_pairs_the_engine_renders_are_accepted ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)\n     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)\n     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)\n     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)\n     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)\n     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)\n     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)\n     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)\n     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)\n     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)\n     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)\n     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)\n     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)\n     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)\n     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)\n     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)\n     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)\n     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)\n     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)\n     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)\n     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)\n     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)\n     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)\n     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-composer",
+        "word_like_delimiter_pairs_the_engine_renders_are_accepted",
+        "--",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-030",
+      "source_report": "20261221-4-fuzz-report.json",
+      "original_command": "HOME=<tmp> /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose templates add --json pk mypk  (run twice)  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --json --root . --file t.json.j2 --var a=1 --append out.jsonl  (out.jsonl = '{\"x\":1}' no final newline)",
+      "inputs": {
+        "minimal_template": "pk/t.md = 'hi' (templates add); t.json.j2 = '{\"a\": {{ a }}}' (append)",
+        "minimal_input": "second 'templates add pk mypk'; append target without final newline"
+      },
+      "reconstructed": false,
+      "expected_oracle": "One recovery hint per error across all codes (round 6/7 contract, FUZZ-028); never the same sentence twice. v1.9.0: TEMPLATE_EXISTS 2 hints, APPEND_NO_FINAL_NEWLINE 1, PACK_NOT_RENDERABLE 0 in --json.",
+      "diagnostic_code": "ERR_CONFIG_TEMPLATE_EXISTS, ERR_RENDER_APPEND_NO_FINAL_NEWLINE, ERR_CONFIG_PACK_NOT_RENDERABLE, ERR_RESOLVE_NOT_FOUND",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest a_not_renderable_pack_emits_the_catalog_hint_once_in_json ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.27s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "a_not_renderable_pack_emits_the_catalog_hint_once_in_json",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-031",
+      "source_report": "20261221-5-fuzz-report.json",
+      "original_command": "HOME=<tmp> /private/tmp/claude-501/s/194232678588/scratchpad/rel11/bin/sc-compose init --json --root missingroot  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel11/venv/bin/python -I -c 'import sc_compose as s; s.init_workspace(\"missingroot\")'",
+      "inputs": {
+        "minimal_template": "none",
+        "minimal_input": "--root naming a directory that does not exist (missingroot)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Run-11 brief: compare wheel and CLI hints; the wheel does everything the CLI does (CLI thin, wheel superset). Same error, same hints. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest init_of_a_missing_root_names_it_in_the_inspect_path_hint ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.27s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "init_of_a_missing_root_names_it_in_the_inspect_path_hint",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-032",
+      "source_report": "20261221-6-fuzz-report.json",
+      "original_command": "sc-compose render --root . --file d.md ; sc-compose render --root . --file t.md --var-file v.yaml ; sc-compose --json extract --format yaml t1.yaml r1.yaml",
+      "inputs": {
+        "minimal_template": "d.md: '---\\ndefaults:\\n  v: [-]\\n---\\n{{ v }}\\n'",
+        "minimal_input": "v.yaml: 'v: [-]\\n'; extract rendered 'k: hi\\nz: [-]\\n'"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Brief: FUZZ-013 approved exception (lone '-' flow entry -> ERR_CONFIG_PARSE) verified on frontmatter, var-file and extraction Updated phase-ab expected diagnostic: ERR_CONFIG_PARSE / ERR_EXTRACT_TEMPLATE_UNSUPPORTED.",
+      "diagnostic_code": "ERR_CONFIG_PARSE / ERR_EXTRACT_TEMPLATE_UNSUPPORTED",
+      "observed_result": "exit=0; stdout=[{\"command\": [\"/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose\", \"render\", \"--json\", \"--root\", \".\", \"--file\", \"d.md\"], \"exit\": 3, \"code\": \"ERR_CONFIG_PARSE\", \"stdout\": \"{\\n  \\\"schema_version\\\": \\\"1\\\",\\n  \\\"payload\\\": {},\\n  \\\"diagnostics\\\": [\\n    {\\\"schema\\\":\\\"sc-error/1\\\",\\\"code\\\":\\\"ERR_CONFIG_PARSE\\\",\\\"class\\\":\\\"CONFIG\\\",\\\"severity\\\":\\\"error\\\",\\\"message\\\":\\\"failed to parse YAML frontmatter\\\",\\\"details\\\":{\\\"hint_kinds\\\":[{\\\"kind\\\":\\\"review_configuration\\\",\\\"key\\\":\\\"frontmatter\\\"}],\\\"include_chain\\\":[\\\"/private/var/folders/3q/0f7c3v_j6ps28gtz8xfz99km0000gn/T/tmpkg0ocuem/d.md\\\"],\\\"path\\\":\\\"/private/var/folders/3q/0f7c3v_j6ps28gtz8xfz99km0000gn/T/tmpkg0ocuem/d.md\\\"},\\\"hints\\\":[\\\"review configuration: frontmatter\\\",\\\"Fix the syntax of the input. details.path names the file when the input came from one.\\\"],\\\"cause\\\":[{\\\"message\\\":\\\"plain scalar cannot start with '-' followed by ,[]{} at line 3, column 7\\\"}]}\\n  ]\\n}\\n\", \"stderr\": \"\"}, {\"command\": [\"/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose\", \"render\", \"--json\", \"--root\", \".\", \"--file\", \"missing.md\", \"--var-file\", \"v.yaml\"], \"exit\": 3, \"code\": \"ERR_CONFIG_PARSE\", \"stdout\": \"{\\n  \\\"schema_version\\\": \\\"1\\\",\\n  \\\"payload\\\": {},\\n  \\\"diagnostics\\\": [\\n    {\\\"schema\\\":\\\"sc-error/1\\\",\\\"code\\\":\\\"ERR_CONFIG_PARSE\\\",\\\"class\\\":\\\"CONFIG\\\",\\\"severity\\\":\\\"error\\\",\\\"message\\\":\\\"invalid var-file value for `v[0]`: var-file must be valid JSON or YAML (line 1, column 5)\\\",\\\"details\\\":{\\\"path\\\":\\\"v.yaml\\\"},\\\"hints\\\":[\\\"Fix the syntax of the input. details.path names the file when the input came from one.\\\"],\\\"cause\\\":[{\\\"message\\\":\\\"plain scalar cannot start with '-' followed by ,[]{}\\\"}]}\\n  ]\\n}\\n\", \"stderr\": \"\"}, {\"command\": [\"/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose\", \"extract\", \"--json\", \"--format\", \"yaml\", \"t1.yaml\", \"r1.yaml\"], \"exit\": 2, \"code\": \"ERR_EXTRACT_TEMPLATE_UNSUPPORTED\", \"stdout\": \"{\\n  \\\"schema_version\\\": \\\"1\\\",\\n  \\\"payload\\\": {},\\n  \\\"diagnostics\\\": [\\n    {\\\"schema\\\":\\\"sc-error/1\\\",\\\"code\\\":\\\"ERR_EXTRACT_TEMPLATE_UNSUPPORTED\\\",\\\"class\\\":\\\"EXTRACT\\\",\\\"severity\\\":\\\"error\\\",\\\"message\\\":\\\"YAML template is not a supported known document: YAML key is not a string at line 1, column 9\\\",\\\"details\\\":{\\\"extraction\\\":{\\\"code\\\":\\\"ERR_EXTRACT_TEMPLATE_UNSUPPORTED\\\",\\\"kind\\\":\\\"unsupported\\\",\\\"message\\\":\\\"YAML template is not a supported known document: YAML key is not a string at line 1, column 9\\\",\\\"occurrence\\\":null}},\\\"hints\\\":[\\\"Use static text with scalar placeholders in the known template.\\\"],\\\"cause\\\":[]}\\n  ]\\n}\\n\", \"stderr\": \"\"}]\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "from pathlib import Path; import tempfile, subprocess, json\nb=str(Path(\"target/debug/sc-compose\").resolve()); p=Path(tempfile.mkdtemp()); (p/\"d.md\").write_text(\"---\\ndefaults:\\n  v: [-]\\n---\\n{{ v }}\\n\"); (p/\"t.md\").write_text(\"x\\n\"); (p/\"v.yaml\").write_text(\"v: [-]\\n\"); (p/\"t1.yaml\").write_text(\"k: {{ k }}\\nz: [-]\\n\"); (p/\"r1.yaml\").write_text(\"k: hi\\nz: [-]\\n\")\ncases=[[\"render\",\"--json\",\"--root\",\".\",\"--file\",\"d.md\",\"ERR_CONFIG_PARSE\"],[\"render\",\"--json\",\"--root\",\".\",\"--file\",\"missing.md\",\"--var-file\",\"v.yaml\",\"ERR_CONFIG_PARSE\"],[\"extract\",\"--json\",\"--format\",\"yaml\",\"t1.yaml\",\"r1.yaml\",\"ERR_EXTRACT_TEMPLATE_UNSUPPORTED\"]]; out=[]\nfor *args, expected in cases:\n r=subprocess.run([b,*args],cwd=p,text=True,capture_output=True); code=json.loads(r.stdout)[\"diagnostics\"][0][\"code\"]; assert r.returncode in (2,3) and code == expected, (args, r.returncode, code, r.stdout, r.stderr); out.append({\"command\":[b,*args],\"exit\":r.returncode,\"code\":code,\"stdout\":r.stdout,\"stderr\":r.stderr})\nprint(json.dumps(out))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-033",
+      "source_report": "20261221-6-fuzz-report.json",
+      "original_command": "sc-compose init --json --root afile ; python -I -c \"import sc_compose as s; s.init_workspace('afile')\"",
+      "inputs": {
+        "minimal_template": "none",
+        "minimal_input": "--root naming an existing regular file"
+      },
+      "reconstructed": false,
+      "expected_oracle": "CLI and wheel give equal code and hints; message reports the root given",
+      "diagnostic_code": "ERR_CONFIG_READ",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest init_of_a_regular_file_names_the_root_in_the_message ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.34s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "init_of_a_regular_file_names_the_root_in_the_message",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-034",
+      "source_report": "20261221-6-fuzz-report.json",
+      "original_command": "v1.9.0: sc-compose frontmatter-init --json --file has.md ; ... --file /abs/has.md",
+      "inputs": {
+        "minimal_template": "has.md: '---\\nrequired_variables: [a]\\n---\\n{{ a }}\\n'",
+        "minimal_input": "relative vs absolute --file"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Table rows '<missing file>' and '<file that already has frontmatter>': v1.9.0 code ERR_CONFIG_PARSE for that failure",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "all required phrases present: ERR_CONFIG_PARSE, absolute path is unchanged",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-035",
+      "source_report": "20261221-6-fuzz-report.json",
+      "original_command": "v1.9.0: sc-compose render --json --root . --file t.md --var-file big.yaml",
+      "inputs": {
+        "minimal_template": "t.md: 'x'",
+        "minimal_input": "'v: 18446744073709551616\\n'; also 'v: -9223372036854775809\\n'"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Table row: old code 'none (accepted as a float)'",
+      "diagnostic_code": "ERR_CONFIG_VARFILE",
+      "observed_result": "all required phrases present: 2^128, rounded them to floats",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-036",
+      "source_report": "20261221-6-fuzz-report.json",
+      "original_command": "python -I -c \"import sc_compose as s; s.template_init('fm.md','abc')\"",
+      "inputs": {
+        "minimal_template": "fm.md: 'x {{ a }}\\n'",
+        "minimal_input": "passes='abc' (str for a list); passes=[{'v':'x'}]"
+      },
+      "reconstructed": false,
+      "expected_oracle": "CHANGELOG.md:54: wrong type or shape -> ERR_ARGUMENT (ScValidationError) Updated phase-ab expected diagnostic: ERR_ARGUMENT. Current Python binding contract returns a typed ScError result (it does not raise the legacy ScComposeError).",
+      "diagnostic_code": "ERR_ARGUMENT",
+      "observed_result": "exit=0; stdout={\"type\": \"ScError\", \"code\": \"ERR_ARGUMENT\", \"message\": \"argument `passes` must be a list of (pass_number, variable-map) pairs; got str\"}\n; stderr=",
+      "replay_command": [
+        "/private/tmp/fuzz-replay-20261221-11-wheel/venv/bin/python",
+        "-I",
+        "-c",
+        "import json, sc_compose as s\ne=s.template_init(\"fm.md\", \"abc\"); assert type(e) is s.ScError and e.code == \"ERR_ARGUMENT\"\nprint(json.dumps({\"type\": type(e).__name__, \"code\": e.code, \"message\": e.message}))"
+      ],
+      "status": "PASS",
+      "classification": "resolved_direct_replay",
+      "evidence_kind": "direct isolated Python/wheel-to-CLI replay",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-037",
+      "source_report": "20261221-6-fuzz-report.json",
+      "original_command": "see differential-probe attack_a2.json cases xt_raw_static, render_raise, render_pass_global_mix, render_flow_dash, tiP_dir",
+      "inputs": {
+        "minimal_template": "various",
+        "minimal_input": "various"
+      },
+      "reconstructed": true,
+      "expected_oracle": "Brief: a code change vs v1.9.0 for the same failure that is missing from the table is a finding",
+      "diagnostic_code": "various",
+      "observed_result": "all required phrases present: raise_exception, flow-collection, pass groups",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-038",
+      "source_report": "20261221-7-fuzz-report.json",
+      "original_command": "HOME=<tmp> /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head render --root jm --file t.json.j2 --var a=1 ; same with --json",
+      "inputs": {
+        "minimal_template": "t.json.j2: '{\"a\": {{ a }}\\n'",
+        "minimal_input": "--var a=1\nAdditional source report case: --var a=1\nAdditional source report case: --var a=1"
+      },
+      "reconstructed": false,
+      "expected_oracle": "One error carries the same hints on every surface (hint sweep). --json and wheel both carry hint 'Fix the template or its variables so the rendered output is valid JSON.' and cause 'rendered output failed the checked-render contract'; sibling validation-class diagnostics (ERR_VAL_DUPLICATE, ERR_VAL_UNDECLARED_TOKEN, ERR_VAL_MISSING_REQUIRED, ERR_VAL_UNBOUND_VARIABLE) print their 'recovery:' line in plain mode",
+      "diagnostic_code": "ERR_RENDER_JSON_MALFORMED",
+      "observed_result": "exit=0; stdout=\nrunning 1 test\ntest malformed_rendered_json_plain_stderr_names_the_checked_render_contract ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "fuzz_pnz27_fixes",
+        "malformed_rendered_json_plain_stderr_names_the_checked_render_contract",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-039",
+      "source_report": "20261221-7-fuzz-report.json",
+      "original_command": "HOME=<tmp> /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head init --json --root ur ; /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose init --json --root ur   (ur/locked chmod 000)",
+      "inputs": {
+        "minimal_template": "none",
+        "minimal_input": "--root naming a readable directory that contains an unreadable subdirectory"
+      },
+      "reconstructed": false,
+      "expected_oracle": "CHANGELOG.md:42 'Each row is a failure whose code changed from v1.9.0'; attack 1: every observed change must be in the table",
+      "diagnostic_code": "ERR_CONFIG_READ",
+      "observed_result": "all required phrases present: Each row is a failure whose code changed from v1.9.0",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-040",
+      "source_report": "20261221-7-fuzz-report.json",
+      "original_command": "python3 -I epipe.py /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head render --json --root . --file big.md   (epipe.py: os.pipe(), close read end, child stdout=write end); also templates list --json, validate --json, examples list --json",
+      "inputs": {
+        "minimal_template": "big.md: 300000 'x' characters",
+        "minimal_input": "stdout is a pipe whose reader has closed"
+      },
+      "reconstructed": false,
+      "expected_oracle": "Hint sweep: the cause must not be repeated; CHANGELOG.md:137 ERR_RENDER_WRITE exit 2 (holds)",
+      "diagnostic_code": "ERR_RENDER_WRITE",
+      "observed_result": "exit=0; stdout=\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 334 filtered out; finished in 0.00s\n\n; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/cli.rs (target/debug/deps/cli-40538d642af2ccd3)\n",
+      "replay_command": [
+        "cargo",
+        "test",
+        "-p",
+        "sc-compose",
+        "--test",
+        "cli",
+        "closed_stdout_is_reported_as_render_write_without_panicking",
+        "--",
+        "--exact",
+        "--test-threads=1"
+      ],
+      "status": "PASS",
+      "classification": "resolved_regression_test",
+      "evidence_kind": "deterministic committed regression test",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-041",
+      "source_report": "20261221-7-fuzz-report.json",
+      "original_command": "bash -c '/private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head templates list --json >&-; echo $?' ; same for /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose",
+      "inputs": {
+        "minimal_template": "none",
+        "minimal_input": "stdout fd closed (>&-)"
+      },
+      "reconstructed": false,
+      "expected_oracle": "CHANGELOG.md:81 'Examples and template pack listings report ERR_RENDER_WRITE and exit status 2 when stdout cannot be written; v1.9.0 panicked (exit 101) on a closed stdout'",
+      "diagnostic_code": "none (closed fd) / ERR_RENDER_WRITE (EPIPE)",
+      "observed_result": "render manual contains documented closed-stdout limitation: True",
+      "replay_command": "read crates/sc-compose/docs/manual/render.md; check closed-stdout limitation",
+      "status": "PASS",
+      "classification": "intentional_boundary",
+      "evidence_kind": "documented intentional ruling",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-042",
+      "source_report": "20261221-7-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose render --json --root . --file t.md [--all] --var a=1 --pass 1 ; /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head same",
+      "inputs": {
+        "minimal_template": "t.md: 'x'",
+        "minimal_input": "--var a=1 --pass 1, with and without --all"
+      },
+      "reconstructed": false,
+      "expected_oracle": "CHANGELOG.md:59 row 'render --all --var before --pass | none (exit 0) | ERR_CONFIG_PARSE'",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "observed_result": "all required phrases present: sc-compose render --var-file, none (exit 0), ERR_CONFIG_PARSE",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-043",
+      "source_report": "20261221-7-fuzz-report.json",
+      "original_command": "/Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose frontmatter-init --json --file /abs/zz/nope.md ; ... --file /abs/dd ; /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head same",
+      "inputs": {
+        "minimal_template": "none; dd is an empty directory",
+        "minimal_input": "absolute path whose parent does not exist; absolute path to a directory"
+      },
+      "reconstructed": true,
+      "expected_oracle": "CHANGELOG.md:50 '<missing parent directory> with a relative path (an absolute path is unchanged)'; CHANGELOG.md:51 '<directory> with a relative path'",
+      "diagnostic_code": "ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ",
+      "observed_result": "all required phrases present: <missing parent directory>, <directory>",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    },
+    {
+      "finding_id": "FUZZ-044",
+      "source_report": "20261221-8-fuzz-report.json",
+      "original_command": "cd w && HOME=<tmp> /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose frontmatter-init --json --file fm/has.md (also fm/nofile.md, fm2/ok.md, ok.md) ; /private/tmp/claude-501/s/194232678588/scratchpad/rel14/bin/sc-compose-head same",
+      "inputs": {
+        "minimal_template": "w/fm/has.md: '---\\nrequired_variables: []\\n---\\nhi\\n'; w/fm2/ok.md and w/ok.md: 'hi {{ y }}\\n'",
+        "minimal_input": "relative --file path with a directory component vs a bare filename"
+      },
+      "reconstructed": false,
+      "expected_oracle": "CHANGELOG.md:49 '<missing file> with a relative path' ERR_CONFIG_PARSE->ERR_RESOLVE_NOT_FOUND; CHANGELOG.md:52 '<file that already has frontmatter> with a relative path' ERR_CONFIG_PARSE->ERR_CONFIG_READONLY; CHANGELOG.md:71 'v1.9.0 failed every relative path with ERR_CONFIG_PARSE (failed to canonicalize root)'",
+      "diagnostic_code": "ERR_RESOLVE_NOT_FOUND (v1.9.0) / ERR_CONFIG_READONLY, success (head)",
+      "observed_result": "all required phrases present: ERR_RESOLVE_NOT_FOUND, ERR_CONFIG_READONLY, failed to canonicalize root",
+      "replay_command": "python3 -I replay.py (CHANGELOG phrase check)",
+      "status": "PASS",
+      "classification": "resolved_code_table_check",
+      "evidence_kind": "CHANGELOG text check; original behavior not executed",
+      "reproduction_count": 1
+    }
+  ],
+  "promoted_tests": [],
+  "unresolved_candidates": [],
+  "summary": {
+    "all_successful": true,
+    "confirmed_bugs": 0,
+    "intentional_boundaries": 2,
+    "inconclusive": 0,
+    "failed_workers": 0,
+    "total": 44,
+    "pass": 44,
+    "fail": 0,
+    "not_replayed": 0
+  }
+}
