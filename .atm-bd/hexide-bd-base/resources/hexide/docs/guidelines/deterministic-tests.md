@@ -365,9 +365,13 @@ def test_worker_signals_when_ready():
     ready = threading.Event()
     worker = threading.Thread(target=ready.set)  # the code under test sets the event
     worker.start()
-    assert ready.wait(HANG_GUARD), f"hang guard: not ready after {HANG_GUARD} s"  # no sleep loop
+    assert ready.wait(HANG_GUARD), (
+        f"hang guard: not ready after {HANG_GUARD} s"
+    )  # no sleep loop
     worker.join(HANG_GUARD)
-    assert not worker.is_alive(), f"hang guard: worker still running after {HANG_GUARD} s"
+    assert not worker.is_alive(), (
+        f"hang guard: worker still running after {HANG_GUARD} s"
+    )
 ```
 
 A real subprocess, synchronised on its ready line and on end of file. A reader thread and a queue carry the lines, which works on every platform; `select.select` on a pipe works only on POSIX.
@@ -381,7 +385,9 @@ import threading
 
 HANG_GUARD = 1800.0  # seconds; in the repository's test-support module, defined once
 
-CHILD = "import sys; print('ready', flush=True); sys.stdin.read(); print('bye', flush=True)"
+CHILD = (
+    "import sys; print('ready', flush=True); sys.stdin.read(); print('bye', flush=True)"
+)
 
 
 def child_environment():
@@ -407,7 +413,9 @@ def next_line(lines, captured):
     try:
         line = lines.get(timeout=HANG_GUARD)
     except queue.Empty:
-        raise AssertionError(f"hang guard: no line after {HANG_GUARD} s; captured {captured!r}")
+        raise AssertionError(
+            f"hang guard: no line after {HANG_GUARD} s; captured {captured!r}"
+        )
     captured.append(line)
     return line
 

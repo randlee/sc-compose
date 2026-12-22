@@ -32,7 +32,8 @@ Save the extracted fenced JSON to `/tmp/step-6.json`.
 
 Record the round in beads after every Step 6 response (SKILL.md "Beads"):
 file one finding bead per finding (`reviewer` `ceremony-qa`), then close the Step 6
-step bead with the status, counts, `reviewed_commit` and `findings_hash`.
+step bead with the status, counts, `reviewed_commit` and `findings_hash`, and
+the plan's critical path, width and `must_follow` count before and after.
 
 ## Hard stops
 

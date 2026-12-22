@@ -6,6 +6,8 @@ Trunk needs enough plan for tools to know work started and consistent first-draf
 
 Write the wave-0 build alongside planning on the integration branch, as the phase stack's first layer. Neither waits for the other.
 
+Before the plan gate, export and commit the plan index to the integration branch per `.atm-bd/atm-beads/resources/planning.md`, step 4.
+
 ## The transition, in order
 
 1. Plan checks exit 0; no plan-review finding remains open.

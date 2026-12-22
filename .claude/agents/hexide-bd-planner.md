@@ -84,10 +84,10 @@ Return fenced JSON:
 ## Pours
 
 <!-- The framework requires a profile-local pour guide until https://github.com/randlee/atm-bd/issues/491 is released; migrate to the base and remove this comment then. -->
-Pour each wave and its wave-end graph; pour the phase-end graph once, at plan time (request: `.atm-bd/hexide-bd-lite/resources/pour.md`):
+Attach wave containers under the phase root with `hexide-waves` and ref `waves`; attach each `hexide-wave` under `<root>.waves-wave_<n>` with ref `wave`. Attach each wave-end graph and the phase-end graph once, at plan time (request: `.atm-bd/hexide-bd-lite/resources/pour.md`):
 
 ```
-sc-compose bead pour --request <hexide-wave.request.json> --json
-sc-compose bead pour --request <hexide-wave-end.request.json> --json
-sc-compose bead pour --request <hexide-phase-end.request.json> --json
+sc-compose bead attach --request <hexide-wave.request.json> --json
+sc-compose bead attach --request <hexide-wave-end.request.json> --json
+sc-compose bead attach --request <hexide-phase-end.request.json> --json
 ```

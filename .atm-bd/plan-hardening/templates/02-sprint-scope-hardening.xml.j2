@@ -114,7 +114,7 @@ metadata:
     `<references>`, before doing anything else.
 
     The plan is in beads. Read and update the phase and sprint beads directly.
-    After editing, run `atm-bd verify --phase {{ phase }}` and fix its findings.
+    After editing, run the pattern's plan validator and fix its findings.
 
     This is the first required hardening pass. Your job is to attack the plan
     from the sprint-shape and deliverable side before any broader consistency
@@ -170,7 +170,7 @@ metadata:
     Sprint docs are not considered hardened unless they provide execution-ready
     guidance:
     - goal
-    - hard dependencies
+    - `must_follow` edges, each naming the consumed artifact; none for shared files
     - exact code or document targets when applicable
     - deliverables
     - required work
@@ -263,6 +263,7 @@ metadata:
         <type id="NON-PROD">A sprint deliverable is described in a way that would allow shape-only, test-only, or non-production-ready completion.</type>
         <type id="MISSING-CODE-SAMPLE">An important trait, feature, enum, protocol type, or boundary contract is committed by the plan but not illustrated with an explicit code sample or signature.</type>
         <type id="ORDERING">Task dependencies are missing or incorrectly ordered such that a dev agent could begin work out of sequence.</type>
+        <type id="OVER-ORDERED">A `must_follow` edge names no consumed artifact, or a sprint waits on review or QA instead of a dev bead's pushed head.</type>
         <type id="SCOPE-CONFLICT">The task framing, repo docs, or {{ lead }} concerns materially change the user-discussed deliverable scope; hardening must stop and push back instead of adopting the new scope.</type>
       </finding-types>
     </audit-phase>
@@ -313,6 +314,7 @@ metadata:
         "sprint_splits_added": 0,
         "docs_modified": [],
         "docs_created": [],
+        "parallelism": {"critical_path_before": 0, "critical_path_after": 0, "width_before": 0, "width_after": 0, "edges_before": 0, "edges_after": 0, "reason": ""},
         "ready_for_next_step": true,
         "errors": []
       }

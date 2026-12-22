@@ -2,9 +2,9 @@
 
 import json
 import os
-from pathlib import Path
 import runpy
 import sys
+from pathlib import Path
 
 TIMEOUT_MS = 2500
 

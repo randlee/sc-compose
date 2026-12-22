@@ -4,9 +4,10 @@ Use these rules when writing and hardening sprint plans. The plan is written
 to beads, not to markdown files: every rule that names a phase plan or a sprint
 doc applies to the phase bead or the sprint bead.
 
-The goal of a sprint cut is **independent work**: sprints whose owned paths
-do not intersect, so they run at the same time. The plan's objective is the
-shortest critical path with the fewest sprints. Ten non-intersecting sprints
+The goal of a sprint cut is **independent work**: sprints with no
+`must_follow` between them, so they run at the same time. The plan's
+objective is the shortest critical path, the most width and the fewest
+`must_follow` edges. Ten independent sprints
 in parallel are preferred over five in series, and five are preferred over
 ten when the extra five buy no parallel work.
 
@@ -46,8 +47,8 @@ risk deferred to one late checkpoint. Both extremes are findings. See
 - The plan is optimized for parallel execution, so waves are horizontal
   layers of code: contract, layers, integration. A bead is released as soon
   as all of its blockers are closed, that is when all its required work is
-  complete; `bd ready` lists it then. Sprints with no prerequisites and
-  disjoint `owned_paths` run in parallel.
+  complete; `bd ready` lists it then. Sprints with no `must_follow` run in
+  parallel.
 
 ## Plan From The Boundary Map
 
@@ -83,16 +84,15 @@ inside paths no other sprint owns, is simply one sprint.
 
 ## Tracks And Balance
 
-A **track** is a chain of sprints that must be serial among themselves. Tracks
-run in parallel with each other. The plan is a set of tracks, and the test for
-independence is always disjoint `owned_paths`, never the shape of the slice.
+A **track** is a chain of sprints linked by `must_follow` edges. Tracks run in
+parallel with each other. The test for independence is the absence of a
+`must_follow`, never the shape of the slice; sharing a file does not make a
+track serial. Each layer of a track starts from the pushed head of the layer
+below, and QA and CI gate the top of the stack.
 
 - **Independent changes inside one boundary are separate sprints.** Two
-  independent SQL schema changes are two sprints. If their `owned_paths` are
-  disjoint (separate tables, separate migration files) they are
-  `parallel_safe` siblings. If they must share a file (a migration index, one
-  DDL module) they form one `gh stack` track, the second layer cut from the
-  first, and that track still runs in parallel with every other track.
+  independent SQL schema changes are two `parallel_safe` sprints, also when
+  they change separate parts of one file (a migration index, one DDL module).
 - **Independent features are already parallel.** Two features that touch
   disjoint crates or paths are two vertical tracks. Do not re-cut them into
   layers; nothing is gained.
@@ -159,34 +159,36 @@ is named in "This Sprint Does Not Close" and owned by an integration sprint.
 
 ## Ownership And Dependency Relations
 
-Each sprint bead's metadata lists `owned_paths` (globs). Within a wave no path may match
-two sprints. Reviewers check this mechanically, not by reading goals.
+Each sprint bead's metadata lists `owned_paths` (globs). One owner per file is
+preferred. Where two sprints share a path, each names the separate part it
+changes; a shared path is never a `must_follow`.
 
 List each related sprint as `must_follow` or `parallel_safe` with a rationale.
 
-- `parallel_safe` is the default. It requires non-intersecting `owned_paths`,
-  public contracts, artifacts, and ownership.
+- `parallel_safe` is the default. Only a consumed named artifact removes it.
 - `must_follow` is allowed only when the child consumes a named contract
   artifact (type, trait method, schema object, wire field) that the parent
   produces **and** that artifact cannot be hoisted into the contract sprint.
   The rationale names the artifact.
-- "Both sprints edit the same file" is never a `must_follow` rationale. It is
-  a split defect. Re-cut ownership so the file has one owner, move the shared
-  file to the contract or integration sprint, or merge the two sprints.
-- A `must_follow` edge is a hard dependency: the child consumes the parent's
-  code. Shared release/version baseline alone is not coupling; handle it with
-  a final integration step.
+- "Both sprints edit the same file" is never a `must_follow` rationale. Prefer
+  one owner; otherwise both stay `parallel_safe` and the second to land
+  resolves the merge.
+- A `must_follow` edge is a `blocks` dependency from the child's dev bead to
+  the parent's dev bead (its pushed head), never to a sprint container, QA or
+  triage. Shared release/version baseline alone is not coupling; handle it
+  with a final integration step.
 - Parallel tracks run as separate gh-stack stacks with named branches and
   worktrees; the lead picks the agents at dispatch.
 
 The phase bead's design publishes a **wave table**: each track, its sprints by wave,
 their `target_boundary` and `owned_paths`, plus three numbers: **critical
 path** (longest `must_follow` chain, in sprints), **width** (most sprints
-running at once) and **sprint count**. The expected shape of one
-cross-boundary track is three waves: contract, layers, integration. A
-single-boundary or vertical track is shorter. Every `must_follow` edge that
-lengthens the critical path past three needs a recorded reason a reviewer can
-check. A re-cut that raises sprint count without shortening the critical path
+running at once), **sprint count** and **`must_follow` count**. The plan is
+optimized for the shortest critical path, the most width and the fewest
+`must_follow` edges. The expected shape of one cross-boundary track is three
+waves: contract, layers, integration. A single-boundary or vertical track is
+shorter. Every `must_follow` edge names the artifact it consumes, and every
+review challenges the edges. A re-cut that raises sprint count without shortening the critical path
 or raising usable width is a regression.
 
 ## Process Artifacts

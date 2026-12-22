@@ -6,6 +6,7 @@ CLIs this skill needs: `bd` (1.3.0 or newer), `git`, `gh` with the `gh stack` ex
 
 ```python
 import shutil, subprocess
+
 for cli in ("bd", "git", "gh", "sc-compose", "atm", "atm-bd"):
     if path := shutil.which(cli):
         print(path)
@@ -22,8 +23,14 @@ Claude Code's shell may not share PATH with the interactive shell. Look in the c
 ```python
 import os
 from pathlib import Path
+
 for cli in ("bd", "gh", "sc-compose", "atm", "atm-bd"):
-    for directory in (Path.home() / ".local/bin", Path.home() / ".cargo/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin")):
+    for directory in (
+        Path.home() / ".local/bin",
+        Path.home() / ".cargo/bin",
+        Path("/opt/homebrew/bin"),
+        Path("/usr/local/bin"),
+    ):
         if os.access(path := directory / cli, os.X_OK):
             print(f"Found {cli} at: {path}")
             break
@@ -57,7 +64,16 @@ A CLI that works in a terminal and is missing here is a PATH difference: shell i
 
 ```python
 import subprocess
-for command in (["bd", "version"], ["git", "--version"], ["gh", "--version"], ["gh", "stack", "--version"], ["sc-compose", "--version"], ["atm", "--version"], ["atm-bd", "--version"]):
+
+for command in (
+    ["bd", "version"],
+    ["git", "--version"],
+    ["gh", "--version"],
+    ["gh", "stack", "--version"],
+    ["sc-compose", "--version"],
+    ["atm", "--version"],
+    ["atm-bd", "--version"],
+):
     subprocess.run(command, check=True)
 ```
 

@@ -78,7 +78,7 @@ metadata:
     still be partial or missing.
 
     The plan is in beads. Read and update the phase and sprint beads directly.
-    After editing, run `atm-bd verify --phase {{ phase }}` and fix its findings.
+    After editing, run the pattern's plan validator and fix its findings.
 
     In this pass:
     - tighten the current plan docs to match the sprint-planning guidelines
@@ -92,11 +92,14 @@ metadata:
     - apply "Naming" from the guidelines to every plan path, sprint doc,
       sprint id and branch: lower case, `docs/plans/phase-<phase>/`,
       `integrate/phase-<phase>`, `sprint/<phase>-<n>-<slug>`
-    - give every sprint a `closure_type`, a `target_boundary` and disjoint
-      `owned_paths`, and publish the wave table with critical path and width
+    - give every sprint a `closure_type`, a `target_boundary` and
+      `owned_paths` (one owner per file preferred; sprints may change separate
+      parts of one file in parallel), and publish the wave table with critical
+      path, width and `must_follow` count
     - default every relation to `parallel_safe`; keep a `must_follow` only
       when it names a contract artifact that cannot move to the contract
-      sprint, and re-cut ownership instead of accepting a same-file ordering
+      sprint; never order sprints for a shared file: keep them parallel, or
+      re-cut ownership if one owner is clearly better
     - create missing sprint docs when the plan already implies they are needed
     - make the sprint set reviewable by `plan-scope-reviewer`
     - do not rely on `{{ lead }}` to restate plan details
