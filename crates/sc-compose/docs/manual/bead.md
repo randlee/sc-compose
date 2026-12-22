@@ -382,7 +382,8 @@ bead to itself, two `bead:` endpoints, a duplicate of another relation or a
 
 Attach and graph-pour operations can load an optional sibling named
 `<formula>.relations.json` for a `.formula.toml.j2` or `.formula.json.j2`
-template. Without a sidecar, requests behave as before. `render` and `validate`
+template only when the request sets `"expand_relation_rules": true`. The default
+is false: the file is not read and requests behave as in 1.9.0. `render` and `validate`
 do not read sidecars. The sidecar may contain `relations`, `options`, and an
 optional `default_option`; selected option relations are expanded before the
 top-level relations. If options are declared, set the Beads variable `option`

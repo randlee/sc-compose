@@ -24,6 +24,7 @@ fn malformed_frontmatter_keeps_reason_and_line_in_render_failure() {
         pour_authorization: None,
         parent: None,
         ref_: None,
+        expand_relation_rules: false,
         relations: Vec::new(),
         allowed_roots: Vec::new(),
     };
@@ -70,6 +71,7 @@ fn render_failures_include_template_site_in_stage_excerpt() {
             pour_authorization: None,
             parent: None,
             ref_: None,
+            expand_relation_rules: false,
             relations: Vec::new(),
             allowed_roots: Vec::new(),
         };

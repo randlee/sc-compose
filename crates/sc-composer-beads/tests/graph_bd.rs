@@ -191,6 +191,7 @@ impl Workspace {
                 .as_ref()
                 .map(|_| GraphRef::new("release").expect("ref")),
             parent,
+            expand_relation_rules: false,
             relations: Vec::new(),
         }
     }

@@ -356,7 +356,7 @@ fn prepare(
     })?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let mut request = request.clone();
-    if apply_relations {
+    if apply_relations && request.expand_relation_rules {
         crate::relation_rules::apply(&mut request, &normalized).map_err(PrepareFailure::Native)?;
     }
     let (formula_input, stages) = render_stage(&request, options, &normalized, reserve_error)
@@ -1062,6 +1062,7 @@ pub(crate) mod tests {
             pour_authorization: None,
             parent: None,
             ref_: None,
+            expand_relation_rules: false,
             relations: Vec::new(),
         }
     }

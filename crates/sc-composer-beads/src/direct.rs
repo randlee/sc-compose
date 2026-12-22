@@ -332,6 +332,7 @@ fn direct_pour_request(
         pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
         parent,
         ref_: None,
+        expand_relation_rules: false,
         relations: Vec::new(),
     };
     Ok((request, staging))

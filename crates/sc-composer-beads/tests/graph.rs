@@ -51,6 +51,7 @@ impl Workspace {
                 pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
                 parent: Some(BeadId::new("proj-1").expect("parent")),
                 ref_: Some(GraphRef::new("chain").expect("ref")),
+                expand_relation_rules: false,
                 relations: Vec::new(),
             },
             _root: root,
@@ -170,8 +171,92 @@ fn attach_preview_and_apply_have_only_the_authorized_argv() {
 }
 
 #[test]
+fn default_request_ignores_sidecar_requiring_absent_variables() {
+    for operation in [BeadOperation::PreviewAttach, BeadOperation::Attach] {
+        let mut w = Workspace::new();
+        w.req.operation = operation;
+        fs::write(w.root.join("sample.relations.json"),
+            r#"{"relations":[{"from":"step:{each}","to":"step:build","type":"related","each":"missing"}]}"#).unwrap();
+        w.req.relations = serde_json::from_value(json!([
+            {"from":"step:verify","to":"step:build","type":"related"}
+        ]))
+        .unwrap();
+        let cooked = r#"{"formula":"sample","type":"workflow","steps":[{"id":"build","title":"Build"},{"id":"verify","title":"Verify"}]}"#;
+        let result = if operation == BeadOperation::Attach {
+            r#"{"ids":{"build":"proj-1.chain-build","verify":"proj-1.chain-verify"}}"#
+        } else {
+            "{}"
+        };
+        let runner = FakeRunner::new([ok(cooked), parent(), ok(result)]);
+        let receipt = w.run(&runner);
+        assert_eq!(receipt.outcome, BeadOutcome::Succeeded);
+        let edges: Vec<_> = receipt
+            .graph
+            .unwrap()
+            .edges
+            .into_iter()
+            .filter(|edge| edge.kind == GraphDependencyType::Known(BeadDependencyType::Related))
+            .collect();
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0].from.to_string(), "proj-1.chain-verify");
+        assert_eq!(edges[0].to.to_string(), "proj-1.chain-build");
+    }
+}
+
+#[test]
+fn default_request_ignores_malformed_sidecar_for_attach_operations() {
+    for operation in [BeadOperation::PreviewAttach, BeadOperation::Attach] {
+        let mut w = Workspace::new();
+        w.req.operation = operation;
+        fs::write(w.root.join("sample.relations.json"), "{").unwrap();
+        let result = if operation == BeadOperation::Attach {
+            r#"{"ids":{"build":"proj-1.chain-build"}}"#
+        } else {
+            "{}"
+        };
+        let runner = FakeRunner::new([ok(COOKED), parent(), ok(result)]);
+        assert_eq!(w.run(&runner).outcome, BeadOutcome::Succeeded);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn default_request_does_not_follow_outside_sidecar_symlink() {
+    let w = Workspace::new();
+    let outside = temp_root("sidecar-outside");
+    let target = outside.join("rules.json");
+    fs::write(&target, "{").unwrap();
+    std::os::unix::fs::symlink(&target, w.root.join("sample.relations.json")).unwrap();
+    let runner = FakeRunner::new([ok(COOKED), parent(), ok("{}")]);
+    assert_eq!(w.run(&runner).outcome, BeadOutcome::Succeeded);
+}
+
+#[test]
+fn relation_rule_flag_json_defaults_and_rejects_non_boolean_values() {
+    let w = Workspace::new();
+    let mut json = serde_json::to_value(&w.req).unwrap();
+    assert!(json.get("expand_relation_rules").is_none());
+    assert!(
+        !serde_json::from_value::<BeadComposeRequest>(json.clone())
+            .unwrap()
+            .expand_relation_rules
+    );
+    json["expand_relation_rules"] = json!(true);
+    assert!(
+        serde_json::from_value::<BeadComposeRequest>(json.clone())
+            .unwrap()
+            .expand_relation_rules
+    );
+    for invalid in [json!("true"), json!(1), json!(null), json!([]), json!({})] {
+        json["expand_relation_rules"] = invalid;
+        serde_json::from_value::<BeadComposeRequest>(json.clone()).unwrap_err();
+    }
+}
+
+#[test]
 fn attach_preview_expands_formula_relation_sidecar() {
     let mut w = Workspace::new();
+    w.req.expand_relation_rules = true;
     let cooked = r#"{"formula":"sample","type":"workflow","steps":[{"id":"build","title":"Build"},{"id":"verify","title":"Verify"}]}"#;
     fs::write(
         w.root.join("sample.relations.json"),
@@ -181,6 +266,9 @@ fn attach_preview_expands_formula_relation_sidecar() {
     w.req
         .compose_variables
         .insert("review_steps".into(), json!(["verify"]));
+    let wire = serde_json::to_string(&w.req).unwrap();
+    assert!(wire.contains("\"expand_relation_rules\":true"));
+    w.req = serde_json::from_str(&wire).unwrap();
     let seed = FakeRunner::new([ok(cooked), parent(), ok("[]"), ok("[]")]);
     assert_eq!(w.run(&seed).outcome, BeadOutcome::Succeeded);
     let plan = w.plan();
@@ -207,7 +295,8 @@ fn attach_preview_expands_formula_relation_sidecar() {
 
 #[test]
 fn sidecar_option_required_is_a_request_error_before_running_bd() {
-    let w = Workspace::new();
+    let mut w = Workspace::new();
+    w.req.expand_relation_rules = true;
     fs::write(
         w.root.join("sample.relations.json"),
         r#"{"options":{"A":{"relations":[]}}}"#,
@@ -241,7 +330,8 @@ fn malformed_relation_sidecars_refuse_before_running_bd() {
         "{",
         r#"{"relations":[{"from":"step:a","to":"step:b","type":"unknown"}]}"#,
     ] {
-        let w = Workspace::new();
+        let mut w = Workspace::new();
+        w.req.expand_relation_rules = true;
         fs::write(w.root.join("sample.relations.json"), contents).expect("relation sidecar");
         let runner = FakeRunner::new([]);
 
@@ -269,7 +359,8 @@ fn malformed_relation_sidecars_refuse_before_running_bd() {
 #[cfg(unix)]
 #[test]
 fn out_of_root_relation_sidecar_uses_template_path_refusal_before_bd() {
-    let w = Workspace::new();
+    let mut w = Workspace::new();
+    w.req.expand_relation_rules = true;
     let outside = temp_root("outside-graph-root");
     let target = outside.join("external.relations.json");
     fs::write(&target, r#"{"relations":[]}"#).expect("external sidecar");

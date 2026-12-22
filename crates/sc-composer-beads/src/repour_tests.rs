@@ -69,6 +69,7 @@ mod tests {
             pour_authorization: Some(PourAuthorization::CreatePersistentBeads),
             parent: None,
             ref_: None,
+            expand_relation_rules: false,
             relations: Vec::new(),
         }
     }
@@ -470,6 +471,51 @@ mod tests {
 
     fn dep(from: &str, to: &str, kind: &str) -> (String, String, String) {
         (from.into(), to.into(), kind.into())
+    }
+
+    #[test]
+    fn unrequested_sidecars_are_ignored_for_preview_pour_and_repour() {
+        for sidecar in [
+            "{",
+            r#"{"relations":[{"from":"step:{each}","to":"step:build","type":"related","each":"missing"}]}"#,
+        ] {
+            let mut w = Workspace::new();
+            let bd = FakeBd::new();
+            bd.cook(&json!([{ "id": "build", "title": "Build" }, { "id": "verify", "title": "Verify" }]));
+            w.request.relations = serde_json::from_value(json!([
+                {"from":"step:verify","to":"step:build","type":"related"}
+            ]))
+            .unwrap();
+            fs::write(w.root.join("plan.relations.json"), sidecar).unwrap();
+            w.request.operation = BeadOperation::PreviewPour;
+            let preview = execute_request_with_runner(&w.request, &bd).unwrap();
+            assert_eq!(preview.outcome, BeadOutcome::Succeeded, "{preview:#?}");
+            assert_eq!(
+                preview
+                    .graph
+                    .unwrap()
+                    .edges
+                    .iter()
+                    .filter(|e| e.kind == GraphDependencyType::Known(BeadDependencyType::Related))
+                    .count(),
+                1
+            );
+            let poured = w.pour(&bd);
+            assert_eq!(poured.outcome, BeadOutcome::Succeeded, "{poured:#?}");
+            let root = bd.root();
+            let repoured = w.repour(&bd, &root);
+            assert_eq!(repoured.outcome, BeadOutcome::Succeeded, "{repoured:#?}");
+            assert_eq!(
+                repoured
+                    .graph
+                    .unwrap()
+                    .edges
+                    .iter()
+                    .filter(|e| e.kind == GraphDependencyType::Known(BeadDependencyType::Related))
+                    .count(),
+                1
+            );
+        }
     }
 
     #[test]
