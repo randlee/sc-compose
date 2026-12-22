@@ -67,7 +67,7 @@ pub(crate) fn discover_offsets_for(
     brace_count: usize,
     mode: ScanMode,
 ) -> BTreeMap<VariableName, usize> {
-    if brace_count < 2 {
+    if brace_count < 2 || brace_count > text.len() {
         return BTreeMap::new();
     }
 
@@ -289,6 +289,12 @@ mod tests {
         let tokens = discover_tokens("{%- if true %}Hi{% endif %}");
 
         assert!(tokens.is_empty(), "unexpected tokens: {tokens:?}");
+    }
+
+    #[test]
+    fn brace_count_larger_than_text_cannot_match_a_delimiter() {
+        assert!(discover_tokens_with_brace_count("{{ a }}", usize::MAX).is_empty());
+        assert!(discover_tokens_with_brace_count("{{ a }}", "{{ a }}".len() + 1).is_empty());
     }
 
     #[test]

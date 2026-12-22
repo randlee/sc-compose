@@ -257,6 +257,59 @@ def test_collect_variables_handles_environment_without_racing_process_state() ->
     )
 
 
+@pytest.mark.parametrize("brace_count", [2**62, 2**64 - 1])
+def test_huge_brace_count_returns_empty_without_aborting(brace_count: int) -> None:
+    script = (
+        "import sc_compose; "
+        "print([str(token) for token in "
+        "sc_compose.discover_tokens_with_brace_count('{{ a }}', "
+        f"{brace_count})])"
+    )
+    child = run_with_failure_output(
+        [sys.executable, "-c", script],
+        purpose="huge brace-count discovery",
+        capture_output=True,
+        text=True,
+    )
+    assert child.returncode == 0, child.stderr
+    assert child.stdout.strip() == "[]"
+
+
+def test_mapping_mutation_during_conversion_does_not_panic() -> None:
+    script = textwrap.dedent(
+        """
+        import pathlib
+        import sc_compose
+
+        class MutatingMap(dict):
+            def items(self):
+                outer['later'] = 'added'
+                return dict.items(self)
+
+        outer = {'nested': MutatingMap(value='ok')}
+        rendered = sc_compose.render_template('constant', outer)
+        request = sc_compose.ComposeRequest.create(
+            pathlib.Path('.'), sc_compose.ComposeMode.file('template.md.j2'),
+            vars_input=outer,
+        )
+        assert type(rendered) is sc_compose.ScError
+        assert rendered.code != "ERR_INTERNAL"
+        assert "dictionary changed size" in rendered.cause[0]["message"]
+        assert isinstance(request, sc_compose.ComposeRequest)
+        print('ok')
+        """
+    )
+    child = run_with_failure_output(
+        [sys.executable, "-c", script],
+        purpose="mapping mutation during conversion",
+        capture_output=True,
+        text=True,
+    )
+    assert child.returncode == 0, child.stderr
+    assert child.stdout.strip() == "ok"
+    assert "panic" not in child.stderr.lower()
+
+
 def test_collect_variables_uses_shared_key_value_parser() -> None:
     assert sc_compose.collect_variables(var=["first=value=tail"]) == {
         "first": "value=tail"

@@ -107,6 +107,7 @@ mod tests {
             ("a: 1\n---\nb: 2\n", "multiple YAML documents"),
             ("a: *missing\n", "unknown anchor"),
             ("a: [\n", "expected node content"),
+            ("a: !!int abc\n", "`abc` is not a valid !!int value"),
         ] {
             let error = parse_var_file_contents(source).unwrap_err();
             let cause = error.source().unwrap().to_string();

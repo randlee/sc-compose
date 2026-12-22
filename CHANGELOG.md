@@ -66,6 +66,11 @@ All notable changes to this project will be documented in this file.
 
 ### Behavior changes
 
+- YAML integers of 2^128 and above and frontmatter defaults outside the i64 and u64 ranges are refused; v1.9.0 rounded them to floats.
+- Normal terminal execution now writes command logs and INFO lines to stderr for `help` and `bead render`, like other commands.
+- Multi-pass `template-init` indents list items by two spaces and may quote with double quotes; the YAML has the same meaning.
+- The reference model lists `--json` as a global option.
+
 - Beads requests refuse integers outside the i64 and u64 ranges instead of rounding them.
 
 - A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Frontmatter also rejects it with `ERR_CONFIG_PARSE` (exit 3); YAML extraction rejects a template containing it with `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` (exit 2).
@@ -93,6 +98,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 | `sc-compose render --var-file` with `v: [-]` | none (exit 0) | `ERR_CONFIG_PARSE` |
 
 ### Fixed
+
+- A huge brace count no longer aborts Python discovery; `to_forward_slash` refuses an undecodable path.
 
 - Beads render failures name the template file and line.
 

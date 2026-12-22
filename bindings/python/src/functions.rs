@@ -442,6 +442,9 @@ outcome_fns! {
     #[pyfunction]
     fn to_forward_slash(path: &Bound<'_, PyAny>) -> String {
         let path: PathBuf = arg("to_forward_slash.path", path)?;
+        path.to_str().ok_or_else(|| {
+            sc_error::Error::argument("path", "a path that is valid Unicode", "a path with undecodable bytes")
+        })?;
         Ok(sc_composer::to_forward_slash(&path))
     }
 

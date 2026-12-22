@@ -533,7 +533,12 @@ impl Builder {
             Some(_) | None => Some(Resolved::Str),
         };
         let Some(resolved) = resolved else {
-            return Err(self.error(YamlErrorKind::Syntax, line, column));
+            let mut error = self.error(YamlErrorKind::Syntax, line, column);
+            error.detail = Some(sc_error::fill(
+                crate::messages::TAGGED_SCALAR_INVALID,
+                &[&text, &forced.unwrap_or_default()],
+            ));
+            return Err(error);
         };
         let location = SourceLocation { line, column };
         let value = Yaml::Scalar(text.to_owned(), resolved, location);
