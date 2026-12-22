@@ -291,11 +291,11 @@ impl Loader<'_> {
             return;
         }
         let Some(path) = self.usable_path(value, base) else {
-            self.invalid(
-                &format!("allowed_roots.{name}"),
-                source,
-                "expected a path or false",
-            );
+            self.warnings.push(ConfigWarning::InvalidRoot {
+                name: name.into(),
+                source: source.clone(),
+                message: "expected a path or false".into(),
+            });
             return;
         };
         let outcome = match path.canonicalize() {
@@ -317,8 +317,8 @@ impl Loader<'_> {
                     source: source.clone(),
                 })
             }
-            Err(error) => Err(ConfigWarning::InvalidValue {
-                key: format!("allowed_roots.{name}"),
+            Err(error) => Err(ConfigWarning::InvalidRoot {
+                name: name.into(),
                 source: source.clone(),
                 message: error.to_string(),
             }),
@@ -435,35 +435,6 @@ impl Loader<'_> {
         }
         settings.allowed_roots = defaults.into_values().flatten().collect();
         settings
-    }
-}
-
-impl Settings {
-    /// Describe effective and skipped roots for confinement diagnostics.
-    #[must_use]
-    pub fn root_report(&self) -> Vec<String> {
-        let mut lines = self
-            .allowed_roots
-            .iter()
-            .map(|root| {
-                format!(
-                    "{}: {} ({})",
-                    root.name,
-                    root.display_path.display(),
-                    root.source
-                )
-            })
-            .collect::<Vec<_>>();
-        for warning in &self.warnings {
-            if matches!(
-                warning,
-                ConfigWarning::RootMissing { .. } | ConfigWarning::RootNotFolder { .. }
-            ) || matches!(warning, ConfigWarning::InvalidValue { key, .. } if key.starts_with("allowed_roots."))
-            {
-                lines.push(format!("{warning}, skipped"));
-            }
-        }
-        lines
     }
 }
 

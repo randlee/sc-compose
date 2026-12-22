@@ -13,8 +13,8 @@ keywords = ["prompt", "template", "compose", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
-anyhow.workspace = true
 clap.workspace = true
+clap_lex.workspace = true
 mimalloc = { version = "0.1" }
 serde.workspace = true
 serde_json.workspace = true
@@ -29,8 +29,8 @@ sc-observability-types.workspace = true
 ulid.workspace = true
 
 [dev-dependencies]
+sc-error = { workspace = true, features = ["conformance"] }
 tempfile = "3"
-serde_yaml.workspace = true
 quick-xml.workspace = true
 
 [lints]

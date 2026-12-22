@@ -137,8 +137,10 @@ fn merge_bead_variables(request: &mut BeadComposeRequest) -> Result<(), BeadComp
 }
 
 fn prepare_sc_compose_request(request: &mut BeadComposeRequest) -> Result<(), BeadComposeError> {
-    validate_request_preamble(request, BeadRenderBy::ScCompose, false)?;
-    merge_bead_variables(request)
+    crate::request_preflight(|| {
+        validate_request_preamble(request, BeadRenderBy::ScCompose, false)?;
+        merge_bead_variables(request)
+    })
 }
 
 pub(crate) fn execute_graph_revision_with_diagnostics(
@@ -349,8 +351,9 @@ fn prepare(
     reserve_error: fn(&Path, BeadComposeError) -> BeadComposeError,
     apply_relations: bool,
 ) -> Result<Prepared, PrepareFailure> {
-    let mut normalized =
-        validate_request(request, options.render_by).map_err(PrepareFailure::Native)?;
+    let mut normalized = validate_request(request, options.render_by).map_err(|error| {
+        PrepareFailure::Native(crate::error::with_default_stage(error, BeadStage::Request))
+    })?;
     normalized.advanced = options.render_by == BeadRenderBy::ScCompose;
     let mut request = request.clone();
     if apply_relations {
@@ -418,7 +421,7 @@ fn render_stage(
                     BeadStageOutcome::Failed {
                         code: error_code(&error).to_owned(),
                     },
-                    excerpt(&error_chain(&error)),
+                    excerpt(&crate::error::error_chain(&error)),
                 )],
             )
             .finish(BeadOutcome::Failed {
@@ -426,23 +429,6 @@ fn render_stage(
             }),
         )),
     }
-}
-
-pub(crate) fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
-    let mut messages = Vec::new();
-    let mut parent = error;
-    messages.push(parent.to_string());
-    while let Some(source) = parent.source() {
-        let source_text = source.to_string();
-        if !messages
-            .iter()
-            .any(|message: &String| message.contains(&source_text))
-        {
-            messages.push(source_text);
-        }
-        parent = source;
-    }
-    messages.join(": ")
 }
 
 fn bd_executable(request: &BeadComposeRequest) -> PathBuf {
@@ -478,8 +464,9 @@ fn normalize_allowed_roots(
         .iter()
         .map(|root| {
             let path = working_directory.join(root);
-            let canonical = fs::canonicalize(&path)
-                .map_err(|error| template_path_invalid(&public_path_buf(&path), Some(error)))?;
+            let canonical = fs::canonicalize(&path).map_err(|error| {
+                template_path_invalid(&public_path_buf(&path), Some(error.into()))
+            })?;
             if !canonical.is_dir() {
                 return Err(template_path_invalid(&public_path_buf(&path), None));
             }
@@ -499,7 +486,7 @@ fn normalize_template(
         working_directory.join(&request.template)
     };
     let template = fs::canonicalize(template_path)
-        .map_err(|error| template_path_invalid(&request.template, Some(error)))?;
+        .map_err(|error| template_path_invalid(&request.template, Some(error.into())))?;
     validate_utf8_path(working_directory)?;
     validate_utf8_path(&template)?;
     if !template.is_file() {
@@ -523,7 +510,7 @@ fn validate_request(
 ) -> Result<NormalizedRequest, BeadComposeError> {
     validate_request_preamble(request, render_by, true)?;
     let working_directory = fs::canonicalize(&request.working_directory)
-        .map_err(|error| template_path_invalid(&request.working_directory, Some(error)))?;
+        .map_err(|error| template_path_invalid(&request.working_directory, Some(error.into())))?;
     let allowed_roots = normalize_allowed_roots(&request.allowed_roots, &working_directory)?;
     let template = normalize_template(request, &working_directory, &allowed_roots)?;
     let rendered_formula = normalize_output(&if request.rendered_formula.is_absolute() {
@@ -985,10 +972,7 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("a missing allowed root is invalid");
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_TEMPLATE_PATH_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_TEMPLATE_PATH_INVALID);
         assert_eq!(
             error.message(),
             crate::codes::beads_template_path_invalid(
@@ -1004,10 +988,7 @@ pub(crate) mod tests {
             &runner,
         ))
         .expect_err("a file cannot be an allowed root");
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_TEMPLATE_PATH_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_TEMPLATE_PATH_INVALID);
         assert_eq!(
             error.message(),
             crate::codes::beads_template_path_invalid(
@@ -1026,7 +1007,7 @@ pub(crate) mod tests {
         .unwrap_err();
         assert_eq!(
             outside.code(),
-            Some(crate::codes::BEADS_OUTPUT_OUTSIDE_WORKING_DIR)
+            crate::codes::BEADS_OUTPUT_OUTSIDE_WORKING_DIR
         );
     }
 
@@ -1041,7 +1022,7 @@ pub(crate) mod tests {
         let output = parent.join("rendered.formula.toml");
 
         let error = super::normalize_output(&output).expect_err("missing parent must be rejected");
-        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_INVALID));
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_INVALID);
         let rule = error
             .detail::<crate::error::PathRule>()
             .expect("output path rule")
@@ -1109,7 +1090,8 @@ pub(crate) mod tests {
         let receipt =
             super::execute_with_runner_and_diagnostics(&request, &FailingCook, &mut |error| {
                 assert!(!error.to_string().contains(".sc-compose-input-"));
-                diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                diagnostics
+                    .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
             })
             .unwrap();
         let public = public_path_display(&request.rendered_formula);
@@ -1160,9 +1142,10 @@ pub(crate) mod tests {
             let mut diagnostics = Vec::new();
             let receipt =
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-                    assert_eq!(error.code(), Some(crate::codes::BEADS_GRAPH_APPLY_FAILED));
+                    assert_eq!(error.code(), crate::codes::BEADS_GRAPH_APPLY_FAILED);
                     assert!(!error.to_string().contains(".sc-compose-input-"));
-                    diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                    diagnostics
+                        .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
                 })
                 .unwrap();
             let public = public_path_display(&PathBuf::from(format!(
@@ -1171,9 +1154,9 @@ pub(crate) mod tests {
             )));
             assert_eq!(diagnostics.len(), 1);
             let error = &diagnostics[0];
-            assert_eq!(error["details"]["command"][3], public);
+            assert_eq!(error["details"]["graph_command"]["command"][3], public);
             assert!(
-                error["details"]["cause"]
+                error["details"]["graph_command"]["cause"]
                     .as_str()
                     .unwrap()
                     .contains(&public)
@@ -1202,7 +1185,7 @@ pub(crate) mod tests {
         ]);
         let mut diagnostics = Vec::new();
         let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-            diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+            diagnostics.push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
         })
         .unwrap();
         assert_eq!(
@@ -1243,12 +1226,10 @@ pub(crate) mod tests {
             let mut diagnostics = Vec::new();
             let receipt =
                 super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-                    assert_eq!(
-                        error.code(),
-                        Some(crate::codes::BEADS_GRAPH_PLAN_PATH_INVALID)
-                    );
+                    assert_eq!(error.code(), crate::codes::BEADS_GRAPH_PLAN_PATH_INVALID);
                     assert!(error.message().contains(&*public.display().to_string()));
-                    diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                    diagnostics
+                        .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
                 })
                 .unwrap();
             assert_eq!(diagnostics.len(), 1);
@@ -1281,19 +1262,19 @@ pub(crate) mod tests {
         ]);
         let mut diagnostics = Vec::new();
         let receipt = super::execute_with_runner_and_diagnostics(&request, &runner, &mut |error| {
-            assert_eq!(
-                error.code(),
-                Some(crate::codes::BEADS_GRAPH_PARENT_NOT_FOUND)
-            );
+            assert_eq!(error.code(), crate::codes::BEADS_GRAPH_PARENT_NOT_FOUND);
             assert_eq!(
                 error.message(),
                 crate::codes::beads_graph_parent_not_found("nosuch").message()
             );
-            diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+            diagnostics.push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
         })
         .unwrap();
         assert_eq!(diagnostics.len(), 1);
-        assert_eq!(diagnostics[0]["details"], json!({"parent":"nosuch"}));
+        assert_eq!(
+            diagnostics[0]["details"],
+            json!({"parent":"nosuch", "stage":"preview_attach"})
+        );
         let wire = serde_json::to_value(&receipt).unwrap();
         assert_eq!(
             wire["outcome"],
@@ -1301,6 +1282,74 @@ pub(crate) mod tests {
         );
         assert!(wire.get("error").is_none());
         assert!(wire.get("diagnostics").is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn output_path_error_in_preflight_has_request_stage() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::Render);
+        request.rendered_formula = root.join("missing/output.formula.toml");
+        let error = crate::execute(super::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &FakeRunner::default(),
+        ))
+        .unwrap_err();
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_INVALID);
+        assert_eq!(crate::error_stage(&error), Some(crate::BeadStage::Request));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn receipt_diagnostic_is_the_document() {
+        let root = workspace();
+        let mut request = request(&root, BeadOperation::PreviewAttach);
+        request.parent = Some(crate::BeadId::new("nosuch").unwrap());
+        request.ref_ = Some(crate::GraphRef::new("r").unwrap());
+        request.bead_variables.clear();
+        fs::write(&request.template, "formula = \"example\"\n").unwrap();
+        let outputs = || {
+            [
+                success(
+                    r#"{"formula":"example","type":"workflow","steps":[{"id":"a","title":"A"}]}"#,
+                ),
+                success("[]"),
+            ]
+        };
+        let mut expected = String::new();
+        super::execute_with_runner_and_diagnostics(
+            &request,
+            &FakeRunner::with_outputs(outputs()),
+            &mut |error| {
+                expected = error.to_json();
+            },
+        )
+        .unwrap();
+        let outcome = super::execute(super::ExecuteInput::new(
+            &request,
+            &bd_options(),
+            &FakeRunner::with_outputs(outputs()),
+        ))
+        .unwrap();
+        let diagnostic = outcome
+            .diagnostics
+            .first()
+            .expect("diagnostic from real execution");
+        assert_eq!(diagnostic.error.as_ref().unwrap().0.get(), expected);
+        let document: serde_json::Value = serde_json::from_str(&expected).unwrap();
+        assert_eq!(diagnostic.code, document["code"]);
+        assert_eq!(diagnostic.message, document["message"]);
+        assert_eq!(diagnostic.details.as_ref().unwrap(), &document["details"]);
+        assert_eq!(
+            diagnostic.recovery.as_deref(),
+            document["hints"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()
+                .as_str()
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -1402,10 +1451,7 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("invalid process arguments must fail distinctly");
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_PROCESS_ARGUMENT_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_PROCESS_ARGUMENT_INVALID);
         assert!(
             error
                 .message()
@@ -1425,7 +1471,7 @@ pub(crate) mod tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("output limit must be a typed failure");
-        assert_eq!(error.code(), Some(crate::codes::BEADS_PROCESS_OUTPUT_LIMIT));
+        assert_eq!(error.code(), crate::codes::BEADS_PROCESS_OUTPUT_LIMIT);
         assert_eq!(
             error.message(),
             crate::error::process_output_limit(
@@ -1663,7 +1709,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("final output symlink must be rejected");
 
-        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_SYMLINK));
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_SYMLINK);
         assert_eq!(
             fs::read_to_string(&target).expect("read target"),
             "keep this content"
@@ -1701,7 +1747,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("final output symlink must be rejected");
 
-        assert_eq!(error.code(), Some(crate::codes::BEADS_OUTPUT_PATH_SYMLINK));
+        assert_eq!(error.code(), crate::codes::BEADS_OUTPUT_PATH_SYMLINK);
         assert_eq!(
             fs::read_to_string(&target).expect("read target"),
             "keep this content"
@@ -1732,10 +1778,7 @@ pub(crate) mod tests {
         .map(|outcome| outcome.receipt)
         .expect_err("a NUL-poisoned bead variable value must be rejected");
 
-        assert_eq!(
-            error.code(),
-            Some(crate::codes::BEADS_VARIABLE_VALUE_INVALID)
-        );
+        assert_eq!(error.code(), crate::codes::BEADS_VARIABLE_VALUE_INVALID);
         assert_eq!(
             error.message(),
             crate::error::variable_value_invalid("payload", "legit\u{0}withnul").message()
@@ -1828,7 +1871,7 @@ mod public_path_error_tests {
     fn assert_public(error: &BeadComposeError, code: &str) {
         assert_eq!(crate::error_code(error), code);
         let display = error.to_string();
-        let json = serde_json::to_string(&crate::ErrorJson(error)).expect("error JSON");
+        let json = error.to_json();
         for text in [&display, &json] {
             assert!(
                 text.contains(MARKER),
@@ -1874,7 +1917,8 @@ mod public_path_error_tests {
         let receipt =
             super::execute_with_runner_and_diagnostics(&request, &EchoFailingCook, &mut |error| {
                 assert!(!error.to_string().contains(".sc-compose-input-"), "{error}");
-                diagnostics.push(serde_json::to_value(crate::ErrorJson(error)).unwrap());
+                diagnostics
+                    .push(serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
             })
             .unwrap();
         assert_eq!(diagnostics.len(), 1);
@@ -1977,7 +2021,7 @@ mod public_path_error_tests {
         ))
         .map(|outcome| outcome.receipt)
         .expect_err("non-UTF-8 path must be rejected");
-        assert_eq!(error.code(), Some(crate::codes::BEADS_PATH_NOT_UTF8));
+        assert_eq!(error.code(), crate::codes::BEADS_PATH_NOT_UTF8);
         assert_public(&error, "BEADS_PATH_NOT_UTF8");
         assert!(runner.calls.lock().expect("calls lock").is_empty());
         fs::remove_dir_all(root).expect("cleanup");

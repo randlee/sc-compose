@@ -2875,13 +2875,15 @@ def render_release_template(
 ) -> str:
     import sc_compose
 
-    request = sc_compose.ComposeRequest(
+    request = sc_compose.ComposeRequest.create(
         root=repo_root(),
         mode=sc_compose.ComposeMode.file(template),
         vars_input=variables,
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=False),
+        policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=False),
     )
-    return sc_compose.compose_file(request).rendered_text
+    result = sc_compose.compose_file(request)
+    assert not isinstance(result, sc_compose.ScError), result
+    return result.rendered_text
 
 
 def assert_homebrew_formula_install_executes(formula: str) -> None:

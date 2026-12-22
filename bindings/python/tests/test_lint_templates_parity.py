@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 import sc_compose
+from _errors import expect_error
 from _cli import cli_run
 
 
@@ -109,5 +110,7 @@ def test_native_lint_signature_and_generator_inputs_stay_compatible(tmp_path: Pa
     listed = sc_compose.lint_templates([template], root=tmp_path)
     generated = sc_compose.lint_templates((path for path in [template]), root=tmp_path)
     assert _wheel_report(generated) == _wheel_report(listed)
-    with pytest.raises(TypeError):
-        sc_compose.lint_templates(42, root=tmp_path)
+    invalid = expect_error(sc_compose.lint_templates(42, root=tmp_path), "ERR_ARGUMENT")
+    assert type(invalid) is sc_compose.ScError
+    assert invalid.code == "ERR_ARGUMENT"
+    assert invalid.message == "argument `templates` must be an iterable of paths; got int"

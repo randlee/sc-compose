@@ -12,11 +12,43 @@ pub(crate) struct PassInputArgs {
     pub(crate) var_files: Vec<String>,
 }
 
-pub(crate) fn parse_var(input: &str) -> Result<(String, String), String> {
-    sc_composer::parse_variable_entry(input).map_err(|error| error.message().to_owned())
+pub(crate) fn parse_var(input: &str) -> Result<(String, String), sc_composer::ComposeError> {
+    sc_composer::parse_variable_entry(input)
 }
 
-pub(crate) fn parse_cli_from<I, S>(args: I) -> Result<Cli, clap::Error>
+/// A command-line failure, retaining a typed library error for variable inputs.
+#[derive(Debug)]
+pub(crate) enum CliError {
+    Clap(clap::Error),
+    Var(sc_composer::ComposeError),
+}
+
+impl From<clap::Error> for CliError {
+    fn from(error: clap::Error) -> Self {
+        Self::Clap(error)
+    }
+}
+
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Clap(error) => std::fmt::Display::fmt(error, f),
+            Self::Var(error) => std::fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+#[cfg(test)]
+impl CliError {
+    pub(crate) fn into_clap(self) -> clap::Error {
+        match self {
+            Self::Clap(error) => error,
+            Self::Var(error) => panic!("not a clap error: {error}"),
+        }
+    }
+}
+
+pub(crate) fn parse_cli_from<I, S>(args: I) -> Result<Cli, CliError>
 where
     I: IntoIterator<Item = S>,
     S: Into<OsString>,
@@ -47,9 +79,7 @@ where
         reject_non_unicode_global_values(&matches)?;
         if let Some(input) = global_input_args(&mut cli.command) {
             input.vars = indexed::<OsString>(inputs, "vars")
-                .map(|(_, value)| {
-                    parse_var(&value.to_string_lossy()).map_err(|error| usage_error(&error))
-                })
+                .map(|(_, value)| parse_var(&value.to_string_lossy()).map_err(CliError::Var))
                 .collect::<Result<_, _>>()?;
             input.var_file = indexed::<OsString>(inputs, "var_file")
                 .map(|(_, value)| value.to_string_lossy().into_owned())
@@ -95,7 +125,7 @@ enum Input<'a> {
     Boundary,
 }
 
-pub(super) fn pass_groups(matches: &clap::ArgMatches) -> Result<Vec<PassInputArgs>, clap::Error> {
+pub(super) fn pass_groups(matches: &clap::ArgMatches) -> Result<Vec<PassInputArgs>, CliError> {
     let mut ordered = Vec::new();
     ordered
         .extend(indexed::<u8>(matches, "pass").map(|(index, value)| (index, Input::Pass(*value))));
@@ -137,7 +167,7 @@ pub(super) fn pass_groups(matches: &clap::ArgMatches) -> Result<Vec<PassInputArg
                 usage_error("--var must appear after --pass without intervening options")
             })?]
             .vars
-            .push(parse_var(&value.to_string_lossy()).map_err(|error| usage_error(&error))?),
+            .push(parse_var(&value.to_string_lossy()).map_err(CliError::Var)?),
             Input::File(value) => groups[current.ok_or_else(|| {
                 usage_error("--var-file must appear after --pass without intervening options")
             })?]
@@ -159,8 +189,8 @@ fn indexed<'a, T: Clone + Send + Sync + 'static>(
         .zip(matches.get_many::<T>(id).into_iter().flatten())
 }
 
-fn usage_error(message: &str) -> clap::Error {
-    clap::Error::raw(ErrorKind::ValueValidation, message)
+fn usage_error(message: &str) -> CliError {
+    CliError::Clap(clap::Error::raw(ErrorKind::ValueValidation, message))
 }
 
 fn command_name(matches: &clap::ArgMatches) -> Result<String, clap::Error> {
@@ -180,14 +210,19 @@ fn command_name(matches: &clap::ArgMatches) -> Result<String, clap::Error> {
     }
 }
 
-pub(crate) fn raw_args_want_json<I>(args: I) -> bool
-where
-    I: IntoIterator<Item = OsString>,
-{
-    args.into_iter().skip(1).any(|arg| {
-        let arg = arg.to_string_lossy();
-        arg == "--json" || arg.starts_with("--json=")
-    })
+/// True when clap's lexer finds the JSON option before an option terminator.
+pub(crate) fn wants_json(args: &[OsString]) -> bool {
+    let raw = clap_lex::RawArgs::new(args.iter().skip(1));
+    let mut cursor = raw.cursor();
+    while let Some(arg) = raw.next(&mut cursor) {
+        if arg.is_escape() {
+            return false;
+        }
+        if matches!(arg.to_long(), Some((Ok("json"), _))) {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -243,7 +278,8 @@ mod command_name_tests {
             "--var",
             "name=global",
         ])
-        .unwrap_err();
+        .unwrap_err()
+        .into_clap();
         assert_eq!(error.kind(), clap::error::ErrorKind::ValueValidation);
         assert_eq!(error.exit_code(), 2);
     }
@@ -346,7 +382,7 @@ mod non_unicode_pass_tests {
                 .map(Into::into)
                 .collect();
             args.push(OsString::from_vec(value.to_vec()));
-            let error = super::parse_cli_from(args).unwrap_err();
+            let error = super::parse_cli_from(args).unwrap_err().into_clap();
             assert_eq!(error.kind(), clap::error::ErrorKind::InvalidUtf8);
         }
     }
@@ -365,9 +401,41 @@ mod malformed_global_non_unicode_tests {
                 .map(Into::into)
                 .collect();
             args.push(OsString::from_vec(value.to_vec()));
-            let error = super::parse_cli_from(args).unwrap_err();
+            let error = super::parse_cli_from(args).unwrap_err().into_clap();
             assert_eq!(error.kind(), clap::error::ErrorKind::InvalidUtf8);
             assert_eq!(error.exit_code(), 2);
         }
+    }
+}
+
+#[cfg(test)]
+mod wants_json_tests {
+    fn wants(args: &[&str]) -> bool {
+        super::wants_json(
+            &args
+                .iter()
+                .map(std::ffi::OsString::from)
+                .collect::<Vec<_>>(),
+        )
+    }
+    #[test]
+    fn json_after_a_failing_argument_is_seen() {
+        assert!(wants(&["sc-compose", "render", "--var", "bad", "--json"]));
+    }
+    #[test]
+    fn json_before_the_subcommand_is_seen() {
+        assert!(wants(&["sc-compose", "--json", "render"]));
+    }
+    #[test]
+    fn json_equals_form_is_seen() {
+        assert!(wants(&["sc-compose", "render", "--json=true"]));
+    }
+    #[test]
+    fn json_after_double_dash_is_a_value() {
+        assert!(!wants(&["sc-compose", "render", "--bogus", "--", "--json"]));
+    }
+    #[test]
+    fn no_json_flag() {
+        assert!(!wants(&["sc-compose", "render"]));
     }
 }

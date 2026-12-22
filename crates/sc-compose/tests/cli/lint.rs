@@ -134,3 +134,38 @@ fn fixture_cleanup_survives_a_panicking_assertion() {
     assert!(!fixture_path.unwrap().exists());
     assert!(!log_root.unwrap().exists());
 }
+
+#[test]
+fn validate_lint_json_reports_invalid_when_lint_fails() {
+    let fixture = TempFixture::new("validate-lint-valid-flag");
+    write_file(
+        &fixture.path.join("error.json.j2"),
+        "{\"value\": \"{{ value }}\"}\n",
+    );
+    write_file(
+        &fixture.path.join("warning.json.j2"),
+        "---\njson_escape_mode: legacy\n---\n{\"value\": \"{{ value }}\"}\n",
+    );
+    let root = fixture.path.to_str().expect("UTF-8 fixture root");
+    let run = |template: &str| {
+        crate::support::ScComposeCommand::validate_file(root, template)
+            .args(["--var", "value=x", "--lint", "--json"])
+            .run()
+    };
+
+    let error = run("error.json.j2");
+    assert_eq!(error.status.code(), Some(2), "{error:?}");
+    assert_eq!(parse_stdout(&error)["payload"]["valid"], false);
+
+    let warning = run("warning.json.j2");
+    assert_eq!(warning.status.code(), Some(0), "{warning:?}");
+    let warning = parse_stdout(&warning);
+    assert_eq!(warning["payload"]["valid"], true);
+    assert!(
+        warning["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .iter()
+            .any(|diagnostic| diagnostic["code"] == "WARN_JSON_LEGACY_ESCAPE_MODE")
+    );
+}

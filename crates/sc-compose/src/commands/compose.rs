@@ -2,7 +2,6 @@ use crate::CommandError;
 use crate::cli::{LintArgs, Mode, RenderArgs, ResolveArgs, ValidateArgs};
 use crate::commands::{emit, emit_with};
 use crate::render_request::{RequestBlocks, build_request, build_root, read_block_pair};
-use anyhow::anyhow;
 use sc_composer::CompositionObserver;
 use sc_composer::to_forward_slash;
 
@@ -12,6 +11,7 @@ pub(crate) fn run_lint(
 ) -> Result<i32, CommandError> {
     let policy = sc_composer::ComposePolicy {
         allowed_roots: context.confining_roots(),
+        resolver_policy: context.resolver_policy(),
         ..sc_composer::ComposePolicy::default()
     };
     let root = if args.templates.is_empty() {
@@ -57,8 +57,8 @@ pub(crate) fn run_lint(
 #[path = "compose_output.rs"]
 mod compose_output;
 
+pub(crate) use compose_output::diagnostic_text;
 pub(crate) use compose_output::execute_render;
-pub(crate) use compose_output::format_diagnostic;
 
 pub(crate) fn run_render(
     args: &RenderArgs,
@@ -98,10 +98,9 @@ pub(crate) fn run_resolve(
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     if matches!(args.common.mode, Mode::File) {
-        return Err(CommandError::coded(
-            anyhow!("resolve is only supported in profile mode"),
-            sc_composer::codes::ERR_CONFIG_MODE,
-        ));
+        return Err(CommandError::new(sc_error::Error::usage(
+            "resolve is only supported in profile mode",
+        )));
     }
     let (mut request, _) = build_request(&args.common, RequestBlocks::default(), None)?;
     context.apply_roots(&mut request);
@@ -138,9 +137,6 @@ pub(crate) fn run_validate(
     } else {
         Vec::new()
     };
-    let lint_failed = lint_diagnostics
-        .iter()
-        .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
     if args.check_render {
         if args.all {
             request = policy.bind_resolved(&request, observer)?;
@@ -164,15 +160,19 @@ pub(crate) fn run_validate(
         .chain(report.errors.iter())
         .cloned()
         .collect::<Vec<_>>();
+    let valid = report.ok
+        && !lint_diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == sc_composer::DiagnosticSeverity::Error);
     diagnostics.extend(lint_diagnostics);
-    present_static_validation(&request, &report, &diagnostics, lint_failed, context)
+    present_static_validation(&request, &report, &diagnostics, valid, context)
 }
 
 fn present_static_validation(
     request: &sc_composer::ComposeRequest,
     report: &sc_composer::ValidationReport,
     diagnostics: &[sc_composer::Diagnostic],
-    lint_failed: bool,
+    valid: bool,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let render_report = sc_composer::RenderCheckReport::StaticOnly {
@@ -184,9 +184,9 @@ fn present_static_validation(
     };
     emit_with(
         context,
-        || report_payload(&render_report, report.ok),
+        || report_payload(&render_report, valid),
         diagnostics,
-        validation_exit(report.ok && !lint_failed),
+        validation_exit(valid),
         || {
             if diagnostics.is_empty() {
                 print_static_valid()
@@ -212,7 +212,7 @@ fn print_static_valid() -> Result<(), CommandError> {
 
 fn print_diagnostics(diagnostics: &[sc_composer::Diagnostic]) -> Result<(), CommandError> {
     for diagnostic in diagnostics {
-        crate::checked_println!("{}", format_diagnostic(diagnostic));
+        crate::checked_println!("{}", diagnostic_text(diagnostic));
     }
     Ok(())
 }
@@ -221,8 +221,12 @@ fn report_payload(
     report: &sc_composer::RenderCheckReport,
     valid: bool,
 ) -> Result<serde_json::Value, CommandError> {
-    let mut payload =
-        serde_json::to_value(report).map_err(|error| CommandError::usage(anyhow!(error)))?;
+    let mut payload = serde_json::to_value(report).map_err(|error| {
+        CommandError::with_exit(
+            sc_error::Error::internal("failed to serialize render check").with_source(error),
+            crate::exit_codes::USAGE_FAIL,
+        )
+    })?;
     payload["valid"] = serde_json::Value::Bool(valid);
     Ok(payload)
 }
@@ -230,7 +234,7 @@ fn report_payload(
 fn checked_validation_text_output(report: &sc_composer::RenderCheckReport) -> String {
     let mut output = format!("state: {}\n", report.state());
     for diagnostic in report.diagnostics() {
-        output.push_str(&format_diagnostic(diagnostic));
+        output.push_str(&diagnostic_text(diagnostic));
         output.push('\n');
     }
     output

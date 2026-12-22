@@ -1,6 +1,5 @@
 use crate::messages::{
-    FAILED_TO_PARSE, FAILED_TO_READ, FAILED_TO_RENDER, SPEC_PARSE_TOML, SPEC_SERIALIZE_JSON,
-    SPEC_UNSUPPORTED_KIND,
+    FAILED_TO_PARSE, FAILED_TO_RENDER, SPEC_PARSE_TOML, SPEC_SERIALIZE_JSON, SPEC_UNSUPPORTED_KIND,
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -105,8 +104,9 @@ pub enum ReportSpec {
 }
 
 pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, ReportsError> {
-    let document = toml::from_str::<toml::Table>(raw_source)
-        .map_err(|source| error::config(SPEC_PARSE_TOML.to_owned(), source))?;
+    let parse_error =
+        |source| sc_composer::codes::err_config_parse(SPEC_PARSE_TOML).with_source(source);
+    let document = toml::from_str::<toml::Table>(raw_source).map_err(parse_error)?;
     let Some(spec_table) = document.get("spec").and_then(toml::Value::as_table) else {
         return Ok(None);
     };
@@ -118,7 +118,7 @@ pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, Reports
         "state_machine" => toml::from_str::<StateMachineSpec>(raw_source)
             .map(ReportSpec::StateMachine)
             .map(Some)
-            .map_err(|source| error::config(SPEC_PARSE_TOML.to_owned(), source)),
+            .map_err(parse_error),
         "sql_query" => toml::from_str::<RawSqlQuerySpec>(raw_source)
             .map(|raw| {
                 ReportSpec::SqlQuery(SqlQuerySpec {
@@ -128,7 +128,7 @@ pub fn parse_report_spec(raw_source: &str) -> Result<Option<ReportSpec>, Reports
                 })
             })
             .map(Some)
-            .map_err(|source| error::config(SPEC_PARSE_TOML.to_owned(), source)),
+            .map_err(parse_error),
         other => Err(sc_composer::codes::err_config_parse(sc_error::fill(
             SPEC_UNSUPPORTED_KIND,
             &[&other],
@@ -144,9 +144,9 @@ pub fn run_render_spec_report(
     let workspace_root = canonicalize_root(root)?;
     let (absolute_spec_path, spec) = load_report_spec(&workspace_root, spec_path)?;
     let mermaid = render_mermaid(&spec).map_err(|error| {
-        error::config(
-            sc_error::fill(FAILED_TO_RENDER, &[&absolute_spec_path.display()]),
+        error::classify(
             error,
+            &sc_error::fill(FAILED_TO_RENDER, &[&absolute_spec_path.display()]),
         )
     })?;
     let entrypoint =
@@ -177,26 +177,25 @@ fn load_report_spec(
     spec_path: &Path,
 ) -> Result<(PathBuf, ReportSpec), ReportsError> {
     let absolute_spec_path = resolve_relative_path(workspace_root, spec_path)?;
-    let raw_source = std::fs::read_to_string(&absolute_spec_path).map_err(|error| {
-        error::config(
-            sc_error::fill(FAILED_TO_READ, &[&absolute_spec_path.display()]),
-            error,
-        )
-    })?;
+    let raw_source = std::fs::read_to_string(&absolute_spec_path)
+        .map_err(|error| sc_error::Error::io(&absolute_spec_path, error))?;
     let Some(spec) = parse_report_spec(&raw_source).map_err(|error| {
-        error::config(
-            sc_error::fill(FAILED_TO_PARSE, &[&absolute_spec_path.display()]),
-            error,
+        error::classify(
+            error.with_field("path", absolute_spec_path.as_path()),
+            &sc_error::fill(FAILED_TO_PARSE, &[&absolute_spec_path.display()]),
         )
     })?
     else {
-        return Err(sc_composer::codes::err_config_parse(
+        return Err(crate::error::config_parse(
+            &absolute_spec_path,
             "semantic spec must define [spec] with supported kind",
         ));
     };
 
-    validate_report_id(spec.report_id())
-        .map_err(|source| error::config(crate::messages::REPORT_ID_INVALID.to_owned(), source))?;
+    validate_report_id(spec.report_id()).map_err(|source| {
+        crate::error::config_parse(&absolute_spec_path, crate::messages::REPORT_ID_INVALID)
+            .with_source(source)
+    })?;
     Ok((absolute_spec_path, spec))
 }
 
@@ -242,11 +241,12 @@ impl ReportSpec {
         );
         metadata.insert(
             "renderer_targets".to_owned(),
-            serde_json::to_value(self.renderer_targets())
-                .map_err(|source| error::config(SPEC_SERIALIZE_JSON.to_owned(), source))?,
+            serde_json::to_value(self.renderer_targets()).map_err(|source| {
+                sc_error::Error::internal(SPEC_SERIALIZE_JSON).with_source(source)
+            })?,
         );
         let spec_json = serde_json::to_value(self)
-            .map_err(|source| error::config(SPEC_SERIALIZE_JSON.to_owned(), source))?;
+            .map_err(|source| sc_error::Error::internal(SPEC_SERIALIZE_JSON).with_source(source))?;
         metadata.insert("copy_json".to_owned(), spec_json);
         Ok(metadata)
     }

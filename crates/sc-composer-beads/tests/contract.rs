@@ -135,7 +135,7 @@ fn every_advertised_error_has_its_stable_code() {
             "BEADS_BD_UNAVAILABLE",
         ),
         (
-            sc_composer_beads::codes::beads_bd_capture_failed(path.display(), "capture failed")
+            sc_composer_beads::codes::beads_bd_capture_failed(path.display())
                 .with_source(std::io::Error::other("capture failed")),
             "BEADS_BD_CAPTURE_FAILED",
         ),
@@ -281,9 +281,23 @@ fn every_advertised_error_has_its_stable_code() {
         };
         assert_eq!(error.class(), expected_class, "{expected_code}");
         if error.class() == sc_composer_beads::codes::REQUEST {
+            let expected_stage = matches!(
+                expected_code,
+                "BEADS_REQUEST_READ_FAILED"
+                    | "BEADS_DIRECT_REQUEST_INVALID"
+                    | "BEADS_REQUEST_DESERIALIZATION_FAILED"
+                    | "BEADS_RELATION_ENDPOINT_INVALID"
+                    | "BEADS_UNKNOWN_SCHEMA"
+                    | "BEADS_VARIABLE_KEY_INVALID"
+                    | "BEADS_VARIABLE_KEY_DUPLICATE"
+                    | "BEADS_FORMULA_NAME_REQUIRED"
+                    | "BEADS_POUR_AUTH_REQUIRED"
+                    | "BEADS_POUR_AUTH_INVALID"
+            )
+            .then_some(BeadStage::Request);
             assert_eq!(
                 sc_composer_beads::error_stage(&error),
-                None,
+                expected_stage,
                 "{expected_code}"
             );
         }
@@ -331,7 +345,7 @@ fn library_owns_error_stages_and_the_pour_authorization_token() {
         ),
         (
             sc_composer_beads::codes::beads_formula_name_required(),
-            None,
+            Some(BeadStage::Request),
         ),
     ];
     for (error, stage) in stages {
@@ -376,8 +390,14 @@ fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
             "BEADS_GRAPH_DIRTY" | "BEADS_GRAPH_DIRTY_UNKNOWN"
         )
     }) {
-        let value = serde_json::to_value(sc_composer_beads::ErrorJson(error)).unwrap();
-        let recovery = value["recovery"].as_str().expect("recovery guidance");
+        let value = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
+        let recovery = value["hints"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .as_str()
+            .expect("recovery guidance");
         assert!(
             error
                 .to_string()
@@ -397,9 +417,16 @@ fn revision_errors_map_to_repour_and_partial_recovery_matches_uncertainty() {
             sc_composer_beads::error_stage(&error),
             Some(BeadStage::Repour)
         );
-        let value = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
+        let value = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
         assert_eq!(value["code"], "BEADS_GRAPH_APPLY_PARTIAL");
-        assert!(value["recovery"].is_string());
+        assert!(
+            value["hints"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap()
+                .is_string()
+        );
     }
 }
 
@@ -581,8 +608,8 @@ fn bead_ids_reject_control_characters_in_constructors_and_requests() {
             parse_request(&request.to_string())
                 .unwrap_err()
                 .code()
-                .map(sc_error::Code::wire),
-            Some("BEADS_REQUEST_DESERIALIZATION_FAILED")
+                .wire(),
+            "BEADS_REQUEST_DESERIALIZATION_FAILED"
         );
     }
     for valid in ["proj-42", "--option-like", "unicode-é"] {
@@ -631,7 +658,7 @@ fn invalid_identifier_messages_name_only_the_failing_fields_rule() {
             GraphIdField::Formula,
             "../bad",
             FormulaName::new("../bad").expect_err("invalid formula"),
-            "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots",
+            "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots; an operand that is not an existing file or a registry formula is read as a formula name, so check the path too",
         ),
         (
             GraphIdField::DependencyType,
@@ -644,7 +671,7 @@ fn invalid_identifier_messages_name_only_the_failing_fields_rule() {
         let expected = format!("invalid graph {field} `{value}`; follow ADR-0023: {rule}");
         assert_eq!(error.detail::<GraphIdField>().copied(), Some(field));
         assert_eq!(
-            serde_json::to_value(sc_composer_beads::ErrorJson(&error)).expect("error JSON")["details"]
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).expect("error JSON")["details"]
                 ["field"],
             field.as_str()
         );
@@ -696,7 +723,7 @@ fn graph_identifier_field_vocabulary_is_closed_and_preserves_wire_strings() {
     for field in [GraphIdField::Parent, GraphIdField::Ref] {
         let error = sc_composer_beads::error::graph_scope_mismatch(field, "other");
         assert_eq!(
-            serde_json::to_value(sc_composer_beads::ErrorJson(&error)).expect("error JSON")["details"]
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).expect("error JSON")["details"]
                 ["field"],
             field.as_str()
         );
@@ -1060,7 +1087,7 @@ fn invalid_authorization_emits_the_stable_code_from_real_parsing() {
         let error = parse_request(&request.to_string()).expect_err("invalid authorization");
         assert_eq!(
             error.code(),
-            Some(sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID)
+            sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID
         );
         assert_eq!(
             sc_composer_beads::error_code(&error),
@@ -1096,7 +1123,7 @@ fn invalid_authorization_emits_the_stable_code_from_real_parsing() {
         sc_composer_beads::PourAuthorization::try_from("invalid")
             .unwrap_err()
             .code(),
-        Some(sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID)
+        sc_composer_beads::codes::BEADS_POUR_AUTH_INVALID
     );
 }
 
@@ -1135,8 +1162,8 @@ fn duplicate_keys_retain_exact_decoded_text_without_parsing_diagnostics() {
         parse_request(&(input + " trailing"))
             .unwrap_err()
             .code()
-            .map(sc_error::Code::wire),
-        Some("BEADS_REQUEST_DESERIALIZATION_FAILED")
+            .wire(),
+        "BEADS_REQUEST_DESERIALIZATION_FAILED"
     );
 }
 
@@ -1148,10 +1175,7 @@ fn malformed_endpoint_prefixes_have_a_stable_request_code() {
         serde_json::from_str(include_str!("fixtures/beads/request.json")).unwrap();
     for endpoint in ["", "build", "other:build", "Step:build"] {
         let direct = BeadEndpoint::try_from(endpoint.to_owned()).unwrap_err();
-        assert_eq!(
-            direct.code().map(sc_error::Code::wire),
-            Some("BEADS_RELATION_ENDPOINT_INVALID")
-        );
+        assert_eq!(direct.code().wire(), "BEADS_RELATION_ENDPOINT_INVALID");
         for field in ["from", "to"] {
             let mut relations = json!([{"from":"step:build","to":"bead:parent","type":"blocks"}]);
             relations[0][field] = json!(endpoint);

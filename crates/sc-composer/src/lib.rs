@@ -32,6 +32,7 @@ mod fs_fixture;
 pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
+mod json_strict;
 mod messages;
 mod messages_tests;
 mod multi_pass;
@@ -53,7 +54,9 @@ pub mod template_ext;
 #[cfg(test)]
 mod test_helpers;
 mod wire_enum;
+mod yaml_events;
 pub use template_ext::is_j2_template;
+pub use yaml_events::parse_yaml_mapping;
 mod template_edit;
 mod template_init;
 mod template_lint;
@@ -84,7 +87,7 @@ pub use custom_render::compose_with_delimiters;
 #[doc(inline)]
 pub use details::{
     AttemptedPaths, IncludeChain, RecoveryHints, RenderLocation, ValidationDiagnostics,
-    diagnostics, error_column, error_location, include_chain, recovery_hints,
+    diagnostics, error_column, error_location, hints, include_chain, recovery_hints,
 };
 #[doc(inline)]
 pub use diagnostics::{
@@ -131,6 +134,7 @@ pub use render_check::{
     RenderCheckMeta, RenderCheckReport, check_composed_output, check_rendered_output,
     check_rendered_output_with_meta,
 };
+pub use render_error::render_site;
 #[doc(inline)]
 pub use renderer::{
     JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, RenderedArtifact, Renderer,
@@ -155,11 +159,10 @@ pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
 #[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
-    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidInputValueError,
-    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, MultiPassPolicy, PassConfig,
-    ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
-    ValidationReport, VariableName, VariableSource, VerifyResult, input_value_from_yaml,
-    normalize_pass_number, validate_input_value,
+    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, MetadataValue, MultiPassPolicy,
+    PassConfig, ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RootLabel, RuntimeKind,
+    SkippedRoot, UnknownVariablePolicy, ValidationReport, VariableName, VariableSource,
+    VerifyResult, normalize_pass_number, parse_enum,
 };
 #[doc(inline)]
 pub use validate::{
@@ -175,7 +178,7 @@ pub use variables::{collect_variables, environment_entries, parse_variable_entry
 pub use verify::{verify, verify_with_observer};
 
 #[doc(inline)]
-pub use write_output::{WriteError, WriteOptions, WriteResult, write_composed};
+pub use write_output::{WriteOptions, WriteResult, write_composed};
 
 #[doc(inline)]
 pub use checked_validate::{checked_validate, checked_validate_report};
@@ -206,10 +209,10 @@ mod tests {
 
     #[test]
     fn render_error_preserves_source_and_backtrace() {
-        let error = render_template("{{ broken", json!({})).unwrap_err();
+        let error = render_template("{{ raise_exception('stop') }}", json!({})).unwrap_err();
         assert!(error.source().is_some());
         let debug = format!("{error:?}");
-        assert!(debug.contains("ERR_RENDER_TEMPLATE") && debug.contains(error.message()));
+        assert!(debug.contains("ERR_RENDER_RAISED") && debug.contains(error.message()));
     }
 
     #[test]
@@ -321,8 +324,10 @@ mod tests {
 
     #[test]
     fn render_error_constructor_is_documented_and_usable() {
-        let error = sc_error::Error::uncoded(crate::codes::RENDER, "boom")
-            .with_source(std::io::Error::other("boom"));
+        let error = sc_error::Error::internal("boom")
+            .with_class(crate::codes::RENDER)
+            .with_message("boom")
+            .with_source(std::io::Error::other("boom cause"));
         assert!(error.source().is_some());
     }
 }

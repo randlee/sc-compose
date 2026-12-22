@@ -756,13 +756,9 @@ The Python adapter exposes this in-memory report through
 exclude=None)`. XML remains the backward-compatible default, while the
 approved JSON adapter selects the same shared extraction entry point with
 `format="json"`. Its report and provenance objects are wrappers over the
-`sc-composer` values, and fatal extraction conditions use the adapter's
-existing `ScConfigError` family with the canonical extraction code; Python
-does not implement a second extraction algorithm. Here, “reuse the existing
-exception hierarchy” means that all fatal extraction inputs use that
-established `ScConfigError` class and expose the Rust diagnostic code,
-recovery hints, and diagnostic detail; it does not introduce a Python-only
-extraction exception subclass.
+`sc-composer` values. A fatal extraction condition is returned as the wheel's
+`ScError` value with the library's code, details and hints unchanged
+(ADR-0029 D9); Python does not implement a second extraction algorithm.
 
 This capability is implemented from scratch in the production Rust library,
 Python adapter, and CLI. Prior reverse-extraction research informs the
@@ -827,7 +823,7 @@ Raw mode is known-template, in-memory text matching for Markdown and other
 unstructured text. It uses the H shared matcher, applies include/exclude
 filters before report construction while retaining filtered variables for
 neighboring capture matching, and uses only the stable raw diagnostic set
-`ERR_EXTRACT_INVALID_REQUEST`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
+`ERR_ARGUMENT`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
 `ERR_EXTRACT_AMBIGUOUS`, and `WARN_EXTRACT_LOW_CONFIDENCE`.
 
 XML's Phase-I structural extension allows one full element-content placeholder
@@ -1578,7 +1574,7 @@ Layout rules:
   - `ERR_CONFIG_PACK_NOT_RENDERABLE` is raised for zero-or-many root-level
     `*.j2` files,
   - manifest parse failures use `ERR_CONFIG_PARSE`, and filesystem read
-    failures use `ERR_CONFIG_READ`,
+    failures use `ERR_IO`,
   - `PackError` is an alias of `sc_error::Error`.
 
 Command extraction:
@@ -1919,12 +1915,14 @@ Canonical failures must map to stable error classes and stable codes.
 | JSON Lines append rendered a non-object value | `RENDER` | `ERR_RENDER_APPEND_NOT_OBJECT` |
 | JSON Lines append target has no final newline | `RENDER` | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` |
 | Frontmatter rewrite refused on read-only target | `CONFIG` | `ERR_CONFIG_READONLY` |
-| Command or helper invoked in incompatible mode | `CONFIG` | `ERR_CONFIG_MODE` |
+| Command line is invalid, or a command is invoked in an incompatible mode | `USAGE` | `ERR_USAGE` |
+| Argument has the wrong type or value | `ARGUMENT` | `ERR_ARGUMENT` |
+| I/O operation failed (`details.path` names the path) | `IO` | `ERR_IO` |
+| Bug in the tool, including a panic caught at an adapter boundary | `INTERNAL` | `ERR_INTERNAL` |
 | Text/config file exists but is not readable as valid text | `CONFIG` | `ERR_CONFIG_READ` |
 | Config file missing or malformed | `CONFIG` | `ERR_CONFIG_PARSE` |
 | Invalid var-file shape or unsupported YAML merge key (with source location and explicit-mapping recovery) | `CONFIG` | `ERR_CONFIG_VARFILE` |
 | Malformed object from structured input source | `VALIDATION` | `ERR_VAL_OBJECT_SHAPE` |
-| Legacy H2 nested-array restriction (retained code; not emitted for recursive values) | `VALIDATION` | `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` |
 | Nested required path expects an object but receives a scalar, or vice versa | `VALIDATION` | `ERR_VAL_SHAPE_MISMATCH` |
 | Nested required field absent inside a present object or array member | `VALIDATION` | `ERR_VAL_MISSING_NESTED_FIELD` |
 | Example or template pack name not found | `CONFIG` | `ERR_CONFIG_PACK_NOT_FOUND` |
@@ -1932,11 +1930,6 @@ Canonical failures must map to stable error classes and stable codes.
 | Named pack is not renderable because a bundled example name is ambiguous or a template pack has zero or multiple root-level `*.j2` files | `CONFIG` | `ERR_CONFIG_PACK_NOT_RENDERABLE` |
 | `templates add` target name already exists | `CONFIG` | `ERR_CONFIG_TEMPLATE_EXISTS` |
 | Python Beads adapter cannot serialize a value it returns to its caller (receipt, graph or relations); stage `output`; an adapter-level code | `ADAPTER` (`sc_composer_beads::codes::BEADS_OUTPUT_SERIALIZATION_FAILED`) | `BEADS_OUTPUT_SERIALIZATION_FAILED` |
-
-The legacy `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` code is governed by
-[ADR-E1](#61-adr-e1-recursive-structured-input-contract-2026-07-29). It remains
-reserved for compatibility and must not reject values accepted by the
-recursive contract.
 
 ## 19. Observability Integration (FR-9, FR-10, FR-11)
 

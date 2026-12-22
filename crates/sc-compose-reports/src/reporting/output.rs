@@ -67,8 +67,9 @@ pub fn finalize_report_outputs(
     let metadata = metadata::build(request, produced_at.clone(), &latest_artifacts);
     crate::path_utils::write_creating_parent(
         &root.join(&metadata_path),
-        &serde_json::to_vec_pretty(&metadata)
-            .map_err(|source| crate::error::config(REPORT_SERIALIZE_METADATA.to_owned(), source))?,
+        &serde_json::to_vec_pretty(&metadata).map_err(|source| {
+            sc_error::Error::internal(REPORT_SERIALIZE_METADATA).with_source(source)
+        })?,
     )?;
     let archived_artifacts = if request.archive {
         materialization::archive_artifacts(
@@ -120,7 +121,7 @@ mod tests {
             Path::new("reports"),
             std::io::Error::other("controlled io failure"),
         );
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(error.class(), sc_composer::codes::RENDER);
         assert_eq!(error.to_string(), "failed to write reports");
         let mut messages = vec![error.to_string()];
@@ -204,8 +205,8 @@ mod tests {
             archive: false,
         };
         let error = super::finalize_report_outputs(&root, &request).unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
-        assert_eq!(error.class(), sc_composer::codes::CONFIG);
+        assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(error.class(), sc_error::standard::ARGUMENT);
         let latest_report_root = super::layout::latest_report_root("demo");
         assert_eq!(
             error.to_string(),
@@ -262,10 +263,7 @@ mod tests {
         missing.artifacts[1] = PathBuf::from("reports/latest/demo/missing.css");
         write_file(&missing_root, &missing.artifacts[0], "entrypoint");
         let copy_error = finalize_report_outputs(&missing_root, &missing).unwrap_err();
-        assert_eq!(
-            copy_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(copy_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(copy_error.class(), sc_composer::codes::RENDER);
         let archive_label = fs::read_dir(missing_root.join("reports/archive"))
             .unwrap()
@@ -296,10 +294,7 @@ mod tests {
         fs::write(create_root.join("reports"), "not-a-directory").unwrap();
         let create_request = latest_request(false);
         let create_error = finalize_report_outputs(&create_root, &create_request).unwrap_err();
-        assert_eq!(
-            create_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(create_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(create_error.class(), sc_composer::codes::RENDER);
         assert_eq!(
             create_error.to_string(),
@@ -322,10 +317,7 @@ mod tests {
         write_file(&write_root, &write_request.artifacts[1], "style");
         fs::create_dir_all(write_root.join("reports/latest/demo/report.json")).unwrap();
         let write_error = finalize_report_outputs(&write_root, &write_request).unwrap_err();
-        assert_eq!(
-            write_error.code(),
-            Some(sc_composer::codes::ERR_RENDER_WRITE)
-        );
+        assert_eq!(write_error.code(), sc_composer::codes::ERR_RENDER_WRITE);
         assert_eq!(write_error.class(), sc_composer::codes::RENDER);
         assert_eq!(
             write_error.to_string(),
@@ -358,7 +350,7 @@ mod tests {
                 root.join(archive)
             };
             let error = super::materialization::archive_artifacts(&root, archive, &[]).unwrap_err();
-            assert_eq!(error.code(), Some(sc_composer::codes::ERR_RENDER_WRITE));
+            assert_eq!(error.code(), sc_composer::codes::ERR_RENDER_WRITE);
             assert_eq!(error.class(), sc_composer::codes::RENDER);
             assert_eq!(
                 error.to_string(),
@@ -375,27 +367,29 @@ mod tests {
             .format(&time::macros::format_description!("[hour]"))
             .unwrap_err();
         let errors = [
-            crate::error::config(crate::messages::REPORT_TIME_FORMAT.to_owned(), format_error),
+            sc_error::Error::internal(crate::messages::REPORT_TIME_FORMAT)
+                .with_message(crate::messages::REPORT_TIME_FORMAT)
+                .with_source(format_error),
             super::layout::validate_report_id("bad/id").unwrap_err(),
             crate::error::write(Path::new("dir"), std::io::Error::other("create")),
             crate::error::render_write(
+                Path::new("to"),
                 sc_error::fill(crate::messages::REPORT_COPY_ARTIFACT, &[&"from", &"to"]),
-                std::io::Error::other("copy"),
+                std::io::Error::other("copy cause"),
             ),
-            crate::error::write(Path::new("metadata"), std::io::Error::other("write")),
-            crate::error::config(
-                crate::messages::REPORT_SERIALIZE_METADATA.to_owned(),
-                serialize_error,
-            ),
+            crate::error::write(Path::new("metadata"), std::io::Error::other("write cause")),
+            sc_error::Error::internal(crate::messages::REPORT_SERIALIZE_METADATA)
+                .with_message(crate::messages::REPORT_SERIALIZE_METADATA)
+                .with_source(serialize_error),
         ];
         let expected = [
             (
                 "failed to format report timestamp",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                sc_error::standard::ERR_INTERNAL,
             ),
             (
-                "invalid report output path bad/id: report id must be one normal path component",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                "argument `report output path` must be one normal path component; got bad/id",
+                sc_error::standard::ERR_ARGUMENT,
             ),
             ("failed to write dir", sc_composer::codes::ERR_RENDER_WRITE),
             (
@@ -408,25 +402,18 @@ mod tests {
             ),
             (
                 "failed to serialize report metadata",
-                sc_composer::codes::ERR_CONFIG_PARSE,
+                sc_error::standard::ERR_INTERNAL,
             ),
         ];
         for (error, (message, code)) in errors.into_iter().zip(expected) {
             assert_eq!(error.to_string(), message);
-            assert_eq!(error.code(), Some(code));
+            assert_eq!(error.code(), code);
+            assert_eq!(error.class(), code.class());
             assert_eq!(
-                error.class(),
-                if code == sc_composer::codes::ERR_RENDER_WRITE {
-                    sc_composer::codes::RENDER
-                } else {
-                    sc_composer::codes::CONFIG
-                }
+                std::error::Error::source(&error).is_some(),
+                code != sc_error::standard::ERR_ARGUMENT,
+                "{message}"
             );
-            if code == sc_composer::codes::ERR_RENDER_WRITE
-                || !message.starts_with("invalid report")
-            {
-                assert!(std::error::Error::source(&error).is_some());
-            }
         }
     }
     #[test]

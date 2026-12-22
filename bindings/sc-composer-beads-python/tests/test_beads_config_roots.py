@@ -16,7 +16,7 @@ def test_home_dropin_allows_beads_peer_include(tmp_path: Path, config_layout, pa
     (peer / "shared.j2").write_text('title = "peer content"\n', encoding="utf-8")
     template = root / "input.formula.toml.j2"
     template.write_text("@<../peer/shared.j2>\n", encoding="utf-8")
-    request = beads.BeadComposeRequest(root, template, root / "output.formula.toml", {}, operation="render")
+    request = beads.BeadComposeRequest.create(root, template, root / "output.formula.toml", {}, operation="render")
     result = beads.render(request)
     assert result.outcome.kind == "succeeded"
     assert "peer content" in path_of(result.rendered_formula).read_text(encoding="utf-8")

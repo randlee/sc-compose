@@ -1,11 +1,9 @@
-use crate::messages::{FAILED_TO_READ, USE_A_VALID};
 use std::fmt::Write as _;
 use std::path::Path;
 
-use anyhow::anyhow;
 use sc_composer::{
     Diagnostic, DiagnosticSeverity, ExtractionDiagnostic, ExtractionPathSegment, ExtractionReport,
-    ExtractionSource, RawPathSegment, RecoveryHint, RecoveryHintKind, XmlPathSegment,
+    ExtractionSource, RawPathSegment, XmlPathSegment,
 };
 
 use crate::CommandError;
@@ -17,8 +15,8 @@ pub(crate) fn run_extract(
     args: &ExtractArgs,
     context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
-    let template = read_input(&args.template, "template")?;
-    let rendered = read_input(&args.rendered, "rendered output")?;
+    let template = read_input(&args.template)?;
+    let rendered = read_input(&args.rendered)?;
     let include = parse_filter(&args.include, "include")?;
     let exclude = parse_filter(&args.exclude, "exclude")?;
     let request = sc_composer::ExtractRequest::new(
@@ -47,58 +45,41 @@ pub(crate) fn run_extract(
     })
 }
 
-fn read_input(path: &Path, label: &str) -> Result<String, CommandError> {
+fn read_input(path: &Path) -> Result<String, CommandError> {
     std::fs::read_to_string(path).map_err(|error| {
-        CommandError::coded_with_hints(
-            anyhow!(error).context(sc_error::fill(FAILED_TO_READ, &[&label, &path.display()])),
-            sc_composer::codes::ERR_CONFIG_READ,
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_owned(),
-            })],
+        CommandError::new(
+            sc_error::Error::io(path, error)
+                .with_hint(format!("inspect {}", path.display()))
+                .with_detail(sc_composer::RecoveryHints(vec![
+                    sc_composer::RecoveryHint::new(sc_composer::RecoveryHintKind::InspectPath {
+                        path: path.to_owned(),
+                    }),
+                ])),
         )
     })
 }
 
 fn parse_filter(
     names: &[String],
-    filter_name: &str,
+    argument: &str,
 ) -> Result<Vec<sc_composer::VariableName>, CommandError> {
     names
         .iter()
         .map(|name| {
-            sc_composer::VariableName::new(name).map_err(|error| {
-                CommandError::coded_with_hints(
-                    anyhow!("invalid {filter_name} variable `{name}`: {error}"),
-                    sc_composer::codes::ERR_EXTRACT_INVALID_REQUEST,
-                    vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                        key: sc_error::fill(USE_A_VALID, &[&filter_name]),
-                    })],
-                )
-            })
+            sc_composer::VariableName::for_argument(argument, name).map_err(CommandError::new)
         })
         .collect()
 }
 
 fn extract_error(error: sc_error::Error) -> CommandError {
-    let detail = error.detail::<ExtractionDiagnostic>().cloned();
-    let mut converted = CommandError::compose(error);
-    if let Some(detail) = detail {
-        converted.diagnostics = vec![Diagnostic::new(
-            DiagnosticSeverity::Error,
-            detail.code,
-            detail.message,
-        )];
-    }
-    converted
+    CommandError::new(error)
 }
 
 fn json_output_error(mut error: CommandError) -> CommandError {
-    error.error = error.error.context("failed to write JSON output");
-    error
-        .recovery_hints
-        .push(RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-            key: "JSON output destination (stdout)".to_owned(),
-        }));
+    error.error = error
+        .error
+        .with_message("failed to write JSON output")
+        .with_hint("review configuration: JSON output destination (stdout)");
     error
 }
 
@@ -286,21 +267,16 @@ fn extraction_diagnostic(diagnostic: &ExtractionDiagnostic) -> Diagnostic {
 mod tests {
     use super::json_output_error;
     use crate::exit_codes::VALIDATION_OR_RENDER_FAIL;
-    use anyhow::anyhow;
 
     #[test]
     fn json_output_error_preserves_diagnostic_and_recovery_metadata() {
-        let error = json_output_error(crate::CommandError::render_write(anyhow!(
-            "stdout is closed"
-        )));
+        let error = json_output_error(crate::CommandError::new(
+            sc_composer::codes::err_render_write("stdout is closed"),
+        ));
 
         assert_eq!(error.exit_code, VALIDATION_OR_RENDER_FAIL);
-        assert_eq!(error.code, Some(sc_composer::codes::ERR_RENDER_WRITE));
-        assert_eq!(
-            error.diagnostics[0].code,
-            sc_composer::codes::ERR_RENDER_WRITE
-        );
-        assert_eq!(error.recovery_hints.len(), 1);
+        assert_eq!(error.error.code(), sc_composer::codes::ERR_RENDER_WRITE);
+        assert_eq!(error.error.fields().hints.len(), 2);
     }
 
     #[test]
@@ -317,12 +293,13 @@ mod tests {
         let code = error.code();
         let cause = error.source().unwrap().to_string();
         let converted = super::extract_error(error);
-        assert_eq!(converted.code, code);
-        let chain = converted
-            .error
-            .chain()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>();
+        assert_eq!(converted.error.code(), code);
+        let chain = std::iter::successors(
+            Some(&converted.error as &(dyn std::error::Error + 'static)),
+            |source| (*source).source(),
+        )
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
         assert_eq!(chain.iter().filter(|item| *item == &cause).count(), 1);
         assert_eq!(chain.len(), 2);
     }

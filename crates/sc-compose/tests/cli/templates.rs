@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
-fn frontmatter_non_utf8_content_stays_parse_error_json() {
+fn frontmatter_non_utf8_content_uses_content_read_code_json() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("template.md.j2");
     fs::write(&file, [0xff]).unwrap();
@@ -25,7 +25,7 @@ fn frontmatter_non_utf8_content_stays_parse_error_json() {
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let value = parse_stdout(&output);
-    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_READ");
     assert_eq!(fs::read(file).unwrap(), [0xff]);
 }
 
@@ -44,7 +44,7 @@ fn frontmatter_read_io_failure_uses_read_code_json() {
 
     assert_eq!(output.status.code(), Some(3), "{output:?}");
     let value = parse_stdout(&output);
-    assert_eq!(value["diagnostics"][0]["code"], "ERR_CONFIG_READ");
+    assert_eq!(value["diagnostics"][0]["code"], "ERR_IO");
     assert!(directory.is_dir());
 }
 
@@ -81,6 +81,26 @@ fn template_init_relative_path_edits_that_file() {
     assert!(output.status.success(), "{output:?}");
     assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
     assert_eq!(fs::read_to_string(decoy).unwrap(), "decoy\n");
+}
+
+#[test]
+fn template_init_json_reports_library_argument_error_for_invalid_variable_name() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("template.md");
+    write_file(&file, "deploy test\n");
+
+    let output = sc_compose()
+        .arg("template-init")
+        .arg(&file)
+        .args(["--pass", "1", "--var", "bad name=x", "--json"])
+        .run();
+
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let error = &value["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_ARGUMENT");
+    assert!(error["details"]["argument"].is_object(), "{error}");
 }
 
 fn sprint_report_html_sample_vars() -> PathBuf {
@@ -820,7 +840,7 @@ fn templates_reject_names_that_escape_the_store() {
                 .run();
             assert_eq!(output.status.code(), Some(3), "name={name:?} {output:?}");
             let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(stderr.contains("ERR_CONFIG_PARSE"), "{stderr}");
+            assert!(stderr.contains("ERR_ARGUMENT"), "{stderr}");
         }
         let output = sc_compose()
             .arg("templates")

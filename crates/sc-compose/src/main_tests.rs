@@ -1,6 +1,5 @@
 use std::fs;
 
-use anyhow::anyhow;
 use sc_observability_types::{MaintenanceWorkerState, QueryHealthState};
 
 use crate::CommandError;
@@ -51,10 +50,9 @@ fn observe_command_treats_successful_nonzero_exit_as_success() {
 fn observe_command_emits_start_and_end_for_failure() {
     let (_root_guard, mut observer) = test_observer("command-failure");
     let result = observe_command(&mut observer, "render", true, |_observer| {
-        Err(CommandError::coded(
-            anyhow!("boom"),
-            sc_composer::codes::ERR_CONFIG_PARSE,
-        ))
+        Err(CommandError::new(sc_composer::codes::err_config_parse(
+            "boom",
+        )))
     });
     let _ = result.unwrap_err();
     let events = command_events(&mut observer);
@@ -151,7 +149,9 @@ fn cli_runner_preserves_logger_startup_failure_code() {
     let cli = crate::cli::parse_cli_from(["sc-compose", "resolve", "--mode", "file"])
         .expect("test CLI arguments");
     let code = super::run_cli_with_logger(&cli, |_log_root, _wants_json| {
-        Err(CommandError::usage(anyhow!("logger startup failed")))
+        Err(CommandError::new(sc_error::Error::usage(
+            "logger startup failed",
+        )))
     });
 
     assert_eq!(code, exit_codes::USAGE_FAIL);
@@ -224,63 +224,136 @@ mod json_output_tests {
     use sc_composer::{Diagnostic, DiagnosticSeverity};
 
     #[test]
-    fn error_details_are_omitted_when_empty() {
-        let diagnostics = vec![Diagnostic::new(
-            DiagnosticSeverity::Error,
-            sc_composer::codes::ERR_CONFIG_PARSE,
-            "bad config",
-        )];
-        let standard = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-            serde_json::json!({}),
-            diagnostics.clone(),
-        ))
-        .unwrap();
-        let mut diagnostics = diagnostics;
-        sc_composer::DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
-            &mut diagnostics,
-            &[],
-            &[],
-        );
-        let error = serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-            serde_json::json!({}),
-            diagnostics,
-        ))
-        .unwrap();
-
-        assert_eq!(error, standard);
+    fn error_documents_preserve_empty_fields_and_raw_bytes() {
+        let native = sc_composer::codes::err_config_parse("bad config");
+        let expected = native.to_json();
+        let mut output = Vec::new();
+        crate::print_json_error(&mut output, None, &crate::CommandError::new(native)).unwrap();
+        let envelope: sc_composer::DiagnosticEnvelope<
+            serde_json::Value,
+            Box<serde_json::value::RawValue>,
+        > = serde_json::from_slice(&output).unwrap();
+        assert_eq!(envelope.diagnostics[0].get(), expected);
+        let document: serde_json::Value =
+            serde_json::from_str(envelope.diagnostics[0].get()).unwrap();
+        assert_eq!(document["details"], serde_json::json!({}));
+        assert_eq!(document["cause"], serde_json::json!([]));
+        assert!(!document["hints"].as_array().unwrap().is_empty());
     }
 
     #[test]
-    fn error_details_attach_to_error_diagnostic_after_context_warnings() {
-        let diagnostics = vec![
-            Diagnostic::new(
-                DiagnosticSeverity::Warning,
-                sc_compose_config::codes::WARN_CONFIG_UNKNOWN_KEY,
-                "unknown config key",
-            ),
-            Diagnostic::new(
-                DiagnosticSeverity::Error,
-                sc_composer::codes::ERR_CONFIG_PARSE,
-                "bad config",
-            ),
-        ];
-        let mut diagnostics = diagnostics;
-        sc_composer::DiagnosticEnvelope::<serde_json::Value>::attach_error_details(
-            &mut diagnostics,
-            &["source failure".to_owned()],
-            &["inspect config".to_owned()],
+    fn error_document_precedes_context_warnings_without_changing_them() {
+        let warning = Diagnostic::new(
+            DiagnosticSeverity::Warning,
+            sc_compose_config::codes::WARN_CONFIG_UNKNOWN_KEY,
+            "unknown config key",
         );
-        let value: serde_json::Value = serde_json::from_str(
-            &serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(
-                serde_json::json!({}),
-                diagnostics,
-            ))
-            .unwrap(),
+        let context = crate::config_context::CommandContext {
+            json: true,
+            passes: Vec::new(),
+            settings: sc_compose_config::Settings::builtin(std::path::Path::new("."), &[]),
+            diagnostics: vec![warning.clone()],
+            prepared_bead: std::cell::RefCell::new(None),
+        };
+        let native = sc_composer::codes::err_config_parse("bad config")
+            .with_source(std::io::Error::other("source failure"))
+            .with_hint("inspect config");
+        let expected = native.to_json();
+        let mut output = Vec::new();
+        crate::print_json_error(
+            &mut output,
+            Some(&context),
+            &crate::CommandError::new(native),
         )
         .unwrap();
+        let envelope: sc_composer::DiagnosticEnvelope<
+            serde_json::Value,
+            Box<serde_json::value::RawValue>,
+        > = serde_json::from_slice(&output).unwrap();
+        assert_eq!(envelope.diagnostics[0].get(), expected);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(envelope.diagnostics[1].get()).unwrap(),
+            serde_json::to_value(warning).unwrap()
+        );
+        let document: serde_json::Value =
+            serde_json::from_str(envelope.diagnostics[0].get()).unwrap();
+        assert_eq!(document["cause"][0]["message"], "source failure");
+        assert_eq!(document["hints"][0], "inspect config");
+    }
 
-        assert!(value["diagnostics"][0].get("cause").is_none());
-        assert_eq!(value["diagnostics"][1]["cause"][0], "source failure");
-        assert_eq!(value["diagnostics"][1]["hints"][0], "inspect config");
+    #[test]
+    fn error_document_is_complete_on_the_cli() {
+        let native = sc_error::conformance::full_failure();
+        let expected = native.to_json();
+        let mut output = Vec::new();
+        crate::print_json_error(&mut output, None, &crate::CommandError::new(native)).unwrap();
+        let envelope: sc_composer::DiagnosticEnvelope<
+            serde_json::Value,
+            Box<serde_json::value::RawValue>,
+        > = serde_json::from_slice(&output).unwrap();
+        let document = envelope.diagnostics[0].get();
+        assert_eq!(document, expected);
+    }
+
+    #[test]
+    fn cli_document_is_byte_equal_to_to_json() {
+        let native = sc_error::Error::argument("name", "a Unicode name", "bad\nname")
+            .with_field("path", "quoted\"/雪")
+            .with_hint("choose a name");
+        let expected = native.to_json();
+        let mut output = Vec::new();
+        crate::print_json_error(&mut output, None, &crate::CommandError::new(native)).unwrap();
+        let envelope: sc_composer::DiagnosticEnvelope<
+            serde_json::Value,
+            Box<serde_json::value::RawValue>,
+        > = serde_json::from_slice(&output).unwrap();
+        assert_eq!(envelope.diagnostics[0].get(), expected);
+    }
+}
+
+#[test]
+fn panic_in_a_command_prints_the_internal_document_and_exits_2() {
+    for json in [false, true] {
+        let args = if json {
+            vec!["sc-compose", "resolve", "--json"]
+        } else {
+            vec!["sc-compose", "resolve"]
+        };
+        let cli = crate::cli::parse_cli_from(args).unwrap();
+        let mut output = Vec::new();
+        let code = crate::run_guarded_with_report(
+            &cli,
+            |_, _| panic!("controlled boundary panic"),
+            |error, wants_json| {
+                assert_eq!(wants_json, json);
+                assert_eq!(error.error.code(), sc_error::standard::ERR_INTERNAL);
+                if wants_json {
+                    crate::print_json_error(&mut output, None, error).unwrap();
+                } else {
+                    use std::io::Write as _;
+                    write!(&mut output, "{error}").unwrap();
+                }
+                error.exit_code
+            },
+        );
+        assert_eq!(code, crate::exit_codes::VALIDATION_OR_RENDER_FAIL);
+        if json {
+            let document: serde_json::Value = serde_json::from_slice(&output).unwrap();
+            assert_eq!(document["diagnostics"][0]["code"], "ERR_INTERNAL");
+            assert!(
+                document["diagnostics"][0]["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("controlled boundary panic")
+            );
+        } else {
+            assert_eq!(
+                String::from_utf8(output).unwrap(),
+                format!(
+                    "ERR_INTERNAL: internal error: controlled boundary panic\nrecovery: {}",
+                    sc_error::standard::ERR_INTERNAL.hint()
+                )
+            );
+        }
     }
 }

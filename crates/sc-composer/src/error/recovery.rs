@@ -13,6 +13,16 @@ impl RecoveryHint {
     pub const fn new(kind: RecoveryHintKind) -> Self {
         Self { kind }
     }
+
+    /// An `inspect path` hint, or none when the path is empty (there is nothing to inspect).
+    #[must_use]
+    pub fn inspect_path(path: &std::path::Path) -> Option<Self> {
+        (!path.as_os_str().is_empty()).then(|| {
+            Self::new(RecoveryHintKind::InspectPath {
+                path: path.to_path_buf(),
+            })
+        })
+    }
 }
 
 /// Structured recovery-hint payload.
@@ -43,6 +53,11 @@ pub enum RecoveryHintKind {
         /// Description of the ambiguity to resolve.
         description: String,
     },
+    /// Free-text advice, such as a catalog hint.
+    Text {
+        /// The advice, shown as written.
+        text: String,
+    },
     /// Suggest replacing a construct outside the supported contract.
     UnsupportedConstruct {
         /// Description of the unsupported construct and its supported alternative.
@@ -54,6 +69,7 @@ impl std::fmt::Display for RecoveryHint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.kind {
             RecoveryHintKind::RunCommand { command } => write!(f, "run `{command}`"),
+            RecoveryHintKind::Text { text } => f.write_str(text),
             RecoveryHintKind::InspectPath { path } => write!(f, "inspect path: {}", path.display()),
             RecoveryHintKind::ReviewConfiguration { key } => {
                 write!(f, "review configuration: {key}")

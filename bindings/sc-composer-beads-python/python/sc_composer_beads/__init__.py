@@ -6,7 +6,7 @@ from ._native import *
 __all__ = [
     "BEADS_SCHEMA_V1",
     *sorted(name for name in dir(_native) if name.startswith("BEADS_GRAPH_")),
-    "BeadComposeError",
+    "ScError",
     "BeadComposeReceipt",
     "BeadComposeRequest",
     "BeadOperation",

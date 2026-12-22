@@ -7,16 +7,11 @@ mod config;
 mod convert;
 mod enums;
 mod errors;
-mod exception_table;
 mod functions;
 mod packs;
 mod reports;
 mod types;
 mod wire;
-
-#[cfg(test)]
-#[path = "../../../crates/test-support/catalog_json.rs"]
-pub mod catalog_json;
 
 #[cfg(test)]
 #[path = "../../../crates/test-support/fs_fixture.rs"]
@@ -34,7 +29,7 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(py, BUILTIN_VARIABLE_NAMES)?,
     )?;
 
-    errors::register(module)?;
+    module.add_class::<errors::PyScError>()?;
     enums::register(module)?;
     types::register(module)?;
     functions::register(module)?;

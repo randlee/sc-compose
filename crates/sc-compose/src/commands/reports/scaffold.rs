@@ -32,11 +32,14 @@ pub(crate) fn run_reports_smoke(
     observer: &mut dyn CompositionObserver,
     context: &CommandContext,
 ) -> Result<i32, CommandError> {
+    let resolver_policy = context.resolver_policy();
     let options = ReportsSmokeOptions {
         fixture: args.fixture.clone(),
         vars: args.vars.clone(),
         archive: args.archive,
         allowed_roots: context.confining_roots(),
+        skipped_roots: resolver_policy.skipped_roots,
+        root_labels: resolver_policy.root_labels,
     };
     let result = reports_smoke(&args.root, options, observer)?;
     emit(

@@ -110,7 +110,7 @@ fn render_json_append_missing_final_newline_reports_failure_code() {
     assert!(output.stderr.is_empty());
     let value = crate::support::json_err(&output, 2, "ERR_RENDER_APPEND_NO_FINAL_NEWLINE");
     assert_eq!(
-        value["diagnostics"][0]["path"],
+        value["diagnostics"][0]["details"]["path"],
         serde_json::json!(destination.to_string_lossy()),
         "the inspect-path recovery target must be in the JSON envelope"
     );
@@ -133,7 +133,7 @@ fn render_json_append_malformed_json_reports_failure_code() {
     assert!(output.stderr.is_empty());
     let value = crate::support::json_err(&output, 2, "ERR_RENDER_JSON_MALFORMED");
     assert_eq!(
-        value["diagnostics"][0]["path"],
+        value["diagnostics"][0]["details"]["path"],
         fs::canonicalize(root.join("record.json.j2"))
             .unwrap()
             .to_string_lossy()
@@ -882,7 +882,10 @@ fn render_failure_json_preserves_all_validation_diagnostics() {
     );
     let value = parse_stdout(&output);
     assert_envelope(&value);
-    let diagnostics = value["diagnostics"].as_array().unwrap();
+    let documents = value["diagnostics"].as_array().unwrap();
+    assert_eq!(documents.len(), 1);
+    assert_eq!(documents[0]["schema"], "sc-error/1");
+    let diagnostics = documents[0]["details"]["diagnostics"].as_array().unwrap();
     assert_eq!(diagnostics.len(), 2);
     assert_eq!(diagnostics[0]["code"], "ERR_VAL_MISSING_REQUIRED");
     assert_eq!(diagnostics[1]["code"], "ERR_VAL_MISSING_REQUIRED");
@@ -1140,7 +1143,7 @@ fn resolve_mode_mismatch_json_reports_config_mode() {
         output.stderr.is_empty(),
         "--json must not emit console log noise"
     );
-    crate::support::json_err(&output, 3, "ERR_CONFIG_MODE");
+    crate::support::json_err(&output, 3, "ERR_USAGE");
 }
 
 #[test]
@@ -1201,6 +1204,6 @@ fn conflicting_inline_and_file_blocks_return_json_usage_errors() {
             .run();
         assert_eq!(output.status.code(), Some(3), "{output:?}");
         let value = parse_stdout(&output);
-        assert_first_code(&value, "ERR_CONFIG_PARSE");
+        assert_first_code(&value, "ERR_USAGE");
     }
 }

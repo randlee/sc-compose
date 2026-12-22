@@ -1,0 +1,19 @@
+{
+  "binary_path": "binary_path-value",
+  "bundle": "bundle-value",
+  "component": "component-value",
+  "description": "description-value",
+  "formula_class": "formula_class-value",
+  "homepage": "homepage-value",
+  "license": "license-value",
+  "linux_sha256": "linux_sha256-value",
+  "linux_url": "linux_url-value",
+  "macos_arm_sha256": "macos_arm_sha256-value",
+  "macos_arm_url": "macos_arm_url-value",
+  "macos_intel_sha256": "macos_intel_sha256-value",
+  "macos_intel_url": "macos_intel_url-value",
+  "test_binary": "test_binary-value",
+  "test_command": "test_command-value",
+  "test_output": "test_output-value",
+  "version": "version-value"
+}

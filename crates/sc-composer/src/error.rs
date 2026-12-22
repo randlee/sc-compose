@@ -35,21 +35,11 @@ mod tests {
     }
 
     #[test]
-    fn empty_custom_delimiter_error_has_a_typed_render_variant() {
-        let error = crate::renderer::Renderer::with_delimiters(
-            "",
-            "",
-            crate::TemplateEscapeMode::Json(crate::JsonEscapeMode::Auto),
-        )
-        .unwrap_err();
-        assert_eq!(error.class(), codes::RENDER);
-        assert_eq!(error.code(), None);
-    }
-
-    #[test]
     fn non_delimiter_render_error_keeps_source_detail() {
-        let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
-            .with_source(std::io::Error::other("render failed"));
+        let error = sc_error::Error::internal("render failed")
+            .with_class(codes::RENDER)
+            .with_message("render failed")
+            .with_source(std::io::Error::other("render failed cause"));
         let mut formatted = error.to_string();
         if let Some(source) = error.source() {
             formatted.push_str(": ");
@@ -64,7 +54,7 @@ mod tests {
         let error = codes::err_resolve_not_found("template not found")
             .with_detail(crate::AttemptedPaths(vec![PathBuf::from("a.md.j2")]))
             .with_source(std::io::Error::other("missing"));
-        assert_eq!(error.code(), Some(codes::ERR_RESOLVE_NOT_FOUND));
+        assert_eq!(error.code(), codes::ERR_RESOLVE_NOT_FOUND);
         assert_eq!(error.detail::<crate::AttemptedPaths>().unwrap().0.len(), 1);
         assert!(error.source().is_some());
     }
@@ -75,8 +65,8 @@ mod tests {
             codes::err_include_escape("include escaped root"),
             &[PathBuf::from("parent.md.j2")],
         )
-        .with_source(std::io::Error::other("escape"));
-        assert_eq!(error.code(), Some(codes::ERR_INCLUDE_ESCAPE));
+        .with_source(std::io::Error::other("escape cause"));
+        assert_eq!(error.code(), codes::ERR_INCLUDE_ESCAPE);
         assert_eq!(include_chain(&error).len(), 1);
         assert!(error.source().is_some());
     }
@@ -89,29 +79,33 @@ mod tests {
                 key: "required_variables".to_owned(),
             },
         ));
-        assert_eq!(error.code(), Some(codes::ERR_VAL_DUPLICATE));
+        assert_eq!(error.code(), codes::ERR_VAL_DUPLICATE);
         assert_eq!(crate::recovery_hints(&error).len(), 1);
         assert!(error.source().is_none());
     }
 
     #[test]
     fn render_error_constructor_roundtrip_and_display() {
-        let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
-            .with_source(std::io::Error::other("render failed"));
-        assert_eq!(error.code(), None);
+        let error = sc_error::Error::internal("render failed")
+            .with_class(codes::RENDER)
+            .with_message("render failed")
+            .with_source(std::io::Error::other("render failed cause"));
+        assert_eq!(error.code(), sc_error::standard::ERR_INTERNAL);
         assert!(error.source().is_some());
     }
     #[test]
-    fn render_error_code_defaults_to_none() {
-        let error = sc_error::Error::uncoded(codes::RENDER, "render failed")
-            .with_source(std::io::Error::other("render failed"));
-        assert_eq!(error.code(), None);
+    fn render_error_internal_code_is_always_present() {
+        let error = sc_error::Error::internal("render failed")
+            .with_class(codes::RENDER)
+            .with_message("render failed")
+            .with_source(std::io::Error::other("render failed cause"));
+        assert_eq!(error.code(), sc_error::standard::ERR_INTERNAL);
     }
     #[test]
     fn config_error_constructor_roundtrip_and_display() {
         let error = codes::err_config_parse("config parse failed")
-            .with_source(std::io::Error::other("parse"));
-        assert_eq!(error.code(), Some(codes::ERR_CONFIG_PARSE));
+            .with_source(std::io::Error::other("parse cause"));
+        assert_eq!(error.code(), codes::ERR_CONFIG_PARSE);
         assert!(crate::recovery_hints(&error).is_empty());
         assert!(error.source().is_some());
     }
@@ -158,9 +152,9 @@ mod tests {
             .with_include_chain(vec![PathBuf::from("partials/child.md.j2")]),
         ];
         let error = crate::validation::validation_error(diagnostics.clone());
-        assert_eq!(error.code(), Some(codes::ERR_VAL_MISSING_REQUIRED));
+        assert_eq!(error.code(), codes::ERR_VAL_MISSING_REQUIRED);
         assert_eq!(crate::diagnostics(&error), diagnostics);
-        assert_eq!(crate::recovery_hints(&error).len(), 1);
+        assert!(crate::recovery_hints(&error).is_empty());
     }
     #[test]
     fn every_declared_code_renders_and_keeps_its_v190_wire_and_class() {
@@ -175,15 +169,14 @@ mod tests {
             Notice,
         }
         use V190Class::*;
-        let rows: &[(&str, V190Class, i32, Option<&str>)] =
-            include!("../tests/data/error_class_v190.in");
+        let rows: &[(&str, V190Class, i32)] = include!("../tests/data/error_class_v190.in");
         for code in codes::ALL {
             let args: Vec<&dyn std::fmt::Display> =
                 code.params().iter().map(|_| &"x" as _).collect();
             let error = sc_error::Error::new(*code, &args);
             let text = error.message();
             assert!(!text.contains("<missing:"), "{}: {text}", code.wire());
-            let (wire, class, _, _) = rows.iter().find(|row| row.0 == code.wire()).unwrap();
+            let (wire, class, _) = rows.iter().find(|row| row.0 == code.wire()).unwrap();
             assert_eq!(*wire, code.wire());
             assert_eq!(
                 format!("{class:?}").to_uppercase(),
@@ -209,8 +202,10 @@ mod tests {
         let resolve = codes::err_resolve_not_found("resolve");
         let include = codes::err_include_escape("include");
         let validation = codes::err_val_empty();
-        let render = sc_error::Error::uncoded(codes::RENDER, "render")
-            .with_source(std::io::Error::other("render"));
+        let render = sc_error::Error::internal("render")
+            .with_class(codes::RENDER)
+            .with_message("render")
+            .with_source(std::io::Error::other("render cause"));
         let config = codes::err_config_parse("config");
         assert_eq!(resolve.class(), codes::RESOLVE);
         assert_eq!(include.class(), codes::INCLUDE);

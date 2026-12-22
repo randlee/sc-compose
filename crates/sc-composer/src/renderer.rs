@@ -383,17 +383,30 @@ impl Renderer {
         close: &str,
         escape_mode: TemplateEscapeMode,
     ) -> Result<Self, ComposeError> {
-        let open = open.to_owned();
-        let close = close.to_owned();
+        let probe = ('a'..='z')
+            .find(|letter| !open.contains(*letter) && !close.contains(*letter))
+            .map(|letter| (format!("{open} {letter} {close}"), letter.to_string()));
+        let given = format!("{open:?}, {close:?}");
+        let (open, close) = (open.to_owned(), close.to_owned());
+        let argument = || sc_error::Error::argument("delimiters", "valid delimiter tokens", &given);
+        let invalid = |error: minijinja::Error| argument().with_source(error);
         Self::try_with_escape_mode(escape_mode, |env| {
             let syntax = minijinja::syntax::SyntaxConfig::builder()
                 .variable_delimiters(open, close)
                 .build()
-                .map_err(|error| {
-                    sc_error::Error::uncoded(codes::RENDER, "template rendering failed")
-                        .with_source(error)
-                })?;
+                .map_err(invalid)?;
             env.set_syntax(syntax);
+            // The engine decides what a delimiter pair is: the pair must render one expression.
+            let Some((template, name)) = &probe else {
+                return Ok(());
+            };
+            let rendered = env
+                .render_str(template, std::collections::BTreeMap::from([(name, "ok")]))
+                .map_err(invalid)?;
+            if rendered != "ok" {
+                return Err(argument()
+                    .with_source(format!("the delimiters rendered {rendered:?}, not \"ok\"")));
+            }
             Ok(())
         })
     }
@@ -453,12 +466,9 @@ impl Renderer {
                 .range()
                 .and_then(|range| template.source().get(range))
                 .map(str::trim);
-            let location = error
-                .line()
-                .map_or_else(String::new, |line| format!(" ({template_name}:{line})"));
             let message = match expression {
-                Some(expression) => sc_error::fill(UNDEFINED_VARIABLE, &[&expression, &location]),
-                None => sc_error::fill(UNDEFINED_VALUE, &[&location]),
+                Some(expression) => sc_error::fill(UNDEFINED_VARIABLE, &[&expression]),
+                None => UNDEFINED_VALUE.to_owned(),
             };
             coded_engine_error(
                 error,
@@ -474,13 +484,9 @@ impl Renderer {
 
 fn template_render_error(error: minijinja::Error) -> ComposeError {
     let (code, message) = classify_render_error(&error);
-    if code == codes::ERR_RENDER_RAISED {
-        let name = error.name().unwrap_or("inline").to_owned();
-        let source = error.template_source().unwrap_or_default().to_owned();
-        coded_engine_error(error, code, message, &name, &source)
-    } else {
-        sc_error::Error::from_code(code, &message).with_source(error)
-    }
+    let name = error.name().unwrap_or("inline").to_owned();
+    let source = error.template_source().unwrap_or_default().to_owned();
+    coded_engine_error(error, code, message, &name, &source)
 }
 
 fn classify_render_error(error: &minijinja::Error) -> (sc_error::Code, String) {
@@ -493,7 +499,11 @@ fn classify_render_error(error: &minijinja::Error) -> (sc_error::Code, String) {
             error.detail().unwrap_or_default().to_owned(),
         )
     } else {
-        (codes::ERR_RENDER_TEMPLATE, error.to_string())
+        let detail = error.detail().unwrap_or_default();
+        (
+            codes::ERR_RENDER_TEMPLATE,
+            format!("{}: {detail}", error.kind()),
+        )
     }
 }
 
@@ -502,14 +512,8 @@ fn located_template_error(
     template_name: &str,
     source: &str,
 ) -> ComposeError {
-    let message = error.to_string();
-    coded_engine_error(
-        error,
-        codes::ERR_RENDER_TEMPLATE,
-        message,
-        template_name,
-        source,
-    )
+    let (code, message) = classify_render_error(&error);
+    coded_engine_error(error, code, message, template_name, source)
 }
 
 impl Default for Renderer {
@@ -575,7 +579,6 @@ pub fn render_loaded_template_with_json_escape_mode(
 
 #[cfg(test)]
 mod tests {
-    use std::error::Error as _;
     use std::path::Path;
     use std::str;
 
@@ -600,12 +603,12 @@ mod tests {
                 json!({}),
             )
             .unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_RAISED));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_RAISED);
         assert_eq!(error.message(), "stop now");
         let other = renderer
             .render("{{ 'not-a-number' | int }}", json!({}))
             .unwrap_err();
-        assert_eq!(other.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(other.code(), crate::codes::ERR_RENDER_TEMPLATE);
         assert_eq!(
             renderer
                 .render("hello {{ name }}\n", json!({"name": "Ada"}))
@@ -623,15 +626,11 @@ mod tests {
             supporting_templates: vec![],
         };
         let error = render_loaded_template(request).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_RAISED));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_RAISED);
         assert_eq!(error.message(), "loaded failure");
-        let engine = error
-            .source()
-            .unwrap()
-            .downcast_ref::<minijinja::Error>()
-            .unwrap();
-        assert_eq!(engine.name(), Some("main.j2"));
-        assert_eq!(engine.line(), Some(2));
+        let location = error.detail::<crate::RenderLocation>().unwrap();
+        assert_eq!(location.template_name.as_deref(), Some("main.j2"));
+        assert_eq!(location.line, Some(2));
     }
 
     #[test]
@@ -648,7 +647,7 @@ mod tests {
             .refusing_undefined()
             .render(template, json!({}))
             .expect_err("printing an undefined value is refused");
-        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_UNBOUND_VARIABLE));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_UNBOUND_VARIABLE);
 
         assert_eq!(
             Renderer::new()
@@ -1041,8 +1040,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(standalone_frontmatter_delimiter_count(&rendered), 2);
-        let frontmatter: serde_yaml::Value =
-            serde_yaml::from_str(generated_sprint_plan_frontmatter(&rendered)).unwrap();
+        let frontmatter = crate::var_file::parse_input_value_contents(
+            generated_sprint_plan_frontmatter(&rendered),
+        )
+        .unwrap();
         assert_eq!(frontmatter["title"], title);
         assert!(frontmatter.get("malicious").is_none());
     }
@@ -1057,8 +1058,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(standalone_frontmatter_delimiter_count(&rendered), 2);
-        let frontmatter: serde_yaml::Value =
-            serde_yaml::from_str(generated_sprint_plan_frontmatter(&rendered)).unwrap();
+        let frontmatter = crate::var_file::parse_input_value_contents(
+            generated_sprint_plan_frontmatter(&rendered),
+        )
+        .unwrap();
         assert_eq!(frontmatter["worktree"], worktree);
         assert!(frontmatter.get("malicious").is_none());
     }
@@ -1179,7 +1182,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(output, r#""ADR-001: with colon""#);
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1192,7 +1195,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(output, r#""backslash \\ and \"quote\"""#);
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1206,7 +1209,7 @@ mod tests {
 
         assert_eq!(output, r#""line\nnext\tcolumn\r""#);
         assert!(!output[1..output.len() - 1].contains('\n'));
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1218,7 +1221,7 @@ mod tests {
             .render("{{ value | yaml_safe }}", json!({"value": original}))
             .unwrap();
 
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1230,7 +1233,7 @@ mod tests {
             .render("{{ value | yaml_safe }}", json!({"value": original}))
             .unwrap();
 
-        let parsed: String = serde_yaml::from_str(&output).unwrap();
+        let parsed = crate::var_file::parse_input_value_contents(&output).unwrap();
         assert_eq!(parsed, original);
     }
 
@@ -1243,8 +1246,10 @@ mod tests {
             .render_named("sprint-plan.md.j2", sprint_plan_body(), context)
             .unwrap();
 
-        let frontmatter: serde_yaml::Value =
-            serde_yaml::from_str(generated_sprint_plan_frontmatter(&rendered)).unwrap();
+        let frontmatter = crate::var_file::parse_input_value_contents(
+            generated_sprint_plan_frontmatter(&rendered),
+        )
+        .unwrap();
         assert_eq!(frontmatter["title"], title);
         assert_eq!(frontmatter["worktree"], "/tmp/sc-compose");
     }
@@ -1340,7 +1345,7 @@ mod tests {
             .render(r#"{{ row.get("k", "n/a") }}"#, json!({"row": "text"}))
             .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
     }
 
     #[test]
@@ -1350,7 +1355,7 @@ mod tests {
             .render("{{ row.items() }}", json!({"row": {"k": "v"}}))
             .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
     }
 
     #[test]
@@ -1362,7 +1367,7 @@ mod tests {
                 .render(template, json!({"row": {"k": "v"}}))
                 .unwrap_err();
 
-            assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+            assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
         }
     }
 
@@ -1406,19 +1411,72 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_RENDER_TEMPLATE));
+        assert_eq!(error.code(), crate::codes::ERR_RENDER_TEMPLATE);
     }
 
     #[test]
-    fn with_delimiters_rejects_invalid_syntax_with_typed_error() {
-        let error = Renderer::with_delimiters(
-            "",
-            "}}",
-            super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto),
-        )
-        .unwrap_err();
-
-        assert_eq!(error.code(), None);
-        assert_eq!(error.message(), "template rendering failed");
+    fn bad_delimiters_are_an_argument_error_whose_source_is_the_engine_error() {
+        let mode = || super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        for (open, close, engine) in [
+            ("", "", "invalid custom delimiters"),
+            ("", "}}", "invalid custom delimiters"),
+            ("{%", "%}", "invalid custom delimiters"),
+            (
+                "{{",
+                "",
+                "syntax error: unexpected end of variable block (in <string>:1)",
+            ),
+            (
+                " ",
+                " ",
+                "syntax error: unexpected end of input, expected end of variable block (in <string>:1)",
+            ),
+            (
+                "{{",
+                " }}",
+                "syntax error: unexpected `}`, expected end of variable block (in <string>:1)",
+            ),
+            (
+                "{{",
+                "\t}}",
+                "syntax error: unexpected `}`, expected end of variable block (in <string>:1)",
+            ),
+        ] {
+            let Err(error) = Renderer::with_delimiters(open, close, mode()) else {
+                panic!("{open:?} {close:?} is rejected");
+            };
+            assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
+            assert_eq!(
+                error.message(),
+                format!(
+                    "argument `delimiters` must be valid delimiter tokens; got {open:?}, {close:?}"
+                )
+            );
+            let cause = std::error::Error::source(&error).expect("the engine error is the source");
+            assert_eq!(cause.to_string(), engine, "{open:?} {close:?}");
+        }
+    }
+    #[test]
+    fn word_like_delimiter_pairs_the_engine_renders_are_accepted() {
+        let mode = || super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        for (open, close, template) in [
+            ("[[", "end]]", "[[ name end]]"),
+            ("a", "b", "a name b"),
+            ("{%x", "x%}", "{%x name x%}"),
+            ("[[", "x", "[[ name x"),
+            ("x", "x", "x name x"),
+        ] {
+            let engine = Renderer::with_delimiters(open, close, mode())
+                .unwrap_or_else(|error| panic!("{open:?} {close:?}: {error}"));
+            let rendered = engine
+                .render(template, serde_json::json!({ "name": "Ada" }))
+                .unwrap();
+            assert_eq!(rendered, "Ada", "{open:?} {close:?}");
+        }
+    }
+    #[test]
+    fn a_pair_that_contains_every_letter_skips_the_probe_and_builds() {
+        let mode = super::TemplateEscapeMode::Json(super::JsonEscapeMode::Auto);
+        Renderer::with_delimiters("abcdefghijklm", "nopqrstuvwxyz", mode).unwrap();
     }
 }

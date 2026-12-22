@@ -102,6 +102,8 @@ pub struct CodeRow {
     pub hint: &'static str,
     /// Placeholder names in declaration order; `Error::new` args follow it.
     pub params: &'static [&'static str],
+    /// Static structured details shared by every occurrence of the code.
+    pub details: &'static [(&'static str, &'static str)],
     /// True for a declared variant that reuses another row's wire string.
     pub shares_wire: bool,
 }
@@ -148,6 +150,12 @@ impl Code {
     #[must_use]
     pub const fn hint(self) -> &'static str {
         self.0.hint
+    }
+
+    /// Returns static structured details declared on the row.
+    #[must_use]
+    pub const fn details(self) -> &'static [(&'static str, &'static str)] {
+        self.0.details
     }
 
     /// True when the row is a declared variant sharing an earlier row's wire.

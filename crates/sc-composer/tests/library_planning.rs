@@ -120,10 +120,10 @@ fn builtin_overrides_output_paths_and_init_planning_are_callable_without_cli_sta
     );
     let error = apply_builtin_overrides(&mut request, &[("OTHER".to_owned(), "no".to_owned())])
         .unwrap_err();
-    assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+    assert_eq!(error.code(), sc_error::standard::ERR_ARGUMENT);
     assert_eq!(
         sc_composer::diagnostics(&error)[0].code,
-        sc_composer::codes::ERR_CONFIG_PARSE
+        sc_error::standard::ERR_ARGUMENT
     );
     assert_eq!(
         derived_output_path(&request, None, "unused"),

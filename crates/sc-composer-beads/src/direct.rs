@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::codes;
 use crate::error::{cleanup_failed, direct_failure, where_failed};
@@ -71,7 +71,8 @@ fn run_direct_pour_with_cleanup(
     runner: &dyn ProcessRunner,
     remove: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> Result<DirectPourOutcome, BeadComposeError> {
-    let (request, staging) = direct_pour_request(&input, runner)?;
+    let (request, staging) = direct_pour_request(&input, runner)
+        .map_err(|error| crate::error::with_default_stage(error, crate::BeadStage::Request))?;
     let options = BeadExecutionOptions {
         render_by: input.render_by,
         strict: input.strict,
@@ -108,7 +109,8 @@ pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::Bea
         details: Some(
             serde_json::json!({"path": path.to_string_lossy(), "cause": error.to_string()}),
         ),
-        recovery: Some(row.hint()).filter(|hint| !hint.is_empty()),
+        recovery: crate::error::error_recovery(&row),
+        error: None,
     }
 }
 
@@ -423,8 +425,7 @@ fn capture_external_source(
         .parent()
         .ok_or_else(|| snapshot_failure(source, String::from("formula source has no parent")))?
         .to_path_buf();
-    let confined =
-        sc_composer::ConfiningRoot::new(&root).map_err(|error| snapshot_failure(&root, error))?;
+    let confined = sc_composer::ConfiningRoot::new(&root)?;
     let expanded =
         sc_composer::expand_includes(source, &confined, &sc_composer::ComposePolicy::default())
             .map_err(|error| snapshot_failure(source, error))?;
@@ -528,9 +529,6 @@ fn resolve_direct_formula(
     if explicit.is_file() {
         return Ok(Some(explicit));
     }
-    if operand.contains(['/', '\\']) {
-        return Ok(None);
-    }
     let active = cached_active_formulas(root, executable, runner, active_cache)?;
     let mut directories = vec![active];
     directories.push(root.join(".beads/formulas"));
@@ -541,11 +539,16 @@ fn resolve_direct_formula(
         directories.push(PathBuf::from(shared).join(".beads/formulas"));
     }
     let native = native_formula_source_with_runner(root, operand, executable, runner)?;
+    let mut components = Path::new(operand).components();
+    let single_component =
+        matches!(components.next(), Some(Component::Normal(_))) && components.next().is_none();
     for directory in directories {
-        for suffix in &crate::formula::FORMULA_SUFFIXES {
-            let path = directory.join(format!("{operand}{}", suffix.template));
-            if path.is_file() {
-                return Ok(Some(path));
+        if single_component {
+            for suffix in &crate::formula::FORMULA_SUFFIXES {
+                let path = directory.join(format!("{operand}{}", suffix.template));
+                if path.is_file() {
+                    return Ok(Some(path));
+                }
             }
         }
         if let Some(path) = &native
@@ -557,7 +560,11 @@ fn resolve_direct_formula(
             return Ok(Some(path.clone()));
         }
     }
-    Ok(native)
+    if let Some(native) = native {
+        return Ok(Some(native));
+    }
+    crate::FormulaName::new(operand.to_owned())?;
+    Ok(None)
 }
 
 fn native_formula_source_with_runner(
@@ -600,6 +607,122 @@ mod tests {
     use crate::BeadComposeReceipt;
     use serde_json::json;
     use std::path::{Path, PathBuf};
+
+    struct RegistryRunner {
+        registry_root: PathBuf,
+        formulas: String,
+        calls: std::sync::Mutex<Vec<crate::CommandSpec>>,
+    }
+
+    impl RegistryRunner {
+        fn new(registry_root: PathBuf, formulas: String) -> Self {
+            Self {
+                registry_root,
+                formulas,
+                calls: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl crate::ProcessRunner for RegistryRunner {
+        fn run(&self, spec: &crate::CommandSpec) -> std::io::Result<crate::ProcessOutput> {
+            self.calls.lock().unwrap().push(spec.clone());
+            let stdout = if spec.args == ["where", "--json"] {
+                json!({"path": self.registry_root}).to_string()
+            } else if spec.args == ["formula", "list", "--json"] {
+                self.formulas.clone()
+            } else {
+                panic!("unexpected registry command: {:?}", spec.args);
+            };
+            Ok(crate::ProcessOutput {
+                exit_status: Some(0),
+                stdout,
+                stderr: String::new(),
+                elapsed: std::time::Duration::ZERO,
+            })
+        }
+    }
+
+    #[test]
+    fn operand_that_is_not_a_file_registry_name_or_formula_name_is_refused() {
+        let workspace = tempfile::tempdir().unwrap();
+        let runner = RegistryRunner::new(workspace.path().join("registry"), "[]".into());
+        for operand in ["..", "-x", "a/b", r"sub\formula"] {
+            let error = super::resolve_direct_formula(
+                workspace.path(),
+                operand,
+                Path::new("bd"),
+                &runner,
+                &mut None,
+            )
+            .unwrap_err();
+            assert_eq!(
+                crate::error_code(&error),
+                "BEADS_GRAPH_ID_INVALID",
+                "{operand}"
+            );
+        }
+        let calls = runner.calls.lock().unwrap();
+        let (pairs, remainder) = calls.as_chunks::<2>();
+        assert_eq!(pairs.len(), 4);
+        assert!(remainder.is_empty());
+        for pair in pairs {
+            assert_eq!(pair[0].args, ["where", "--json"]);
+            assert_eq!(pair[1].args, ["formula", "list", "--json"]);
+        }
+    }
+
+    #[test]
+    fn valid_name_missing_from_registry_is_source_not_found() {
+        use crate::{BeadOperation, BeadRenderBy};
+        use std::error::Error;
+
+        let workspace = tempfile::tempdir().unwrap();
+        let runner = RegistryRunner::new(workspace.path().join("registry"), "[]".into());
+        let input = super::DirectPourInput {
+            operand: "missing".into(),
+            working_directory: workspace.path().to_path_buf(),
+            variables: Vec::new(),
+            operation: BeadOperation::Pour,
+            parent: None,
+            render_by: BeadRenderBy::ScCompose,
+            strict: false,
+            allow_uncommitted: false,
+            bd_executable: Some("controlled-bd".into()),
+            allowed_roots: Vec::new(),
+        };
+        let error = super::run_direct_pour_with_runner(input, &runner).unwrap_err();
+        assert_eq!(crate::error_code(&error), "BEADS_DIRECT_SOURCE_FAILED");
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains("formula source not found")
+        );
+    }
+
+    #[test]
+    fn legacy_registry_name_outside_the_grammar_still_resolves() {
+        let workspace = tempfile::tempdir().unwrap();
+        let formulas_dir = workspace.path().join("registry/formulas");
+        std::fs::create_dir_all(&formulas_dir).unwrap();
+        let source = formulas_dir.join("legacy name.formula.toml.j2");
+        std::fs::write(&source, "controlled source").unwrap();
+        let formulas = json!([{"name": "legacy name", "source": source}]).to_string();
+        let runner = RegistryRunner::new(workspace.path().join("registry"), formulas);
+
+        let resolved = super::resolve_direct_formula(
+            workspace.path(),
+            "legacy name",
+            Path::new("bd"),
+            &runner,
+            &mut None,
+        )
+        .unwrap();
+        assert_eq!(resolved, Some(source));
+    }
+
     #[test]
     fn direct_pour_surfaces_injected_cleanup_failure_after_execution() {
         use crate::{BeadOperation, BeadRenderBy, CommandSpec, ProcessOutput, ProcessRunner};
@@ -736,7 +859,7 @@ mod tests {
         assert_eq!(warning.code, "WARN_BEADS_STAGING_CLEANUP");
         assert!(warning.message.contains("controlled cleanup failure"));
         assert_eq!(
-            serde_json::to_value(crate::ErrorJson(&error)).unwrap()["code"],
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["code"],
             "BEADS_BD_UNAVAILABLE"
         );
     }
@@ -1118,10 +1241,18 @@ mod tests {
         ] {
             assert_eq!(crate::error_code(&error), code);
             assert!(error.source().is_some());
-            let json = serde_json::to_value(crate::ErrorJson(&error)).unwrap();
+            let json = serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap();
             assert!(json["details"]["path"].as_str().is_some());
             assert!(json["details"]["cause"].as_str().is_some());
-            assert!(json["recovery"].as_str().is_some());
+            assert!(
+                json["hints"]
+                    .as_array()
+                    .unwrap()
+                    .last()
+                    .unwrap()
+                    .as_str()
+                    .is_some()
+            );
         }
     }
 

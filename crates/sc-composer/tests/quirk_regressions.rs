@@ -31,7 +31,7 @@ fn string_placeholder_rendered_as_typed_value_is_shape_mismatch_in_every_format(
     ] {
         let error =
             extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
-        assert_eq!(error.code().unwrap().wire(), code, "{format:?}: {error}");
+        assert_eq!(error.code().wire(), code, "{format:?}: {error}");
     }
 }
 
@@ -45,10 +45,7 @@ fn raw_static_mismatch_uses_static_mismatch_code() {
         &[],
     ))
     .unwrap_err();
-    assert_eq!(
-        error.code().unwrap().wire(),
-        "ERR_EXTRACT_RAW_STATIC_MISMATCH"
-    );
+    assert_eq!(error.code().wire(), "ERR_EXTRACT_RAW_STATIC_MISMATCH");
 }
 
 #[test]
@@ -79,7 +76,7 @@ fn adjacent_placeholders_are_err_extract_ambiguous_in_every_format() {
         let error =
             extract(&ExtractRequest::new(template, rendered, format, &[], &[])).unwrap_err();
         assert_eq!(
-            error.code().unwrap().wire(),
+            error.code().wire(),
             "ERR_EXTRACT_AMBIGUOUS",
             "{format:?}: {error}"
         );

@@ -83,17 +83,17 @@ to their publish destinations.
 
 ## Common failures
 
-- A missing, malformed, duplicate, or invalid `reports.toml` entry reports
-  `ERR_CONFIG_PARSE`. Required fields are `id`, `kind`, `producer`,
+- A malformed, duplicate, or invalid `reports.toml` entry reports
+  `ERR_CONFIG_PARSE`; an unreadable catalog reports `ERR_IO`. Required fields are `id`, `kind`, `producer`,
   `required`, `entrypoint`, and `metadata`.
-- `reports verify` reports `ERR_CONFIG_PARSE` when required entrypoints,
+- `reports verify` reports `ERR_ARGUMENT` when required entrypoints,
   metadata, or recorded artifacts are missing. Run `reports index` to see the
   missing paths.
 - Smoke fixtures and var-files must be readable and remain under `--root`.
-  Read failures use `ERR_CONFIG_READ`; malformed or non-object variable data
+  Read failures use `ERR_IO`; malformed or non-object variable data
   uses `ERR_CONFIG_PARSE` or `ERR_CONFIG_VARFILE`.
 - `reports finalize` rejects artifacts outside the report's latest directory,
   and publish-manifest generation rejects unsafe artifact paths. These
-  configuration failures use `ERR_CONFIG_PARSE`.
-- A missing or invalid semantic spec for `render-spec` is also reported as a
-  configuration parse failure; inspect the spec path and its required fields.
+  configuration failures use `ERR_ARGUMENT`.
+- An unreadable semantic spec for `render-spec` reports `ERR_IO`; malformed
+  spec contents report `ERR_CONFIG_PARSE`. Inspect the spec path and required fields.

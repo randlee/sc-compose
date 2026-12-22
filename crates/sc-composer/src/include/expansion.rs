@@ -156,9 +156,10 @@ pub(super) fn expand(
 ) -> Result<(ExpandedText, ExpansionState), ComposeError> {
     let template_path = canonicalize_include(
         template_path.as_ref(),
-        root.as_path(),
+        root,
         &policy.allowed_roots,
         &[],
+        &policy.resolver_policy,
     )?;
 
     let effective_max_depth =
@@ -167,8 +168,8 @@ pub(super) fn expand(
     let mut state = ExpansionState::default();
     let text = expand_file(
         &template_path,
-        root.as_path(),
-        &policy.allowed_roots,
+        root,
+        policy,
         effective_max_depth,
         &mut Vec::new(),
         &mut state,
@@ -179,8 +180,8 @@ pub(super) fn expand(
 
 fn expand_file(
     path: &Path,
-    root: &Path,
-    allowed_roots: &[ConfiningRoot],
+    root: &ConfiningRoot,
+    policy: &ComposePolicy,
     max_depth: IncludeDepth,
     stack: &mut Vec<PathBuf>,
     state: &mut ExpansionState,
@@ -212,9 +213,9 @@ fn expand_file(
 
     let raw = match cached {
         Some(raw) => raw,
-        None => read_and_hash_source(path, root, allowed_roots, stack, state)?,
+        None => read_and_hash_source(path, root.as_path(), &policy.allowed_roots, stack, state)?,
     };
-    let parsed = parse_template_document(&raw)?;
+    let parsed = parse_template_document(&raw).map_err(|error| error.with_field("path", path))?;
     // File line of the first body line: the body follows the frontmatter.
     let body_first_line = raw
         .strip_suffix(parsed.body())
@@ -228,7 +229,7 @@ fn expand_file(
     let chain: SourceChain = stack.clone().into();
     let mut context = ExpansionContext {
         root,
-        allowed_roots,
+        policy,
         max_depth,
         stack,
         state,
@@ -240,8 +241,8 @@ fn expand_file(
 }
 
 struct ExpansionContext<'a> {
-    root: &'a Path,
-    allowed_roots: &'a [ConfiningRoot],
+    root: &'a ConfiningRoot,
+    policy: &'a ComposePolicy,
     max_depth: IncludeDepth,
     stack: &'a mut Vec<PathBuf>,
     state: &'a mut ExpansionState,
@@ -296,10 +297,16 @@ impl ExpansionContext<'_> {
         target: &str,
         path: &Path,
     ) -> Result<ExpandedText, ComposeError> {
-        let resolved =
-            resolve_include_path(target, path, self.root, self.allowed_roots, self.stack)?;
-        let parent = canonical_source(path, self.root, self.allowed_roots)?;
-        let child = canonical_source(&resolved, self.root, self.allowed_roots)?;
+        let resolved = resolve_include_path(
+            target,
+            path,
+            self.root,
+            &self.policy.allowed_roots,
+            self.stack,
+            &self.policy.resolver_policy,
+        )?;
+        let parent = canonical_source(path, self.root.as_path(), &self.policy.allowed_roots)?;
+        let child = canonical_source(&resolved, self.root.as_path(), &self.policy.allowed_roots)?;
         let occurrence = next_occurrence(&mut self.state.occurrence_counts, &parent);
         self.state.edges.push(sc_sha::ResolvedIncludeEdge {
             parent,
@@ -309,7 +316,7 @@ impl ExpansionContext<'_> {
         expand_file(
             &resolved,
             self.root,
-            self.allowed_roots,
+            self.policy,
             self.max_depth,
             self.stack,
             self.state,
@@ -339,7 +346,7 @@ fn read_and_hash_source(
             crate::diagnostics::FilesystemOperation::IncludeRead,
         );
         include_error(sc_error::Error::from_code(code, message), stack)
-            .with_class(codes::INCLUDE)
+            .with_field("path", path)
             .with_source(error)
     })?;
     let source = canonical_source(path, root, allowed_roots)?;
@@ -348,8 +355,9 @@ fn read_and_hash_source(
     })
     .map_err(|error| {
         include_error(
-            codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display(), &error]))
-                .with_class(codes::INCLUDE),
+            codes::err_config_read(sc_error::fill(FAILED_TO_HASH, &[&path.display()]))
+                .with_class(codes::INCLUDE)
+                .with_field("path", path),
             stack,
         )
         .with_source(error)

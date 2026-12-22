@@ -1,21 +1,14 @@
 //! Content-detected JSON/YAML variable files and their shared validation boundary.
 
 use crate::details::ErrorExt;
-use crate::messages::{FAILED_TO_READ_5, JSON_INTEGER_IS, UNSUPPORTED_YAML_MERGE};
+use crate::messages::FAILED_TO_READ_5;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::{ComposeError, InputValue, RecoveryHint, RecoveryHintKind, VariableName};
+use crate::{ComposeError, InputValue, VariableName};
 
-mod decode;
-mod json;
+pub(crate) mod decode;
 mod validate;
-mod yaml;
-
-#[cfg(test)]
-use json::find_out_of_range_json_integer;
-#[cfg(test)]
-use yaml::scan_yaml_line;
 
 /// Read a variable file, detecting JSON or YAML from its contents.
 ///
@@ -23,14 +16,18 @@ use yaml::scan_yaml_line;
 /// Returns a coded configuration error for unreadable files, invalid documents,
 /// unsupported YAML merge keys, or invalid variable names and values.
 pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
-    let contents = std::fs::read_to_string(path).map_err(|error| {
-        crate::codes::err_config_read(sc_error::fill(FAILED_TO_READ_5, &[&path.display()]))
-            .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: path.to_owned(),
-            }))
+    let contents = std::fs::read_to_string(path).map_err(|source| {
+        let message = sc_error::fill(FAILED_TO_READ_5, &[&path.display()]);
+        let error = if source.kind() == std::io::ErrorKind::InvalidData {
+            crate::codes::err_config_read(message)
+                .with_source(source)
+                .with_field("path", path)
+        } else {
+            sc_error::Error::io(path, source)
+        };
+        error.with_inspect_path(path)
     })?;
-    parse_var_file_contents(&contents)
+    parse_var_file_contents(&contents).map_err(|error| error.with_field("path", path))
 }
 
 /// Decode a variable-file document without reading a file or process state.
@@ -41,8 +38,8 @@ pub fn load_var_file(path: &Path) -> Result<BTreeMap<VariableName, InputValue>, 
 pub fn parse_var_file_contents(
     contents: &str,
 ) -> Result<BTreeMap<VariableName, InputValue>, ComposeError> {
-    let object =
-        decode::decode_var_file(contents).map_err(VarFileDecodeError::into_config_error)?;
+    let object = decode::decode_var_file(contents)
+        .map_err(|error| error.with_class(crate::codes::CONFIG))?;
     validate::validate_var_object(object)
 }
 
@@ -52,45 +49,10 @@ pub fn parse_var_file_contents(
 /// # Errors
 /// Returns a typed parse, merge-key, integer-range, or input-value failure.
 pub fn parse_input_value_contents(contents: &str) -> Result<InputValue, crate::ComposeError> {
-    let value =
-        match decode::decode_input(contents).map_err(VarFileDecodeError::into_config_error)? {
-            decode::DecodedInput::Json(value) => value,
-            decode::DecodedInput::Yaml(value) => {
-                crate::input_value_from_yaml(value).map_err(|error| {
-                    sc_error::Error::from_code(error.code(), error.to_string())
-                        .with_class(crate::codes::VALIDATION)
-                        .with_source(error)
-                })?
-            }
-        };
-    Ok(value)
-}
-
-#[derive(Debug)]
-enum VarFileDecodeError {
-    InvalidFormat(serde_yaml::Error),
-    OutOfRangeInteger { value: String },
-    UnsupportedYamlMergeKey { line: usize, column: usize },
-    NotAnObject,
-}
-
-impl VarFileDecodeError {
-    fn into_config_error(self) -> ComposeError {
-        match self {
-            Self::InvalidFormat(error) => {
-                crate::codes::err_config_parse("var-file must be valid JSON or YAML")
-                    .with_source(error)
-            }
-            Self::OutOfRangeInteger { value } => {
-                crate::codes::err_config_varfile(sc_error::fill(JSON_INTEGER_IS, &[&value]))
-            }
-            Self::UnsupportedYamlMergeKey { line, column } => crate::codes::err_config_varfile(
-                sc_error::fill(UNSUPPORTED_YAML_MERGE, &[&line, &column]),
-            ),
-            Self::NotAnObject => crate::codes::err_config_varfile(
-                "var-file top-level value must be an object (JSON) or mapping (YAML)",
-            ),
-        }
+    match decode::decode_input(contents)? {
+        decode::DecodedInput::Json(value) => Ok(value),
+        decode::DecodedInput::Yaml(None) => Ok(serde_json::Value::Null),
+        decode::DecodedInput::Yaml(Some(value)) => decode::into_input(value, ""),
     }
 }
 
@@ -113,27 +75,98 @@ mod tests {
     }
 
     #[test]
-    fn missing_var_file_reports_config_read() {
+    fn missing_var_file_reports_io_with_path() {
         let root = temp_root("missing-var-file");
         let path = root.join("missing.json");
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
     }
 
     #[test]
-    fn directory_var_file_reports_config_read_with_inspect_hint() {
+    fn directory_var_file_reports_io_with_inspect_hint() {
         let root = temp_root("directory-var-file");
         let path = root.join("directory");
         std::fs::create_dir(&path).unwrap();
 
         let error = load_var_file(&path).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_READ));
+        assert_eq!(error.code(), sc_error::standard::ERR_IO);
         assert_eq!(
             crate::recovery_hints(&error).to_vec(),
-            vec![RecoveryHint::new(RecoveryHintKind::InspectPath { path })]
+            vec![crate::RecoveryHint::new(
+                crate::RecoveryHintKind::InspectPath { path }
+            )]
+        );
+    }
+
+    /// The out-of-range literal the single parse reported, if any.
+    fn out_of_range(contents: &str) -> Option<String> {
+        let error = decode::decode_input(contents).err()?;
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        let (_, rest) = error.message().split_once("JSON integer ")?;
+        let (value, _) = rest.split_once(" is outside the representable range")?;
+        Some(value.to_owned())
+    }
+
+    #[test]
+    fn json_integer_literals_never_become_floats() {
+        for digits in [
+            "170141183460469231731687303715884105727",
+            "170141183460469231731687303715884105728",
+            "340282366920938463463374607431768211456",
+            "1234567890123456789012345678901234567890",
+        ] {
+            let contents = format!(r#"{{"n": {digits}}}"#);
+            let error = parse_var_file_contents(&contents).unwrap_err();
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE, "{digits}");
+        }
+        let floats =
+            parse_var_file_contents(r#"{"a": 1e300, "b": 1.5e30, "c": 18446744073709551616.0}"#)
+                .unwrap();
+        assert_eq!(
+            floats[&VariableName::new("a").unwrap()],
+            serde_json::json!(1e300)
+        );
+    }
+
+    #[test]
+    fn yaml_integer_literals_outside_i64_u64_never_become_floats() {
+        for digits in [
+            "-9223372036854775809",
+            "18446744073709551616",
+            "170141183460469231731687303715884105727",
+            "170141183460469231731687303715884105728",
+            "340282366920938463463374607431768211456",
+            "1234567890123456789012345678901234567890",
+            "0x10000000000000000",
+        ] {
+            for contents in [
+                format!("n: {digits}\n"),
+                format!("n: [1, {digits}]\n"),
+                format!("n: !!int {digits}\n"),
+                format!("n: &a {digits}\nm: *a\n"),
+            ] {
+                let error = parse_var_file_contents(&contents).unwrap_err();
+                assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE, "{contents}");
+            }
+        }
+        let vars = parse_var_file_contents(
+            "a: 18446744073709551615\nb: -9223372036854775808\nc: 1e30\nd: 1.5\ne: 0xFF\n",
+        )
+        .unwrap();
+        assert_eq!(
+            vars[&VariableName::new("a").unwrap()],
+            serde_json::json!(u64::MAX)
+        );
+        assert_eq!(
+            vars[&VariableName::new("b").unwrap()],
+            serde_json::json!(i64::MIN)
+        );
+        assert_eq!(
+            vars[&VariableName::new("e").unwrap()],
+            serde_json::json!(255)
         );
     }
 
@@ -146,28 +179,26 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
         }
     }
 
     #[test]
-    fn out_of_range_json_integer_scanner_ignores_quoted_digit_runs() {
+    fn out_of_range_integer_ignores_quoted_digit_runs() {
         assert_eq!(
-            find_out_of_range_json_integer(
-                r#"{"text":"-9223372036854775809 and 18446744073709551616"}"#
-            ),
+            out_of_range(r#"{"text":"-9223372036854775809 and 18446744073709551616"}"#),
             None
         );
         assert_eq!(
-            find_out_of_range_json_integer(r#"{"n":18446744073709551616}"#),
+            out_of_range(r#"{"n":18446744073709551616}"#),
             Some("18446744073709551616".to_owned())
         );
     }
 
     #[test]
-    fn json_integer_scanner_enforces_exact_boundaries() {
+    fn json_integer_enforces_exact_boundaries() {
         let cases = [
             (
                 r#"{"n":-9223372036854775809}"#,
@@ -187,7 +218,7 @@ mod tests {
 
         for (contents, expected) in cases {
             assert_eq!(
-                find_out_of_range_json_integer(contents).as_deref(),
+                out_of_range(contents).as_deref(),
                 expected,
                 "contents: {contents}"
             );
@@ -217,12 +248,197 @@ mod tests {
     }
 
     #[test]
-    fn yaml_out_of_range_integer_still_fails_to_parse() {
+    fn yaml_integers_follow_the_i64_u64_range_in_every_resolved_form() {
+        for contents in [
+            "x: 18446744073709551616\n",
+            "x: -9223372036854775809\n",
+            "a: &x 18446744073709551616\nb: *x\n",
+            "18446744073709551616: x\n",
+            "x: [1, {y: 18446744073709551616}]\n",
+            "x: 0x10000000000000000\n",
+            "x: 0o3777777777777777777777\n",
+            "x: !!int 18446744073709551616\n",
+            "x: -0x8000000000000001\n",
+        ] {
+            let error = parse_var_file_contents(contents).unwrap_err();
+            assert_eq!(
+                error.code(),
+                crate::codes::ERR_CONFIG_VARFILE,
+                "contents: {contents}"
+            );
+        }
+        for contents in [
+            "x: 18446744073709551615\n",
+            "x: -9223372036854775808\n",
+            "x: 0xFFFFFFFFFFFFFFFF\n",
+        ] {
+            assert!(
+                parse_var_file_contents(contents).is_ok(),
+                "contents: {contents}"
+            );
+        }
+        let binary = format!("x: 0b{}\n", "1".repeat(64));
+        let vars = parse_var_file_contents(&binary).unwrap();
+        assert_eq!(
+            vars[&VariableName::new("x").unwrap()],
+            serde_json::json!(u64::MAX)
+        );
+    }
+
+    #[test]
+    fn an_input_value_shape_error_names_its_key_path() {
+        let error =
+            parse_input_value_contents("a:\n  b:\n    - 1\n    - !!float .inf\n").unwrap_err();
+        assert!(error.message().contains("`a.b[1]`"), "{}", error.message());
+    }
+
+    #[test]
+    fn an_out_of_range_integer_names_its_path_and_line() {
+        let error =
+            parse_var_file_contents("v:\n  a:\n    b: 99999999999999999999999\n").unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert_eq!(
+            error.message(),
+            "invalid var-file value for `v.a.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3, column 8)"
+        );
+    }
+
+    #[test]
+    fn a_json_out_of_range_integer_names_its_path_and_line_too() {
+        let error =
+            parse_var_file_contents("{\n  \"v\": {\n    \"b\": 99999999999999999999999\n  }\n}\n")
+                .unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert_eq!(
+            error.message(),
+            "invalid var-file value for `v.b`: JSON integer 99999999999999999999999 is outside the representable range (line 3, column 10)"
+        );
+    }
+
+    #[test]
+    fn a_duplicate_key_is_named_with_its_path_line_and_column() {
+        // Located at the repeated key, not at its value.
+        for (contents, message) in [
+            (
+                "{\"b\":{\"c\":1,\"c\":2}}",
+                "invalid var-file value for `b.c`: var-file must be valid JSON or YAML (line 1, column 13)",
+            ),
+            (
+                "b:\n  c: 1\n  c: 2\n",
+                "invalid var-file value for `b.c`: var-file must be valid JSON or YAML (line 3, column 3)",
+            ),
+            (
+                "{\"c\":1,\"c\":2}",
+                "invalid var-file value for `c`: var-file must be valid JSON or YAML (line 1, column 8)",
+            ),
+        ] {
+            let error = parse_var_file_contents(contents).unwrap_err();
+            assert_eq!(error.message(), message, "{contents}");
+            let source = std::error::Error::source(&error).unwrap().to_string();
+            assert_eq!(source, "duplicate mapping key `c`", "{contents}");
+        }
+    }
+
+    #[test]
+    fn keys_that_read_as_nesting_are_quoted_in_the_path() {
+        let dotted = parse_var_file_contents("v:\n  \"a.b\":\n    c: 99999999999999999999999\n")
+            .unwrap_err();
+        assert!(
+            dotted.message().contains("`v[\"a.b\"].c`"),
+            "{}",
+            dotted.message()
+        );
+        let empty =
+            parse_var_file_contents("v:\n  \"\":\n    c: 99999999999999999999999\n").unwrap_err();
+        assert!(
+            empty.message().contains("`v[\"\"].c`"),
+            "{}",
+            empty.message()
+        );
+    }
+
+    #[test]
+    fn a_nested_bad_shape_names_its_key_path() {
+        let error = parse_var_file_contents("a:\n  b:\n    - 1\n    - .inf\n").unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_VAL_OBJECT_SHAPE);
+        assert!(
+            error
+                .message()
+                .starts_with("invalid var-file value for `a.b[1]`:"),
+            "{}",
+            error.message()
+        );
+        assert!(
+            error.message().contains("line 4, column 7"),
+            "{}",
+            error.message()
+        );
+        let error = parse_var_file_contents("a:\n  ? [1]\n  : x\n").unwrap_err();
+        assert!(
+            error
+                .message()
+                .starts_with("invalid var-file value for `a`:"),
+            "{}",
+            error.message()
+        );
+        let error = parse_var_file_contents("- 1\n").unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+    }
+
+    #[test]
+    fn yaml_too_many_nodes_maps_to_invalid_format_not_recursion_limit() {
+        let error = decode::map_yaml_error(crate::yaml_events::YamlError::new(
+            crate::yaml_events::YamlErrorKind::TooManyNodes,
+            1,
+            1,
+            String::new(),
+        ));
+
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
+        assert_eq!(
+            std::error::Error::source(&error).unwrap().to_string(),
+            "YAML node limit exceeded"
+        );
+    }
+
+    #[test]
+    fn an_alias_chain_counts_the_depth_it_pastes() {
+        // `a` is 127 deep inside one sequence (128); each later link nests it once more.
+        let anchor = format!("{}1{}", "[".repeat(127), "]".repeat(127));
+        let chain = |links: usize| {
+            let links = (1..=links).map(|link| format!("- &a{link} [*a{}]\n", link - 1));
+            std::iter::once(format!("- &a0 {anchor}\n"))
+                .chain(links)
+                .collect::<String>()
+        };
+        // The 127-deep anchor, defined and then pasted by alias inside the top-level sequence,
+        // is 1 + 127 = 128 deep: accepted. One more link makes 129: rejected.
+        parse_input_value_contents(&chain(0)).unwrap();
+        parse_input_value_contents(&format!("- &a0 {anchor}\n- *a0\n")).unwrap();
+        for links in [1, 2, 500] {
+            let error = parse_input_value_contents(&chain(links)).unwrap_err();
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE, "{links}");
+            assert!(error.message().contains("recursion limit"), "{links}");
+        }
+    }
+
+    #[test]
+    fn block_nesting_is_bounded_without_overflowing_the_stack() {
+        let nested = |depth: usize| format!("{}1\n", "- ".repeat(depth));
+        parse_input_value_contents(&nested(128)).unwrap();
+        let error = parse_input_value_contents(&nested(129)).unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert!(error.message().contains("recursion limit"));
+        parse_input_value_contents(&nested(100_000)).unwrap_err();
+    }
+
+    #[test]
+    fn yaml_out_of_range_integer_has_the_json_varfile_code() {
         for contents in ["n: -9223372036854775809\n", "n: 18446744073709551616\n"] {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_PARSE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
         }
@@ -246,8 +462,8 @@ mod tests {
         let json = parse_var_file_contents("42").unwrap_err();
         let yaml = parse_var_file_contents("hello").unwrap_err();
 
-        assert_eq!(json.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
-        assert_eq!(yaml.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(json.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert_eq!(yaml.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]
@@ -260,7 +476,7 @@ mod tests {
         assert!(
             codes
                 .iter()
-                .all(|code| *code == Some(crate::codes::ERR_CONFIG_VARFILE))
+                .all(|code| *code == crate::codes::ERR_CONFIG_VARFILE)
         );
     }
 
@@ -275,33 +491,33 @@ mod tests {
         let merge_error =
             parse_var_file_contents("defaults: &defaults\n  name: base\nitem:\n  <<: *defaults\n")
                 .unwrap_err();
-        assert_eq!(merge_error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(merge_error.code(), crate::codes::ERR_CONFIG_VARFILE);
 
         let invalid_error = parse_var_file_contents("{\n").unwrap_err();
-        assert_eq!(invalid_error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(invalid_error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
     fn decode_and_validation_preserve_source_specific_boundaries() {
         assert_eq!(
             parse_var_file_contents("[1, 2, 3]").unwrap_err().code(),
-            Some(crate::codes::ERR_CONFIG_VARFILE)
+            crate::codes::ERR_CONFIG_VARFILE
         );
         assert_eq!(
             parse_var_file_contents("- one\n- two\n")
                 .unwrap_err()
                 .code(),
-            Some(crate::codes::ERR_CONFIG_VARFILE)
+            crate::codes::ERR_CONFIG_VARFILE
         );
         assert_eq!(
             parse_var_file_contents("value:\n  1: invalid-key\n")
                 .unwrap_err()
                 .code(),
-            Some(crate::codes::ERR_VAL_OBJECT_SHAPE)
+            crate::codes::ERR_VAL_OBJECT_SHAPE
         );
         assert_eq!(
             parse_var_file_contents("{\n").unwrap_err().code(),
-            Some(crate::codes::ERR_CONFIG_PARSE)
+            crate::codes::ERR_CONFIG_PARSE
         );
     }
 
@@ -313,7 +529,7 @@ mod tests {
         ] {
             assert_eq!(
                 parse_var_file_contents(contents).unwrap_err().code(),
-                Some(crate::codes::ERR_CONFIG_PARSE),
+                crate::codes::ERR_CONFIG_PARSE,
                 "contents: {contents}"
             );
         }
@@ -323,7 +539,7 @@ mod tests {
     fn invalid_variable_name_remains_a_var_file_error() {
         let error = parse_var_file_contents("bad key: value").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]
@@ -332,9 +548,9 @@ mod tests {
 
         let error = parse_var_file_contents(contents).unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         let message = error.to_string();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         assert!(message.contains("expand the mapping explicitly"));
     }
 
@@ -348,10 +564,10 @@ mod tests {
             let error = parse_var_file_contents(contents).unwrap_err();
             assert_eq!(
                 error.code(),
-                Some(crate::codes::ERR_CONFIG_VARFILE),
+                crate::codes::ERR_CONFIG_VARFILE,
                 "contents: {contents}"
             );
-            assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+            assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         }
     }
 
@@ -390,19 +606,14 @@ mod tests {
     }
 
     #[test]
-    fn doubled_single_quote_preserves_option_b_scanner_behavior() {
-        let merge_line = "map: {item: 'it''s', <<: *defaults}";
-        let merge_index = scan_yaml_line(merge_line)
-            .merge_key
-            .expect("merge key after doubled quote should remain visible");
-        assert_eq!(&merge_line[merge_index..merge_index + 2], "<<");
-
-        let block_line = "item: 'it''s' |";
-        assert!(scan_yaml_line(block_line).block_scalar);
-
-        let quoted_merge_line = "map: {'it''s <<: *defaults'}";
-        assert_eq!(scan_yaml_line(quoted_merge_line).merge_key, None);
-        assert!(!scan_yaml_line("item: 'it''s |'").block_scalar);
+    fn merge_key_is_found_in_flow_and_block_position_with_its_line_and_column() {
+        let flow =
+            parse_var_file_contents("d: &d {a: 1}\nmap: {item: 'it''s', <<: *d}").unwrap_err();
+        assert!(flow.to_string().contains("line 2, column 22"), "{flow}");
+        let block = parse_var_file_contents("a: 1\nb:\n  <<: x\n").unwrap_err();
+        assert!(block.to_string().contains("line 3, column 3"), "{block}");
+        let quoted = parse_var_file_contents("map: {'it''s <<: *d': 1}").unwrap();
+        assert_eq!(quoted.len(), 1);
     }
 
     #[test]
@@ -420,7 +631,7 @@ mod tests {
     fn malformed_yaml_still_reports_a_parse_error() {
         let error = parse_var_file_contents("item:\n  <<: [unterminated\n").unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
@@ -429,8 +640,8 @@ mod tests {
         let error = parse_var_file_contents(cyclic).unwrap_err();
         assert!(
             [
-                Some(crate::codes::ERR_CONFIG_PARSE),
-                Some(crate::codes::ERR_CONFIG_VARFILE)
+                crate::codes::ERR_CONFIG_PARSE,
+                crate::codes::ERR_CONFIG_VARFILE
             ]
             .contains(&error.code())
         );
@@ -444,7 +655,7 @@ mod tests {
         deep.push_str("<<: *defaults\n");
 
         let error = parse_var_file_contents(&deep).unwrap_err();
-        assert_eq!(error.code(), Some(crate::codes::ERR_CONFIG_VARFILE));
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
     }
 
     #[test]

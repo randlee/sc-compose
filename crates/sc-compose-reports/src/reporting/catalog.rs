@@ -1,6 +1,6 @@
 use crate::messages::{
     DUPLICATE_REPORT_ID, MUST_DEFINE_ONE, REPORT_CATALOG_OUTPUT, REPORT_CATALOG_PARSE,
-    REPORT_CATALOG_READ, REPORT_FIELD_MUST, REPORT_USES_UNSUPPORTED,
+    REPORT_FIELD_MUST, REPORT_USES_UNSUPPORTED,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -64,56 +64,53 @@ pub(super) struct TemplateEntry {
 
 pub fn load_report_catalog(repo_root: &Path) -> Result<ReportCatalog, crate::ReportsError> {
     let catalog_path = repo_root.join(REPORT_CATALOG_RELATIVE_PATH);
-    let contents = std::fs::read_to_string(&catalog_path).map_err(|source| {
-        crate::error::config(
-            sc_error::fill(REPORT_CATALOG_READ, &[&catalog_path.display()]),
-            source,
-        )
-    })?;
-    let document = toml::from_str::<CatalogDocument<Option<serde::de::IgnoredAny>>>(&contents)
-        .map_err(|source| {
-            crate::error::config(
-                sc_error::fill(REPORT_CATALOG_PARSE, &[&catalog_path.display()]),
-                source,
-            )
-        })?;
+    let contents = std::fs::read_to_string(&catalog_path)
+        .map_err(|source| sc_error::Error::io(&catalog_path, source))?;
+    let document =
+        toml::from_str::<CatalogDocument<Option<serde::de::IgnoredAny>>>(&contents).map_err(
+            crate::error::parse_file(&catalog_path, REPORT_CATALOG_PARSE),
+        )?;
 
     let reports: Vec<ReportDefinition> = document.report.ok_or_else(|| {
-        sc_composer::codes::err_config_parse(sc_error::fill(
-            MUST_DEFINE_ONE,
-            &[&REPORT_CATALOG_RELATIVE_PATH],
-        ))
+        crate::error::config_parse(
+            &catalog_path,
+            sc_error::fill(MUST_DEFINE_ONE, &[&REPORT_CATALOG_RELATIVE_PATH]),
+        )
     })?;
     let mut seen_ids = BTreeSet::new();
     for report in &reports {
-        super::output::validate_report_id(&report.id)
-            .map_err(|source| crate::error::config(REPORT_CATALOG_OUTPUT.to_owned(), source))?;
+        super::output::validate_report_id(&report.id).map_err(|source| {
+            crate::error::config_parse(&catalog_path, REPORT_CATALOG_OUTPUT).with_source(source)
+        })?;
         if report.kind != "custom"
             && !super::template_constants::FAMILIES
                 .iter()
                 .any(|(kind, _)| *kind == report.kind)
         {
-            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-                REPORT_USES_UNSUPPORTED,
-                &[&report.id, &report.kind],
-            )));
+            return Err(crate::error::config_parse(
+                &catalog_path,
+                sc_error::fill(REPORT_USES_UNSUPPORTED, &[&report.id, &report.kind]),
+            ));
         }
         for (field, path) in [
             ("entrypoint", &report.entrypoint),
             ("metadata", &report.metadata),
         ] {
             if !is_normalized_relative_path(path) {
-                return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-                    REPORT_FIELD_MUST,
-                    &[&report.id, &field],
-                )));
+                return Err(crate::error::config_parse(
+                    &catalog_path,
+                    sc_error::fill(REPORT_FIELD_MUST, &[&report.id, &field]),
+                ));
             }
         }
         if !seen_ids.insert(report.id.clone()) {
-            return Err(sc_composer::codes::err_config_parse(sc_error::fill(
-                DUPLICATE_REPORT_ID,
-                &[&report.id, &REPORT_CATALOG_RELATIVE_PATH],
-            )));
+            return Err(crate::error::config_parse(
+                &catalog_path,
+                sc_error::fill(
+                    DUPLICATE_REPORT_ID,
+                    &[&report.id, &REPORT_CATALOG_RELATIVE_PATH],
+                ),
+            ));
         }
     }
     Ok(ReportCatalog {
@@ -133,7 +130,7 @@ mod typed_source_tests {
             "[[report]]\nid = '../escape'\nkind = 'test'\nproducer = 'test'\nrequired = false\nentrypoint = 'reports/latest/test/index.html'\nmetadata = 'reports/latest/test/report.json'\n",
         );
         let error = super::load_report_catalog(&root).unwrap_err();
-        assert_eq!(error.code(), Some(sc_composer::codes::ERR_CONFIG_PARSE));
+        assert_eq!(error.code(), sc_composer::codes::ERR_CONFIG_PARSE);
         assert_eq!(error.class(), sc_composer::codes::CONFIG);
         assert_eq!(error.to_string(), "invalid report catalog output");
         assert!(

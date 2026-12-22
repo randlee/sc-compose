@@ -82,7 +82,7 @@ fn extract_text_maps_failures_to_usage_exit_and_actionable_stderr() {
         .arg("bad/name")
         .run();
     assert_eq!(output.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_EXTRACT_INVALID_REQUEST"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_ARGUMENT"));
 
     let (ambiguous_template, ambiguous_rendered) = extract_fixture("ambiguous-adjacent", "xml");
     let output = sc_compose()
@@ -111,21 +111,24 @@ fn json_error_envelope_carries_cause_and_hints() {
     );
     let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let error = &envelope["diagnostics"][0];
-    assert_eq!(error["code"], "ERR_CONFIG_READ");
-    assert!(
-        error["message"]
-            .as_str()
-            .is_some_and(|message| message.contains("failed to read rendered output file"))
+    assert_eq!(error["code"], "ERR_IO");
+    assert_eq!(
+        error["message"],
+        format!("I/O failed: failed to access {}", rendered.display())
     );
     let causes = error["cause"].as_array().expect("cause chain array");
     assert_eq!(causes.len(), 1);
-    assert!(!causes[0].as_str().unwrap().is_empty());
+    assert!(!causes[0]["message"].as_str().unwrap().is_empty());
     let hints = error["hints"].as_array().expect("recovery hints array");
-    assert_eq!(hints.len(), 1);
-    assert_eq!(hints[0], format!("inspect path: {}", rendered.display()));
+    assert_eq!(hints.len(), 2);
+    assert_eq!(hints[0], format!("inspect {}", rendered.display()));
     assert_eq!(error["severity"], "error");
-    assert!(error.get("path").is_some());
-    assert!(error.get("include_chain").is_some());
+    assert_eq!(
+        error["details"]["path"],
+        rendered.to_string_lossy().as_ref()
+    );
+    assert_eq!(causes[0]["kind"], "NotFound");
+    assert_eq!(hints[1], sc_error::standard::ERR_IO.hint());
 }
 
 #[test]
@@ -139,7 +142,7 @@ fn extract_text_reports_missing_input_paths() {
 
     assert_eq!(output.status.code(), Some(3));
     assert!(output.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_CONFIG_READ"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("ERR_IO"));
 }
 
 #[test]
@@ -338,10 +341,7 @@ fn extract_error_text_includes_library_cause() {
         .run();
     assert_eq!(result.status.code(), Some(2));
     let stderr = String::from_utf8(result.stderr).unwrap();
-    assert!(
-        stderr.contains(error.code().expect("coded").wire()),
-        "{stderr}"
-    );
+    assert!(stderr.contains(error.code().wire()), "{stderr}");
     assert_eq!(stderr.matches(&cause).count(), 1, "{stderr}");
     let result = sc_compose()
         .arg("extract")
@@ -352,14 +352,14 @@ fn extract_error_text_includes_library_cause() {
     assert_eq!(result.status.code(), Some(2));
     let value: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     let diagnostic = &value["diagnostics"][0];
-    assert_eq!(diagnostic["code"], error.code().expect("coded").wire());
+    assert_eq!(diagnostic["code"], error.code().wire());
     let message = diagnostic["message"].as_str().unwrap();
     assert!(!message.contains(&cause), "{message}");
     let causes = diagnostic["cause"].as_array().unwrap();
     assert_eq!(
         causes
             .iter()
-            .filter(|value| value.as_str() == Some(cause.as_str()))
+            .filter(|value| value["message"].as_str() == Some(cause.as_str()))
             .count(),
         1,
         "{causes:?}"

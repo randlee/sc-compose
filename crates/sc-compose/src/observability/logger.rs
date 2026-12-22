@@ -1,8 +1,6 @@
-use crate::messages::FAILED_TO_INITIALIZE;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use anyhow::anyhow;
 use sc_observability::{ConsoleSink, LoggerConfig, SinkRegistration};
 
 use sc_observability::v2::Logger;
@@ -21,15 +19,16 @@ pub(super) fn build_logger_with_config(
     config: LoggerConfig,
     wants_json: bool,
 ) -> Result<Logger, CommandError> {
-    let context = sc_error::fill(FAILED_TO_INITIALIZE, &[&config.log_root.display()]);
-    let mut builder = Logger::builder(config)
-        .map_err(|error| CommandError::usage(anyhow!(error).context(context.clone())))?;
+    let log_root = config.log_root.clone();
+    let mut builder = Logger::builder(config).map_err(|error| {
+        CommandError::new(sc_error::Error::io(&log_root, std::io::Error::other(error)))
+    })?;
     if !wants_json {
         builder.register_sink(SinkRegistration::typed(Arc::new(ConsoleSink::stderr())));
     }
-    builder
-        .build()
-        .map_err(|error| CommandError::usage(anyhow!(error).context(context)))
+    builder.build().map_err(|error| {
+        CommandError::new(sc_error::Error::io(&log_root, std::io::Error::other(error)))
+    })
 }
 
 pub(super) fn build_logger_config(log_root: PathBuf) -> LoggerConfig {

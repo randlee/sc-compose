@@ -1,24 +1,31 @@
 {
   "classes": [
     {
+      "description": "Finding the template or profile file to render failed.",
       "name": "RESOLVE"
     },
     {
+      "description": "Expanding an @<path> include failed.",
       "name": "INCLUDE"
     },
     {
+      "description": "The template, its frontmatter or the supplied variables are not valid.",
       "name": "VALIDATION"
     },
     {
+      "description": "Rendering the template or writing its output failed.",
       "name": "RENDER"
     },
     {
+      "description": "A file, var-file, pack or manual topic could not be read, parsed or used.",
       "name": "CONFIG"
     },
     {
+      "description": "Extracting variable values from rendered text failed.",
       "name": "EXTRACT"
     },
     {
+      "description": "A non-fatal notice; the operation continued.",
       "name": "NOTICE"
     }
   ],
@@ -34,7 +41,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "Why the template or profile was not found, with the template path or the profile name.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -85,7 +94,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The include path that failed, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -101,7 +112,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The include path that failed, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -117,7 +130,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The include path that failed, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -133,7 +148,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The include path that failed, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -149,7 +166,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The include path that failed, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -203,29 +222,15 @@
       "class": "VALIDATION",
       "code": "ERR_VAL_OBJECT_SHAPE",
       "crate": "sc-composer",
-      "description": "A YAML variable value is not JSON-compatible: a mapping key is not a string or a number cannot be represented in JSON. Use string keys and plain numbers.",
+      "description": "A YAML variable value is not JSON-compatible: a mapping key is not a string or a number cannot be represented in JSON. Use string keys and plain numbers. Raised as a configuration error (exit 3) when it comes from a var-file.",
       "hint": "Use string keys and numbers that JSON can represent.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
-      "class": "VALIDATION",
-      "code": "ERR_VAL_NESTED_ARRAY_UNSUPPORTED",
-      "crate": "sc-composer",
-      "description": "Reserved legacy code for a former nested-array restriction. It is kept for compatibility and is never emitted, because nested arrays are supported.",
-      "hint": "",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
+          "description": "The variable or value that is not valid, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -415,7 +420,7 @@
           "name": "path"
         }
       ],
-      "severity": "error",
+      "severity": "warning",
       "shares_wire": false
     },
     {
@@ -530,7 +535,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The variable or value that is not valid, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -541,7 +548,7 @@
       "code": "INFO_VAL_DEFAULT_USED",
       "crate": "sc-composer",
       "description": "A variable was not provided, so its frontmatter default is used. Pass the variable to override it.",
-      "hint": "",
+      "hint": "Pass the variable explicitly to override the default.",
       "message": "variable {name} not provided, using default: {value}",
       "module": "sc_composer::codes",
       "placeholders": [
@@ -577,7 +584,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The template engine's failure message; the template location is in details when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -588,12 +597,14 @@
       "code": "ERR_RENDER_RAISED",
       "crate": "sc-composer",
       "description": "The template stopped rendering on purpose by raising its own error. Satisfy the condition the template message describes.",
-      "hint": "",
+      "hint": "Satisfy the condition the template's own message describes, then render again.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The message the template passed to raise_exception.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -604,12 +615,14 @@
       "code": "ERR_RENDER_WRITE",
       "crate": "sc-composer",
       "description": "Output could not be written: a report file, a render --output or append target (including a failed append that was rolled back), or standard output could not be written, or --append was used without an output path. Check that the destination exists and is writable, and pass an output path with --append.",
-      "hint": "",
+      "hint": "Check that the destination exists and is writable.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "What could not be written or encoded, with the destination when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -644,28 +657,14 @@
       "code": "ERR_CONFIG_READONLY",
       "crate": "sc-composer",
       "description": "A file the command must change could not be changed: workspace initialization found the workspace already initialized or could not create the prompts directory or update .gitignore, or frontmatter editing found frontmatter already present or could not write the template. Use --dry-run to inspect planned changes, pass --force to rewrite existing frontmatter, or fix file permissions.",
-      "hint": "",
+      "hint": "Make the file writable, or choose a change that does not rewrite it.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
-      "class": "CONFIG",
-      "code": "ERR_CONFIG_MODE",
-      "crate": "sc-composer",
-      "description": "A mode or option value is not valid for the command: a command-line option is missing or not allowed in the selected mode, or a mode or profile name from the Python API is not a known value. Pass the option the mode requires, or use a known value.",
-      "hint": "",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
+          "description": "What could not be changed and why, for example the workspace is already initialized or frontmatter already exists.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -705,11 +704,13 @@
       "crate": "sc-composer",
       "description": "The rendered output is not valid JSON. Fix the template or its variables so the rendered result parses as JSON.",
       "hint": "Fix the template or its variables so the rendered output is valid JSON.",
-      "message": "{detail}",
+      "message": "the rendered output failed its checked-render contract: {detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "Why the rendered output is not valid JSON.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -721,7 +722,7 @@
       "crate": "sc-composer",
       "description": "The rendered JSON nests deeper than the allowed limit. Reduce the nesting.",
       "hint": "Reduce the nesting of the rendered JSON.",
-      "message": "rendered JSON exceeds the maximum nesting depth of {limit} at line {line}, column {column}, byte offset {offset}",
+      "message": "the rendered output failed its checked-render contract: rendered JSON exceeds the maximum nesting depth of {limit} at line {line}, column {column}, byte offset {offset}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
@@ -744,13 +745,15 @@
       "class": "CONFIG",
       "code": "ERR_CONFIG_READ",
       "crate": "sc-composer",
-      "description": "A file needed by the command could not be read, such as an extract input or a pack file. Check that the path exists and is readable.",
-      "hint": "",
+      "description": "A file's content is not valid UTF-8 text (an include target, a deployed file, directive input), or an include's file name is not a valid canonical path. An I/O failure is ERR_IO.",
+      "hint": "Use a UTF-8 text file with a plain file name; binary files and file names with a backslash or a control character cannot be included.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The file or include whose content could not be read as UTF-8 text, with the reason.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -760,13 +763,15 @@
       "class": "CONFIG",
       "code": "ERR_CONFIG_PARSE",
       "crate": "sc-composer",
-      "description": "The command could not use its configuration or input: a config, var-file, pack, report or template frontmatter file could not be parsed or read, options conflict (for example --file with --against), or a pack request was refused such as a destination inside its source directory. Fix the named file, remove the conflicting option, or choose a valid destination.",
-      "hint": "",
+      "description": "A file did not parse. Correct its syntax; failures reading a path use ERR_IO and invalid arguments use ERR_ARGUMENT.",
+      "hint": "Fix the syntax of the input. details.path names the file when the input came from one.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The parse error; details.path names the file when the input came from one.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -782,7 +787,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "Why the var-file is not usable, with the key or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -798,7 +805,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The kind and name of the pack that was not found, with a close name when one exists.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -833,7 +842,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The pack or name that cannot be rendered, with the paths involved.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -856,22 +867,6 @@
       "shares_wire": false
     },
     {
-      "class": "CONFIG",
-      "code": "ERR_EXTRACT_INVALID_REQUEST",
-      "crate": "sc-composer",
-      "description": "The extraction request is invalid: a source is empty, a variable filter is repeated or appears in both filters, a variable name is invalid, or the confidence is out of range. Correct the request.",
-      "hint": "Correct the request field the message names (sources, variable filters or confidence).",
-      "message": "{detail}",
-      "module": "sc_composer::codes",
-      "placeholders": [
-        {
-          "name": "detail"
-        }
-      ],
-      "severity": "error",
-      "shares_wire": false
-    },
-    {
       "class": "EXTRACT",
       "code": "ERR_EXTRACT_MALFORMED",
       "crate": "sc-composer",
@@ -881,7 +876,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -892,12 +889,14 @@
       "code": "ERR_EXTRACT_UNSUPPORTED",
       "crate": "sc-composer",
       "description": "The template or rendered XML uses a construct outside the extraction subset, such as a DTD declaration or unsupported template syntax. Use the supported subset.",
-      "hint": "",
+      "hint": "Use the supported XML subset: remove the DTD declaration or the unsupported template syntax.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -913,7 +912,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -940,12 +941,14 @@
       "code": "WARN_EXTRACT_LOW_CONFIDENCE",
       "crate": "sc-composer",
       "description": "Extraction finished with reduced confidence, for example because a variable occurs more than once or raw text has no static anchor. Add static text around the placeholders to anchor the match.",
-      "hint": "",
+      "hint": "Add static text around the placeholders so the match has an anchor.",
       "message": "{detail}",
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "Why confidence is reduced, with the variable when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",
@@ -983,7 +986,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -999,7 +1004,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1059,7 +1066,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1091,7 +1100,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1107,7 +1118,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1177,7 +1190,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1245,7 +1260,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1261,7 +1278,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1345,7 +1364,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1377,7 +1398,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1393,7 +1416,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1409,7 +1434,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",
@@ -1469,7 +1496,9 @@
       "module": "sc_composer::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The extraction failure, with the key, path or position when known.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "error",

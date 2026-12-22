@@ -8,21 +8,24 @@ from types import MappingProxyType
 
 import pytest
 import sc_compose
+from _errors import expect_error
 
 from _cli import cli_run
 
 
 def request(root: Path, name: str) -> sc_compose.ComposeRequest:
-    return sc_compose.ComposeRequest(root=root, mode=sc_compose.ComposeMode.file(name))
+    return sc_compose.ComposeRequest.create(root=root, mode=sc_compose.ComposeMode.file(name))
 
 
 def test_exact_count_refusal_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
     (tmp_path / "stacked.j2").write_text("---\npass: 2\n---\n---\npass: 1\n---\nhello", encoding="utf-8")
     cli = cli_run(sc_compose_cli, "render", "--all", "--mode", "file", "--root", str(tmp_path), "--file", "stacked.j2", "--pass", "2", "--var", "name=Ada", "--json")
     assert cli.returncode == 3, cli.stdout + cli.stderr
-    with pytest.raises(sc_compose.ScConfigError) as caught:
-        sc_compose.compose_multi_pass(request(tmp_path, "stacked.j2"), passes=({"name": "Ada"},))
-    assert caught.value.code == json.loads(cli.stdout)["diagnostics"][0]["code"] == "ERR_CONFIG_PARSE"
+    error = expect_error(sc_compose.compose_multi_pass(request(tmp_path, "stacked.j2"), passes=({"name": "Ada"},)), "ERR_ARGUMENT")
+    assert type(error) is sc_compose.ScError
+    assert error.class_name == "ARGUMENT"
+    assert error.code == json.loads(cli.stdout)["diagnostics"][0]["code"] == "ERR_ARGUMENT"
+    assert json.loads(error.to_json())["details"] == error.details
 
 
 def test_single_pass_warning_matches_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
@@ -57,12 +60,18 @@ def test_empty_default_has_tuple_signature_and_fallback(tmp_path: Path) -> None:
 
 def test_pass_inputs_use_released_variable_map_contract(tmp_path: Path) -> None:
     (tmp_path / "single.j2").write_text("hello", encoding="utf-8")
-    for values in [{"": object()}, MappingProxyType({"name": "Ada"})]:
-        with pytest.raises(sc_compose.ScValidationError) as caught:
-            sc_compose.compose_multi_pass(request(tmp_path, "single.j2"), passes=(values,))
-        assert caught.value.code is None
-    with pytest.raises(sc_compose.ScValidationError, match="invalid variable name"):
-        sc_compose.compose_multi_pass(request(tmp_path, "single.j2"), passes=({"": object()},))
+    for values, code in [({"": object()}, "ERR_ARGUMENT"), (MappingProxyType({"name": "Ada"}), "ERR_ARGUMENT")]:
+        error = expect_error(sc_compose.compose_multi_pass(request(tmp_path, "single.j2"), passes=(values,)), code)
+        assert type(error) is sc_compose.ScError
+        assert error.class_name == "ARGUMENT"
+        assert error.code == code
+        assert json.loads(error.to_json())["details"] == error.details
+    error = expect_error(sc_compose.compose_multi_pass(request(tmp_path, "single.j2"), passes=({"": object()},)), "ERR_ARGUMENT")
+    assert type(error) is sc_compose.ScError
+    assert error.class_name == "ARGUMENT"
+    assert error.message == "argument `variable name` must be a non-empty name containing only ASCII letters, digits, '.', '_' or '-'; got "
+    assert error.cause == []
+    assert json.loads(error.to_json())["cause"] == []
 
 
 def test_validate_all_and_checked_render_match_cli(tmp_path: Path, sc_compose_cli: Path) -> None:
@@ -98,9 +107,11 @@ def test_verify_builtin_override_and_unknown_name(tmp_path: Path, sc_compose_cli
     assert not sc_compose.verify(req, deployed).clean
     assert sc_compose.verify(req, deployed, builtin_vars=[("RENDER_DATE", "2000-01-01")]).clean
     cli = cli_run(sc_compose_cli, "verify", "--mode", "file", "--root", str(tmp_path), "--against", "date.j2", "--builtin-var", "INVALID_BUILTIN=x", "--json", str(deployed))
-    with pytest.raises(sc_compose.ScConfigError) as caught:
-        sc_compose.verify(req, deployed, builtin_vars=[("INVALID_BUILTIN", "x")])
-    assert caught.value.code == json.loads(cli.stdout)["diagnostics"][0]["code"]
+    error = expect_error(sc_compose.verify(req, deployed, builtin_vars=[("INVALID_BUILTIN", "x")]), "ERR_ARGUMENT")
+    assert type(error) is sc_compose.ScError
+    assert error.class_name == "ARGUMENT"
+    assert error.code == json.loads(cli.stdout)["diagnostics"][0]["code"]
+    assert json.loads(error.to_json())["details"] == error.details
 
 
 def test_validate_all_reports_missing_values_like_cli(tmp_path: Path, sc_compose_cli: Path) -> None:

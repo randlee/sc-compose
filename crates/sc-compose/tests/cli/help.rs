@@ -59,6 +59,21 @@ fn closed_stdout_is_reported_as_render_write_without_panicking() {
 
 #[cfg(unix)]
 #[test]
+fn closed_stdout_is_render_write_for_render_and_clap_help() {
+    let template = TempFixture::new("closed-stdout-render");
+    write_file(&template.path.join("t.md"), "hello");
+    let file = template.path.join("t.md");
+    let root = template.path.to_str().unwrap();
+    let file = file.to_str().unwrap();
+    assert_render_write(&run_with_closed_stdout(
+        &["render", "--root", root, "--file", file],
+        &[],
+    ));
+    assert_render_write(&run_with_closed_stdout(&["--help"], &[]));
+}
+
+#[cfg(unix)]
+#[test]
 fn closed_stdout_during_json_error_reporting_is_render_write() {
     assert_render_write(&run_with_closed_stdout(
         &["--json", "help", "not-a-real-topic"],
@@ -102,7 +117,7 @@ fn closed_stdout_examples_list_is_render_write() {
 fn assert_render_write(output: &std::process::Output) {
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("ERR_RENDER_WRITE"), "{stderr}");
+    assert_eq!(stderr.matches("ERR_RENDER_WRITE").count(), 1, "{stderr}");
     assert!(!stderr.contains("failed printing to stdout"), "{stderr}");
 }
 

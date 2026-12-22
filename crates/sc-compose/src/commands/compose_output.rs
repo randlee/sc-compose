@@ -1,7 +1,6 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::anyhow;
 use sc_composer::{ComposeRequest, CompositionObserver, Diagnostic};
 
 use crate::cli::RenderBehaviorArgs;
@@ -100,12 +99,11 @@ fn prepare_render_output(
             dry_run: args.dry_run,
             append: args.append.is_some() && !args.dry_run,
         },
-    )
-    .map_err(CommandError::write_output)?;
+    )?;
     let bytes_written = if args.dry_run {
         None
     } else if output_path.is_none() {
-        // Plain stdout uses println!, so the logical render target includes
+        // Plain stdout is written with a trailing newline, so the logical render target includes
         // its trailing newline even though the JSON body does not.
         Some(rendered_text.len() + usize::from(add_stdout_newline))
     } else {
@@ -187,7 +185,11 @@ fn emit_stdout(
             }
         })
         .and_then(|()| stdout.flush())
-        .map_err(|error| CommandError::render_write(anyhow!(error)))
+        .map_err(|error| {
+            CommandError::stdout_write(
+                sc_composer::codes::err_render_write("failed to write stdout").with_source(error),
+            )
+        })
 }
 
 fn add_render_check(
@@ -196,14 +198,29 @@ fn add_render_check(
 ) -> Result<(), CommandError> {
     if let Some(report) = report {
         payload["render_check"] = serde_json::to_value(report).map_err(|error| {
-            CommandError::usage(anyhow!(error).context("failed to serialize render_check"))
+            CommandError::with_exit(
+                sc_error::Error::internal("failed to serialize render_check").with_source(error),
+                crate::exit_codes::USAGE_FAIL,
+            )
         })?;
     }
     Ok(())
 }
 
-pub(crate) fn format_diagnostic(diagnostic: &Diagnostic) -> String {
+fn format_diagnostic(diagnostic: &Diagnostic) -> String {
     format!("[{}] {diagnostic}", diagnostic.severity)
+}
+
+/// A diagnostic as `--json` carries it: its line, a `caused by:` line per cause, a `recovery:`
+/// line per hint.
+pub(crate) fn diagnostic_text(diagnostic: &Diagnostic) -> String {
+    let causes = diagnostic.cause.iter().flatten();
+    let hints = diagnostic.hints.iter().flatten();
+    std::iter::once(format_diagnostic(diagnostic))
+        .chain(causes.map(|cause| format!("caused by: {cause}")))
+        .chain(hints.map(|hint| format!("recovery: {}", sc_composer::escape_human_text(hint))))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> PathBuf {
@@ -218,6 +235,27 @@ fn derived_output_path(request: &ComposeRequest, explicit: Option<&Path>) -> Pat
 
 #[cfg(test)]
 mod diagnostic_text_tests {
+    #[test]
+    fn diagnostic_text_adds_cause_and_hint_lines() {
+        let mut diagnostic = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Error,
+            sc_composer::codes::ERR_INCLUDE_NOT_FOUND,
+            "m",
+        );
+        diagnostic.cause = Some(vec!["why".into()]);
+        assert_eq!(
+            super::diagnostic_text(&diagnostic),
+            "[error] ERR_INCLUDE_NOT_FOUND: m\ncaused by: why\nrecovery: Check the include path and that the included file exists."
+        );
+
+        diagnostic.cause = None;
+        diagnostic.hints = None;
+        assert_eq!(
+            super::diagnostic_text(&diagnostic),
+            super::format_diagnostic(&diagnostic)
+        );
+    }
+
     #[test]
     fn text_includes_severity_code_message_path_and_chain() {
         let diagnostic = sc_composer::Diagnostic::new(

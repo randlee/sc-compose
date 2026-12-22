@@ -13,6 +13,8 @@ pub struct Catalog {
     pub version: &'static str,
     /// Declared class names, in declaration order.
     pub classes: &'static [Class],
+    /// One description per class in declaration order; empty when undeclared.
+    pub class_descriptions: &'static [&'static str],
     /// One entry per declared code, in declaration order.
     pub errors: &'static [CatalogEntry],
 }
@@ -25,6 +27,19 @@ pub struct CatalogEntry {
     /// Module path of the macro call site, for example `my_crate::codes`.
     pub module: &'static str,
     /// Catalog-only documentation text; empty unless the row declares one.
+    pub description: &'static str,
+    /// One entry per placeholder in declaration order, including undocumented ones.
+    pub placeholders: &'static [PlaceholderDoc],
+}
+
+/// Catalog documentation for one message placeholder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaceholderDoc {
+    /// Placeholder name without braces.
+    pub name: &'static str,
+    /// Type label; empty when undeclared.
+    pub kind: &'static str,
+    /// What the placeholder holds; empty when undeclared.
     pub description: &'static str,
 }
 
@@ -71,7 +86,7 @@ pub mod private {
     }
 
     /// Byte range of the next placeholder name in `text` at or after `from`.
-    const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {
+    pub(crate) const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {
         let mut at = from;
         while at < text.len() {
             let byte = text[at];
@@ -160,9 +175,9 @@ pub mod private {
 ///
 /// ```text
 /// error_codes! {
-///     classes { CLASS, CLASS, ... }                 // one or more, trailing comma ok
-///     NAME as ctor(param, ...) [shares WIRE] => CLASS, Severity, "message", "hint"
-///         [, description = "catalog text"];         // zero or more rows, each ends with ';'
+///     classes { CLASS [= "text"], ... }                 // one or more, trailing comma ok
+///     NAME as ctor(param [: "type"] [= "text"], ...) [shares WIRE] => CLASS, Severity, "message", "hint"
+///         [, description = "catalog text"] [, details { key: "value" }];         // zero or more rows, each ends with ';'
 /// }
 /// ```
 ///
@@ -172,6 +187,7 @@ pub mod private {
 ///   [`duplicate_wires`](crate::duplicate_wires)).
 /// * `description` is optional catalog-only text for rows whose message is
 ///   just `{detail}`; it defaults to the empty string.
+/// * `details` supplies optional static string fields; occurrence fields with the same key win.
 /// * `ctor` is the constructor name and must be `NAME` lower-cased. A
 ///   `macro_rules!` macro cannot change case, so the row names it and a
 ///   compile-time check rejects a mismatch.
@@ -186,8 +202,8 @@ pub mod private {
 /// Emits bare items at the call site (a library calls it from `src/codes.rs`,
 /// giving `crate::codes::X`): a `Class` const per class; a `Code` const per row;
 /// `ALL: &[Code]`; `CLASSES: &[Class]`; `CATALOG: Catalog`; and one constructor
-/// per row. Catalog entries retain only the code, module and description; all
-/// row data is read through the code getters. Each class and code owns a hidden
+/// per row. Catalog entries retain code, module and documentation metadata;
+/// runtime row data is read through the code getters. Each class and code owns a hidden
 /// `static` row inside its const, so identity is the row address.
 ///
 /// # Examples
@@ -256,10 +272,10 @@ pub mod private {
 #[macro_export]
 macro_rules! error_codes {
     (
-        classes { $($class:ident),+ $(,)? }
+        classes { $($class:ident $(= $cdesc:literal)?),+ $(,)? }
         $(
-            $name:ident as $ctor:ident ( $($param:ident),* $(,)? ) $(shares $wire:ident)?
-                => $cls:ident, $sev:ident, $msg:literal, $hint:literal $(, description = $desc:literal)? ;
+            $name:ident as $ctor:ident ( $($param:ident $(: $ptype:literal)? $(= $pdesc:literal)?),* $(,)? ) $(shares $wire:ident)?
+                => $cls:ident, $sev:ident, $msg:literal, $hint:literal $(, description = $desc:literal)? $(, details { $($detail_key:ident : $detail_value:literal),* $(,)? })? ;
         )*
     ) => {
             $(
@@ -279,6 +295,7 @@ macro_rules! error_codes {
                         message: $msg,
                         hint: $hint,
                         params: &[$(stringify!($param)),*],
+                        details: &[$($((stringify!($detail_key), $detail_value)),*)?],
                         shares_wire: $crate::__private::last([false $(, !stringify!($wire).is_empty())?]),
                     };
                     $crate::Code::new(&ROW)
@@ -311,10 +328,16 @@ macro_rules! error_codes {
                 crate_name: env!("CARGO_PKG_NAME"),
                 version: env!("CARGO_PKG_VERSION"),
                 classes: CLASSES,
+                class_descriptions: &[$(concat!("" $(, $cdesc)?)),+],
                 errors: &[$($crate::CatalogEntry {
                     code: $name,
                     module: module_path!(),
                     description: concat!("" $(, $desc)?),
+                    placeholders: &[$($crate::PlaceholderDoc {
+                        name: stringify!($param),
+                        kind: concat!("" $(, $ptype)?),
+                        description: concat!("" $(, $pdesc)?),
+                    }),*],
                 }),*],
             };
     };

@@ -48,7 +48,7 @@ impl Diagnostic {
             column: None,
             include_chain: Vec::new(),
             cause: None,
-            hints: None,
+            hints: (!code.hint().is_empty()).then(|| vec![code.hint().to_owned()]),
         }
     }
 

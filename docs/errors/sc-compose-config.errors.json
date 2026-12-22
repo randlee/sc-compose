@@ -1,6 +1,7 @@
 {
   "classes": [
     {
+      "description": "A non-fatal notice; the operation continued.",
       "name": "NOTICE"
     }
   ],
@@ -16,7 +17,9 @@
       "module": "sc_compose_config::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The file path, line and column, and the parse error.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",
@@ -32,7 +35,9 @@
       "module": "sc_compose_config::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The file path and the read error.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",
@@ -48,7 +53,9 @@
       "module": "sc_compose_config::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The unsupported key and the setting source it came from.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",
@@ -64,7 +71,9 @@
       "module": "sc_compose_config::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The root name, its path and the setting source.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",
@@ -80,7 +89,9 @@
       "module": "sc_compose_config::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The root name, its path and the setting source.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",
@@ -96,7 +107,9 @@
       "module": "sc_compose_config::codes",
       "placeholders": [
         {
-          "name": "detail"
+          "description": "The key, the setting source and why the value is invalid.",
+          "name": "detail",
+          "type": "text"
         }
       ],
       "severity": "warning",

@@ -37,9 +37,9 @@ pub(super) fn artifact_publish_path(
     publish_root: &Path,
 ) -> Result<PathBuf, crate::ReportsError> {
     let relative = validate_artifact(artifact, latest_report_root).map_err(|source| {
-        crate::error::config(
-            sc_error::fill(MANIFEST_ARTIFACT, &[&report_id, &artifact.display()]),
+        crate::error::classify(
             source,
+            &sc_error::fill(MANIFEST_ARTIFACT, &[&report_id, &artifact.display()]),
         )
     })?;
     Ok(publish_root.join(relative))

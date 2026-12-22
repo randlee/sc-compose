@@ -229,7 +229,7 @@ fn sidecar_option_required_is_a_request_error_before_running_bd() {
     );
     assert_eq!(error.class(), sc_composer_beads::codes::REQUEST);
     assert_eq!(
-        serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["details"]["reason"],
+        serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["reason"],
         "option_required"
     );
     assert!(runner.calls().is_empty());
@@ -259,7 +259,7 @@ fn malformed_relation_sidecars_refuse_before_running_bd() {
         );
         assert_eq!(error.class(), sc_composer_beads::codes::REQUEST);
         assert_eq!(
-            serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap()["details"]["reason"],
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()["details"]["reason"],
             "sidecar_invalid"
         );
         assert!(runner.calls().is_empty());
@@ -358,8 +358,8 @@ fn request_shape_and_authorization_fail_before_render_or_bd() {
         .map(|outcome| outcome.receipt)
         .expect_err("authorization")
         .code()
-        .map(sc_error::Code::wire),
-        Some("BEADS_POUR_AUTH_REQUIRED")
+        .wire(),
+        "BEADS_POUR_AUTH_REQUIRED"
     );
 }
 
@@ -1114,8 +1114,8 @@ fn output_diagnostics_distinguish_graph_plan_from_rendered_formula() {
     let path = PathBuf::from("example.graph.json");
     let graph = sc_composer_beads::error::graph_plan_path_invalid(&path.clone(), "blocked");
     let rendered = sc_composer_beads::error::output_path_invalid(&path, "blocked");
-    let graph_json = serde_json::to_value(sc_composer_beads::ErrorJson(&graph)).unwrap();
-    let rendered_json = serde_json::to_value(sc_composer_beads::ErrorJson(&rendered)).unwrap();
+    let graph_json = serde_json::from_str::<serde_json::Value>(&graph.to_json()).unwrap();
+    let rendered_json = serde_json::from_str::<serde_json::Value>(&rendered.to_json()).unwrap();
     assert_eq!(graph_json["details"]["field"], "graph_plan");
     assert_eq!(rendered_json["details"]["field"], "rendered_formula");
     // Two rows share one wire; `Code` equality is by row, so compare the wire.

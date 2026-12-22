@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use crate::ExpandedTemplate;
-use crate::discovery::discover_delimited_tokens;
+use crate::discovery::discover_delimited_offsets;
 use crate::types::{ComposeRequest, InputValue, ValidationReport, VariableName, VariableSource};
 
 const TEMPLATE_NAME: &str = "TEMPLATE_NAME";
@@ -36,6 +36,8 @@ pub(crate) struct ValidationState {
     default_pass_numbers: BTreeMap<VariableName, BTreeSet<usize>>,
     pub(crate) declared_variables: BTreeSet<VariableName>,
     pub(crate) referenced_variables: BTreeSet<VariableName>,
+    /// Byte offset in the expanded text where each token is first referenced.
+    pub(crate) reference_offsets: BTreeMap<VariableName, usize>,
     pub(crate) source_texts: BTreeMap<PathBuf, String>,
     referenced_variables_by_pass: BTreeMap<usize, BTreeSet<VariableName>>,
     declared_variables_by_pass: BTreeMap<usize, BTreeSet<VariableName>>,
@@ -44,7 +46,6 @@ pub(crate) struct ValidationState {
 pub(crate) use state::{collect_validation_state, inject_builtin_vars};
 
 pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::ComposeError {
-    use crate::details::ErrorExt;
     let code = diagnostics
         .first()
         .map_or(crate::codes::ERR_VAL_EMPTY, |diagnostic| diagnostic.code);
@@ -53,18 +54,9 @@ pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::Co
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join("\n");
-    let path = diagnostics
-        .iter()
-        .find_map(|diagnostic| diagnostic.path.clone());
-    let mut error = sc_error::Error::from_code(code, &message)
+    sc_error::Error::from_code(code, &message)
         .with_message(&message)
-        .with_detail(crate::ValidationDiagnostics(diagnostics));
-    if let Some(path) = path {
-        error = error.with_recovery_hint(crate::RecoveryHint::new(
-            crate::RecoveryHintKind::InspectPath { path },
-        ));
-    }
-    error
+        .with_detail(crate::ValidationDiagnostics(diagnostics))
 }
 
 pub(crate) fn validate_expanded_with_delimiters(
@@ -72,6 +64,7 @@ pub(crate) fn validate_expanded_with_delimiters(
     expanded: &ExpandedTemplate,
     resolve_result: crate::ResolveResult,
     variable_delimiters: Option<(&str, &str)>,
+    origins: &crate::include::SourceOrigins,
 ) -> (ValidationReport, ValidationState) {
     let mut state = collect_validation_state(request, expanded);
     if let Some((open_delimiter, close_delimiter)) = variable_delimiters {
@@ -79,12 +72,13 @@ pub(crate) fn validate_expanded_with_delimiters(
         // default per-pass discovery with the exact expression delimiters the
         // renderer will use, so strict validation and rendering share a token
         // contract. The global declarations and context remain unchanged.
-        state.referenced_variables = discover_delimited_tokens(
+        state.reference_offsets = discover_delimited_offsets(
             &expanded.text,
             open_delimiter,
             close_delimiter,
             state::discovery_scan_mode(expanded, request.policy.strict_undeclared_variables),
         );
+        state.referenced_variables = state.reference_offsets.keys().cloned().collect();
         state.referenced_variables_by_pass.clear();
         state.declared_variables_by_pass.clear();
     }
@@ -94,6 +88,7 @@ pub(crate) fn validate_expanded_with_delimiters(
         expanded,
         &resolve_result.resolved_path,
         &state,
+        origins,
     );
 
     (
@@ -154,7 +149,7 @@ mod tests {
             .iter()
             .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER)
             .unwrap();
-        let path = root.canonicalize().unwrap().join("main.md.j2");
+        let path = crate::display_path(&root.canonicalize().unwrap().join("main.md.j2"));
         assert_eq!(
             diagnostic.message,
             format!(
@@ -178,7 +173,7 @@ mod tests {
             .iter()
             .find(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER)
             .unwrap();
-        let path = root.canonicalize().unwrap().join("child.md.j2");
+        let path = crate::display_path(&root.canonicalize().unwrap().join("child.md.j2"));
         assert_eq!(
             diagnostic.message,
             format!(

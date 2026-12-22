@@ -52,7 +52,7 @@ def _write_fake_bd(root: Path) -> Path:
 def test_request_constructor_accepts_general_string_mapping(tmp_path: Path) -> None:
     variables = _StringMapping({"release": "1.7.0", "channel": "stable"})
 
-    request = beads.BeadComposeRequest(
+    request = beads.BeadComposeRequest.create(
         tmp_path,
         tmp_path / "template.formula.toml.j2",
         tmp_path / "output.formula.toml",
@@ -70,7 +70,7 @@ def test_direct_formula_uses_the_same_string_mapping_decoder(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("SC_COMPOSE__BD_EXECUTABLE", str(executable))
 
-    with pytest.raises(beads.BeadComposeError) as raised:
-        beads.pour_formula("missing", variables=_StringMapping({"release": "1.7.0"}), dry_run=True)
+    raised = beads.pour_formula("missing", variables=_StringMapping({"release": "1.7.0"}), dry_run=True)
+    assert type(raised) is beads.ScError
 
-    assert raised.value.code == "BEADS_DIRECT_SOURCE_FAILED"
+    assert raised.code == "BEADS_DIRECT_SOURCE_FAILED"

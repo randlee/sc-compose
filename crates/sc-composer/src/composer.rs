@@ -124,6 +124,7 @@ fn compose_expanded(
             &expanded,
             resolve_result,
             variable_delimiters,
+            &origins,
         );
     if let Some(warning) = fallback {
         validation_report.warnings.insert(0, warning);
@@ -233,10 +234,7 @@ fn render_expanded(
         (passes.body, passes.failing_pass)
     } else {
         let renderer = if let Some((open, close)) = variable_delimiters {
-            Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))
-                .map_err(|error| {
-                    crate::codes::err_config_parse(error.to_string()).with_source(error)
-                })?
+            Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)
         }
@@ -252,7 +250,7 @@ fn render_expanded(
                 .inspect_err(|error| {
                     observer.on_render_outcome(&RenderOutcomeEvent {
                         rendered_bytes: None,
-                        code: error.code(),
+                        code: Some(error.code()),
                     });
                 })?,
             None,
@@ -402,10 +400,13 @@ fn render_all_with_observer(
     let (template_name, template_path) = template;
     let (output_format, preserve_crlf) = output_options;
     if contexts.len() != passes.len() {
-        return Err(crate::codes::err_config_parse(sc_error::fill(
-            EXPECTED_RENDER_CONTEXTS,
-            &[&passes.len(), &passes.len(), &contexts.len()],
-        )));
+        return Err(
+            sc_error::Error::argument("contexts", "one context per pass", contexts.len())
+                .with_message(sc_error::fill(
+                    EXPECTED_RENDER_CONTEXTS,
+                    &[&passes.len(), &passes.len(), &contexts.len()],
+                )),
+        );
     }
 
     let mut body = source_body.to_owned();
@@ -414,7 +415,12 @@ fn render_all_with_observer(
     for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
-            return Err(crate::codes::err_config_parse(sc_error::fill(
+            return Err(sc_error::Error::argument(
+                "contexts",
+                "pass numbers equal to the template's",
+                context_pass_number,
+            )
+            .with_message(sc_error::fill(
                 RENDER_CONTEXT_PASS,
                 &[&context_pass_number, &header_pass_number],
             )));
@@ -444,7 +450,7 @@ fn render_all_with_observer(
             .inspect_err(|error| {
                 observer.on_render_outcome(&RenderOutcomeEvent {
                     rendered_bytes: None,
-                    code: error.code(),
+                    code: Some(error.code()),
                 });
             })?;
         if failing_pass.is_none()
@@ -597,7 +603,7 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(crate::codes::ERR_VAL_UNBOUND_VARIABLE));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_UNBOUND_VARIABLE);
     }
 
     #[test]

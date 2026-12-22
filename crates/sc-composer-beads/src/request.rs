@@ -93,57 +93,69 @@ fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeErr
         .map_err(|error| request_error(&error))
 }
 
+/// Load request inputs while preserving or assigning their native request stage.
+///
+/// # Errors
+/// Returns the loader's error, assigning [`BeadStage::Request`] only when it has no stage.
+pub fn request_preflight<T>(
+    load: impl FnOnce() -> Result<T, sc_error::Error>,
+) -> Result<T, sc_error::Error> {
+    load().map_err(|error| crate::error::with_default_stage(error, BeadStage::Request))
+}
+
 /// Parse with `operation` (the CLI subcommand) overriding the request file's
 /// own `operation` for every operation-dependent check.
 pub(crate) fn parse_request_as(
     input: &str,
     operation: Option<BeadOperation>,
 ) -> Result<BeadComposeRequest, BeadComposeError> {
-    // Finish parsing the JSON before classifying semantic errors. The captured
-    // duplicate is an exact decoded key, independent of serde's display format.
-    if let Some(key) = duplicate_top_level_key(input)? {
-        return Err(codes::beads_request_deserialization_failed(sc_error::fill(
-            messages::DUPLICATE_FIELD,
-            &[&key],
-        )));
-    }
-    let preflight: RequestPreflight =
-        serde_json::from_str(input).map_err(|error| request_error(&error))?;
-    if let Some(key) = preflight.bead_variables.duplicate {
-        return Err(codes::beads_variable_key_duplicate(key));
-    }
-    if !preflight.pour_authorization.is_null() {
-        let token = preflight
-            .pour_authorization
-            .as_str()
-            .ok_or_else(codes::beads_pour_auth_invalid)?;
-        PourAuthorization::try_from(token)?;
-    }
-    // Request shape and authorization take precedence over identifier grammar.
-    let shape = request_shape(input, operation)?;
-    let attach_family = crate::graph::is_attach(shape.operation);
-    let identifiers = (|| {
-        if let Some(parent) = preflight.parent.as_str() {
-            BeadId::new(parent)?;
+    request_preflight(|| {
+        // Finish parsing the JSON before classifying semantic errors. The captured
+        // duplicate is an exact decoded key, independent of serde's display format.
+        if let Some(key) = duplicate_top_level_key(input)? {
+            return Err(codes::beads_request_deserialization_failed(sc_error::fill(
+                messages::DUPLICATE_FIELD,
+                &[&key],
+            )));
         }
-        if attach_family && let Some(reference) = preflight.reference.as_str() {
-            GraphRef::new(reference)?;
+        let preflight: RequestPreflight =
+            serde_json::from_str(input).map_err(|error| request_error(&error))?;
+        if let Some(key) = preflight.bead_variables.duplicate {
+            return Err(codes::beads_variable_key_duplicate(key));
         }
-        validate_endpoint_prefixes(&preflight.relations)
-    })();
-    if let Err(error) = identifiers {
-        if error.code() == Some(codes::BEADS_GRAPH_ID_INVALID)
-            && matches!(
-                shape.operation,
-                BeadOperation::Attach | BeadOperation::Pour | BeadOperation::Repour
-            )
-            && shape.pour_authorization.is_none()
-        {
-            return Err(codes::beads_pour_auth_required());
+        if !preflight.pour_authorization.is_null() {
+            let token = preflight
+                .pour_authorization
+                .as_str()
+                .ok_or_else(codes::beads_pour_auth_invalid)?;
+            PourAuthorization::try_from(token)?;
         }
-        return Err(error);
-    }
-    deserialize_request(input, operation)
+        // Request shape and authorization take precedence over identifier grammar.
+        let shape = request_shape(input, operation)?;
+        let attach_family = crate::graph::is_attach(shape.operation);
+        let identifiers = (|| {
+            if let Some(parent) = preflight.parent.as_str() {
+                BeadId::new(parent)?;
+            }
+            if attach_family && let Some(reference) = preflight.reference.as_str() {
+                GraphRef::new(reference)?;
+            }
+            validate_endpoint_prefixes(&preflight.relations)
+        })();
+        if let Err(error) = identifiers {
+            if error.code() == codes::BEADS_GRAPH_ID_INVALID
+                && matches!(
+                    shape.operation,
+                    BeadOperation::Attach | BeadOperation::Pour | BeadOperation::Repour
+                )
+                && shape.pour_authorization.is_none()
+            {
+                return Err(codes::beads_pour_auth_required());
+            }
+            return Err(error);
+        }
+        deserialize_request(input, operation)
+    })
 }
 
 fn request_shape(
@@ -184,9 +196,10 @@ pub(crate) fn parse_request_with_outcome(
     match parse_request_as(input, operation) {
         Ok(request) => Ok(RequestParseOutcome::Ready(request)),
         Err(error) => {
-            let Some(diagnostic) = BeadDiagnostic::graph_id_invalid(&error) else {
+            if error.code() != codes::BEADS_GRAPH_ID_INVALID {
                 return Err(error);
-            };
+            }
+            let diagnostic = BeadDiagnostic::from_error(&error);
             let shape = request_shape(input, operation)?;
             if !crate::graph::is_attach(shape.operation) {
                 return Err(error);

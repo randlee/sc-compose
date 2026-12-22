@@ -64,10 +64,36 @@ impl LoadContext {
 ///
 /// # Errors
 /// Returns an I/O error if the workspace or current directory cannot be resolved.
-pub fn load_from(start: &Path) -> std::io::Result<Settings> {
-    let mut context = LoadContext::from_process(start.canonicalize()?)?;
+pub fn load_from(start: &Path) -> Result<Settings, sc_error::Error> {
+    let canonical = start
+        .canonicalize()
+        .map_err(|source| sc_error::Error::io(start, source))?;
+    let mut context = LoadContext::from_process(canonical)
+        .map_err(|source| sc_error::Error::io(Path::new("."), source))?;
     context.workspace_display_root = Some(context.current_dir.join(start));
     Ok(load(&context))
+}
+
+/// Load configuration after verifying the requested workspace is a directory.
+///
+/// # Errors
+/// Returns `ERR_IO` with `path` and the native cause when metadata cannot be read,
+/// when `path` is not a directory, or when configuration loading cannot resolve it.
+pub fn load_workspace_from(path: &Path) -> Result<Settings, sc_error::Error> {
+    if std::fs::metadata(path)
+        .map_err(|source| sc_error::Error::io(path, source))?
+        .is_dir()
+    {
+        load_from(path)
+    } else {
+        Err(sc_error::Error::io(
+            path,
+            std::io::Error::new(
+                std::io::ErrorKind::NotADirectory,
+                "working directory is not a directory",
+            ),
+        ))
+    }
 }
 
 fn env_path(environment: &[(OsString, OsString)], name: &str) -> Option<PathBuf> {
@@ -146,6 +172,15 @@ impl AllowedRoot {
     }
 }
 
+/// A named root excluded from the effective configuration.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkippedRoot {
+    /// Configured root name.
+    pub name: String,
+    /// The original warning text explaining the exclusion.
+    pub reason: String,
+}
+
 /// A nonfatal configuration problem.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConfigWarning {
@@ -171,6 +206,12 @@ pub enum ConfigWarning {
         name: String,
         path: PathBuf,
         source: SettingSource,
+    },
+    /// An allowed-roots entry has an invalid value.
+    InvalidRoot {
+        name: String,
+        source: SettingSource,
+        message: String,
     },
     /// A value is invalid.
     InvalidValue {
@@ -205,7 +246,9 @@ impl ConfigWarning {
             Self::UnknownKey { .. } => codes::WARN_CONFIG_UNKNOWN_KEY,
             Self::RootMissing { .. } => codes::WARN_CONFIG_ROOT_MISSING,
             Self::RootNotFolder { .. } => codes::WARN_CONFIG_ROOT_NOT_FOLDER,
-            Self::InvalidValue { .. } => codes::WARN_CONFIG_INVALID_VALUE,
+            Self::InvalidValue { .. } | Self::InvalidRoot { .. } => {
+                codes::WARN_CONFIG_INVALID_VALUE
+            }
         }
     }
 }
@@ -233,6 +276,13 @@ impl fmt::Display for ConfigWarning {
                 "root {name} is not a directory: {} ({source})",
                 path.display()
             ),
+            Self::InvalidRoot {
+                name,
+                source,
+                message,
+            } => {
+                write!(f, "invalid allowed_roots.{name} ({source}): {message}")
+            }
             Self::InvalidValue {
                 key,
                 source,
@@ -260,6 +310,26 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// List excluded roots without formatting the effective root report.
+    #[must_use]
+    pub fn skipped_roots(&self) -> Vec<SkippedRoot> {
+        self.warnings
+            .iter()
+            .filter_map(|warning| {
+                let name = match warning {
+                    ConfigWarning::RootMissing { name, .. }
+                    | ConfigWarning::RootNotFolder { name, .. }
+                    | ConfigWarning::InvalidRoot { name, .. } => name.as_str(),
+                    _ => return None,
+                };
+                Some(SkippedRoot {
+                    name: name.to_owned(),
+                    reason: warning.to_string(),
+                })
+            })
+            .collect()
+    }
+
     /// Return the paths of the effective allowed roots.
     #[must_use]
     pub fn allowed_root_paths(&self) -> Vec<PathBuf> {

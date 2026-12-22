@@ -1,9 +1,6 @@
 //! Construction of the caller-owned sc-sha composition manifest.
 
-use crate::messages::{
-    ALLOWED_ROOT, CANNOT_DERIVE_A, INCLUDE_PATH_IS, INVALID_CANONICAL_INCLUDE,
-    RESOLVED_INCLUDE_MANIFEST,
-};
+use crate::messages::{ALLOWED_ROOT, CANNOT_DERIVE_A, INCLUDE_PATH_IS, INVALID_CANONICAL_INCLUDE};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -36,8 +33,7 @@ impl ExpansionState {
             edges: self.edges.clone(),
         };
         let source_sha = calculate_composition_hash(&manifest).map_err(|error| {
-            codes::err_config_read(sc_error::fill(RESOLVED_INCLUDE_MANIFEST, &[&error]))
-                .with_class(codes::INCLUDE)
+            sc_error::Error::internal("failed to hash the include manifest").with_source(error)
         })?;
 
         Ok(CompositionFingerprint {
@@ -61,9 +57,9 @@ pub(super) fn canonical_source(
         .enumerate()
         .find(|(_, allowed)| path.starts_with(allowed.as_path()))
     {
-        let relative = path.strip_prefix(allowed.as_path()).map_err(|_error| {
-            codes::err_config_read(sc_error::fill(CANNOT_DERIVE_A, &[&path.display()]))
-                .with_class(codes::INCLUDE)
+        let relative = path.strip_prefix(allowed.as_path()).map_err(|error| {
+            sc_error::Error::internal(sc_error::fill(CANNOT_DERIVE_A, &[&path.display()]))
+                .with_source(error)
         })?;
         let mut prefixed = PathBuf::from(sc_error::fill(ALLOWED_ROOT, &[&index]));
         prefixed.push(relative);
@@ -81,6 +77,7 @@ pub(super) fn canonical_source(
         .map_err(|error| {
             codes::err_config_read(sc_error::fill(INVALID_CANONICAL_INCLUDE, &[&error]))
                 .with_class(codes::INCLUDE)
+                .with_field("path", path)
         })
 }
 

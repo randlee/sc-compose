@@ -55,7 +55,8 @@ fn fuzz_039_human_preview_attach_prints_parent_refusal_reason() {
     let error = sc_composer_beads::error::graph_parent_not_found(
         &sc_composer_beads::BeadId::new("nosuch").unwrap(),
     );
-    let envelope = serde_json::to_value(sc_composer_beads::ErrorJson(&error)).unwrap();
+    let error = error.with_detail(sc_composer_beads::BeadStage::PreviewAttach);
+    let envelope: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
     assert!(
         human.contains(&format!("details: {}", envelope["details"])),
         "{human}"
@@ -324,7 +325,7 @@ fn fuzz_021_invalid_attach_ref_is_typed_validation_error() {
             );
             assert_eq!(
                 payload["payload"]["error"]["details"],
-                serde_json::json!({"field":"ref", "value":reference, "rule":"ref is [A-Za-z0-9_-]{1,32}"})
+                serde_json::json!({"field":"ref", "value":reference, "rule":"ref is [A-Za-z0-9_-]{1,32}", "stage":"validate"})
             );
         }
     }
@@ -437,7 +438,7 @@ fn fuzz_038_non_utf8_request_paths_are_typed_errors_in_json_and_human_modes() {
                 assert_eq!(error["code"], "BEADS_REQUEST_READ_FAILED");
                 assert_eq!(error["details"]["path"], request.to_string_lossy().as_ref());
                 assert_eq!(error["details"]["kind"], "NotFound");
-                assert!(!error["recovery"].as_str().expect("recovery").is_empty());
+                assert!(!error["hints"][0].as_str().expect("hint").is_empty());
             } else {
                 assert!(output.stdout.is_empty());
                 let stderr = String::from_utf8(output.stderr).expect("human diagnostic is UTF-8");
@@ -618,7 +619,7 @@ fn fuzz_052_request_errors_take_precedence_over_invalid_ids() {
         if exit == 2 {
             assert_eq!(
                 envelope["payload"]["error"]["details"],
-                serde_json::json!({"field":"ref", "value":"a.b", "rule":"ref is [A-Za-z0-9_-]{1,32}"})
+                serde_json::json!({"field":"ref", "value":"a.b", "rule":"ref is [A-Za-z0-9_-]{1,32}", "stage":"validate"})
             );
         }
     }
@@ -772,7 +773,7 @@ fn fuzz_021_cooked_step_refusal_has_canonical_error_and_legacy_receipt() {
                 let payload = &envelope["payload"];
                 assert_eq!(
                     payload["error"]["details"],
-                    serde_json::json!({"field":"step","value":"bad-step","rule":"step is [A-Za-z0-9_]{1,64}; hyphens are forbidden"})
+                    serde_json::json!({"field":"step","value":"bad-step","rule":"step is [A-Za-z0-9_]{1,64}; hyphens are forbidden", "stage":"validate"})
                 );
                 let receipt: sc_composer_beads::BeadComposeReceipt =
                     serde_json::from_value(payload.clone()).unwrap();
@@ -917,4 +918,28 @@ mod schemaless_comment_and_raw_tokens {
         assert!(output.status.success());
         assert_eq!(String::from_utf8_lossy(&output.stdout), "xy\n");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn plain_receipt_refusal_prints_the_coded_line() {
+    let (_root_fixture, request) = human_graph_request("human-coded-refusal", "[]", "", 0);
+    let output = sc_compose()
+        .args(["bead", "preview-attach", "--request"])
+        .arg(&request)
+        .run();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let human = String::from_utf8(output.stdout).unwrap();
+    let error = sc_composer_beads::error::graph_parent_not_found(
+        &sc_composer_beads::BeadId::new("nosuch").unwrap(),
+    );
+    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(&error);
+    assert!(
+        human.lines().any(|line| line == diagnostic.coded_message()),
+        "{human}"
+    );
+    assert!(
+        !human.lines().any(|line| line.starts_with("error: {")),
+        "{human}"
+    );
 }

@@ -16,5 +16,5 @@ fn binary_include_target_is_config_read_error() {
     .expect_err("binary target must not be rendered as text");
 
     assert_eq!(error.class(), codes::INCLUDE);
-    assert_eq!(error.code(), Some(codes::ERR_CONFIG_READ));
+    assert_eq!(error.code(), codes::ERR_CONFIG_READ);
 }
