@@ -1,6 +1,6 @@
-from pathlib import Path
 import runpy
 import sys
+from pathlib import Path
 
 if __name__ == "__main__":
     runpy.run_path(

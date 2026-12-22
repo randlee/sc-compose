@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Render ordered report panels, with the architect last, into a report page.
 
 Usage: python3 hexide-report-render.py <out.html> <title> <report.json>...
@@ -6,11 +5,11 @@ For index.html, wave rows link to their wave pages and phase.json is included.
 """
 
 import argparse
-from collections import Counter
 import json
-from pathlib import Path
 import subprocess
 import tempfile
+from collections import Counter
+from pathlib import Path
 
 from hexide_outcome import outcome
 

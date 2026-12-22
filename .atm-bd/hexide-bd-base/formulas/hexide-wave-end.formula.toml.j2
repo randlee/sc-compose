@@ -3,7 +3,7 @@ name: hexide-wave-end
 version: 1.0.0
 description: hexide-wave-end pour
 format: toml
-required_variables: [phase, wave, branch, mode, qa, reduce, base_commit, architect, phase_lead, report_bead, scope, hexide_root, records_root]
+required_variables: [phase, wave, branch, mode, qa, reduce, base_commit, architect, phase_lead, report_bead, scope, hexide_root, records_root, dev_beads]
 defaults:
   frozen_commit: ""
 metadata:
@@ -23,7 +23,10 @@ metadata:
       architect: "arch"
       phase_lead: "lead"
       report_bead: "quality_wave_review"
+      dev_beads: ["dev-1"]
 ---
+{# until https://github.com/randlee/sc-compose/issues/1164 ships #}
+{% if not dev_beads %}{% set edge_error = "dev_beads must be non-empty" %}{% include edge_error %}{% endif %}
 {% if wave | string != wave | int | string or wave | int < 1 %}{{ "wave must be a positive integer" | int }}{% endif %}
 formula = "hexide-wave-end"
 description = "Review, triage and report a frozen wave; the next wave's devs never wait on it."
@@ -60,6 +63,7 @@ labels = ["stage:review", "phase-{{ phase }}"]
 phase = "{{ phase }}"
 branch = "{{ branch }}"
 template = "references/review-assignment.xml.j2"
+dev_beads = [{% for bead in dev_beads %}"{{ bead }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 phase_lead = "{{ phase_lead }}"
 report = "wave-{{ wave }}/hexide_wave_review_{{ loop.index }}.json"
 mode = "{{ mode }}"
@@ -88,6 +92,7 @@ labels = ["stage:qa", "phase-{{ phase }}"]
 phase = "{{ phase }}"
 branch = "{{ branch }}"
 template = "references/quality-wave-review-assignment.xml.j2"
+dev_beads = [{% for bead in dev_beads %}"{{ bead }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 phase_lead = "{{ phase_lead }}"
 reviewers = []
 report = "wave-{{ wave }}/quality_wave_review.json"
@@ -112,6 +117,7 @@ needs = [{% for target in scopes %}"hexide_wave_review_{{ loop.index }}", {% end
 phase = "{{ phase }}"
 branch = "{{ branch }}"
 template = "references/architect-triage-assignment.xml.j2"
+dev_beads = [{% for bead in dev_beads %}"{{ bead }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 phase_lead = "{{ phase_lead }}"
 report = "wave-{{ wave }}/architect.json"
 report_requires = ["triage", "overages", "limit_changes", "summary"]

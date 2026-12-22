@@ -56,19 +56,21 @@ Sprint plan approved by:
 - `ceremony-qa`
 - `quality-mgr` (the plan gate)
 
-The approved plan is a set of parallel tracks with non-intersecting
-`owned_paths`, aiming at the shortest critical path with the fewest sprints.
+The approved plan is a set of parallel tracks, aiming at the shortest critical
+path, the most width and the fewest `must_follow` edges. Sprints are ordered
+only by a consumed named artifact; one owner per file is preferred, not
+required.
 A cross-boundary feature is cut into a contract sprint, parallel layer
 sprints that each close one boundary against contract tests, and its own
 integration sprint that owns its end-to-end criteria. Independent changes
 and single-boundary features stay as their own sprints or stacked tracks;
 thin layer sprints are as much a defect as full-stack feature sprints. The
-phase plan carries a wave table with critical path, width and sprint count,
+phase plan carries a wave table with critical path, width, sprint count and `must_follow` count,
 and every name follows "Naming" in the guidelines. Hardening exists to make that shape safe to run in
-parallel; it must never make a plan more serial. Record `critical_path` and
-`width` from the `plan-scope-reviewer` output in the Step 2 bead's close reason,
-and treat a round that lengthens the critical path as a regression to
-be explained.
+parallel; it must never make a plan more serial. Every round records the
+critical path, width and `must_follow` count in its step bead's close reason;
+a longer critical path, a narrower width or a new edge that names no
+artifact is a regression to be explained.
 
 ## Required Reference
 

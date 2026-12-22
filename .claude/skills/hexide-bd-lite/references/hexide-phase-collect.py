@@ -9,19 +9,28 @@ Wave points are each wave-<n>/*.json frozen_head; final is origin/integrate/phas
 Everything is read from the sources; nothing is estimated. Missing data stays absent.
 """
 
-import argparse, collections, textwrap, datetime as dt, json, re, subprocess, tempfile, tomllib
-from pathlib import Path
+import argparse
+import collections
+import datetime as dt
+import json
+import re
+import subprocess
+import tempfile
+import textwrap
+import tomllib
 from functools import cache
+from pathlib import Path
 
-from hexide_outcome import outcome
-
-from atm_bd.bd import Bd, apply_status_history, blocked_hours
+from atm_bd.bd import Bd, BdError, apply_status_history, blocked_hours
+from atm_bd.phase_report import CollectError, load_beads
 from atm_bd.phase_report import (
     collect as collect_phase,
-    load_beads,
+)
+from atm_bd.phase_report import (
     stage as bead_stage,
 )
 from atm_bd.phase_report_layout import render as render_phase
+from hexide_outcome import outcome
 
 ap = argparse.ArgumentParser()
 for a in ("--repo", "--beads", "--phase", "--plan", "--intent"):
@@ -38,7 +47,9 @@ REPO, PH = Path(A.repo), A.phase
 
 def sh(*cmd, cwd=None, check=True):
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=1800)
+        r = subprocess.run(
+            cmd, check=False, cwd=cwd, capture_output=True, text=True, timeout=1800
+        )
     except subprocess.TimeoutExpired as error:
         raise SystemExit(
             f"{' '.join(cmd)}: timed out after {error.timeout}s"
@@ -64,7 +75,7 @@ def optional_file(path):
 
 
 def ts(s):
-    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+    return dt.datetime.fromisoformat(s) if s else None
 
 
 def hours(a, b):
@@ -130,12 +141,18 @@ def wave_of(i):
         if i == root:
             return 0
         i = (beads.get(i) or {}).get("parent")
-    return None
+    return 0
 
 
 phase_beads = {i: wave_of(i) for i in beads if wave_of(i) is not None}
 
-apply_status_history(beads, Bd(Path(A.beads)).history(sorted(phase_beads)))
+headline = {}
+try:
+    history = Bd(Path(A.beads)).history(sorted(phase_beads))
+# atm-bd Bd.history times out on large dolt history: https://github.com/randlee/atm-bd/issues/589; drop the skip when fixed
+except BdError as error:
+    history, headline["history"] = {}, f"unavailable: {error}"
+apply_status_history(beads, history)
 
 
 def stage(b):
@@ -166,7 +183,16 @@ for i, w in phase_beads.items():
     end = ts(b.get("closed_at"))
     who = b.get("assignee")
     if start and end and who:
-        bars.append(dict(bead=i, agent=who, stage=st, wave=w, start=start, end=end))
+        bars.append(
+            {
+                "bead": i,
+                "agent": who,
+                "stage": st,
+                "wave": w,
+                "start": start,
+                "end": end,
+            }
+        )
         if st in ("dev", "fix"):
             agent_h[who] += hours(start, end)
     for row in b["history"]:
@@ -241,9 +267,16 @@ def snapshot(sha):
                 (wt / ".sc-lint").mkdir(exist_ok=True)
                 if not (wt / ".sc-lint" / "venv").exists():
                     (wt / ".sc-lint" / "venv").symlink_to(venv)
-            cmd = (
-                "sc-lint lint line-counts --root . --config sc-lint.toml --json".split()
-            )
+            cmd = [
+                "sc-lint",
+                "lint",
+                "line-counts",
+                "--root",
+                ".",
+                "--config",
+                "sc-lint.toml",
+                "--json",
+            ]
             totals = json.loads(sh(*cmd, cwd=wt))["data"]["crate_totals"]
             return {r["crate"]: r["prod"] for r in totals}
         finally:
@@ -333,7 +366,8 @@ for w, wdir in wave_dirs:
                 if n == "review"
                 else (code.group(1) if code else "quality-mgr")
             )
-            o = outcome(f.get("outcome"))
+            src = beads.get(f["id"], {}).get("close_reason") or f.get("outcome") or ""
+            o = outcome(src)
             fam[family][o] += 1
             fam[family]["total"] += 1
             m = LOC.search(f.get("location", ""))
@@ -341,7 +375,7 @@ for w, wdir in wave_dirs:
                 lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
                 locs.append((w, m.group(1), lo, max(lo, hi), f["id"]))
                 if o == "fixed":
-                    sha = (f["outcome"].split() + ["", ""])[1]
+                    sha = (src.split() + ["", ""])[1]
                     ok = re.fullmatch(r"[0-9a-f]{7,40}", sha)
                     files = git("show", "--name-only", "--format=", sha) if ok else ""
                     hit = any(
@@ -435,6 +469,7 @@ out = {
         else {}
     ),
     "headline": {
+        **headline,
         **(
             {
                 "prod_base": total[points[0][0]],
@@ -489,12 +524,16 @@ if bars:
     )
     if not team:
         raise SystemExit("cannot determine ATM team for phase report")
-    phase_report = collect_phase(
-        Path(A.beads), team, config.get("phase", PH), config.get("root", root)
-    )
-    report_path = Path(A.out).parent / "phase-report.json"
-    report_path.write_text(json.dumps(phase_report, indent=1, default=str) + "\n")
-    render_phase(report_path, report_path.with_suffix(".html"))
-    out["phase_report"] = "phase-report.html"
+    try:
+        phase_report = collect_phase(
+            Path(A.beads), team, config.get("phase", PH), config.get("root", root)
+        )
+        report_path = Path(A.out).parent / "phase-report.json"
+        report_path.write_text(json.dumps(phase_report, indent=1, default=str) + "\n")
+        render_phase(report_path, report_path.with_suffix(".html"))
+        out["phase_report"] = "phase-report.html"
+    # atm-bd phase_report.collect has no history fallback (BdError): https://github.com/randlee/atm-bd/issues/589; atm task history fails at >=1550 rows (CollectError): https://github.com/randlee/atm-core/issues/2725; drop when both are fixed
+    except (BdError, CollectError) as error:
+        out["phase_report"] = f"unavailable: {error}"
 Path(A.out).write_text(json.dumps(out, indent=1, default=str) + "\n")
 print(json.dumps(out["headline"]), len(bars), "bars", len(rows), "deliverables")

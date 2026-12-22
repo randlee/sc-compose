@@ -27,8 +27,8 @@ edit them as planning proceeds. The selected profile owns the execution graph.
 
 1. Run `bd doctor --json`, then identify the phase root, lead, integration branch,
    sprint boundaries and dependencies from the user's source and repository.
-   Write the phase intent to `docs/plans/phase-<x>/intent.md`, the file
-   plan-anchoring also reads (plan-anchoring itself is optional): the phase
+   Write the phase intent to a repository documentation file that
+   plan-anchoring can read (plan-anchoring itself is optional): the phase
    goal, every deliverable, and what is out of scope, in prose. Commit it
    with the plan.
 2. Create the phase root, stack ledger and sprint containers directly in Beads.
@@ -42,19 +42,20 @@ edit them as planning proceeds. The selected profile owns the execution graph.
    `--labels phase-<x>,stage:<container-stage>`, a description, acceptance
    criteria, and the sprint metadata described below. For each new stack or
    container, add its parent edge with `bd dep add <child> <root> --type
-   parent-child`; do not combine `--id` and `--parent` on `bd create`. For a hard
-   dependency, run `bd dep add <dependent-container> <predecessor-container>`.
+   parent-child`; do not combine `--id` and `--parent` on `bd create`. Each
+   `must_follow` becomes a `blocks` dependency from the dependent dev bead to
+   the predecessor's dev bead when the profile's pour hook attaches them.
    Check that each ID is unused before creating it; inspect an existing root
    rather than overwriting it. Preserve the phase file's existing settings.
 3. Run `/plan-hardening` on the phase beads before dispatch. Read `.atm-bd/phase-<x>.toml` for `[plugin].profile`; the profile's
    `.atm-bd/<profile>/resources/pour.md` documents the profile's pour hook. Follow that reference to
    attach the execution graph and inspect its receipt.
-4. Set the phase file's `plan` to `plans/phase-<x>/phase-<x>.jsonl`. Run
-   `atm-bd plan-export --phase <x>` to export the console index and DAG from
-   live beads. Commit the index, DAG and phase file to the integration branch,
-   then run `atm-bd verify --phase <x>` to compare the committed index with
-   the live graph. Re-export, commit and verify after each plan change; beads
-   remain the source of truth.
+4. Read the phase file's repository-relative `plan` path. Run
+   `atm-bd plan-export --phase <x>` to write the console index, beads export
+   and DAG beside that configured path. Commit those exports and the phase
+   file to the integration branch, then run `atm-bd verify --phase <x>` to
+   compare the committed index with the live graph. Re-export, commit and
+   verify after each plan change; beads remain the source of truth.
 
 ## Phase Root
 
@@ -141,8 +142,8 @@ Branch and id naming follows the repository's "Plan Naming" in its QA policy
 - `layer` is the plan's intent. Layers really stack in the
   order they complete, and the lead records the actual `layer` when it links
   each one; `pr_target` stays the planned lower bound after the cut.
-- Sprints that can run at once must have disjoint `owned_paths`. Sprints that
-  share a path must be ordered through the profile's execution graph.
+- Relations follow the [plan guidelines](atm-beads-plan-guidelines.md#ownership-and-dependency-relations):
+  `parallel_safe` by default, `must_follow` only for a consumed named artifact.
 
 The stack table is a query, not a document:
 

@@ -21,6 +21,8 @@ metadata:
       integration_branch: "integrate/phase-bo"
 ---
 {% if not waves %}{{ "waves must list at least one wave" | int }}{% endif %}
+{# until https://github.com/randlee/sc-compose/issues/1164 ships #}
+{% if not final_wave_beads %}{% set edge_error = "final_wave_beads must be non-empty" %}{% include edge_error %}{% endif %}
 formula = "hexide-phase-end"
 description = "Phase landing, reviews and stop for {{ phase }}."
 version = 2
@@ -35,6 +37,7 @@ labels = ["stage:land", "phase-{{ phase }}"]
 phase = "{{ phase }}"
 template = "references/land-assignment.xml.j2"
 branch = "{{ integration_branch }}"
+final_wave_beads = [{% for bead in final_wave_beads %}"{{ bead }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 
 [[steps]]
 id = "create_pr"

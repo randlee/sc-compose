@@ -7,15 +7,42 @@ Every agent reading or citing record ids uses hexide-bd's single Raptor database
 ```python
 from pathlib import Path
 import subprocess
+
 raptor = Path("<raptor checkout, branch integration/judge-jev, with .venv>")
 python = str(raptor / ".venv/bin/python")
 atm_bd = "<atm-bd checkout: develop, or the branch whose records you cite>"
 database = ".sc/raptor/records.db"
 for root, output in ((atm_bd, "<tmp>/atm-bd.json"), (".", "<tmp>/hexide-bd.json")):
-    subprocess.run([python, str(raptor / "scripts/extract.py"), "--project-root", root, "--output", output], check=True)  # must print "issues": 0
-    subprocess.run([python, str(raptor / "scripts/load_sqlite.py"), output, database], check=True)
-subprocess.run([python, str(raptor / "scripts/raptor_query.py"), "list", "--db", database], check=True)
-subprocess.run([python, str(raptor / "scripts/raptor_query.py"), "get", "REQ-ABT-0010", "REQ-HXB-0001", "--db", database], check=True)
+    subprocess.run(
+        [
+            python,
+            str(raptor / "scripts/extract.py"),
+            "--project-root",
+            root,
+            "--output",
+            output,
+        ],
+        check=True,
+    )  # must print "issues": 0
+    subprocess.run(
+        [python, str(raptor / "scripts/load_sqlite.py"), output, database], check=True
+    )
+subprocess.run(
+    [python, str(raptor / "scripts/raptor_query.py"), "list", "--db", database],
+    check=True,
+)
+subprocess.run(
+    [
+        python,
+        str(raptor / "scripts/raptor_query.py"),
+        "get",
+        "REQ-ABT-0010",
+        "REQ-HXB-0001",
+        "--db",
+        database,
+    ],
+    check=True,
+)
 ```
 
 Look up records: `subprocess.run([python, str(raptor / "scripts/raptor_query.py"), "get", "<id>", "--db", database], check=True)`.

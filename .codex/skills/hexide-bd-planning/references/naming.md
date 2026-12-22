@@ -22,7 +22,7 @@ Status: **existing** = sc-agent convention; **owner** = owner-stated.
 | hexide-review report | `<reports>/hexide-wave-<n>-report.html`: a panel per hexide reviewer, the quality review and the architect, from `<reports>/wave-<n>/<step-id>.json` (`architect.json` for triage); wave-end step `hexide_wave_report` PRs both to `develop` | owner (Rand 6 Dec) |
 | Phase hexide report | `<reports>/index.html`: the architect's critical evaluation of how hexide performed, from `<reports>/retrospective.json`; phase-end step `hexide_retrospective` | owner (Rand 6 Dec) |
 | Wave-0 branch | `wave/phase-<x>-0`, first stack layer on integration branch | as run |
-| Wave branch / worktree / formula | `.atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2`; `sc-compose bead pour --request <formula_name>.request.json --json`; `wave/phase-<x>-<wave>`; `base_commit` = full 40-hex SHA (`git rev-parse HEAD`); one worktree per wave and touched repo, created and removed by the phase-lead | owner |
+| Wave branch / worktree / formula | `hexide-waves` under the phase root (ref `waves`); `hexide-wave` under `<root>.waves-wave_<n>` (ref `wave`), from `.atm-bd/hexide-bd-base/formulas/`; `sc-compose bead attach --request <formula_name>.request.json --json`; `wave/phase-<x>-<wave>`; `base_commit` = full 40-hex SHA (`git rev-parse HEAD`); one worktree per wave and touched repo, created and removed by the phase-lead | owner |
 | Reports worktree | `<repo>-worktrees/hexide-report/phase-<x>`, `--detach origin/develop`, no branch; created and removed by the phase-lead | owner (Rand 16 Dec) |
 | Temp worktree | layout: sc-git-worktree skill; branch: this file; created and removed by the phase-lead | owner (Rand 16 Dec) |
 | Wave architect | teammate `hex-arch-<wave>` | owner |

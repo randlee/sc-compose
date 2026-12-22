@@ -54,6 +54,9 @@ agents:
     path: agents/plan-scope-reviewer.md
     generated_by: atm-bd
     version: 0.4.3
+  hexide-bd-records-reader:
+    version: 0.1.0
+    path: agents/hexide-bd-records-reader.md
 skills:
   hexide-bd:
     depends_on:

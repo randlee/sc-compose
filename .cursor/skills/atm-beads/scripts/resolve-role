@@ -5,11 +5,8 @@ if [ "$#" -ne 1 ]; then
   printf 'REQUEST_INVALID: usage: resolve-role <role>\n' >&2
   exit 2
 fi
-if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
-  printf 'REQUEST_INVALID: cannot locate repository; run from the repository and retry.\n' >&2
-  exit 2
-fi
-if ! python=$(python3 "$root/.claude/skills/atm-beads/scripts/profile-python.py"); then
+# ADR-ABD-0001 and REQ-ABD-0081: the owner beside this script picks the primary checkout and its profile env
+if ! python=$(python3 "$(dirname "$0")/profile-python.py"); then
   exit 2
 fi
 exec "$python" - "$1" <<'PY'
@@ -17,10 +14,12 @@ import sys
 from pathlib import Path
 
 from atm_bd.atm import _members
+from atm_bd.venvs import repo_root
 from atm_bd_types import Refusal
 
 role = sys.argv[1]
-members = _members(None, "", Path.cwd(), None, None)
+# ADR-ABD-0001: query the roster from the primary checkout
+members = _members(None, "", repo_root(Path.cwd()), None, None)
 if isinstance(members, Refusal):
     print(f"ATM_UNAVAILABLE: cannot resolve role {role}: {members.message()}; check atm members --json and retry.", file=sys.stderr)
     sys.exit(2)

@@ -148,7 +148,7 @@ does not stop it.
 | `closure_type` or `target_boundary` missing | blocking | ask the author; do not infer them from the goal |
 | No owned code paths: no "Owned Paths" and no "Exact Targets" (`owned_docs` alone is not enough) | blocking | ask the author for the file fence |
 | Owned paths taken only from the Deliverables list (no "Owned Paths" or "Exact Targets" section) | warn | import them and list them for the author to confirm |
-| Two sprints that can run at once (`parallel_safe`, or neither depends on the other) with overlapping owned paths or `owned_docs` | blocking | the author makes one `must_follow` or splits the sprint |
+| Two sprints that can run at once (`parallel_safe`, or neither depends on the other) with overlapping owned paths or `owned_docs` | warn | the author confirms each changes a separate part; never add a `must_follow` for it |
 | No requirement ids and no explicit "no requirements" statement, or the same for ADRs | blocking | ask the author for the ids, or for an explicit `NONE` |
 | A REQ or ADR id is not in a governing document (`requirements_globs` / `adr_globs` in the repository configuration), and does not meet [New Ids](planning.md#new-ids) | blocking | ask the author |
 | An id with the REQ shape (`LOG-001`) used for something else, such as an error code | warn | list it; do not put it in `requirements` |
