@@ -5,11 +5,50 @@ mod support;
 
 use support::{sc_compose, temp_root, write_file};
 
+fn without_log_records(stderr: &str) -> String {
+    let mut result = String::new();
+    for line in stderr.lines() {
+        let mut fields = line.split(' ');
+        let timestamp = fields.next().unwrap_or_default();
+        let level = fields.next().unwrap_or_default();
+        let log = timestamp.starts_with(|ch: char| ch.is_ascii_digit())
+            && timestamp.contains('T')
+            && timestamp.ends_with('Z')
+            && matches!(level, "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR");
+        if !log {
+            result.push_str(line);
+            result.push('\n');
+        }
+    }
+    result
+}
+
+#[test]
+fn log_records_around_an_error_do_not_change_its_text() {
+    let error = "ERR_RENDER_RAISED: boom (in t.md:1)\nrecovery: check the template\n";
+    let before = "2026-12-22T03:00:00.123Z INFO compose.command started\n";
+    let after = "2026-12-22T03:00:01Z WARN compose.command stopped\n";
+    for text in [
+        format!("{before}{error}"),
+        format!("{error}{after}"),
+        format!("{before}{error}{after}"),
+        error.to_owned(),
+    ] {
+        assert_eq!(without_log_records(&text), error);
+    }
+    for similar in [
+        "ERR_X: 2026 INFO text\n",
+        " 2026-12-22T03:00:00Z INFO text\n",
+    ] {
+        assert_eq!(without_log_records(similar), similar);
+    }
+}
+
 fn stderr_of(args: &[&str], root: &std::path::Path) -> (Option<i32>, String) {
     let output = sc_compose().current_dir(root).args(args).run();
     (
         output.status.code(),
-        String::from_utf8_lossy(&output.stderr).into_owned(),
+        without_log_records(&String::from_utf8_lossy(&output.stderr)),
     )
 }
 
