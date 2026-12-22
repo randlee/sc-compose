@@ -1,0 +1,89 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "fc4ffa44a542978a3fc4d2d58e4f56c45628a580...921c9f3964c43e9a8e515fc662185b693e98c097"
+  ],
+  "frozen_head": "921c9f3964c43e9a8e515fc662185b693e98c097",
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 2694,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5112,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 689,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 576,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2100,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 12644,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6666,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 794,
+      "limit": 0
+    },
+    {
+      "crate": "sc-error",
+      "lines": 912,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha",
+      "lines": 340,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha-go",
+      "lines": 267,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha-python",
+      "lines": 312,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.300",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/index.rs:38",
+      "summary": "missing-evidence error exposes only first path as structured field",
+      "net_line_delta": 0,
+      "outcome": "filed"
+    },
+    {
+      "id": "comp-phase-ab.301",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/include/expansion.rs:29",
+      "summary": "directive span is an anonymous tuple",
+      "net_line_delta": 0,
+      "outcome": "filed"
+    }
+  ],
+  "net_line_delta": 0
+}

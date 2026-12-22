@@ -1,0 +1,143 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "triage",
+ "scope": [
+  "fc4ffa44a542978a3fc4d2d58e4f56c45628a580...921c9f3964c43e9a8e515fc662185b693e98c097"
+ ],
+ "frozen_head": "921c9f3964c43e9a8e515fc662185b693e98c097",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2694,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5112,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12644,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6666,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 794,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.300",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/index.rs:38",
+   "summary": "missing-evidence error has only the first path as a structured field",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.301",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/include/expansion.rs:29",
+   "summary": "directive span is an anonymous tuple",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.302",
+   "severity": "minor",
+   "location": "docs/error-code-registry.md:83",
+   "summary": "ERR_IO row does not mention missing report evidence",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.303",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/yaml_events.rs (tagged_empty removed)",
+   "summary": "changelog does not say frontmatter now accepts two tag forms",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.304",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/request.rs:136",
+   "summary": "request parse builds and discards a JSON value",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "comp-phase-ab.300",
+   "call": "declined",
+   "reason": "Nothing is lost: the message at index.rs:38-44 names every missing file, and reports index --json returns the full missing_paths list (run at 921c9f39 with two files missing; 1.9.0 returns the same list). A second field is an addition, and this phase takes bugs only."
+  },
+  {
+   "finding": "comp-phase-ab.301",
+   "call": "declined",
+   "reason": "Style only. expansion.rs:101, 108 and 129 build the tuple correctly and source_location_tests.rs covers the line numbers for adjacent and nested includes. The failure described needs a future wrong edit."
+  },
+  {
+   "finding": "comp-phase-ab.302",
+   "call": "declined",
+   "reason": "The row already covers it: a required file that is not there is a failed I/O operation and details.path names it (index.rs:38). Rows do not list every caller, and the changelog records the code change."
+  },
+  {
+   "finding": "comp-phase-ab.303",
+   "call": "declined",
+   "reason": "The premise is wrong: released 1.9.0 accepts value: !custom and !!map [1] and renders the same body as 921c9f39 (both run). Only unreleased phase code refused them, so users see no change to record."
+  },
+  {
+   "finding": "comp-phase-ab.304",
+   "call": "declined",
+   "reason": "No wrong result, and the finding itself removes 0 lines. The parse rejects bad syntax and out-of-range integers before the authorization checks; moving it changes which error is reported first for no gain a user would notice."
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "summary": "Wave 4 needs no follow-up wave: the two reviews found five minor points and none is a defect a user can hit.\n\nDecider: arch-comp in comp-phase-ab.wave4_end-hexide_wave_triage, for all five findings.\n\n| measure | value |\n|---|---|\n| net production lines, wave 4 | +102, of which 8 are message text |\n| sum of final line budgets | 120 |\n| dev design questions | not counted; several reached the architect |\n| findings triaged, wave 4 | 5: 0 fix, 5 declined |\n| fix beads from this triage | 0 |\n| phase | 97 fix findings in 24 fix beads; 31 declined, 96 decision, 1 duplicate |\n\nLines are counted per commit from git, without tests. The hexide review counted +83 by a different method.\n\nBudgets: five were raised during the wave: include origins 15 to 28, source lines 45 to 55, beads requests 22 to 26, python guards 8 to 12, beads wheel 8 to 9. The include overrun was not reported by the developer when it happened. Two of my designs were wrong and were replaced mid-task: the column correction for joined emoji escapes, and the place where the render site is added to beads errors.\n\nChecks at 921c9f3964c43e9a8e515fc662185b693e98c097, run by team-lead, logs read by the architect: workspace 2250 passed and 41 ignored, lint 13 of 13, bindings/python 748, beads wheel 240 plus 3 end to end, scripts 768 with 28 skipped.\n\nDiscrepancies:\n- CI on PR #1272 had started but not finished when this was written. Landing waits for it.\n- The review scope first poured left out 13 changed files. It was corrected and the hexide review reports covering them.\n- 30 findings closed earlier in the phase have no triage_reason.\n- comp-phase-ab.258 still waits for the owner's approval of the wording.\n\nRemoval accounting for the phase is unchanged by this wave: none of its findings carried a removal estimate.\n\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 139709 | 0 | 0 | 0 | 139666 |\n| release-tooling | 429 | 0 | 0 | 0 | 429 |\n| sc-compose | 186 | 4 | 42 | 0 | 134 |\n| sc-compose-config | 59 | 0 | 0 | 0 | 59 |\n| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |\n| sc-compose-py | 121 | 28 | 49 | 0 | 30 |\n| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |\n| sc-composer | 450 | 311 | 12 | 0 | 164 |\n| sc-composer-beads | 274 | 14 | 41 | 0 | 217 |\n| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |\n| sc-error | 75 | 89 | 23 | 0 | 0 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ab.300 | declined | | Nothing is lost: the message at index.rs:38-44 names every missing file, and reports index --json returns the full missing_paths list (run at 921c9f39 with two files missing; 1.9.0 returns the same list). A second field is an addition, and this phase takes bugs only. |\n| comp-phase-ab.301 | declined | | Style only. expansion.rs:101, 108 and 129 build the tuple correctly and source_location_tests.rs covers the line numbers for adjacent and nested includes. The failure described needs a future wrong edit. |\n| comp-phase-ab.302 | declined | | The row already covers it: a required file that is not there is a failed I/O operation and details.path names it (index.rs:38). Rows do not list every caller, and the changelog records the code change. |\n| comp-phase-ab.303 | declined | | The premise is wrong: released 1.9.0 accepts value: !custom and !!map [1] and renders the same body as 921c9f39 (both run). Only unreleased phase code refused them, so users see no change to record. |\n| comp-phase-ab.304 | declined | | No wrong result, and the finding itself removes 0 lines. The parse rejects bad syntax and out-of-range integers before the authorization checks; moving it changes which error is reported first for no gain a user would notice. |"
+}
