@@ -1,0 +1,104 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0006 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 62,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-033&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;sc-compose init --json --root afile ; python -I -c \&quot;import sc_compose as s; s.init_workspace(&#x27;afile&#x27;)\&quot;&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;expected_oracle&quot;: &quot;CLI and wheel give equal code and hints; message reports the root given&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-033&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BOUNDARY-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--root naming an existing regular file&quot;,
+      &quot;minimal_template&quot;: &quot;none&quot;,
+      &quot;observed_result&quot;: &quot;Code equal (ERR_CONFIG_READ), hints equal (both empty). CLI message &#x27;failed to read text file: &lt;canon&gt;/afile/.gitignore&#x27; (a derived, nonexistent path; same as v1.9.0); wheel &#x27;failed to scan templates in &lt;canon&gt;/afile&#x27;. 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_fix&quot;: &quot;Check the root is a directory once in the library before planning or scanning; one error naming the root with an inspect-path hint&quot;,
+      &quot;recommended_test&quot;: &quot;json_cli init --root &lt;file&gt; and wheel init_workspace(&lt;file&gt;) give equal message and hints&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; fix at the source&quot;,
+      &quot;requirement_trace&quot;: &quot;cli-thin/wheel-superset rule; run-12 init attack oracle. No requirement or ADR currently covers this behavior.&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-compose/src/commands/workspace.rs:12 runs sc_composer::planned_init_changes before init_workspace; the plan fails first reading &lt;root&gt;/.gitignore. The wheel calls init_workspace directly and fails at the template scan. No up-front directory check.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;init on a root that is a regular file (CLI vs wheel parity; reported path)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;BOUNDARY-2&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;Wheel has no planned-init list (CLI --dry-run would_affect); planned_init_changes not exposed. Wheel-superset gap pending ruling.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 60,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep. Ran 62 cases, 60 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-033. Other candidates: BOUNDARY-2 (inconclusive). Finding ids: FUZZ-033.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep</th>
+        <td>62</td>
+        <td>60/62</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-033</th><td><code>template: none | input: --root naming an existing regular file</code></td><td>confirmed_bug: Code equal (ERR_CONFIG_READ), hints equal (both empty). CLI message &#x27;failed to read text file: &lt;canon&gt;/afile/.gitignore&#x27; (a derived, nonexistent path; same as v1.9.0); wheel &#x27;failed to scan templates in &lt;canon&gt;/afile&#x27;. 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">boundary-probe-passing</th><td><code>60 of 62 cases passed. Target: init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep</code></td><td>success: 60/62 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-033</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>none</code></dd>
+        <dt>Input</dt><dd><code>--root naming an existing regular file</code></dd>
+        <dt>Expected</dt><dd>CLI and wheel give equal code and hints; message reports the root given</dd>
+        <dt>Observed</dt><dd>Code equal (ERR_CONFIG_READ), hints equal (both empty). CLI message &#x27;failed to read text file: &lt;canon&gt;/afile/.gitignore&#x27; (a derived, nonexistent path; same as v1.9.0); wheel &#x27;failed to scan templates in &lt;canon&gt;/afile&#x27;. 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>cli-thin/wheel-superset rule; run-12 init attack oracle. No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; fix at the source</dd>
+        <dt>Root cause</dt><dd>crates/sc-compose/src/commands/workspace.rs:12 runs sc_composer::planned_init_changes before init_workspace; the plan fails first reading &lt;root&gt;/.gitignore. The wheel calls init_workspace directly and fails at the template scan. No up-front directory check.</dd>
+        <dt>Recommended fix</dt><dd>Check the root is a directory once in the library before planning or scanning; one error naming the root with an inspect-path hint</dd>
+      </dl>
+    </article>
+  </section>
+</section>

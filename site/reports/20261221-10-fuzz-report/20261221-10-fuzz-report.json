@@ -1,0 +1,125 @@
+{
+  "output_path": "site/reports/20261221-10-fuzz-report.html",
+  "json_output_path": "site/reports/20261221-10-fuzz-report/20261221-10-fuzz-report.json",
+  "title": "Fuzz round B — seed 2112",
+  "status": "PASS",
+  "summary_html": "<table><thead><tr><th>Fuzz run description</th><th>Iterations</th><th>Pass</th><th>Result</th></tr></thead><tbody><tr><td>Out-of-range YAML integer refusals</td><td>100</td><td>100/100</td><td>PASS</td></tr><tr><td>Resolver metamorphic comparison</td><td>100</td><td>100/100</td><td>PASS</td></tr><tr><td>JSON/YAML value parity</td><td>100</td><td>100/100</td><td>PASS</td></tr><tr><td>Frontmatter defaults and unrelated metadata</td><td>100</td><td>100/100</td><td>PASS</td></tr></tbody></table>",
+  "campaign": {
+    "candidate": "f788356155ddd05a5a7098614a2a2627b4fa501d",
+    "baseline_ref": "v1.9.0",
+    "baseline_commit": "4d0bf3c5",
+    "seed": 2112,
+    "max_workers": 4,
+    "actual_concurrency": 1,
+    "per_worker_timeout_s_requested": 120,
+    "promote_regressions": false,
+    "case_instances": 500,
+    "executions": 800,
+    "limitations": [
+      "Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.",
+      "Native registered Agent Runner was unavailable; collaboration agents ran serially.",
+      "Initial per-worker timeout enforcement was not independently verified.",
+      "Supplemental baseline comparison covered static in-root templates only; no overall 120-second cap was enforced. Its offline build had a 95-second timeout and each invocation had a 5-second timeout; duration was approximately 27 seconds."
+    ]
+  },
+  "supplemental_baseline": {
+    "cases_run": 100,
+    "executions": 200,
+    "observed": "exit and stdout matched 100/100",
+    "literal_inputs": "unavailable"
+  },
+  "sections": [
+    {
+      "id": "boundary-probe",
+      "title": "Out-of-range YAML integer refusals",
+      "status": "PASS",
+      "fragment_source": "auto-generated",
+      "body_html": "<section xmlns=\"http://www.w3.org/1999/xhtml\" class=\"fuzz-agent fuzz-agent-pass\">\n  <header class=\"agent-header fuzz-agent-header\">\n    <div>\n      <p class=\"eyebrow\">Adversarial fuzz worker</p>\n      <h2>boundary-probe</h2>\n      <p class=\"agent-meta\">Session round-b-seed-2112 · Worker boundary-probe</p>\n    </div>\n    <div class=\"agent-actions\" role=\"group\" aria-label=\"Copy worker data\">\n      <button type=\"button\" class=\"icon-button\" title=\"Copy JSON\" data-copy-text=\"{&quot;data&quot;: {&quot;cases_run&quot;: 100, &quot;correlation_id&quot;: &quot;boundary-probe&quot;, &quot;findings&quot;: [], &quot;limitations&quot;: &quot;Resolver not exercised.&quot;, &quot;summary&quot;: {&quot;confirmed_bugs&quot;: 0, &quot;inconclusive&quot;: 0, &quot;intentional_boundaries&quot;: 100}, &quot;target&quot;: &quot;var-file integer boundaries&quot;}, &quot;error&quot;: null, &quot;success&quot;: true}\">{}</button>\n      <button type=\"button\" class=\"icon-button\" title=\"Copy Context\" data-copy-text=\"Out-of-range YAML integer refusals; 100 cases, 100 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.\">⎘</button>\n    </div>\n  </header>\n\n  <p class=\"status\">\n    <span class=\"status status-pass\">PASS</span>\n  </p>\n\n  <table class=\"agent-results\">\n    <thead><tr><th scope=\"col\">Fuzz run description</th><th scope=\"col\">Iterations</th><th scope=\"col\">Pass</th><th scope=\"col\">Result</th></tr></thead>\n    <tbody>\n      <tr>\n        <th scope=\"row\">Out-of-range YAML integer refusals</th>\n        <td>100</td>\n        <td>100/100</td>\n        <td>\n          <span class=\"status status-pass\">PASS</span>\n        </td>\n      </tr>\n    </tbody>\n  </table>\n\n  <section class=\"test-inputs\">\n    <h3>Inputs exercised</h3>\n    <table>\n      <thead><tr><th scope=\"col\">Case</th><th scope=\"col\">Template / input</th><th scope=\"col\">Outcome</th></tr></thead>\n      <tbody>\n        <tr><th scope=\"row\">unavailable</th><td><code>Individual generated inputs were not retained.</code></td><td>Aggregate result only.</td></tr>\n      </tbody>\n    </table>\n  </section>\n\n</section>",
+      "context_text": "Out-of-range YAML integer refusals; 100 cases, 100 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.",
+      "json_payload": {
+        "success": true,
+        "data": {
+          "correlation_id": "boundary-probe",
+          "cases_run": 100,
+          "target": "var-file integer boundaries",
+          "findings": [],
+          "summary": {
+            "confirmed_bugs": 0,
+            "intentional_boundaries": 100,
+            "inconclusive": 0
+          },
+          "limitations": "Resolver not exercised."
+        },
+        "error": null
+      },
+      "xhtml_path": "site/reports/20261221-10-fuzz-report/20261221-10-fuzz-report-boundary-probe.xhtml"
+    },
+    {
+      "id": "differential-probe",
+      "title": "Resolver metamorphic comparison",
+      "status": "PASS",
+      "fragment_source": "auto-generated",
+      "body_html": "<section xmlns=\"http://www.w3.org/1999/xhtml\" class=\"fuzz-agent fuzz-agent-pass\">\n  <header class=\"agent-header fuzz-agent-header\">\n    <div>\n      <p class=\"eyebrow\">Adversarial fuzz worker</p>\n      <h2>differential-probe</h2>\n      <p class=\"agent-meta\">Session round-b-seed-2112 · Worker differential-probe</p>\n    </div>\n    <div class=\"agent-actions\" role=\"group\" aria-label=\"Copy worker data\">\n      <button type=\"button\" class=\"icon-button\" title=\"Copy JSON\" data-copy-text=\"{&quot;data&quot;: {&quot;cases_run&quot;: 100, &quot;correlation_id&quot;: &quot;differential-probe&quot;, &quot;executions&quot;: 200, &quot;findings&quot;: [], &quot;limitations&quot;: &quot;Metamorphic resolver comparison only; v1.9.0 baseline not executed.&quot;}, &quot;error&quot;: null, &quot;success&quot;: true}\">{}</button>\n      <button type=\"button\" class=\"icon-button\" title=\"Copy Context\" data-copy-text=\"Resolver metamorphic comparison; 100 cases, 200 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.\">⎘</button>\n    </div>\n  </header>\n\n  <p class=\"status\">\n    <span class=\"status status-pass\">PASS</span>\n  </p>\n\n  <table class=\"agent-results\">\n    <thead><tr><th scope=\"col\">Fuzz run description</th><th scope=\"col\">Iterations</th><th scope=\"col\">Pass</th><th scope=\"col\">Result</th></tr></thead>\n    <tbody>\n      <tr>\n        <th scope=\"row\">Resolver metamorphic comparison</th>\n        <td>100</td>\n        <td>100/100</td>\n        <td>\n          <span class=\"status status-pass\">PASS</span>\n        </td>\n      </tr>\n    </tbody>\n  </table>\n\n  <section class=\"test-inputs\">\n    <h3>Inputs exercised</h3>\n    <table>\n      <thead><tr><th scope=\"col\">Case</th><th scope=\"col\">Template / input</th><th scope=\"col\">Outcome</th></tr></thead>\n      <tbody>\n        <tr><th scope=\"row\">unavailable</th><td><code>Individual generated inputs were not retained.</code></td><td>Aggregate result only.</td></tr>\n      </tbody>\n    </table>\n  </section>\n\n</section>",
+      "context_text": "Resolver metamorphic comparison; 100 cases, 200 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.",
+      "json_payload": {
+        "success": true,
+        "data": {
+          "correlation_id": "differential-probe",
+          "cases_run": 100,
+          "executions": 200,
+          "findings": [],
+          "limitations": "Metamorphic resolver comparison only; v1.9.0 baseline not executed."
+        },
+        "error": null
+      },
+      "xhtml_path": "site/reports/20261221-10-fuzz-report/20261221-10-fuzz-report-differential-probe.xhtml"
+    },
+    {
+      "id": "shape-probe",
+      "title": "JSON/YAML value parity",
+      "status": "PASS",
+      "fragment_source": "auto-generated",
+      "body_html": "<section xmlns=\"http://www.w3.org/1999/xhtml\" class=\"fuzz-agent fuzz-agent-pass\">\n  <header class=\"agent-header fuzz-agent-header\">\n    <div>\n      <p class=\"eyebrow\">Adversarial fuzz worker</p>\n      <h2>shape-probe</h2>\n      <p class=\"agent-meta\">Session round-b-seed-2112 · Worker shape-probe</p>\n    </div>\n    <div class=\"agent-actions\" role=\"group\" aria-label=\"Copy worker data\">\n      <button type=\"button\" class=\"icon-button\" title=\"Copy JSON\" data-copy-text=\"{&quot;data&quot;: {&quot;cases_run&quot;: 100, &quot;correlation_id&quot;: &quot;shape-probe&quot;, &quot;executions&quot;: 200, &quot;findings&quot;: [], &quot;summary&quot;: {&quot;confirmed_bugs&quot;: 0, &quot;inconclusive&quot;: 0, &quot;intentional_boundaries&quot;: 0}}, &quot;error&quot;: null, &quot;success&quot;: true}\">{}</button>\n      <button type=\"button\" class=\"icon-button\" title=\"Copy Context\" data-copy-text=\"JSON/YAML value parity; 100 cases, 200 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.\">⎘</button>\n    </div>\n  </header>\n\n  <p class=\"status\">\n    <span class=\"status status-pass\">PASS</span>\n  </p>\n\n  <table class=\"agent-results\">\n    <thead><tr><th scope=\"col\">Fuzz run description</th><th scope=\"col\">Iterations</th><th scope=\"col\">Pass</th><th scope=\"col\">Result</th></tr></thead>\n    <tbody>\n      <tr>\n        <th scope=\"row\">JSON/YAML value parity</th>\n        <td>100</td>\n        <td>100/100</td>\n        <td>\n          <span class=\"status status-pass\">PASS</span>\n        </td>\n      </tr>\n    </tbody>\n  </table>\n\n  <section class=\"test-inputs\">\n    <h3>Inputs exercised</h3>\n    <table>\n      <thead><tr><th scope=\"col\">Case</th><th scope=\"col\">Template / input</th><th scope=\"col\">Outcome</th></tr></thead>\n      <tbody>\n        <tr><th scope=\"row\">unavailable</th><td><code>Individual generated inputs were not retained.</code></td><td>Aggregate result only.</td></tr>\n      </tbody>\n    </table>\n  </section>\n\n</section>",
+      "context_text": "JSON/YAML value parity; 100 cases, 200 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.",
+      "json_payload": {
+        "success": true,
+        "data": {
+          "correlation_id": "shape-probe",
+          "cases_run": 100,
+          "executions": 200,
+          "findings": [],
+          "summary": {
+            "confirmed_bugs": 0,
+            "intentional_boundaries": 0,
+            "inconclusive": 0
+          }
+        },
+        "error": null
+      },
+      "xhtml_path": "site/reports/20261221-10-fuzz-report/20261221-10-fuzz-report-shape-probe.xhtml"
+    },
+    {
+      "id": "template-probe",
+      "title": "Frontmatter defaults and unrelated metadata",
+      "status": "PASS",
+      "fragment_source": "auto-generated",
+      "body_html": "<section xmlns=\"http://www.w3.org/1999/xhtml\" class=\"fuzz-agent fuzz-agent-pass\">\n  <header class=\"agent-header fuzz-agent-header\">\n    <div>\n      <p class=\"eyebrow\">Adversarial fuzz worker</p>\n      <h2>template-probe</h2>\n      <p class=\"agent-meta\">Session round-b-seed-2112 · Worker template-probe</p>\n    </div>\n    <div class=\"agent-actions\" role=\"group\" aria-label=\"Copy worker data\">\n      <button type=\"button\" class=\"icon-button\" title=\"Copy JSON\" data-copy-text=\"{&quot;data&quot;: {&quot;cases_run&quot;: 100, &quot;correlation_id&quot;: &quot;template-probe&quot;, &quot;findings&quot;: [], &quot;summary&quot;: {&quot;confirmed_bugs&quot;: 0, &quot;inconclusive&quot;: 0, &quot;intentional_boundaries&quot;: 0}}, &quot;error&quot;: null, &quot;success&quot;: true}\">{}</button>\n      <button type=\"button\" class=\"icon-button\" title=\"Copy Context\" data-copy-text=\"Frontmatter defaults and unrelated metadata; 100 cases, 100 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.\">⎘</button>\n    </div>\n  </header>\n\n  <p class=\"status\">\n    <span class=\"status status-pass\">PASS</span>\n  </p>\n\n  <table class=\"agent-results\">\n    <thead><tr><th scope=\"col\">Fuzz run description</th><th scope=\"col\">Iterations</th><th scope=\"col\">Pass</th><th scope=\"col\">Result</th></tr></thead>\n    <tbody>\n      <tr>\n        <th scope=\"row\">Frontmatter defaults and unrelated metadata</th>\n        <td>100</td>\n        <td>100/100</td>\n        <td>\n          <span class=\"status status-pass\">PASS</span>\n        </td>\n      </tr>\n    </tbody>\n  </table>\n\n  <section class=\"test-inputs\">\n    <h3>Inputs exercised</h3>\n    <table>\n      <thead><tr><th scope=\"col\">Case</th><th scope=\"col\">Template / input</th><th scope=\"col\">Outcome</th></tr></thead>\n      <tbody>\n        <tr><th scope=\"row\">unavailable</th><td><code>Individual generated inputs were not retained.</code></td><td>Aggregate result only.</td></tr>\n      </tbody>\n    </table>\n  </section>\n\n</section>",
+      "context_text": "Frontmatter defaults and unrelated metadata; 100 cases, 100 CLI executions. Seed 2112. Exact generated inputs, generator scripts, RNG algorithm and temporary artifacts were not retained.",
+      "json_payload": {
+        "success": true,
+        "data": {
+          "correlation_id": "template-probe",
+          "cases_run": 100,
+          "findings": [],
+          "summary": {
+            "confirmed_bugs": 0,
+            "intentional_boundaries": 0,
+            "inconclusive": 0
+          }
+        },
+        "error": null
+      },
+      "xhtml_path": "site/reports/20261221-10-fuzz-report/20261221-10-fuzz-report-template-probe.xhtml"
+    }
+  ]
+}

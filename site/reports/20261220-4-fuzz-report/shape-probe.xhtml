@@ -1,0 +1,95 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SHAPE-RC1-001&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --root . --file t.md --var-file big.json&quot;,
+      &quot;diagnostic_code&quot;: null,
+      &quot;expected_oracle&quot;: &quot;v1.9.0 (baseline_ref) rejects it: &#x27;ERR_CONFIG_VARFILE: JSON integer 340282366920938463463374607431768211456 is outside the representable range&#x27;, exit 3. RC1 contract: out-of-range in every form gives ERR_CONFIG_VARFILE, same as JSON.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-012&quot;,
+      &quot;merged_candidates&quot;: [
+        &quot;SHAPE-RC1-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;big.json: {\&quot;a\&quot;: 340282366920938463463374607431768211456}  (2^128; any integer of magnitude &gt;= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML &#x27;a: 340282366920938463463374607431768211456&#x27; behaves the same)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }}&quot;,
+      &quot;observed_result&quot;: &quot;head exits 0 and renders &#x27;340282366920938500000000000000000000000.0&#x27; (a lossy f64). Wheel load_var_file returns {&#x27;a&#x27;: 3.402823669209385e+38}. 39-digit &#x27;9&#x27;*39 -&gt; &#x27;1000000000000000000000000000000000000000.0&#x27;. Up to 38 digits and up to u128::MAX still give ERR_CONFIG_VARFILE. 3/3 CLI and wheel.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/fuzz_pnz27_fixes.rs: render --json --var-file with {\&quot;a\&quot;: 340282366920938463463374607431768211456} and with YAML &#x27;a: -&#x27; + &#x27;9&#x27;*40 -&gt; ERR_CONFIG_VARFILE, exit 3; wheel test_smoke load_var_file same code&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;no new doc; fix: in IntegerRange, also flag a scalar whose source text is an integer literal (decimal/0x/0o/0b, optional sign, no &#x27;.&#x27;, &#x27;e&#x27; or nan/inf) but that resolved to f64, or restore the JSON digit-run scanner for the JSON branch&quot;,
+      &quot;requirement_trace&quot;: &quot;ERR_CONFIG_VARFILE catalog row (codes.rs) covers &#x27;an integer outside the JSON range&#x27;; v1.9.0 test out_of_range_json_integers_fail_closed&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/decode.rs:20-37,112-117 (commit 9e5b6f26, RC1). decode_input now detects out-of-range JSON integers with the YAML-based IntegerRange visitor instead of the v1.9.0 text scanner (v1.9.0 crates/sc-compose/src/var_file.rs out_of_range_json_integer scanner). yaml_serde resolves an integer scalar wider than i128/u128 as f64, so the visitor only sees visit_f64 (decode.rs:72, accepts) and serde_json without arbitrary_precision also yields f64. Integers &gt;= 2^128 pass silently as floats, in both JSON (a regression) and YAML (pre-existing).&quot;,
+      &quot;seed&quot;: 20261222,
+      &quot;subsystem&quot;: &quot;var-file&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 52,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-012&quot;
+  ],
+  &quot;passed&quot;: 51,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;RC1 YAML/JSON integer ingress&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: RC1 YAML/JSON integer ingress. Ran 52 cases, 51 passed, 1 failed. Confirmed bugs: FUZZ-012. Candidates: FUZZ-012 (confirmed_bug).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">shape-probe: RC1 YAML/JSON integer ingress</th>
+        <td>52</td>
+        <td>51/52</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-012</th><td><code>template {{ a }} ; input big.json: {&quot;a&quot;: 340282366920938463463374607431768211456}  (2^128; any integer of magnitude &gt;= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML &#x27;a: 340282366920938463463374607431768211456&#x27; behaves the same)</code></td><td>confirmed_bug: head exits 0 and renders &#x27;340282366920938500000000000000000000000.0&#x27; (a lossy f64). Wheel load_var_file returns {&#x27;a&#x27;: 3.402823669209385e+38}. 39-digit &#x27;9&#x27;*39 -&gt; &#x27;1000000000000000000000000000000000000000.0&#x27;. Up to 38 digits and up to u128::MAX still give ERR_CONFIG_VARFILE. 3/3 CLI and wheel.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-012</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>big.json: {&quot;a&quot;: 340282366920938463463374607431768211456}  (2^128; any integer of magnitude &gt;= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML &#x27;a: 340282366920938463463374607431768211456&#x27; behaves the same)</code></dd>
+        <dt>Expected</dt><dd>v1.9.0 (baseline_ref) rejects it: &#x27;ERR_CONFIG_VARFILE: JSON integer 340282366920938463463374607431768211456 is outside the representable range&#x27;, exit 3. RC1 contract: out-of-range in every form gives ERR_CONFIG_VARFILE, same as JSON.</dd>
+        <dt>Observed</dt><dd>head exits 0 and renders &#x27;340282366920938500000000000000000000000.0&#x27; (a lossy f64). Wheel load_var_file returns {&#x27;a&#x27;: 3.402823669209385e+38}. 39-digit &#x27;9&#x27;*39 -&gt; &#x27;1000000000000000000000000000000000000000.0&#x27;. Up to 38 digits and up to u128::MAX still give ERR_CONFIG_VARFILE. 3/3 CLI and wheel.</dd>
+        <dt>Requirement / ADR</dt><dd>ERR_CONFIG_VARFILE catalog row (codes.rs) covers &#x27;an integer outside the JSON range&#x27;; v1.9.0 test out_of_range_json_integers_fail_closed</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>no new doc; fix: in IntegerRange, also flag a scalar whose source text is an integer literal (decimal/0x/0o/0b, optional sign, no &#x27;.&#x27;, &#x27;e&#x27; or nan/inf) but that resolved to f64, or restore the JSON digit-run scanner for the JSON branch</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs:20-37,112-117 (commit 9e5b6f26, RC1). decode_input now detects out-of-range JSON integers with the YAML-based IntegerRange visitor instead of the v1.9.0 text scanner (v1.9.0 crates/sc-compose/src/var_file.rs out_of_range_json_integer scanner). yaml_serde resolves an integer scalar wider than i128/u128 as f64, so the visitor only sees visit_f64 (decode.rs:72, accepts) and serde_json without arbitrary_precision also yields f64. Integers &gt;= 2^128 pass silently as floats, in both JSON (a regression) and YAML (pre-existing).</dd>
+        <dt>Recommended fix</dt><dd>no new doc; fix: in IntegerRange, also flag a scalar whose source text is an integer literal (decimal/0x/0o/0b, optional sign, no &#x27;.&#x27;, &#x27;e&#x27; or nan/inf) but that resolved to f64, or restore the JSON digit-run scanner for the JSON branch</dd>
+      </dl>
+    </article>
+  </section>
+</section>

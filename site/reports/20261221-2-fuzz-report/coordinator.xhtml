@@ -1,0 +1,99 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261221-0002 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [],
+  &quot;cases_run&quot;: 130,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 26,
+  &quot;failed_breakdown&quot;: &quot;FUZZ-021 12 (prior case 021 + 11 whitespace-led close render cases, wheel and CLI); FUZZ-024 4 (DP-1 reproduction); FUZZ-025 4 (BP-7, BP-8 wheel + CLI); FUZZ-026 2 (BP-12 wheel + CLI); inconclusive 4 (BP-9, BP-10, BP-10b, BP-13). Passed includes 34 corpus templates, oracle 2, 3 DEPRECATE cases, BP-11 (accepted item), DP-2 input&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-021&quot;,
+    &quot;FUZZ-024&quot;,
+    &quot;FUZZ-025&quot;,
+    &quot;FUZZ-026&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel8/venv/bin/python -I -c \&quot;import sc_compose as s; r=s.Renderer.with_delimiters(&#x27; &#x27;,&#x27; &#x27;); print(r.render(&#x27;x a y&#x27;,{&#x27;a&#x27;:1}))\&quot;&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_TEMPLATE (expected ERR_VAL_ARGUMENT at build)&quot;,
+      &quot;expected_oracle&quot;: &quot;Round 5: every bad pair fails at build with ERR_VAL_ARGUMENT. (&#x27; &#x27;,&#x27; &#x27;) is the FUZZ-021 run-7 reproducer of a pair accepted at build that fails at render.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-021&quot;,
+      &quot;merged_from&quot;: [
+        &quot;FUZZ-021 run-7 reproducer (&#x27; &#x27;,&#x27; &#x27;)&quot;,
+        &quot;template-probe pair sweep&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;with_delimiters(&#x27; &#x27;,&#x27; &#x27;) -- any close delimiter that starts with whitespace&quot;,
+      &quot;minimal_template&quot;: &quot;&#x27;x a y&#x27; (also &#x27;{{a }}&#x27; with (&#x27;{{&#x27;,&#x27; }}&#x27;), &#x27;{{a\\t}}&#x27; with (&#x27;{{&#x27;,&#x27;\\t}}&#x27;), &#x27;x\\na\\ny&#x27; with (&#x27;\\n&#x27;,&#x27;\\n&#x27;))&quot;,
+      &quot;observed_result&quot;: &quot;Builds without error. Every template that uses the pair fails at render: ERR_RENDER_TEMPLATE &#x27;syntax error: unexpected identifier, expected end of variable block&#x27; (3/3). Only a template with no expression renders (&#x27;xay&#x27; -&gt; &#x27;xay&#x27;). (&#x27;{{&#x27;,&#x27;}} &#x27;) and (&#x27; {{&#x27;,&#x27;}}&#x27;) render, so only a whitespace-led close is affected. The CLI --variable-delimiters &#x27;{{&#x27; &#x27; }}&#x27; behaves the same; v1.9.0 too (pre-existing).&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer renderer unit test: with_delimiters(&#x27; &#x27;,&#x27; &#x27;) and (&#x27;{{&#x27;,&#x27; }}&#x27;) return ERR_VAL_ARGUMENT&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; reject a close delimiter whose first char is whitespace in the same pre-build check as emptiness (or the owner rules whitespace pairs out of scope)&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-5 change list (&#x27;every bad pair fails at build with ERR_VAL_ARGUMENT&#x27;); FUZZ-021 reproducer&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/renderer.rs:386 with_delimiters checks only emptiness and then trusts minijinja SyntaxConfig::build, which accepts a close delimiter beginning with whitespace; minijinja&#x27;s lexer skips whitespace inside a variable block before matching the close delimiter, so such a close can never be matched.&quot;,
+      &quot;seed&quot;: 20261226,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;wheel/library Renderer.with_delimiters&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;passed&quot;: 104,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate. Ran 130 cases, 104 passed. Confirmed bugs: FUZZ-021. ">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate</th>
+        <td>130</td>
+        <td>104/130</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-021</th><td><code>template: &#x27;x a y&#x27; (also &#x27;{{a }}&#x27; with (&#x27;{{&#x27;,&#x27; }}&#x27;), &#x27;{{a\t}}&#x27; with (&#x27;{{&#x27;,&#x27;\t}}&#x27;), &#x27;x\na\ny&#x27; with (&#x27;\n&#x27;,&#x27;\n&#x27;)) | input: with_delimiters(&#x27; &#x27;,&#x27; &#x27;) -- any close delimiter that starts with whitespace</code></td><td>confirmed_bug: Builds without error. Every template that uses the pair fails at render: ERR_RENDER_TEMPLATE &#x27;syntax error: unexpected identifier, expected end of variable block&#x27; (3/3). Only a template with no expression renders (&#x27;xay&#x27; -&gt; &#x27;xay&#x27;). (&#x27;{{&#x27;,&#x27;}} &#x27;) and (&#x27; {{&#x27;,&#x27;}}&#x27;) render, so only a whitespace-led close is affected. The CLI --variable-delimiters &#x27;{{&#x27; &#x27; }}&#x27; behaves the same; v1.9.0 too (pre-existing).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-021</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>&#x27;x a y&#x27; (also &#x27;{{a }}&#x27; with (&#x27;{{&#x27;,&#x27; }}&#x27;), &#x27;{{a\t}}&#x27; with (&#x27;{{&#x27;,&#x27;\t}}&#x27;), &#x27;x\na\ny&#x27; with (&#x27;\n&#x27;,&#x27;\n&#x27;))</code></dd>
+        <dt>Input</dt><dd><code>with_delimiters(&#x27; &#x27;,&#x27; &#x27;) -- any close delimiter that starts with whitespace</code></dd>
+        <dt>Expected</dt><dd>Round 5: every bad pair fails at build with ERR_VAL_ARGUMENT. (&#x27; &#x27;,&#x27; &#x27;) is the FUZZ-021 run-7 reproducer of a pair accepted at build that fails at render.</dd>
+        <dt>Observed</dt><dd>Builds without error. Every template that uses the pair fails at render: ERR_RENDER_TEMPLATE &#x27;syntax error: unexpected identifier, expected end of variable block&#x27; (3/3). Only a template with no expression renders (&#x27;xay&#x27; -&gt; &#x27;xay&#x27;). (&#x27;{{&#x27;,&#x27;}} &#x27;) and (&#x27; {{&#x27;,&#x27;}}&#x27;) render, so only a whitespace-led close is affected. The CLI --variable-delimiters &#x27;{{&#x27; &#x27; }}&#x27; behaves the same; v1.9.0 too (pre-existing).</dd>
+        <dt>Requirement / ADR</dt><dd>Round-5 change list (&#x27;every bad pair fails at build with ERR_VAL_ARGUMENT&#x27;); FUZZ-021 reproducer</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; reject a close delimiter whose first char is whitespace in the same pre-build check as emptiness (or the owner rules whitespace pairs out of scope)</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/renderer.rs:386 with_delimiters checks only emptiness and then trusts minijinja SyntaxConfig::build, which accepts a close delimiter beginning with whitespace; minijinja&#x27;s lexer skips whitespace inside a variable block before matching the close delimiter, so such a close can never be matched.</dd>
+        <dt>Recommended fix</dt><dd>Add test: crates/sc-composer renderer unit test: with_delimiters(&#x27; &#x27;,&#x27; &#x27;) and (&#x27;{{&#x27;,&#x27; }}&#x27;) return ERR_VAL_ARGUMENT</dd>
+      </dl>
+    </article>
+  </section>
+</section>

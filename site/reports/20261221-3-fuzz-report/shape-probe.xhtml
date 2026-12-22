@@ -1,0 +1,70 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0003 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-1r9&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Duplicate var-file keys: the key, path and line are right, but the column is the duplicate&#x27;s VALUE, not its key: &#x27;v: 1\\nv: 2&#x27; -&gt; (line 2, column 4); &#x27;{\&quot;v\&quot;:1,\&quot;v\&quot;:2}&#x27; -&gt; column 12 (key at 8). Pinned by the round-6 unit test a_duplicate_key_is_named_with_its_path_line_and_column (column 17 for a key at 13). Cause: yaml_events.rs locates with the span of the value event in which the duplicate is detected. Owner ruling: is the value column the intended contract? If not, store the key scalar&#x27;s span in the mapping frame. 23 cases.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;SP-2r9&quot;,
+      &quot;summary&quot;: &quot;A YAML out-of-range int says &#x27;JSON integer ... is outside the representable range&#x27;. Wording only; the code, exit and path/line/column equal the JSON case.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 54,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 23,
+  &quot;failed_breakdown&quot;: &quot;SP-1r9 23 (inconclusive: duplicate-key column is the value&#x27;s). Columns are 1-based Unicode characters; tab counts 1; BOM not counted; CRLF = LF. JSON/YAML out-of-range parity holds. 24 valid files byte-identical to v1.9.0.&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 31,
+  &quot;peak_rss_mb&quot;: 6.1,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;var-file duplicate keys (JSON/YAML, nested, lists, quoting), column with UTF-8/tab/CRLF/BOM, JSON out-of-range ints, 24 valid files vs v1.9.0&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0003 (PR 1258, head 26e863b9, baseline v1.9.0). Target: var-file duplicate keys (JSON/YAML, nested, lists, quoting), column with UTF-8/tab/CRLF/BOM, JSON out-of-range ints, 24 valid files vs v1.9.0. Ran 54 cases, 31 passed. No confirmed bugs. Candidates: SP-1r9 (inconclusive), SP-2r9 (intentional_boundary). ">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">var-file duplicate keys (JSON/YAML, nested, lists, quoting), column with UTF-8/tab/CRLF/BOM, JSON out-of-range ints, 24 valid files vs v1.9.0</th>
+        <td>54</td>
+        <td>31/54</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SP-1r9</th><td><code>Duplicate var-file keys: the key, path and line are right, but the column is the duplicate&#x27;s VALUE, not its key: &#x27;v: 1\nv: 2&#x27; -&gt; (line 2, column 4); &#x27;{&quot;v&quot;:1,&quot;v&quot;:2}&#x27; -&gt; column 12 (key at 8). Pinned by the round-6 unit test a_duplicate_key_is_named_with_its_path_line_and_column (column 17 for a key at 13). Cause: yaml_events.rs locates with the span of the value event in which the duplicate is detected. Owner ruling: is the value column the intended contract? If not, store the key scalar&#x27;s span in the mapping frame. 23 cases.</code></td><td>inconclusive: Duplicate var-file keys: the key, path and line are right, but the column is the duplicate&#x27;s VALUE, not its key: &#x27;v: 1\nv: 2&#x27; -&gt; (line 2, column 4); &#x27;{&quot;v&quot;:1,&quot;v&quot;:2}&#x27; -&gt; column 12 (key at 8). Pinned by the round-6 unit test a_duplicate_key_is_named_with_its_path_line_and_column (column 17 for a key at 13). Cause: yaml_events.rs locates with the span of the value event in which the duplicate is detected. Owner ruling: is the value column the intended contract? If not, store the key scalar&#x27;s span in the mapping frame. 23 cases.</td></tr>
+        <tr><th scope="row">SP-2r9</th><td><code>A YAML out-of-range int says &#x27;JSON integer ... is outside the representable range&#x27;. Wording only; the code, exit and path/line/column equal the JSON case.</code></td><td>intentional_boundary: A YAML out-of-range int says &#x27;JSON integer ... is outside the representable range&#x27;. Wording only; the code, exit and path/line/column equal the JSON case.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

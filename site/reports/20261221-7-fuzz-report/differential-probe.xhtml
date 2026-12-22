@@ -1,0 +1,150 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0007 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;budget_note&quot;: &quot;over 100-case budget (143)&quot;,
+  &quot;cases_run&quot;: 143,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-042&quot;,
+    &quot;FUZZ-043&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose render --json --root . --file t.md [--all] --var a=1 --pass 1 ; /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head same&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;CHANGELOG.md:59 row &#x27;render --all --var before --pass | none (exit 0) | ERR_CONFIG_PARSE&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-042&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF13-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--var a=1 --pass 1, with and without --all&quot;,
+      &quot;minimal_template&quot;: &quot;t.md: &#x27;x&#x27;&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;With --all: v1.9.0 already ERR_CONFIG_PARSE exit 3 (&#x27;--var must appear after --pass&#x27;), head same -&gt; no change. Without --all: v1.9.0 exit 0, head ERR_CONFIG_PARSE (&#x27;pass groups require --all for this command&#x27;). The row names the unchanged case; the real change is unlisted in the table (CHANGELOG.md:154 describes it). 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_test&quot;: &quot;none (doc row)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix: row &#x27;sc-compose render --pass N without --all | none (exit 0) | ERR_CONFIG_PARSE&#x27;&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;CHANGELOG.md:59 row wording&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 table row: render --all --var before --pass&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose frontmatter-init --json --file /abs/zz/nope.md ; ... --file /abs/dd ; /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head same&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ&quot;,
+      &quot;expected_oracle&quot;: &quot;CHANGELOG.md:50 &#x27;&lt;missing parent directory&gt; with a relative path (an absolute path is unchanged)&#x27;; CHANGELOG.md:51 &#x27;&lt;directory&gt; with a relative path&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-043&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF13-2&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;absolute path whose parent does not exist; absolute path to a directory&quot;,
+      &quot;minimal_template&quot;: &quot;none; dd is an empty directory&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;Absolute missing parent: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_RESOLVE_NOT_FOUND (row 50 &#x27;absolute unchanged&#x27; is false). Absolute directory: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ (row 51 relative-only qualifier incomplete). Rows 49 and 52 hold. Exit 3 throughout. 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_test&quot;: &quot;none (doc rows)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix: rows 50 and 51 apply to any path&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;CHANGELOG.md:50-51 qualifiers&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 table rows: frontmatter-init path qualifiers&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;DIFF13-3&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 frontmatter-init on ANY relative path (valid file) fails ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; exit 3; head succeeds. A code -&gt; success change; neither the table nor Fixed names it (CHANGELOG.md:151 only implies it). Whether code-&gt;success belongs in the table is unruled. 3/3 coordinator.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;DIFF13-budget&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;differential-probe ran 143 cases against a 100-case budget (34 corpus templates + table rows); serial, 20 s per command, no added load. Recorded as a budget overrun, not a finding.&quot;,
+      &quot;severity&quot;: &quot;none&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 140,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;CHANGELOG 1.10.0 error-code table re-derivation and unlisted-change hunt vs v1.9.0; release-corpus gate; determinism&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261221-0007 (PR 1258, head 133eb7fa, baseline v1.9.0). Target: CHANGELOG 1.10.0 error-code table re-derivation and unlisted-change hunt vs v1.9.0; release-corpus gate; determinism. Ran 143 cases, 140 passed, 3 failed. Worker status: success. Confirmed bugs: FUZZ-042, FUZZ-043. Other candidates: DIFF13-3 (inconclusive), DIFF13-budget (intentional_boundary). Finding ids: FUZZ-042, FUZZ-043.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">CHANGELOG 1.10.0 error-code table re-derivation and unlisted-change hunt vs v1.9.0; release-corpus gate; determinism</th>
+        <td>143</td>
+        <td>140/143</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-042</th><td><code>template: t.md: &#x27;x&#x27; | input: --var a=1 --pass 1, with and without --all</code></td><td>confirmed_bug: With --all: v1.9.0 already ERR_CONFIG_PARSE exit 3 (&#x27;--var must appear after --pass&#x27;), head same -&gt; no change. Without --all: v1.9.0 exit 0, head ERR_CONFIG_PARSE (&#x27;pass groups require --all for this command&#x27;). The row names the unchanged case; the real change is unlisted in the table (CHANGELOG.md:154 describes it). 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">FUZZ-043</th><td><code>template: none; dd is an empty directory | input: absolute path whose parent does not exist; absolute path to a directory</code></td><td>confirmed_bug: Absolute missing parent: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_RESOLVE_NOT_FOUND (row 50 &#x27;absolute unchanged&#x27; is false). Absolute directory: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ (row 51 relative-only qualifier incomplete). Rows 49 and 52 hold. Exit 3 throughout. 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">differential-probe-passing</th><td><code>140 of 143 cases passed. Target: CHANGELOG 1.10.0 error-code table re-derivation and unlisted-change hunt vs v1.9.0; release-corpus gate; determinism</code></td><td>success: 140/143 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-042</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md: &#x27;x&#x27;</code></dd>
+        <dt>Input</dt><dd><code>--var a=1 --pass 1, with and without --all</code></dd>
+        <dt>Expected</dt><dd>CHANGELOG.md:59 row &#x27;render --all --var before --pass | none (exit 0) | ERR_CONFIG_PARSE&#x27;</dd>
+        <dt>Observed</dt><dd>With --all: v1.9.0 already ERR_CONFIG_PARSE exit 3 (&#x27;--var must appear after --pass&#x27;), head same -&gt; no change. Without --all: v1.9.0 exit 0, head ERR_CONFIG_PARSE (&#x27;pass groups require --all for this command&#x27;). The row names the unchanged case; the real change is unlisted in the table (CHANGELOG.md:154 describes it). 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix: row &#x27;sc-compose render --pass N without --all | none (exit 0) | ERR_CONFIG_PARSE&#x27;</dd>
+        <dt>Root cause</dt><dd>CHANGELOG.md:59 row wording</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-043</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>none; dd is an empty directory</code></dd>
+        <dt>Input</dt><dd><code>absolute path whose parent does not exist; absolute path to a directory</code></dd>
+        <dt>Expected</dt><dd>CHANGELOG.md:50 &#x27;&lt;missing parent directory&gt; with a relative path (an absolute path is unchanged)&#x27;; CHANGELOG.md:51 &#x27;&lt;directory&gt; with a relative path&#x27;</dd>
+        <dt>Observed</dt><dd>Absolute missing parent: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_RESOLVE_NOT_FOUND (row 50 &#x27;absolute unchanged&#x27; is false). Absolute directory: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ (row 51 relative-only qualifier incomplete). Rows 49 and 52 hold. Exit 3 throughout. 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix: rows 50 and 51 apply to any path</dd>
+        <dt>Root cause</dt><dd>CHANGELOG.md:50-51 qualifiers</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

@@ -1,0 +1,147 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 110,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 8,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-004&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-002&quot;,
+        &quot;shape-probe-001&quot;,
+        &quot;template-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;top.json = [1]  (also x.json.j2 &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; with --var &#x27;value=a\&quot;b&#x27;; @&lt;../outside/x.md&gt; include)&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.&quot;,
+      &quot;requirement_trace&quot;: &quot;ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9&quot;,
+      &quot;root_cause&quot;: &quot;sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file big.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Equivalent JSON and YAML inputs give the same code; ERR_CONFIG_VARFILE catalog description covers &#x27;an integer outside the JSON range&#x27;.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-004&quot;,
+      &quot;merged_from&quot;: [
+        &quot;shape-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;big.yaml: &#x27;v: 18446744073709551616&#x27;  vs big.json &#x27;{\&quot;v\&quot;:18446744073709551616}&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc.&quot;,
+      &quot;requirement_trace&quot;: &quot;codes.rs:52 ERR_CONFIG_VARFILE description&quot;,
+      &quot;root_cause&quot;: &quot;YAML ingress fails in serde deserialization before the range check that JSON reaches.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-composer var-file YAML ingress&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::out_of_range_integer_var_file_code_matches_across_json_and_yaml&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;shape-probe-003&quot;,
+      &quot;next_owner&quot;: &quot;bindings/python owner&quot;,
+      &quot;observed_result&quot;: &quot;Same code ERR_VAL_OBJECT_SHAPE raised as ScConfigError (load_var_file) vs ScValidationError (input_value_from_yaml)&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;shape-probe-004&quot;,
+      &quot;next_owner&quot;: null,
+      &quot;observed_result&quot;: &quot;1e400/NaN/trailing-comma JSON var-files fall back to YAML and render as strings; identical to v1.9.0&quot;
+    }
+  ],
+  &quot;passed&quot;: 102,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;JSON/YAML var-file values and ingress, CLI vs wheel parity&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe in campaign rel-20261220-0001 exercised: JSON/YAML var-file values and ingress, CLI vs wheel parity. 110 cases ran, 102 passed, 8 failed. Classification confirmed_bug. Findings: FUZZ-001, FUZZ-004. Other candidates: 2.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">JSON/YAML var-file values and ingress, CLI vs wheel parity</th>
+        <td>110</td>
+        <td>102/110</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">shape-probe-001 (FUZZ-001)</th><td><code>template: v={{ v }}| | input: top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></td><td>confirmed_bug: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+        <tr><th scope="row">shape-probe-002 (FUZZ-004)</th><td><code>template: v={{ v }}| | input: big.yaml: &#x27;v: 18446744073709551616&#x27;  vs big.json &#x27;{&quot;v&quot;:18446744073709551616}&#x27;</code></td><td>confirmed_bug: JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.</td></tr>
+        <tr><th scope="row">shape-probe-003</th><td><code>Same code ERR_VAL_OBJECT_SHAPE raised as ScConfigError (load_var_file) vs ScValidationError (input_value_from_yaml)</code></td><td>inconclusive; owner: bindings/python owner</td></tr>
+        <tr><th scope="row">shape-probe-004</th><td><code>1e400/NaN/trailing-comma JSON var-files fall back to YAML and render as strings; identical to v1.9.0</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-001</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></dd>
+        <dt>Expected</dt><dd>Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;</dd>
+        <dt>Observed</dt><dd>CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</dd>
+        <dt>Requirement / ADR</dt><dd>ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.</dd>
+        <dt>Root cause</dt><dd>sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-004</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>big.yaml: &#x27;v: 18446744073709551616&#x27;  vs big.json &#x27;{&quot;v&quot;:18446744073709551616}&#x27;</code></dd>
+        <dt>Expected</dt><dd>Equivalent JSON and YAML inputs give the same code; ERR_CONFIG_VARFILE catalog description covers &#x27;an integer outside the JSON range&#x27;.</dd>
+        <dt>Observed</dt><dd>JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.</dd>
+        <dt>Requirement / ADR</dt><dd>codes.rs:52 ERR_CONFIG_VARFILE description</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc.</dd>
+        <dt>Root cause</dt><dd>YAML ingress fails in serde deserialization before the range check that JSON reaches.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

@@ -1,0 +1,66 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0001 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;DP-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DP-1&quot;,
+      &quot;summary&quot;: &quot;Wheel rendered_text &#x27;x&#x27; vs CLI stdout &#x27;x\\n&#x27; in 80/80 cases. The CLI writes one newline at the end of stdout, byte-identical to v1.9.0; --json payload.body matches the wheel. A harness oracle mismatch, not a product defect. Rendered-byte parity with v1.9.0 held in 80/80.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 100,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 80,
+  &quot;failed_after_adjudication&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;DP-1 80 (wheel vs CLI trailing newline; intentional_boundary)&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;var trees depth &lt;=8 (brief asked &lt;=40); YAML nested collections in flow style; anchors/merge keys only in the error set&quot;,
+  &quot;passed&quot;: 20,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, 20-case error parity incl. XML extract&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261221-0001 (PR 1258, head cd9ca092, baseline v1.9.0). Target: seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, 20-case error parity incl. XML extract. Ran 100 cases, 20 passed. No confirmed bugs. Candidates: DP-1 (intentional_boundary). Note: var trees depth &lt;=8 (brief asked &lt;=40); YAML nested collections in flow style; anchors/merge keys only in the error set.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, 20-case error parity incl. XML extract</th>
+        <td>100</td>
+        <td>20/100</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">DP-1</th><td><code>Wheel rendered_text &#x27;x&#x27; vs CLI stdout &#x27;x\n&#x27; in 80/80 cases. The CLI writes one newline at the end of stdout, byte-identical to v1.9.0; --json payload.body matches the wheel. A harness oracle mismatch, not a product defect. Rendered-byte parity with v1.9.0 held in 80/80.</code></td><td>intentional_boundary: Wheel rendered_text &#x27;x&#x27; vs CLI stdout &#x27;x\n&#x27; in 80/80 cases. The CLI writes one newline at the end of stdout, byte-identical to v1.9.0; --json payload.body matches the wheel. A harness oracle mismatch, not a product defect. Rendered-byte parity with v1.9.0 held in 80/80.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

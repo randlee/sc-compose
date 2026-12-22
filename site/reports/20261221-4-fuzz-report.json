@@ -1,0 +1,1353 @@
+{
+  "schema_version": "adversarial-fuzzing/v1",
+  "campaign": {
+    "campaign_id": "rel-20261221-0004",
+    "run": 10,
+    "pr": 1258,
+    "head": "c5f68ec755d6d1d3842d194afe7bf7b76168fefb",
+    "worktree_path": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun",
+    "target": "full",
+    "baseline_ref": "v1.9.0",
+    "seed": 20261228,
+    "max_workers": 4,
+    "cases_per_worker": 100,
+    "per_worker_timeout_s": 120,
+    "promote_regressions": false,
+    "campaign_dir": "/private/tmp/claude-501/s/194232678588/scratchpad/rel10",
+    "head_binary": "cargo build --release -p sc-compose, CARGO_BUILD_JOBS=2 (fingerprints current at head; peak 39 MB), frozen copy /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose",
+    "wheel": "sc_compose-1.10.0-cp39-abi3-macosx_11_0_arm64.whl built once (maturin, CARGO_BUILD_JOBS=2, peak RSS 519 MB), venv /private/tmp/claude-501/s/194232678588/scratchpad/rel10/venv/bin/python",
+    "baseline_binary": "/Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose (not rebuilt)",
+    "command_timeout": "timeout 20 s per command; workers serial, no fan-out"
+  },
+  "prior_findings_recheck": [
+    {
+      "finding_id": "FUZZ-001",
+      "status": "fixed",
+      "evidence": "top.json [1] -> ERR_CONFIG_VARFILE + one catalog hint; x.json.j2 -> ERR_RENDER_JSON_MALFORMED + one catalog hint; @<../outside/x.md> -> ERR_INCLUDE_ESCAPE + one catalog hint (CLI); 3/3"
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "status": "fixed",
+      "evidence": "'{{ a }' -> 'ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1)' once, one recovery line; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "status": "fixed",
+      "evidence": "validate --json on 'a b;$(touch P2) `x`.md' prints one single-quoted frontmatter-init command; quote_shell_arg unchanged since run 9 (git diff 26e863b9..c5f68ec7 touches no shell-quoting code), so the run-9 sh execution evidence (17/17 names one argv, no sentinel) still applies; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "status": "fixed",
+      "evidence": "'v: 18446744073709551616' -> ERR_CONFIG_VARFILE exit 3 'invalid var-file value for `v`: ... (line 1, column 4)'; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-005",
+      "status": "fixed",
+      "evidence": "wheel: ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each with exactly the catalog hint; CLI include escape ERR_INCLUDE_ESCAPE one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-006",
+      "status": "fixed",
+      "evidence": "'ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)' once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-007",
+      "status": "fixed",
+      "evidence": "anchor+alias 2^64, root key 2^64, nested key 2^64 -> ERR_CONFIG_VARFILE exit 3 with line and column; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-008",
+      "status": "fixed",
+      "evidence": "PowerShell quoting: quote_shell_arg unchanged since run 9 (no diff in 26e863b9..c5f68ec7); run-9 pwsh evidence (12 names, one literal argument each) still applies. Not re-executed this round"
+    },
+    {
+      "finding_id": "FUZZ-009",
+      "status": "fixed",
+      "evidence": "0x1_0000_0000_0000_0000, 0o3777777777777777777777, !!int 2^64 -> ERR_CONFIG_VARFILE with key path `x`, line and column; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-010",
+      "status": "fixed",
+      "evidence": "CLI 'ERR_CONFIG_PARSE: invalid `--var` entry: invalid variable name `a b`' once with one hint; wheel ERR_VAL_ARGUMENT + one catalog hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-011",
+      "status": "fixed",
+      "evidence": "--strict undeclared in included a.md -> ERR_VAL_UNDECLARED_TOKEN a.md line 2 column 4 include_chain [t.md, a.md]; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-012",
+      "status": "fixed",
+      "evidence": "2^128 JSON/YAML and -(2^128+1) in an array -> ERR_CONFIG_VARFILE exit 3 with path/line/column; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-013",
+      "status": "as ruled",
+      "evidence": "'v: [-]', '[a, -]', '{a: -}', '{\"v\": -}', '[-, a]' -> ERR_CONFIG_PARSE exit 3, parser reason as cause; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-014",
+      "status": "fixed",
+      "evidence": "--unknown-var-mode error: ERR_VAL_UNBOUND_VARIABLE u.md 2:4 include_chain [t.md, u.md]; plain location=u.md:2:4 once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-015",
+      "status": "fixed",
+      "evidence": "'{{ 1 + }}' no cause; raise_exception message 'boom' cause ['template raised an exception']; nested unknown filter b.md line 2 chain [t,a,b]; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-016",
+      "status": "fixed",
+      "evidence": "alias to 127-deep anchor in [ ] -> ERR_CONFIG_VARFILE '`v[0]`: var-file nesting exceeds the recursion limit (line 2, column 5)'; 126 loads; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-017",
+      "status": "fixed",
+      "evidence": "'<a>x</b>' -> ERR_EXTRACT_MALFORMED plain message once; --json message + cause [reason] once; unclosed attribute the same; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-018",
+      "status": "fixed",
+      "evidence": "with_delimiters('','') -> ScValidationError ERR_VAL_ARGUMENT \"argument 'delimiters' is not valid\" + catalog hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-019",
+      "status": "fixed",
+      "evidence": "include=[1]/exclude=[1] -> ScValidationError ERR_VAL_ARGUMENT 'include|exclude entries must be strings or VariableName instances'; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-020",
+      "status": "fixed",
+      "evidence": "block 'v.a.b' -> `v.a.b` (line 3, column 8); flow -> `v.a[2]` (line 1, column 15); wheel identical; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-021",
+      "status": "fixed",
+      "evidence": "('{{',''), (' ',' '), ('{{',' }}'), ('{{','\\t}}'), ('\\n','\\n'), ('','') rejected at build with ERR_VAL_ARGUMENT and the engine cause (wheel); CLI --variable-delimiters '{{' ' }}' -> ERR_CONFIG_PARSE; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-022",
+      "status": "fixed",
+      "evidence": "include='name' / exclude='abc' -> ERR_VAL_ARGUMENT 'expected a list, not a string' + catalog hint; include=['name'] -> {'name':'bob'}; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-023",
+      "status": "fixed",
+      "evidence": "raw static mismatch and XML malformed carry their one catalog hint only, CLI --json, plain and wheel; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-024",
+      "status": "fixed",
+      "evidence": "'{\"x\":1,\"b\":{\"c\":1,\"c\":2}}' -> `b.c` (line 1, column 19, the key) cause ['duplicate mapping key `c`']; YAML nested `b.c` (line 4, column 3); top level JSON/YAML name `a`; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-025",
+      "status": "fixed",
+      "evidence": "ERR_EXTRACT_INVALID_REQUEST and verify ERR_RESOLVE_NOT_FOUND: exactly one catalog hint on --json, plain and wheel; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-026",
+      "status": "fixed",
+      "evidence": "TOML 'a = \"1\"\\na = \"2\"' -> ERR_EXTRACT_TOML_DUPLICATE_KEY 'duplicate key in extracted input: a', one toml cause, one hint; CLI, --json and wheel; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-027",
+      "status": "fixed",
+      "evidence": "('[[','end]]'), ('a','b'), ('{%x','x%}'), ('${','}x') render 'A V B' on CLI and wheel, equal to v1.9.0; template-probe found a residual case of the same probe design: FUZZ-029"
+    },
+    {
+      "finding_id": "FUZZ-028",
+      "status": "fixed",
+      "evidence": "required_variables [a, a] -> ERR_VAL_DUPLICATE with exactly ['Declare the variable once in frontmatter.'] on --json, plain (one recovery line) and wheel; 3/3. Same defect class still present at 5 other sites: FUZZ-030"
+    },
+    {
+      "finding_id": "SP-1",
+      "status": "fixed",
+      "evidence": "JSON out-of-range int names path, line and column: `v.b` (line 3, column 10); top level `v` (line 1, column 7); 3/3"
+    },
+    {
+      "finding_id": "SP-1r9",
+      "status": "fixed",
+      "evidence": "Duplicate key is now located at the KEY: 'v: 1\\nv: 2' -> (line 2, column 1); '{\"v\":1,\"v\":2}' -> column 8 (the key's opening quote); shape-probe 12 duplicate-key shapes (nested, lists, quoted, BOM, CRLF, tab, UTF-8) all at the key; 3/3"
+    },
+    {
+      "finding_id": "SP-3",
+      "status": "fixed",
+      "evidence": "v[\"a.b\"].c, v[\"\"].c, v[\"a[1]\"].c quoted; root non-string key -> no path + (line 1, column 1); 3/3"
+    },
+    {
+      "finding_id": "TP-1",
+      "status": "fixed",
+      "evidence": "ERR_VAL_UNDECLARED_TOKEN / ERR_VAL_UNBOUND_VARIABLE hints are the catalog hint only; no 'inspect path:'; 3/3"
+    }
+  ],
+  "workers": [
+    {
+      "correlation_id": "boundary-probe",
+      "target": "hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0",
+      "status": "timed_out",
+      "cases_run": 35,
+      "passed": 35,
+      "failed": 0,
+      "failed_breakdown": "No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker's own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).",
+      "finding_ids": [],
+      "error": {
+        "code": "worker.timeout",
+        "message": "no result envelope within budget",
+        "recoverable": true,
+        "action": "covered by coordinator, not retried"
+      }
+    },
+    {
+      "correlation_id": "coordinator",
+      "target": "FUZZ-001..028, SP-1, SP-3, TP-1, SP-1r9 recheck; FUZZ-029 narrowing; hint-duplication static+dynamic sweep; DEPRECATE; release-corpus gate",
+      "status": "success",
+      "cases_run": 176,
+      "passed": 160,
+      "failed": 16,
+      "failed_breakdown": "FUZZ-030 12 (4 sites x 3 reps: TEMPLATE_EXISTS CLI+wheel, APPEND_NO_FINAL_NEWLINE CLI+wheel, PACK_NOT_RENDERABLE CLI, frontmatter_init('') wheel); FUZZ-029 4 (('x','x') and ('[[','x') x 2 shapes). Passed: 78 recheck cases (each 3 runs, deterministic after timestamp normalisation), 26 x-pair cases equal v1.9.0, 12 hint cases with exactly one hint (help topic, examples/templates pack not found, extract include/exclude filter names), 34 corpus templates + oracle 2, 10 sanity/repro cases.",
+      "finding_ids": [
+        "FUZZ-030"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "differential-probe",
+      "target": "KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism",
+      "status": "success",
+      "cases_run": 93,
+      "passed": 90,
+      "failed": 3,
+      "failed_breakdown": "0 KEEP failures, 0 metamorphic failures, 0 render-byte regressions. The 3 'failed' are DEPRECATE cases with no product deprecation diagnostic: classified DEP-r10 intentional_boundary (no such diagnostic is specified; bodies equal v1.9.0; labelled deprecated-v17 in this report).",
+      "finding_ids": [],
+      "render_byte_regressions_vs_v190": 0,
+      "keep_list": {
+        "no_frontmatter_bytes": "PASS 30/30",
+        "lenient_undefined": "PASS 15/15",
+        "multi_pass": "PASS 15/15",
+        "multi_pass_custom_delimiters": "PASS 15/15",
+        "json_escape_mode_legacy": "PASS 10/10 (6 valid JSON with exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE; 4 malformed by generator, both binaries ERR_RENDER_JSON_MALFORMED)"
+      },
+      "error": null
+    },
+    {
+      "correlation_id": "shape-probe",
+      "target": "var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0",
+      "status": "success",
+      "cases_run": 57,
+      "passed": 54,
+      "failed": 0,
+      "failed_breakdown": "0 oracle failures; 3 notes (SP-1r10 inconclusive, SP-2r10/SP-3r10 intentional) not counted as passed. SP-1r9 fixed.",
+      "finding_ids": [],
+      "error": null
+    },
+    {
+      "correlation_id": "template-probe",
+      "target": "--variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes",
+      "status": "success",
+      "cases_run": 136,
+      "passed": 116,
+      "failed": 20,
+      "failed_breakdown": "FUZZ-029 3 (x/x plain, for, after comment); TP-2r10 17 intentional (pairs v1.9.0 failed at render, head refuses at build). Multi-pass + custom delimiters 6/6 equal v1.9.0. Wheel and --pass not run within budget (wheel covered by coordinator for FUZZ-029).",
+      "finding_ids": [
+        "FUZZ-029"
+      ],
+      "error": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FUZZ-029",
+      "worker_correlation_id": "template-probe",
+      "merged_from": [
+        "TP-1r10"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "medium",
+      "subsystem": "Renderer.with_delimiters / CLI --variable-delimiters probe",
+      "seed": 20261228,
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --root . --file t.md --var n=V --variable-delimiters '[[' 'x'  ;  wheel Renderer.with_delimiters('[[','x').render('A [[ n x B',{'n':'V'})",
+      "minimal_template": "A [[ n x B   (also 'A x n x B' with ('x','x'))",
+      "minimal_input": "n=V",
+      "expected_oracle": "Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints 'A V B' exit 0 for ('x','x') and ('[[','x'), also inside {% for %} and after a comment.",
+      "observed_result": "Head refuses at build: CLI exit 3 'ERR_CONFIG_PARSE: custom delimiters rejected: argument 'delimiters' is not valid: syntax error: unexpected end of variable block (in <string>:1)'; wheel ScValidationError ERR_VAL_ARGUMENT, same engine cause. 3/3 CLI, 3/3 wheel. Coordinator sweep of 15 x-bearing pairs x 2 shapes: only a close delimiter exactly equal to 'x' fails; ('xx','xx'), ('<x','x>'), ('x%','%x'), ('{x','x}'), ('<<','x>>'), ('x',']]'), ('ok','ok'), ('o','k') all equal v1.9.0.",
+      "diagnostic_code": "ERR_CONFIG_PARSE (CLI) / ERR_VAL_ARGUMENT (wheel)",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-composer/src/renderer.rs:386 probe = format!(\"{open} x {close}\") with the variable named x (line 399 context! { x => \"ok\" }). When close == \"x\" the probe is '[[ x x': the lexer reads the first 'x' as the close delimiter, giving an empty variable block, so the pair is rejected although every template that uses a different name renders. Introduced by round 7 (c5f68ec7) replacing the round-6 glued probe.",
+      "requirement_trace": "Run-10 brief: FUZZ-027 area attack (delimiter pairs v1.9.0 accepted and rendered must still render); baseline regression rule",
+      "requirement_follow_up": "none needed; choose a probe variable name that occurs in neither delimiter (or test both candidate names), keeping the 'renders ok' check",
+      "recommended_fix": "In with_delimiters pick the probe name from a short list (e.g. 'x', 'y', 'z') skipping any that is a substring of open or close; keep the rendered == 'ok' assertion",
+      "recommended_test": "crates/sc-composer renderer unit test: ('x','x') and ('[[','x') build and render 'A [[ n x B' -> 'A V B'; existing rejected-pair table unchanged"
+    },
+    {
+      "finding_id": "FUZZ-030",
+      "worker_correlation_id": "coordinator",
+      "merged_from": [
+        "coordinator hint-duplication sweep (boundary-probe timed out)"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "recovery hints (site hint + catalog hint on one error)",
+      "seed": 20261228,
+      "command": "HOME=<tmp> /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose templates add --json pk mypk  (run twice)  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --json --root . --file t.json.j2 --var a=1 --append out.jsonl  (out.jsonl = '{\"x\":1}' no final newline)",
+      "minimal_template": "pk/t.md = 'hi' (templates add); t.json.j2 = '{\"a\": {{ a }}}' (append)",
+      "minimal_input": "second 'templates add pk mypk'; append target without final newline",
+      "expected_oracle": "One recovery hint per error across all codes (round 6/7 contract, FUZZ-028); never the same sentence twice. v1.9.0: TEMPLATE_EXISTS 2 hints, APPEND_NO_FINAL_NEWLINE 1, PACK_NOT_RENDERABLE 0 in --json.",
+      "observed_result": "ERR_CONFIG_TEMPLATE_EXISTS: 3 hints ['inspect path: <dest>', 'review configuration: delete the existing template or use a different name', 'Delete the existing template or use a different name.'] (same sentence twice) on CLI --json, plain (3 recovery lines) and wheel add_template; ERR_RENDER_APPEND_NO_FINAL_NEWLINE: ['inspect path: out.jsonl', 'Add a final newline to the append target.'] CLI --json, plain and wheel write_composed(append=True); ERR_CONFIG_PACK_NOT_RENDERABLE (templates render of a pack with no .j2): ['review configuration: add a root .j2 file', 'Keep exactly one root .j2 file in the pack and give each example pack a unique name.']; wheel frontmatter_init('') ERR_RESOLVE_NOT_FOUND: ['inspect path: ', 'Check that the path named in the message exists ...']. Each 3/3.",
+      "diagnostic_code": "ERR_CONFIG_TEMPLATE_EXISTS, ERR_RENDER_APPEND_NO_FINAL_NEWLINE, ERR_CONFIG_PACK_NOT_RENDERABLE, ERR_RESOLVE_NOT_FOUND",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-composer/src/details.rs:68 hints() appends the catalog hint after the site hints. Sites that attach site hints to a code whose catalog hint is non-empty: crates/sc-compose-packs/src/store.rs:443-452 (TEMPLATE_EXISTS: InspectPath + ReviewConfiguration that repeats the catalog text), store.rs:434 and store.rs:373 (PACK_NOT_RENDERABLE via review()), crates/sc-composer/src/write_output.rs:236 (APPEND_NO_FINAL_NEWLINE InspectPath, restored in round 7), crates/sc-composer/src/template_edit.rs:59-66 io_error InspectPath with not_found_code ERR_RESOLVE_NOT_FOUND from frontmatter_init.rs:21 (wheel empty path only; CLI rejects '' earlier with ERR_CONFIG_PARSE). FUZZ-028 fixed one site of this class (normalizer.rs) but not these. CLI CommandError::coded_with_hints sites replace the catalog hint and give one hint (checked: HELP_TOPIC_NOT_FOUND, PACK_NOT_FOUND x2, EXTRACT_INVALID_REQUEST filter names).",
+      "requirement_trace": "Round-6/7 change list: one hint per error across ALL codes (FUZZ-028 oracle)",
+      "requirement_follow_up": "none needed; fix at the source (fix-root-cause rule): either drop site hints that duplicate a non-empty catalog hint at these 5 sites, or make hints() prefer site hints when present, and add one sweep test over the code catalog",
+      "recommended_fix": "Decide one rule in details.rs (site hints replace the catalog hint, as CommandError already does) so the class cannot recur; then remove the redundant ReviewConfiguration text at store.rs:448",
+      "recommended_test": "crates/sc-compose/tests/json_cli.rs: duplicate templates add, append without final newline, and a pack with no root .j2 each give exactly one hint; wheel test for add_template duplicate"
+    }
+  ],
+  "other_candidates": [
+    {
+      "id": "SP-1r10",
+      "worker_correlation_id": "shape-probe",
+      "classification": "inconclusive",
+      "summary": "Var-file errors (duplicate key, out-of-range int) carry the key path and line:col only in the message text; the diagnostic's path/line/column fields are null. Unchanged from the accepted FUZZ-004/012/024 fixes and runs 8-9. Owner ruling: should var-file diagnostics fill path (the var-file) and line/column? Not a regression vs v1.9.0.",
+      "next_owner": "arch-comp"
+    },
+    {
+      "id": "SP-2r10",
+      "worker_correlation_id": "shape-probe",
+      "classification": "intentional_boundary",
+      "summary": "JSON -0 renders -0.0, YAML -0 renders 0; v1.9.0 identical (parser semantics)."
+    },
+    {
+      "id": "SP-3r10",
+      "worker_correlation_id": "shape-probe",
+      "classification": "intentional_boundary",
+      "summary": "A 400-digit integer: v1.9.0 accepted it (exit 0) while rejecting a 30-digit one; head rejects both with ERR_CONFIG_VARFILE + path/line/column (FUZZ-004/012 contract). YAML message says 'JSON integer' (SP-2r9 wording)."
+    },
+    {
+      "id": "TP-2r10",
+      "worker_correlation_id": "template-probe",
+      "classification": "intentional_boundary",
+      "summary": "('{{',''), ('{{',' }}'), tab/tab: v1.9.0 accepted and every render failed ERR_RENDER_TEMPLATE exit 2; head refuses at build ERR_CONFIG_PARSE exit 3. No working render lost (FUZZ-021 design). ('x','x') in if/no-space shapes also failed on v1.9.0."
+    },
+    {
+      "id": "CO-1r10",
+      "worker_correlation_id": "coordinator",
+      "classification": "inconclusive",
+      "summary": "Missing-path error codes differ from v1.9.0 with the same exit 3: frontmatter-init --file nope.md -> ERR_RESOLVE_NOT_FOUND 'template path not found: <abs>' (v1.9.0 ERR_CONFIG_PARSE 'failed to canonicalize root: ' with an empty detail); boundary-probe partial data also shows lint/extract missing inputs moving from ERR_CONFIG_PARSE to ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ. Head is more accurate; no approved-exceptions entry found. Owner: confirm these code changes are in the 1.10.0 release notes or the error-contract fixture.",
+      "next_owner": "arch-comp"
+    },
+    {
+      "id": "DEP-r10",
+      "worker_correlation_id": "differential-probe",
+      "classification": "intentional_boundary",
+      "summary": "DEPRECATE list: bodies equal v1.9.0 for {# {{ zz }} #}, {% if for %}, {{ my-name }}; the product emits no deprecation diagnostic for them (none in v1.9.0, and docs/requirements.md defines none). The deprecation label is the report classification deprecated-v17, as in run 9. Note: the token inside a comment is still reported as ERR_VAL_UNDECLARED_TOKEN zz under --json validation (same as v1.9.0)."
+    },
+    {
+      "id": "DP-1r9",
+      "worker_correlation_id": "differential-probe",
+      "classification": "intentional_boundary",
+      "summary": "Carried from run 9: '--pass 1' without --all -> ERR_CONFIG_PARSE exit 3 (approved exception in requirements.md)."
+    },
+    {
+      "id": "DP-2r9",
+      "worker_correlation_id": "differential-probe",
+      "classification": "intentional_boundary",
+      "summary": "Carried from run 9: YAML complex key -> ERR_VAL_OBJECT_SHAPE exit 3; reconfirmed by shape-probe for alias-as-key."
+    },
+    {
+      "id": "BP-Io",
+      "worker_correlation_id": "coordinator",
+      "classification": "out_of_scope",
+      "summary": "XML Io Arc downcast: out of scope for this run (phase ab).",
+      "next_owner": "comp-phase-ab.5"
+    }
+  ],
+  "deprecated_v17": [
+    {
+      "case": "x{# {{ zz }} #}y / {% if for %}T{% endif %} / {{ my-name }}",
+      "result": "stdout and exit equal v1.9.0; labelled deprecated-v17 in this report, not failed; no product deprecation diagnostic exists or is specified"
+    }
+  ],
+  "keep_list": {
+    "no_frontmatter_bytes": "PASS (30 differential + 136 template-probe byte checks)",
+    "lenient_undefined": "PASS (15)",
+    "multi_pass": "PASS (15: --all, --brace-count 2/3/4)",
+    "multi_pass_custom_delimiters": "PASS (15 differential + 6 template-probe; first time tested)",
+    "json_escape_mode_legacy_and_warning": "PASS (body equals v1.9.0, exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE; corpus oracle 2 legacy bytes equal v1.9.0)"
+  },
+  "release_corpus_gate": {
+    "roots": [
+      {
+        "repo": "atm-core",
+        "pinned_commit": "ea9b1ccd42083754495050bc3e8429f3d82a3de4",
+        "usable": true,
+        "files_at_commit": 10692,
+        "json_templates": 26
+      },
+      {
+        "repo": "hendrix",
+        "pinned_commit": "2bad21071684b89e36e710c02738c9032b993d64",
+        "usable": true,
+        "files_at_commit": 8326,
+        "json_templates": 0
+      },
+      {
+        "repo": "atm-bd",
+        "pinned_commit": "811936c95440815a2c2126bd7c6358856625c498",
+        "usable": true,
+        "files_at_commit": 3442,
+        "json_templates": 8
+      }
+    ],
+    "paths": [
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/arch-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/dev-sanity-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/flaky-test-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/plan-scope-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/qa-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 34,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/req-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/ruthless-boundary-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/sanity-run-record.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 23,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/schema-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/workflow-issue-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 6,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/dev-sanity-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/plan-root.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 14,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/sprint-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 25,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/stack-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 7,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/arch-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/plan-scope-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/req-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/ruthless-boundary-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": "release/scoop/manifest.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/qa-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 34,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/plan-root.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 14,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/sprint-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 25,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/stack-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 7,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "release/scoop/manifest.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      }
+    ],
+    "summary": {
+      "json_templates_scanned": 34,
+      "parser_pass": 25,
+      "refused_no_body": 9,
+      "parser_fail": 0,
+      "baseline_parity_all": true
+    },
+    "oracle2": {
+      "auto_exit": 2,
+      "auto_codes": [
+        "ERR_RENDER_JSON_MALFORMED"
+      ],
+      "legacy_exit": 0,
+      "legacy_warn_count": 1,
+      "legacy_plain_bytes_equal_v190": true,
+      "legacy_body": "{\"value\": \"a\\\"b\"}\n"
+    },
+    "status": "GREEN"
+  },
+  "promoted_tests": [],
+  "unresolved_candidates": [
+    {
+      "finding_id": "FUZZ-029",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FUZZ-030",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "SP-1r10",
+      "next_owner": "arch-comp"
+    },
+    {
+      "finding_id": "CO-1r10",
+      "next_owner": "arch-comp"
+    }
+  ],
+  "summary": {
+    "all_successful": false,
+    "confirmed_bugs": 2,
+    "confirmed_ids": [
+      "FUZZ-029",
+      "FUZZ-030"
+    ],
+    "intentional_boundaries": 6,
+    "inconclusive": 2,
+    "deprecated_v17": 1,
+    "failed_workers": 1,
+    "failed_worker_ids": [
+      "boundary-probe (timed_out; hint sweep covered by coordinator)"
+    ],
+    "cases_total": 497,
+    "render_byte_regressions_vs_v190": 0,
+    "keep_list": "PASS",
+    "corpus_gate": "GREEN",
+    "fixed": [
+      "FUZZ-001",
+      "FUZZ-002",
+      "FUZZ-003",
+      "FUZZ-004",
+      "FUZZ-005",
+      "FUZZ-006",
+      "FUZZ-007",
+      "FUZZ-008",
+      "FUZZ-009",
+      "FUZZ-010",
+      "FUZZ-011",
+      "FUZZ-012",
+      "FUZZ-014",
+      "FUZZ-015",
+      "FUZZ-016",
+      "FUZZ-017",
+      "FUZZ-018",
+      "FUZZ-019",
+      "FUZZ-020",
+      "FUZZ-021",
+      "FUZZ-022",
+      "FUZZ-023",
+      "FUZZ-024",
+      "FUZZ-025",
+      "FUZZ-026",
+      "FUZZ-027",
+      "FUZZ-028",
+      "SP-1",
+      "SP-1r9",
+      "SP-3",
+      "TP-1"
+    ],
+    "as_ruled": [
+      "FUZZ-013"
+    ],
+    "not_fixed": [],
+    "out_of_scope": [
+      "BP-Io"
+    ],
+    "verdict": "NOT RELEASE-READY"
+  },
+  "output_path": "site/reports/20261221-4-fuzz-report.html",
+  "json_output_path": "site/reports/20261221-4-fuzz-report.json",
+  "title": "sc-compose 1.10.0 fuzz acceptance run 10 rel-20261221-0004 (PR #1258)",
+  "status": "FAIL",
+  "summary_html": "<table><thead><tr><th>Fuzz run description</th><th>Iterations</th><th>Pass</th><th>Result</th></tr></thead><tbody><tr><td>boundary-probe: hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0</td><td>35</td><td>35/35</td><td>PASS</td></tr><tr><td>coordinator: FUZZ-001..028, SP-1, SP-3, TP-1, SP-1r9 recheck; FUZZ-029 narrowing; hint-duplication static+dynamic sweep; DEPRECATE; release-corpus gate</td><td>176</td><td>160/176</td><td>FAIL</td></tr><tr><td>differential-probe: KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism</td><td>93</td><td>90/93</td><td>FAIL</td></tr><tr><td>shape-probe: var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0</td><td>57</td><td>54/57</td><td>PASS</td></tr><tr><td>template-probe: --variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes</td><td>136</td><td>116/136</td><td>FAIL</td></tr></tbody></table><p>NOT RELEASE-READY: 2 confirmed bugs, FUZZ-029 (delimiter probe rejects a close delimiter equal to &#x27;x&#x27;, e.g. (&#x27;[[&#x27;,&#x27;x&#x27;), (&#x27;x&#x27;,&#x27;x&#x27;), which v1.9.0 rendered) and FUZZ-030 (site hint + catalog hint on 4 codes: ERR_CONFIG_TEMPLATE_EXISTS repeats the same sentence, ERR_RENDER_APPEND_NO_FINAL_NEWLINE, ERR_CONFIG_PACK_NOT_RENDERABLE, ERR_RESOLVE_NOT_FOUND from wheel frontmatter_init(&#x27;&#x27;)). KEEP list PASS, 0 render-byte regressions vs v1.9.0, corpus gate GREEN, all prior findings fixed (FUZZ-013 as ruled), boundary-probe timed out (covered by coordinator).</p>",
+  "sections": [
+    {
+      "id": "boundary-probe",
+      "title": "boundary-probe",
+      "status": "PASS",
+      "xhtml_path": "20261221-4-fuzz-report/boundary-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "boundary-probe",
+        "target": "hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0",
+        "status": "timed_out",
+        "cases_run": 35,
+        "passed": 35,
+        "failed": 0,
+        "failed_breakdown": "No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker's own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).",
+        "finding_ids": [],
+        "error": {
+          "code": "worker.timeout",
+          "message": "no result envelope within budget",
+          "recoverable": true,
+          "action": "covered by coordinator, not retried"
+        },
+        "findings": [],
+        "candidates": []
+      },
+      "context_text": "Worker boundary-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0. Ran 35 cases, 35 passed, 0 failed. Worker status: timed_out. No confirmed bugs. Breakdown: No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker's own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).",
+      "body_html": "<p>Worker boundary-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0. Ran 35 cases, 35 passed, 0 failed. Worker status: timed_out. No confirmed bugs. Breakdown: No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker&#x27;s own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).</p>"
+    },
+    {
+      "id": "coordinator",
+      "title": "coordinator",
+      "status": "FAIL",
+      "xhtml_path": "20261221-4-fuzz-report/coordinator.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "coordinator",
+        "target": "FUZZ-001..028, SP-1, SP-3, TP-1, SP-1r9 recheck; FUZZ-029 narrowing; hint-duplication static+dynamic sweep; DEPRECATE; release-corpus gate",
+        "status": "success",
+        "cases_run": 176,
+        "passed": 160,
+        "failed": 16,
+        "failed_breakdown": "FUZZ-030 12 (4 sites x 3 reps: TEMPLATE_EXISTS CLI+wheel, APPEND_NO_FINAL_NEWLINE CLI+wheel, PACK_NOT_RENDERABLE CLI, frontmatter_init('') wheel); FUZZ-029 4 (('x','x') and ('[[','x') x 2 shapes). Passed: 78 recheck cases (each 3 runs, deterministic after timestamp normalisation), 26 x-pair cases equal v1.9.0, 12 hint cases with exactly one hint (help topic, examples/templates pack not found, extract include/exclude filter names), 34 corpus templates + oracle 2, 10 sanity/repro cases.",
+        "finding_ids": [
+          "FUZZ-030"
+        ],
+        "error": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-030",
+            "worker_correlation_id": "coordinator",
+            "merged_from": [
+              "coordinator hint-duplication sweep (boundary-probe timed out)"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "recovery hints (site hint + catalog hint on one error)",
+            "seed": 20261228,
+            "command": "HOME=<tmp> /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose templates add --json pk mypk  (run twice)  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --json --root . --file t.json.j2 --var a=1 --append out.jsonl  (out.jsonl = '{\"x\":1}' no final newline)",
+            "minimal_template": "pk/t.md = 'hi' (templates add); t.json.j2 = '{\"a\": {{ a }}}' (append)",
+            "minimal_input": "second 'templates add pk mypk'; append target without final newline",
+            "expected_oracle": "One recovery hint per error across all codes (round 6/7 contract, FUZZ-028); never the same sentence twice. v1.9.0: TEMPLATE_EXISTS 2 hints, APPEND_NO_FINAL_NEWLINE 1, PACK_NOT_RENDERABLE 0 in --json.",
+            "observed_result": "ERR_CONFIG_TEMPLATE_EXISTS: 3 hints ['inspect path: <dest>', 'review configuration: delete the existing template or use a different name', 'Delete the existing template or use a different name.'] (same sentence twice) on CLI --json, plain (3 recovery lines) and wheel add_template; ERR_RENDER_APPEND_NO_FINAL_NEWLINE: ['inspect path: out.jsonl', 'Add a final newline to the append target.'] CLI --json, plain and wheel write_composed(append=True); ERR_CONFIG_PACK_NOT_RENDERABLE (templates render of a pack with no .j2): ['review configuration: add a root .j2 file', 'Keep exactly one root .j2 file in the pack and give each example pack a unique name.']; wheel frontmatter_init('') ERR_RESOLVE_NOT_FOUND: ['inspect path: ', 'Check that the path named in the message exists ...']. Each 3/3.",
+            "diagnostic_code": "ERR_CONFIG_TEMPLATE_EXISTS, ERR_RENDER_APPEND_NO_FINAL_NEWLINE, ERR_CONFIG_PACK_NOT_RENDERABLE, ERR_RESOLVE_NOT_FOUND",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-composer/src/details.rs:68 hints() appends the catalog hint after the site hints. Sites that attach site hints to a code whose catalog hint is non-empty: crates/sc-compose-packs/src/store.rs:443-452 (TEMPLATE_EXISTS: InspectPath + ReviewConfiguration that repeats the catalog text), store.rs:434 and store.rs:373 (PACK_NOT_RENDERABLE via review()), crates/sc-composer/src/write_output.rs:236 (APPEND_NO_FINAL_NEWLINE InspectPath, restored in round 7), crates/sc-composer/src/template_edit.rs:59-66 io_error InspectPath with not_found_code ERR_RESOLVE_NOT_FOUND from frontmatter_init.rs:21 (wheel empty path only; CLI rejects '' earlier with ERR_CONFIG_PARSE). FUZZ-028 fixed one site of this class (normalizer.rs) but not these. CLI CommandError::coded_with_hints sites replace the catalog hint and give one hint (checked: HELP_TOPIC_NOT_FOUND, PACK_NOT_FOUND x2, EXTRACT_INVALID_REQUEST filter names).",
+            "requirement_trace": "Round-6/7 change list: one hint per error across ALL codes (FUZZ-028 oracle)",
+            "requirement_follow_up": "none needed; fix at the source (fix-root-cause rule): either drop site hints that duplicate a non-empty catalog hint at these 5 sites, or make hints() prefer site hints when present, and add one sweep test over the code catalog",
+            "recommended_fix": "Decide one rule in details.rs (site hints replace the catalog hint, as CommandError already does) so the class cannot recur; then remove the redundant ReviewConfiguration text at store.rs:448",
+            "recommended_test": "crates/sc-compose/tests/json_cli.rs: duplicate templates add, append without final newline, and a pack with no root .j2 each give exactly one hint; wheel test for add_template duplicate"
+          }
+        ],
+        "candidates": [
+          {
+            "id": "CO-1r10",
+            "worker_correlation_id": "coordinator",
+            "classification": "inconclusive",
+            "summary": "Missing-path error codes differ from v1.9.0 with the same exit 3: frontmatter-init --file nope.md -> ERR_RESOLVE_NOT_FOUND 'template path not found: <abs>' (v1.9.0 ERR_CONFIG_PARSE 'failed to canonicalize root: ' with an empty detail); boundary-probe partial data also shows lint/extract missing inputs moving from ERR_CONFIG_PARSE to ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ. Head is more accurate; no approved-exceptions entry found. Owner: confirm these code changes are in the 1.10.0 release notes or the error-contract fixture.",
+            "next_owner": "arch-comp"
+          },
+          {
+            "id": "BP-Io",
+            "worker_correlation_id": "coordinator",
+            "classification": "out_of_scope",
+            "summary": "XML Io Arc downcast: out of scope for this run (phase ab).",
+            "next_owner": "comp-phase-ab.5"
+          }
+        ],
+        "prior_findings_recheck": [
+          {
+            "finding_id": "FUZZ-001",
+            "status": "fixed",
+            "evidence": "top.json [1] -> ERR_CONFIG_VARFILE + one catalog hint; x.json.j2 -> ERR_RENDER_JSON_MALFORMED + one catalog hint; @<../outside/x.md> -> ERR_INCLUDE_ESCAPE + one catalog hint (CLI); 3/3"
+          },
+          {
+            "finding_id": "FUZZ-002",
+            "status": "fixed",
+            "evidence": "'{{ a }' -> 'ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1)' once, one recovery line; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-003",
+            "status": "fixed",
+            "evidence": "validate --json on 'a b;$(touch P2) `x`.md' prints one single-quoted frontmatter-init command; quote_shell_arg unchanged since run 9 (git diff 26e863b9..c5f68ec7 touches no shell-quoting code), so the run-9 sh execution evidence (17/17 names one argv, no sentinel) still applies; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-004",
+            "status": "fixed",
+            "evidence": "'v: 18446744073709551616' -> ERR_CONFIG_VARFILE exit 3 'invalid var-file value for `v`: ... (line 1, column 4)'; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-005",
+            "status": "fixed",
+            "evidence": "wheel: ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each with exactly the catalog hint; CLI include escape ERR_INCLUDE_ESCAPE one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-006",
+            "status": "fixed",
+            "evidence": "'ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)' once; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-007",
+            "status": "fixed",
+            "evidence": "anchor+alias 2^64, root key 2^64, nested key 2^64 -> ERR_CONFIG_VARFILE exit 3 with line and column; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-008",
+            "status": "fixed",
+            "evidence": "PowerShell quoting: quote_shell_arg unchanged since run 9 (no diff in 26e863b9..c5f68ec7); run-9 pwsh evidence (12 names, one literal argument each) still applies. Not re-executed this round"
+          },
+          {
+            "finding_id": "FUZZ-009",
+            "status": "fixed",
+            "evidence": "0x1_0000_0000_0000_0000, 0o3777777777777777777777, !!int 2^64 -> ERR_CONFIG_VARFILE with key path `x`, line and column; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-010",
+            "status": "fixed",
+            "evidence": "CLI 'ERR_CONFIG_PARSE: invalid `--var` entry: invalid variable name `a b`' once with one hint; wheel ERR_VAL_ARGUMENT + one catalog hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-011",
+            "status": "fixed",
+            "evidence": "--strict undeclared in included a.md -> ERR_VAL_UNDECLARED_TOKEN a.md line 2 column 4 include_chain [t.md, a.md]; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-012",
+            "status": "fixed",
+            "evidence": "2^128 JSON/YAML and -(2^128+1) in an array -> ERR_CONFIG_VARFILE exit 3 with path/line/column; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-013",
+            "status": "as ruled",
+            "evidence": "'v: [-]', '[a, -]', '{a: -}', '{\"v\": -}', '[-, a]' -> ERR_CONFIG_PARSE exit 3, parser reason as cause; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-014",
+            "status": "fixed",
+            "evidence": "--unknown-var-mode error: ERR_VAL_UNBOUND_VARIABLE u.md 2:4 include_chain [t.md, u.md]; plain location=u.md:2:4 once; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-015",
+            "status": "fixed",
+            "evidence": "'{{ 1 + }}' no cause; raise_exception message 'boom' cause ['template raised an exception']; nested unknown filter b.md line 2 chain [t,a,b]; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-016",
+            "status": "fixed",
+            "evidence": "alias to 127-deep anchor in [ ] -> ERR_CONFIG_VARFILE '`v[0]`: var-file nesting exceeds the recursion limit (line 2, column 5)'; 126 loads; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-017",
+            "status": "fixed",
+            "evidence": "'<a>x</b>' -> ERR_EXTRACT_MALFORMED plain message once; --json message + cause [reason] once; unclosed attribute the same; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-018",
+            "status": "fixed",
+            "evidence": "with_delimiters('','') -> ScValidationError ERR_VAL_ARGUMENT \"argument 'delimiters' is not valid\" + catalog hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-019",
+            "status": "fixed",
+            "evidence": "include=[1]/exclude=[1] -> ScValidationError ERR_VAL_ARGUMENT 'include|exclude entries must be strings or VariableName instances'; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-020",
+            "status": "fixed",
+            "evidence": "block 'v.a.b' -> `v.a.b` (line 3, column 8); flow -> `v.a[2]` (line 1, column 15); wheel identical; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-021",
+            "status": "fixed",
+            "evidence": "('{{',''), (' ',' '), ('{{',' }}'), ('{{','\\t}}'), ('\\n','\\n'), ('','') rejected at build with ERR_VAL_ARGUMENT and the engine cause (wheel); CLI --variable-delimiters '{{' ' }}' -> ERR_CONFIG_PARSE; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-022",
+            "status": "fixed",
+            "evidence": "include='name' / exclude='abc' -> ERR_VAL_ARGUMENT 'expected a list, not a string' + catalog hint; include=['name'] -> {'name':'bob'}; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-023",
+            "status": "fixed",
+            "evidence": "raw static mismatch and XML malformed carry their one catalog hint only, CLI --json, plain and wheel; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-024",
+            "status": "fixed",
+            "evidence": "'{\"x\":1,\"b\":{\"c\":1,\"c\":2}}' -> `b.c` (line 1, column 19, the key) cause ['duplicate mapping key `c`']; YAML nested `b.c` (line 4, column 3); top level JSON/YAML name `a`; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-025",
+            "status": "fixed",
+            "evidence": "ERR_EXTRACT_INVALID_REQUEST and verify ERR_RESOLVE_NOT_FOUND: exactly one catalog hint on --json, plain and wheel; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-026",
+            "status": "fixed",
+            "evidence": "TOML 'a = \"1\"\\na = \"2\"' -> ERR_EXTRACT_TOML_DUPLICATE_KEY 'duplicate key in extracted input: a', one toml cause, one hint; CLI, --json and wheel; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-027",
+            "status": "fixed",
+            "evidence": "('[[','end]]'), ('a','b'), ('{%x','x%}'), ('${','}x') render 'A V B' on CLI and wheel, equal to v1.9.0; template-probe found a residual case of the same probe design: FUZZ-029"
+          },
+          {
+            "finding_id": "FUZZ-028",
+            "status": "fixed",
+            "evidence": "required_variables [a, a] -> ERR_VAL_DUPLICATE with exactly ['Declare the variable once in frontmatter.'] on --json, plain (one recovery line) and wheel; 3/3. Same defect class still present at 5 other sites: FUZZ-030"
+          },
+          {
+            "finding_id": "SP-1",
+            "status": "fixed",
+            "evidence": "JSON out-of-range int names path, line and column: `v.b` (line 3, column 10); top level `v` (line 1, column 7); 3/3"
+          },
+          {
+            "finding_id": "SP-1r9",
+            "status": "fixed",
+            "evidence": "Duplicate key is now located at the KEY: 'v: 1\\nv: 2' -> (line 2, column 1); '{\"v\":1,\"v\":2}' -> column 8 (the key's opening quote); shape-probe 12 duplicate-key shapes (nested, lists, quoted, BOM, CRLF, tab, UTF-8) all at the key; 3/3"
+          },
+          {
+            "finding_id": "SP-3",
+            "status": "fixed",
+            "evidence": "v[\"a.b\"].c, v[\"\"].c, v[\"a[1]\"].c quoted; root non-string key -> no path + (line 1, column 1); 3/3"
+          },
+          {
+            "finding_id": "TP-1",
+            "status": "fixed",
+            "evidence": "ERR_VAL_UNDECLARED_TOKEN / ERR_VAL_UNBOUND_VARIABLE hints are the catalog hint only; no 'inspect path:'; 3/3"
+          }
+        ],
+        "release_corpus_gate": {
+          "status": "GREEN",
+          "summary": {
+            "json_templates_scanned": 34,
+            "parser_pass": 25,
+            "refused_no_body": 9,
+            "parser_fail": 0,
+            "baseline_parity_all": true
+          },
+          "oracle2": {
+            "auto_exit": 2,
+            "auto_codes": [
+              "ERR_RENDER_JSON_MALFORMED"
+            ],
+            "legacy_exit": 0,
+            "legacy_warn_count": 1,
+            "legacy_plain_bytes_equal_v190": true,
+            "legacy_body": "{\"value\": \"a\\\"b\"}\n"
+          }
+        }
+      },
+      "context_text": "Worker coordinator of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: FUZZ-001..028, SP-1, SP-3, TP-1, SP-1r9 recheck; FUZZ-029 narrowing; hint-duplication static+dynamic sweep; DEPRECATE; release-corpus gate. Ran 176 cases, 160 passed, 16 failed. Worker status: success. Confirmed bugs: FUZZ-030. Candidates: CO-1r10 (inconclusive), BP-Io (out_of_scope). Breakdown: FUZZ-030 12 (4 sites x 3 reps: TEMPLATE_EXISTS CLI+wheel, APPEND_NO_FINAL_NEWLINE CLI+wheel, PACK_NOT_RENDERABLE CLI, frontmatter_init('') wheel); FUZZ-029 4 (('x','x') and ('[[','x') x 2 shapes). Passed: 78 recheck cases (each 3 runs, deterministic after timestamp normalisation), 26 x-pair cases equal v1.9.0, 12 hint cases with exactly one hint (help topic, examples/templates pack not found, extract include/exclude filter names), 34 corpus templates + oracle 2, 10 sanity/repro cases.",
+      "body_html": "<p>Worker coordinator of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: FUZZ-001..028, SP-1, SP-3, TP-1, SP-1r9 recheck; FUZZ-029 narrowing; hint-duplication static+dynamic sweep; DEPRECATE; release-corpus gate. Ran 176 cases, 160 passed, 16 failed. Worker status: success. Confirmed bugs: FUZZ-030. Candidates: CO-1r10 (inconclusive), BP-Io (out_of_scope). Breakdown: FUZZ-030 12 (4 sites x 3 reps: TEMPLATE_EXISTS CLI+wheel, APPEND_NO_FINAL_NEWLINE CLI+wheel, PACK_NOT_RENDERABLE CLI, frontmatter_init(&#x27;&#x27;) wheel); FUZZ-029 4 ((&#x27;x&#x27;,&#x27;x&#x27;) and (&#x27;[[&#x27;,&#x27;x&#x27;) x 2 shapes). Passed: 78 recheck cases (each 3 runs, deterministic after timestamp normalisation), 26 x-pair cases equal v1.9.0, 12 hint cases with exactly one hint (help topic, examples/templates pack not found, extract include/exclude filter names), 34 corpus templates + oracle 2, 10 sanity/repro cases.</p>"
+    },
+    {
+      "id": "differential-probe",
+      "title": "differential-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-4-fuzz-report/differential-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "differential-probe",
+        "target": "KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism",
+        "status": "success",
+        "cases_run": 93,
+        "passed": 90,
+        "failed": 3,
+        "failed_breakdown": "0 KEEP failures, 0 metamorphic failures, 0 render-byte regressions. The 3 'failed' are DEPRECATE cases with no product deprecation diagnostic: classified DEP-r10 intentional_boundary (no such diagnostic is specified; bodies equal v1.9.0; labelled deprecated-v17 in this report).",
+        "finding_ids": [],
+        "render_byte_regressions_vs_v190": 0,
+        "keep_list": {
+          "no_frontmatter_bytes": "PASS 30/30",
+          "lenient_undefined": "PASS 15/15",
+          "multi_pass": "PASS 15/15",
+          "multi_pass_custom_delimiters": "PASS 15/15",
+          "json_escape_mode_legacy": "PASS 10/10 (6 valid JSON with exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE; 4 malformed by generator, both binaries ERR_RENDER_JSON_MALFORMED)"
+        },
+        "error": null,
+        "findings": [],
+        "candidates": [
+          {
+            "id": "DEP-r10",
+            "worker_correlation_id": "differential-probe",
+            "classification": "intentional_boundary",
+            "summary": "DEPRECATE list: bodies equal v1.9.0 for {# {{ zz }} #}, {% if for %}, {{ my-name }}; the product emits no deprecation diagnostic for them (none in v1.9.0, and docs/requirements.md defines none). The deprecation label is the report classification deprecated-v17, as in run 9. Note: the token inside a comment is still reported as ERR_VAL_UNDECLARED_TOKEN zz under --json validation (same as v1.9.0)."
+          },
+          {
+            "id": "DP-1r9",
+            "worker_correlation_id": "differential-probe",
+            "classification": "intentional_boundary",
+            "summary": "Carried from run 9: '--pass 1' without --all -> ERR_CONFIG_PARSE exit 3 (approved exception in requirements.md)."
+          },
+          {
+            "id": "DP-2r9",
+            "worker_correlation_id": "differential-probe",
+            "classification": "intentional_boundary",
+            "summary": "Carried from run 9: YAML complex key -> ERR_VAL_OBJECT_SHAPE exit 3; reconfirmed by shape-probe for alias-as-key."
+          }
+        ]
+      },
+      "context_text": "Worker differential-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism. Ran 93 cases, 90 passed, 3 failed. Worker status: success. No confirmed bugs. Candidates: DEP-r10 (intentional_boundary), DP-1r9 (intentional_boundary), DP-2r9 (intentional_boundary). Breakdown: 0 KEEP failures, 0 metamorphic failures, 0 render-byte regressions. The 3 'failed' are DEPRECATE cases with no product deprecation diagnostic: classified DEP-r10 intentional_boundary (no such diagnostic is specified; bodies equal v1.9.0; labelled deprecated-v17 in this report).",
+      "body_html": "<p>Worker differential-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism. Ran 93 cases, 90 passed, 3 failed. Worker status: success. No confirmed bugs. Candidates: DEP-r10 (intentional_boundary), DP-1r9 (intentional_boundary), DP-2r9 (intentional_boundary). Breakdown: 0 KEEP failures, 0 metamorphic failures, 0 render-byte regressions. The 3 &#x27;failed&#x27; are DEPRECATE cases with no product deprecation diagnostic: classified DEP-r10 intentional_boundary (no such diagnostic is specified; bodies equal v1.9.0; labelled deprecated-v17 in this report).</p>"
+    },
+    {
+      "id": "shape-probe",
+      "title": "shape-probe",
+      "status": "PASS",
+      "xhtml_path": "20261221-4-fuzz-report/shape-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "shape-probe",
+        "target": "var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0",
+        "status": "success",
+        "cases_run": 57,
+        "passed": 54,
+        "failed": 0,
+        "failed_breakdown": "0 oracle failures; 3 notes (SP-1r10 inconclusive, SP-2r10/SP-3r10 intentional) not counted as passed. SP-1r9 fixed.",
+        "finding_ids": [],
+        "error": null,
+        "findings": [],
+        "candidates": [
+          {
+            "id": "SP-1r10",
+            "worker_correlation_id": "shape-probe",
+            "classification": "inconclusive",
+            "summary": "Var-file errors (duplicate key, out-of-range int) carry the key path and line:col only in the message text; the diagnostic's path/line/column fields are null. Unchanged from the accepted FUZZ-004/012/024 fixes and runs 8-9. Owner ruling: should var-file diagnostics fill path (the var-file) and line/column? Not a regression vs v1.9.0.",
+            "next_owner": "arch-comp"
+          },
+          {
+            "id": "SP-2r10",
+            "worker_correlation_id": "shape-probe",
+            "classification": "intentional_boundary",
+            "summary": "JSON -0 renders -0.0, YAML -0 renders 0; v1.9.0 identical (parser semantics)."
+          },
+          {
+            "id": "SP-3r10",
+            "worker_correlation_id": "shape-probe",
+            "classification": "intentional_boundary",
+            "summary": "A 400-digit integer: v1.9.0 accepted it (exit 0) while rejecting a 30-digit one; head rejects both with ERR_CONFIG_VARFILE + path/line/column (FUZZ-004/012 contract). YAML message says 'JSON integer' (SP-2r9 wording)."
+          }
+        ]
+      },
+      "context_text": "Worker shape-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0. Ran 57 cases, 54 passed, 0 failed. Worker status: success. No confirmed bugs. Candidates: SP-1r10 (inconclusive), SP-2r10 (intentional_boundary), SP-3r10 (intentional_boundary). Breakdown: 0 oracle failures; 3 notes (SP-1r10 inconclusive, SP-2r10/SP-3r10 intentional) not counted as passed. SP-1r9 fixed.",
+      "body_html": "<p>Worker shape-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0. Ran 57 cases, 54 passed, 0 failed. Worker status: success. No confirmed bugs. Candidates: SP-1r10 (inconclusive), SP-2r10 (intentional_boundary), SP-3r10 (intentional_boundary). Breakdown: 0 oracle failures; 3 notes (SP-1r10 inconclusive, SP-2r10/SP-3r10 intentional) not counted as passed. SP-1r9 fixed.</p>"
+    },
+    {
+      "id": "template-probe",
+      "title": "template-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-4-fuzz-report/template-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "template-probe",
+        "target": "--variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes",
+        "status": "success",
+        "cases_run": 136,
+        "passed": 116,
+        "failed": 20,
+        "failed_breakdown": "FUZZ-029 3 (x/x plain, for, after comment); TP-2r10 17 intentional (pairs v1.9.0 failed at render, head refuses at build). Multi-pass + custom delimiters 6/6 equal v1.9.0. Wheel and --pass not run within budget (wheel covered by coordinator for FUZZ-029).",
+        "finding_ids": [
+          "FUZZ-029"
+        ],
+        "error": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-029",
+            "worker_correlation_id": "template-probe",
+            "merged_from": [
+              "TP-1r10"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "medium",
+            "subsystem": "Renderer.with_delimiters / CLI --variable-delimiters probe",
+            "seed": 20261228,
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --root . --file t.md --var n=V --variable-delimiters '[[' 'x'  ;  wheel Renderer.with_delimiters('[[','x').render('A [[ n x B',{'n':'V'})",
+            "minimal_template": "A [[ n x B   (also 'A x n x B' with ('x','x'))",
+            "minimal_input": "n=V",
+            "expected_oracle": "Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints 'A V B' exit 0 for ('x','x') and ('[[','x'), also inside {% for %} and after a comment.",
+            "observed_result": "Head refuses at build: CLI exit 3 'ERR_CONFIG_PARSE: custom delimiters rejected: argument 'delimiters' is not valid: syntax error: unexpected end of variable block (in <string>:1)'; wheel ScValidationError ERR_VAL_ARGUMENT, same engine cause. 3/3 CLI, 3/3 wheel. Coordinator sweep of 15 x-bearing pairs x 2 shapes: only a close delimiter exactly equal to 'x' fails; ('xx','xx'), ('<x','x>'), ('x%','%x'), ('{x','x}'), ('<<','x>>'), ('x',']]'), ('ok','ok'), ('o','k') all equal v1.9.0.",
+            "diagnostic_code": "ERR_CONFIG_PARSE (CLI) / ERR_VAL_ARGUMENT (wheel)",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-composer/src/renderer.rs:386 probe = format!(\"{open} x {close}\") with the variable named x (line 399 context! { x => \"ok\" }). When close == \"x\" the probe is '[[ x x': the lexer reads the first 'x' as the close delimiter, giving an empty variable block, so the pair is rejected although every template that uses a different name renders. Introduced by round 7 (c5f68ec7) replacing the round-6 glued probe.",
+            "requirement_trace": "Run-10 brief: FUZZ-027 area attack (delimiter pairs v1.9.0 accepted and rendered must still render); baseline regression rule",
+            "requirement_follow_up": "none needed; choose a probe variable name that occurs in neither delimiter (or test both candidate names), keeping the 'renders ok' check",
+            "recommended_fix": "In with_delimiters pick the probe name from a short list (e.g. 'x', 'y', 'z') skipping any that is a substring of open or close; keep the rendered == 'ok' assertion",
+            "recommended_test": "crates/sc-composer renderer unit test: ('x','x') and ('[[','x') build and render 'A [[ n x B' -> 'A V B'; existing rejected-pair table unchanged"
+          }
+        ],
+        "candidates": [
+          {
+            "id": "TP-2r10",
+            "worker_correlation_id": "template-probe",
+            "classification": "intentional_boundary",
+            "summary": "('{{',''), ('{{',' }}'), tab/tab: v1.9.0 accepted and every render failed ERR_RENDER_TEMPLATE exit 2; head refuses at build ERR_CONFIG_PARSE exit 3. No working render lost (FUZZ-021 design). ('x','x') in if/no-space shapes also failed on v1.9.0."
+          }
+        ]
+      },
+      "context_text": "Worker template-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: --variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes. Ran 136 cases, 116 passed, 20 failed. Worker status: success. Confirmed bugs: FUZZ-029. Candidates: TP-2r10 (intentional_boundary). Breakdown: FUZZ-029 3 (x/x plain, for, after comment); TP-2r10 17 intentional (pairs v1.9.0 failed at render, head refuses at build). Multi-pass + custom delimiters 6/6 equal v1.9.0. Wheel and --pass not run within budget (wheel covered by coordinator for FUZZ-029).",
+      "body_html": "<p>Worker template-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: --variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes. Ran 136 cases, 116 passed, 20 failed. Worker status: success. Confirmed bugs: FUZZ-029. Candidates: TP-2r10 (intentional_boundary). Breakdown: FUZZ-029 3 (x/x plain, for, after comment); TP-2r10 17 intentional (pairs v1.9.0 failed at render, head refuses at build). Multi-pass + custom delimiters 6/6 equal v1.9.0. Wheel and --pass not run within budget (wheel covered by coordinator for FUZZ-029).</p>"
+    }
+  ]
+}

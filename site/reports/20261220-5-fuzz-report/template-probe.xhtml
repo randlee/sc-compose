@@ -1,0 +1,151 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0005 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;TP-001&quot;,
+    &quot;TP-002&quot;,
+    &quot;TP-003&quot;,
+    &quot;TP-004&quot;,
+    &quot;TP-005&quot;,
+    &quot;TP-006&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-004&quot;,
+      &quot;summary&quot;: &quot;plain include error &#x27;syntax error ... (in b.md:2) | include_chain=...&#x27;: location once.&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-006&quot;,
+      &quot;summary&quot;: &quot;include-not-found inside an include: path/line null, include_chain present; same as v1.9.0 (run-1 no-change class).&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 76,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 6,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-014&quot;,
+    &quot;FUZZ-015&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file t.md --unknown-var-mode error&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_VAL_UNBOUND_VARIABLE&quot;,
+      &quot;expected_oracle&quot;: &quot;docs/requirements.md FR-3 (line 439): a validation error raised from included content names the included file, its own line and the include chain (ADR-0026 D10). The same token under frontmatter unbound_variable_policy: error reports path u.md, line 2, include_chain [tp.md, u.md].&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-014&quot;,
+      &quot;merged_from&quot;: [
+        &quot;TP-005&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;t.md &#x27;@&lt;u.md&gt;\\n&#x27;; u.md &#x27;l1\\n{{ u.x }}\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;ERR_VAL_UNBOUND_VARIABLE path=&lt;root&gt;/t.md, line null, column null, include_chain []; plain &#x27;location=.../t.md&#x27; while the UNDECLARED warning in the same run says u.md:2:4 (3/3, byte-identical). v1.9.0 behaves the same (pre-existing, not a regression).&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: included unbound under --unknown-var-mode error reports u.md, line 2, column 4, include_chain&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; implement against FR-3&quot;,
+      &quot;requirement_trace&quot;: &quot;FR-3 / ADR-0026 D10&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/validation/diagnostics.rs:227 push_unbound_variable_diagnostics builds the diagnostic with at(..., resolved_path) (the root) instead of the token origin the undeclared-token path now uses (commit a1d18657).&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;validation diagnostics&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file s.md&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_TEMPLATE / ERR_RENDER_RAISED&quot;,
+      &quot;expected_oracle&quot;: &quot;RC2: no repeated text; location once, including in includes.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-015&quot;,
+      &quot;merged_from&quot;: [
+        &quot;TP-003&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;s.md &#x27;x\\n{{ 1 + }}\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;message &#x27;syntax error: unexpected end of variable block&#x27;, line 2, column 8, cause [&#x27;syntax error: unexpected end of variable block (in s.md:2)&#x27;]: message text and location repeated in cause. Same for unknown filter, &#x27;{% for %}&#x27;, nested include (b.md), and raise_exception (message &#x27;boom&#x27;, cause [&#x27;invalid operation: boom (in r.md:1)&#x27;, ...]). Plain text is clean. 3/3. Present unchanged at run-4 head a1d18657 (main.rs not modified since) but not reported then.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: &#x27;{{ 1 + }}&#x27; --json cause does not contain the message text or &#x27;(in s.md:2)&#x27;&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed&quot;,
+      &quot;requirement_trace&quot;: &quot;RC2 campaign rule; requirements.md:1728 allows optional cause but not repeated text&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-compose/src/main.rs:224 print_json_error copies error.chain().skip(1) into cause; the top message was stripped of its location but the source (MiniJinja) error still displays message + &#x27;(in file:line)&#x27;, and the dedupe only drops exact repeats of the previous cause.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CLI --json error envelope&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;note&quot;: null,
+  &quot;passed&quot;: 70,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations. Ran 76 cases, 70 passed. Confirmed bugs: FUZZ-014, FUZZ-015. Candidates: TP-004 (intentional_boundary); TP-006 (intentional_boundary).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations</th>
+        <td>76</td>
+        <td>70/76</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-014</th><td><code>template: t.md &#x27;@&lt;u.md&gt;\n&#x27;; u.md &#x27;l1\n{{ u.x }}\n&#x27; | input: none</code></td><td>confirmed_bug: ERR_VAL_UNBOUND_VARIABLE path=&lt;root&gt;/t.md, line null, column null, include_chain []; plain &#x27;location=.../t.md&#x27; while the UNDECLARED warning in the same run says u.md:2:4 (3/3, byte-identical). v1.9.0 behaves the same (pre-existing, not a regression).</td></tr>
+        <tr><th scope="row">FUZZ-015</th><td><code>template: s.md &#x27;x\n{{ 1 + }}\n&#x27; | input: none</code></td><td>confirmed_bug: message &#x27;syntax error: unexpected end of variable block&#x27;, line 2, column 8, cause [&#x27;syntax error: unexpected end of variable block (in s.md:2)&#x27;]: message text and location repeated in cause. Same for unknown filter, &#x27;{% for %}&#x27;, nested include (b.md), and raise_exception (message &#x27;boom&#x27;, cause [&#x27;invalid operation: boom (in r.md:1)&#x27;, ...]). Plain text is clean. 3/3. Present unchanged at run-4 head a1d18657 (main.rs not modified since) but not reported then.</td></tr>
+        <tr><th scope="row">TP-004</th><td><code>plain include error &#x27;syntax error ... (in b.md:2) | include_chain=...&#x27;: location once.</code></td><td>intentional_boundary: plain include error &#x27;syntax error ... (in b.md:2) | include_chain=...&#x27;: location once.</td></tr>
+        <tr><th scope="row">TP-006</th><td><code>include-not-found inside an include: path/line null, include_chain present; same as v1.9.0 (run-1 no-change class).</code></td><td>intentional_boundary: include-not-found inside an include: path/line null, include_chain present; same as v1.9.0 (run-1 no-change class).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-014</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md &#x27;@&lt;u.md&gt;\n&#x27;; u.md &#x27;l1\n{{ u.x }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>docs/requirements.md FR-3 (line 439): a validation error raised from included content names the included file, its own line and the include chain (ADR-0026 D10). The same token under frontmatter unbound_variable_policy: error reports path u.md, line 2, include_chain [tp.md, u.md].</dd>
+        <dt>Observed</dt><dd>ERR_VAL_UNBOUND_VARIABLE path=&lt;root&gt;/t.md, line null, column null, include_chain []; plain &#x27;location=.../t.md&#x27; while the UNDECLARED warning in the same run says u.md:2:4 (3/3, byte-identical). v1.9.0 behaves the same (pre-existing, not a regression).</dd>
+        <dt>Requirement / ADR</dt><dd>FR-3 / ADR-0026 D10</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; implement against FR-3</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/validation/diagnostics.rs:227 push_unbound_variable_diagnostics builds the diagnostic with at(..., resolved_path) (the root) instead of the token origin the undeclared-token path now uses (commit a1d18657).</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-015</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>s.md &#x27;x\n{{ 1 + }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>RC2: no repeated text; location once, including in includes.</dd>
+        <dt>Observed</dt><dd>message &#x27;syntax error: unexpected end of variable block&#x27;, line 2, column 8, cause [&#x27;syntax error: unexpected end of variable block (in s.md:2)&#x27;]: message text and location repeated in cause. Same for unknown filter, &#x27;{% for %}&#x27;, nested include (b.md), and raise_exception (message &#x27;boom&#x27;, cause [&#x27;invalid operation: boom (in r.md:1)&#x27;, ...]). Plain text is clean. 3/3. Present unchanged at run-4 head a1d18657 (main.rs not modified since) but not reported then.</dd>
+        <dt>Requirement / ADR</dt><dd>RC2 campaign rule; requirements.md:1728 allows optional cause but not repeated text</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed</dd>
+        <dt>Root cause</dt><dd>crates/sc-compose/src/main.rs:224 print_json_error copies error.chain().skip(1) into cause; the top message was stripped of its location but the source (MiniJinja) error still displays message + &#x27;(in file:line)&#x27;, and the dedupe only drops exact repeats of the previous cause.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

@@ -1,0 +1,66 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0002 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SP-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-1&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;JSON var-file decode errors (out-of-range int) carry no key path or line while the same YAML does. Same as v1.9.0 and round 5 is scoped to YAML, so not a regression. Owner ruling: whether the key-path rule extends to JSON.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 62,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 4,
+  &quot;failed_breakdown&quot;: &quot;SP-1 4 (inconclusive: JSON var-file errors have no key path; same as v1.9.0)&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 58,
+  &quot;peak_rss_mb&quot;: 55.4,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129. Ran 62 cases, 58 passed. No confirmed bugs. Candidates: SP-1 (inconclusive). ">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129</th>
+        <td>62</td>
+        <td>58/62</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SP-1</th><td><code>JSON var-file decode errors (out-of-range int) carry no key path or line while the same YAML does. Same as v1.9.0 and round 5 is scoped to YAML, so not a regression. Owner ruling: whether the key-path rule extends to JSON.</code></td><td>inconclusive: JSON var-file decode errors (out-of-range int) carry no key path or line while the same YAML does. Same as v1.9.0 and round 5 is scoped to YAML, so not a regression. Owner ruling: whether the key-path rule extends to JSON.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

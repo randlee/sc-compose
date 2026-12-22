@@ -1,0 +1,62 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0007 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 87,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;SHAPE13-note&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;Wheel load_var_file + render_template output drops the final trailing newline that CLI render keeps (10/10 same content otherwise). Not a v1.9.0 CLI change; wheel-vs-CLI parity contract for render_template not established. Not reproduced by the coordinator.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 87,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;var-file values, YAML/JSON/wheel parity, KEEP no-frontmatter bytes with var-files, table rows 56-57&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0007 (PR 1258, head 133eb7fa, baseline v1.9.0). Target: var-file values, YAML/JSON/wheel parity, KEEP no-frontmatter bytes with var-files, table rows 56-57. Ran 87 cases, 87 passed, 0 failed. Worker status: success. No confirmed bugs. Other candidates: SHAPE13-note (inconclusive). Finding ids: none.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">var-file values, YAML/JSON/wheel parity, KEEP no-frontmatter bytes with var-files, table rows 56-57</th>
+        <td>87</td>
+        <td>87/87</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">shape-probe-passing</th><td><code>87 of 87 cases passed. Target: var-file values, YAML/JSON/wheel parity, KEEP no-frontmatter bytes with var-files, table rows 56-57</code></td><td>success: 87/87 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

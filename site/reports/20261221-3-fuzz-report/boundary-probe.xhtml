@@ -1,0 +1,58 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0003 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [],
+  &quot;cases_run&quot;: 59,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: {
+    &quot;action&quot;: &quot;covered by coordinator, not retried&quot;,
+    &quot;code&quot;: &quot;worker.timeout&quot;,
+    &quot;message&quot;: &quot;budget exhausted before RC3/pwsh/XML-Io/site-hint sweep&quot;,
+    &quot;recoverable&quot;: true
+  },
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;0 failing in 59 cases; 37 codes exercised; wheel recovery_hints == CLI --json hints for all 28 extract codes; 7 TOML duplicate shapes name the key once. Timed out before RC3, PowerShell, XML Io and the remaining site-hint raisers; the coordinator ran those (see coordinator).&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 59,
+  &quot;status&quot;: &quot;timed_out&quot;,
+  &quot;target&quot;: &quot;one hint per code (extract all formats, verify, write, config, render, include), TOML duplicate keys, RC2, RC5 wheel vs CLI hints&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0003 (PR 1258, head 26e863b9, baseline v1.9.0). Target: one hint per code (extract all formats, verify, write, config, render, include), TOML duplicate keys, RC2, RC5 wheel vs CLI hints. Ran 59 cases, 59 passed. No confirmed bugs. ">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">one hint per code (extract all formats, verify, write, config, render, include), TOML duplicate keys, RC2, RC5 wheel vs CLI hints</th>
+        <td>59</td>
+        <td>59/59</td>
+        <td>
+          <span class="status status-pass">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+  </section>
+
+</section>

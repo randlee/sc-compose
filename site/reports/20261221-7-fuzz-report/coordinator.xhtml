@@ -1,0 +1,458 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261221-0007 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 87,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;error_code_changes_vs_v190&quot;: [
+    {
+      &quot;changelog&quot;: &quot;row 47 holds&quot;,
+      &quot;command&quot;: &quot;templates add &lt;missing source&gt;&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 49 holds; absolute unchanged (ERR_RESOLVE_NOT_FOUND both) holds&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;missing&gt; relative&quot;,
+      &quot;head&quot;: &quot;ERR_RESOLVE_NOT_FOUND&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 50 relative holds&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;missing parent&gt; relative&quot;,
+      &quot;head&quot;: &quot;ERR_RESOLVE_NOT_FOUND&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 50 says unchanged: WRONG (FUZZ-043)&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;missing parent&gt; absolute&quot;,
+      &quot;head&quot;: &quot;ERR_RESOLVE_NOT_FOUND&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 51 holds&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;directory&gt; relative&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 51 scoped to relative: INCOMPLETE (FUZZ-043)&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;directory&gt; absolute&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 52 holds; absolute unchanged holds&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;has frontmatter&gt; relative&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_READONLY&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;not in table or Fixed (DIFF13-3, inconclusive)&quot;,
+      &quot;command&quot;: &quot;frontmatter-init --file &lt;valid file&gt; relative&quot;,
+      &quot;head&quot;: &quot;none (exit 0)&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 53 holds&quot;,
+      &quot;command&quot;: &quot;template-init --file &lt;directory&gt; (with --pass)&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 54 holds&quot;,
+      &quot;command&quot;: &quot;render --var-file YAML &gt; u64::MAX&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 55 holds&quot;,
+      &quot;command&quot;: &quot;render --var-file YAML &lt; i64::MIN&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 56 holds (runtime)&quot;,
+      &quot;command&quot;: &quot;render --var-file nesting &gt; 128&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 57 holds, exit 3&quot;,
+      &quot;command&quot;: &quot;render --var-file top-level non-string key&quot;,
+      &quot;head&quot;: &quot;ERR_VAL_OBJECT_SHAPE&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_VARFILE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 58 holds&quot;,
+      &quot;command&quot;: &quot;render --var-file v: [-]&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;v190&quot;: &quot;none (exit 0)&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 59 claims a change: WRONG (FUZZ-042)&quot;,
+      &quot;command&quot;: &quot;render --all --var before --pass&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;missing from table (FUZZ-042)&quot;,
+      &quot;command&quot;: &quot;render --var a=1 --pass 1 without --all&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;v190&quot;: &quot;none (exit 0)&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 60 holds&quot;,
+      &quot;command&quot;: &quot;extract --format raw static mismatch&quot;,
+      &quot;head&quot;: &quot;ERR_EXTRACT_RAW_STATIC_MISMATCH&quot;,
+      &quot;v190&quot;: &quot;ERR_EXTRACT_UNSUPPORTED&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 61 holds&quot;,
+      &quot;command&quot;: &quot;render raise_exception&quot;,
+      &quot;head&quot;: &quot;ERR_RENDER_RAISED&quot;,
+      &quot;v190&quot;: &quot;ERR_RENDER_TEMPLATE&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 62 holds&quot;,
+      &quot;command&quot;: &quot;Python extract_variables bad filter&quot;,
+      &quot;head&quot;: &quot;ERR_VAL_ARGUMENT&quot;,
+      &quot;v190&quot;: &quot;ERR_EXTRACT_INVALID_REQUEST (v1.9.0 source)&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 63 holds&quot;,
+      &quot;command&quot;: &quot;Python wrong-type/shape args&quot;,
+      &quot;head&quot;: &quot;ERR_VAL_ARGUMENT&quot;,
+      &quot;v190&quot;: &quot;no code (v1.9.0 source)&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;row 64 holds at head&quot;,
+      &quot;command&quot;: &quot;with_delimiters unusable pair&quot;,
+      &quot;head&quot;: &quot;ERR_VAL_ARGUMENT&quot;,
+      &quot;v190&quot;: &quot;no code (v1.9.0 source, not independently verified)&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;&#x27;Not changed&#x27; sentence holds&quot;,
+      &quot;command&quot;: &quot;Python template_init(path,&#x27;abc&#x27;)&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;v190&quot;: &quot;n/a&quot;
+    },
+    {
+      &quot;changelog&quot;: &quot;missing from table (FUZZ-039)&quot;,
+      &quot;command&quot;: &quot;init --root &lt;root with unreadable subdirectory&gt;&quot;,
+      &quot;head&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;v190&quot;: &quot;ERR_CONFIG_PARSE&quot;
+    }
+  ],
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [],
+  &quot;passed&quot;: 87,
+  &quot;prior_findings_recheck&quot;: [
+    {
+      &quot;evidence&quot;: &quot;boundary-probe: top.json [1] ERR_CONFIG_VARFILE one hint; @&lt;../outside.md&gt; ERR_INCLUDE_ESCAPE one hint; --json, plain, wheel&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: &#x27;{{ a }&#x27; ERR_RENDER_TEMPLATE 1:6, one hint, location once, wheel same; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-002&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: validate --json on &#x27;a b;$(touch P2) `x`.md&#x27; hint is one single-quoted frontmatter-init command; P2 not created&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-003&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: &#x27;v: 2^64&#x27; ERR_CONFIG_VARFILE `v` (1,4), wheel same&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-004&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;coordinator: wheel compose_file ScIncludeError ERR_INCLUDE_ESCAPE, ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each one catalog hint; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-005&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: raise_exception(&#x27;boom&#x27;) ERR_RENDER_RAISED &#x27;boom&#x27;, cause once; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-006&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: anchor+alias 2^64 names `a` (1,4), wheel same&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-007&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;coordinator, RE-RUN (not carried): exact quote_shell_arg source (path_utils.rs:21-49) compiled with powershell=true; 16 vectors (U+2018/2019/201A/201B/0027 ;New-Item, $(), backtick, @args, leading -, comma, unicode, doubled quotes) each tokenized by pwsh System.Management.Automation.Language.Parser as exactly one argument with 0 errors, invoked through an argv stand-in, value round-trips byte-exact, PWNED never created; primary U+2019 vector 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-008&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: 0o..., !!int 2^64 ERR_CONFIG_VARFILE `v` (1,4), wheel same&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-009&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;boundary-probe: --var &#x27;a b=1&#x27; ERR_CONFIG_PARSE, message once, one hint&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-010&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: --strict undeclared a.md 2:4, chain [t.md,a.md]; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-011&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: 2^128 `v` (1,4); [-(2^128+1)] `v[0]` (1,5); wheel same&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-012&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: var-file v: [-], [a, -], {a: -}, [-, a] ERR_CONFIG_PARSE exit 3, CLI and wheel load_var_file; v1.9.0 exit 0. Frontmatter/extract acceptance not a finding (ruled var-file only)&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-013&quot;,
+      &quot;status&quot;: &quot;as_ruled&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: ERR_VAL_UNBOUND_VARIABLE u2.md:5 plus one recovery line; include case u1.md:2:4 with chain; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-014&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: &#x27;{{ 1 + }}&#x27; 2:8 no repeated cause; nested unknown filter fb.md:2, chain once; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-015&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: 130-deep YAML and JSON ERR_CONFIG_VARFILE recursion limit, wheel same&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-016&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: wheel &#x27;&lt;a&gt;x&lt;/b&gt;&#x27; ERR_EXTRACT_MALFORMED one hint; CLI same on both binaries&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-017&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: with_delimiters(&#x27;&#x27;,&#x27;&#x27;) ScValidationError ERR_VAL_ARGUMENT one hint; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-018&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: include=[1] ERR_VAL_ARGUMENT one hint; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-019&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: block `v.a.b` (3,8), flow `v.a[2]` (1,15); CLI plain, --json, wheel agree&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-020&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: 5 bad pairs ERR_VAL_ARGUMENT (wheel); CLI &#x27;{%&#x27; &#x27;%}&#x27; ERR_CONFIG_PARSE; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-021&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: include=&#x27;name&#x27; ERR_VAL_ARGUMENT one hint&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-022&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: raw static mismatch ERR_EXTRACT_RAW_STATIC_MISMATCH one hint, CLI and wheel&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-023&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: JSON nested dup `b.c` (1,19) cause once; YAML `b.c` (4,3); wheel same&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-024&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;boundary-probe: verify missing ERR_RESOLVE_NOT_FOUND one hint; wheel include=exclude ERR_EXTRACT_INVALID_REQUEST one hint&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-025&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: wheel TOML duplicate key ERR_EXTRACT_TOML_DUPLICATE_KEY one hint&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-026&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: (&#x27;[[&#x27;,&#x27;end]]&#x27;), (&#x27;a&#x27;,&#x27;b&#x27;), (&#x27;{%x&#x27;,&#x27;x%}&#x27;) &#x27;A V B&#x27; CLI and wheel, equal v1.9.0; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-027&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;boundary-probe: [a, a] ERR_VAL_DUPLICATE exactly one hint, --json, plain, wheel&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-028&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: (&#x27;[[&#x27;,&#x27;x&#x27;), (&#x27;x&#x27;,&#x27;x&#x27;) &#x27;A V B&#x27; head, v1.9.0, wheel; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-029&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;boundary-probe: templates add twice ERR_CONFIG_TEMPLATE_EXISTS, inspect path correct + one catalog hint; wheel frontmatter_init(&#x27;&#x27;) no empty inspect path&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-030&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;boundary-probe: missing, /abs/missing, missing/sub, ./missing, dangling symlink, symlink loop, +/- --dry-run: CLI --json, plain and wheel ERR_CONFIG_PARSE with [&#x27;inspect path: &lt;given&gt;&#x27;], equal; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-031&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;FUZZ-013 ruled var-file only; CHANGELOG Behavior changes now scopes it; frontmatter/extract acceptance is not a finding&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-032&quot;,
+      &quot;status&quot;: &quot;as_ruled&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;boundary-probe + coordinator: file root (relative, absolute, sub/../afile, symlink to file), +/- --dry-run: CLI and wheel ERR_CONFIG_READ &#x27;failed to scan templates in &lt;canonical root&gt;&#x27;, hints [] both; no .gitignore path&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-033&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe + coordinator 3/3: rows 49 and 52 hold for relative and absolute; row 50 &#x27;an absolute path is unchanged&#x27; false and row 51 relative-only qualifier incomplete -&gt; FUZZ-043&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-034&quot;,
+      &quot;status&quot;: &quot;partially_fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe + differential-probe: rows 54-55 match (v1.9.0 ERR_CONFIG_PARSE exit 3, head ERR_CONFIG_VARFILE exit 3)&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-035&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: template_init(&#x27;fm.md&#x27;,&#x27;abc&#x27;) ScConfigError ERR_CONFIG_PARSE; CHANGELOG &#x27;Not changed in 1.10.0&#x27; sentence holds; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-036&quot;,
+      &quot;status&quot;: &quot;as_ruled&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;differential-probe: all five missing rows present; four correct; &#x27;--all --var before --pass&#x27; row names the wrong case -&gt; FUZZ-042; init unreadable-subdir change still unlisted -&gt; FUZZ-039&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-037&quot;,
+      &quot;status&quot;: &quot;partially_fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: `v.b` (3,6), wheel same&quot;,
+      &quot;finding_id&quot;: &quot;SP-1&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;coordinator (worker could not rebuild input; definition from 20261221-3): duplicate key &#x27;a: 1\\na: 2&#x27; (2,1) and &#x27;{\&quot;a\&quot;:1,\&quot;a\&quot;:2}&#x27; (1,8) name the key position; 3/3 each&quot;,
+      &quot;finding_id&quot;: &quot;SP-1r9&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;shape-probe: v[\&quot;a.b\&quot;].c (1,18), v[\&quot;\&quot;].c (1,15); root non-string key ERR_VAL_OBJECT_SHAPE (1,1)&quot;,
+      &quot;finding_id&quot;: &quot;SP-3&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;template-probe: undeclared/unbound one catalog hint, no inspect path; comment/raw tokens equal v1.9.0&quot;,
+      &quot;finding_id&quot;: &quot;TP-1&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    }
+  ],
+  &quot;release_corpus_gate&quot;: {
+    &quot;oracle2&quot;: &quot;auto: ERR_RENDER_JSON_MALFORMED, 0-byte stdout; legacy: one escaped string + exactly one WARN_JSON_LEGACY_ESCAPE_MODE, byte-equal v1.9.0&quot;,
+    &quot;owned_actionable&quot;: 0,
+    &quot;roots&quot;: [
+      {
+        &quot;files_at_commit&quot;: 10692,
+        &quot;json_templates&quot;: 26,
+        &quot;pinned_commit&quot;: &quot;ea9b1ccd42083754495050bc3e8429f3d82a3de4&quot;,
+        &quot;repo&quot;: &quot;atm-core&quot;,
+        &quot;usable&quot;: true
+      },
+      {
+        &quot;files_at_commit&quot;: 8326,
+        &quot;json_templates&quot;: 0,
+        &quot;pinned_commit&quot;: &quot;2bad21071684b89e36e710c02738c9032b993d64&quot;,
+        &quot;repo&quot;: &quot;hendrix&quot;,
+        &quot;usable&quot;: true
+      },
+      {
+        &quot;files_at_commit&quot;: 3442,
+        &quot;json_templates&quot;: 8,
+        &quot;pinned_commit&quot;: &quot;811936c95440815a2c2126bd7c6358856625c498&quot;,
+        &quot;repo&quot;: &quot;atm-bd&quot;,
+        &quot;usable&quot;: true
+      }
+    ],
+    &quot;status&quot;: &quot;GREEN&quot;,
+    &quot;summary&quot;: {
+      &quot;baseline_parity_all&quot;: true,
+      &quot;json_templates_scanned&quot;: 34,
+      &quot;parser_fail&quot;: 0,
+      &quot;parser_pass&quot;: 7,
+      &quot;refused_no_body&quot;: 27
+    }
+  },
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-008 re-run under pwsh; SP-1r9 and FUZZ-005 re-run; 3x reproduction of every candidate on both binaries; corpus pin verification&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261221-0007 (PR 1258, head 133eb7fa, baseline v1.9.0). Target: FUZZ-008 re-run under pwsh; SP-1r9 and FUZZ-005 re-run; 3x reproduction of every candidate on both binaries; corpus pin verification. Ran 87 cases, 87 passed, 0 failed. Worker status: success. No confirmed bugs. Finding ids: none.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">FUZZ-008 re-run under pwsh; SP-1r9 and FUZZ-005 re-run; 3x reproduction of every candidate on both binaries; corpus pin verification</th>
+        <td>87</td>
+        <td>87/87</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">coordinator-passing</th><td><code>87 of 87 cases passed. Target: FUZZ-008 re-run under pwsh; SP-1r9 and FUZZ-005 re-run; 3x reproduction of every candidate on both binaries; corpus pin verification</code></td><td>success: 87/87 passed</td></tr>
+        <tr><th scope="row">code-change-1</th><td><code>templates add &lt;missing source&gt;: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ</code></td><td>CHANGELOG: row 47 holds</td></tr>
+        <tr><th scope="row">code-change-2</th><td><code>frontmatter-init --file &lt;missing&gt; relative: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_RESOLVE_NOT_FOUND</code></td><td>CHANGELOG: row 49 holds; absolute unchanged (ERR_RESOLVE_NOT_FOUND both) holds</td></tr>
+        <tr><th scope="row">code-change-3</th><td><code>frontmatter-init --file &lt;missing parent&gt; relative: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_RESOLVE_NOT_FOUND</code></td><td>CHANGELOG: row 50 relative holds</td></tr>
+        <tr><th scope="row">code-change-4</th><td><code>frontmatter-init --file &lt;missing parent&gt; absolute: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_RESOLVE_NOT_FOUND</code></td><td>CHANGELOG: row 50 says unchanged: WRONG (FUZZ-043)</td></tr>
+        <tr><th scope="row">code-change-5</th><td><code>frontmatter-init --file &lt;directory&gt; relative: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ</code></td><td>CHANGELOG: row 51 holds</td></tr>
+        <tr><th scope="row">code-change-6</th><td><code>frontmatter-init --file &lt;directory&gt; absolute: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ</code></td><td>CHANGELOG: row 51 scoped to relative: INCOMPLETE (FUZZ-043)</td></tr>
+        <tr><th scope="row">code-change-7</th><td><code>frontmatter-init --file &lt;has frontmatter&gt; relative: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READONLY</code></td><td>CHANGELOG: row 52 holds; absolute unchanged holds</td></tr>
+        <tr><th scope="row">code-change-8</th><td><code>frontmatter-init --file &lt;valid file&gt; relative: v1.9.0 ERR_CONFIG_PARSE -&gt; head none (exit 0)</code></td><td>CHANGELOG: not in table or Fixed (DIFF13-3, inconclusive)</td></tr>
+        <tr><th scope="row">code-change-9</th><td><code>template-init --file &lt;directory&gt; (with --pass): v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ</code></td><td>CHANGELOG: row 53 holds</td></tr>
+        <tr><th scope="row">code-change-10</th><td><code>render --var-file YAML &gt; u64::MAX: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_VARFILE</code></td><td>CHANGELOG: row 54 holds</td></tr>
+        <tr><th scope="row">code-change-11</th><td><code>render --var-file YAML &lt; i64::MIN: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_VARFILE</code></td><td>CHANGELOG: row 55 holds</td></tr>
+        <tr><th scope="row">code-change-12</th><td><code>render --var-file nesting &gt; 128: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_VARFILE</code></td><td>CHANGELOG: row 56 holds (runtime)</td></tr>
+        <tr><th scope="row">code-change-13</th><td><code>render --var-file top-level non-string key: v1.9.0 ERR_CONFIG_VARFILE -&gt; head ERR_VAL_OBJECT_SHAPE</code></td><td>CHANGELOG: row 57 holds, exit 3</td></tr>
+        <tr><th scope="row">code-change-14</th><td><code>render --var-file v: [-]: v1.9.0 none (exit 0) -&gt; head ERR_CONFIG_PARSE</code></td><td>CHANGELOG: row 58 holds</td></tr>
+        <tr><th scope="row">code-change-15</th><td><code>render --all --var before --pass: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_PARSE</code></td><td>CHANGELOG: row 59 claims a change: WRONG (FUZZ-042)</td></tr>
+        <tr><th scope="row">code-change-16</th><td><code>render --var a=1 --pass 1 without --all: v1.9.0 none (exit 0) -&gt; head ERR_CONFIG_PARSE</code></td><td>CHANGELOG: missing from table (FUZZ-042)</td></tr>
+        <tr><th scope="row">code-change-17</th><td><code>extract --format raw static mismatch: v1.9.0 ERR_EXTRACT_UNSUPPORTED -&gt; head ERR_EXTRACT_RAW_STATIC_MISMATCH</code></td><td>CHANGELOG: row 60 holds</td></tr>
+        <tr><th scope="row">code-change-18</th><td><code>render raise_exception: v1.9.0 ERR_RENDER_TEMPLATE -&gt; head ERR_RENDER_RAISED</code></td><td>CHANGELOG: row 61 holds</td></tr>
+        <tr><th scope="row">code-change-19</th><td><code>Python extract_variables bad filter: v1.9.0 ERR_EXTRACT_INVALID_REQUEST (v1.9.0 source) -&gt; head ERR_VAL_ARGUMENT</code></td><td>CHANGELOG: row 62 holds</td></tr>
+        <tr><th scope="row">code-change-20</th><td><code>Python wrong-type/shape args: v1.9.0 no code (v1.9.0 source) -&gt; head ERR_VAL_ARGUMENT</code></td><td>CHANGELOG: row 63 holds</td></tr>
+        <tr><th scope="row">code-change-21</th><td><code>with_delimiters unusable pair: v1.9.0 no code (v1.9.0 source, not independently verified) -&gt; head ERR_VAL_ARGUMENT</code></td><td>CHANGELOG: row 64 holds at head</td></tr>
+        <tr><th scope="row">code-change-22</th><td><code>Python template_init(path,&#x27;abc&#x27;): v1.9.0 n/a -&gt; head ERR_CONFIG_PARSE</code></td><td>CHANGELOG: &#x27;Not changed&#x27; sentence holds</td></tr>
+        <tr><th scope="row">code-change-23</th><td><code>init --root &lt;root with unreadable subdirectory&gt;: v1.9.0 ERR_CONFIG_PARSE -&gt; head ERR_CONFIG_READ</code></td><td>CHANGELOG: missing from table (FUZZ-039)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

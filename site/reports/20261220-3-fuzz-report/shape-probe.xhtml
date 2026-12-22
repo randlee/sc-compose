@@ -1,0 +1,132 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0003 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;campaign_id&quot;: &quot;rel-20261220-0003&quot;,
+  &quot;candidates&quot;: [
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;printf &#x27;x: 0x10000000000000000\\n&#x27; &gt; m.yaml &amp;&amp; sc-compose render --json --root . --file t1.txt --var-file m.yaml&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Same as plain decimal &#x27;x: 18446744073709551616&#x27; and JSON {\&quot;x\&quot;: 18446744073709551616}: ERR_CONFIG_VARFILE, exit 3, catalog hint&quot;,
+      &quot;id&quot;: &quot;shape-probe-001&quot;,
+      &quot;minimal_input&quot;: &quot;x: 0x10000000000000000 (also 0x1FFFFFFFFFFFFFFFF, -0x8000000000000001, 0o3777777777777777777777, -0o1000000000000000000001)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ x }}&quot;,
+      &quot;observed&quot;: &quot;ERR_CONFIG_PARSE exit 3, cause &#x27;x: invalid type: integer `18446744073709551616` as u128, expected any YAML value at line 1 column 4&#x27;, no hint; wheel load_var_file ERR_CONFIG_PARSE recovery_hints []. Decimal, anchor, key, nested key, flow and ?-key forms give ERR_CONFIG_VARFILE.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;medium&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;printf &#x27;x: !!int 18446744073709551616\\n&#x27; &gt; m.yaml &amp;&amp; sc-compose render --json --root . --file t1.txt --var-file m.yaml&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;ERR_CONFIG_VARFILE, same as untagged decimal and JSON&quot;,
+      &quot;id&quot;: &quot;shape-probe-002&quot;,
+      &quot;minimal_input&quot;: &quot;x: !!int 18446744073709551616 (also x: !!int &#x27;18446744073709551616&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ x }}&quot;,
+      &quot;observed&quot;: &quot;ERR_CONFIG_PARSE exit 3 with the u128 cause, no hint in CLI or wheel. Quoted without a tag and !!str render as a string, matching v1.9.0.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;medium&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;printf &#x27;x: 1\\nx: 2\\n&#x27; &gt; m.yaml &amp;&amp; sc-compose render --json --root . --file t1.txt --var-file m.yaml&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Every coded error carries its catalog hint&quot;,
+      &quot;id&quot;: &quot;shape-probe-003&quot;,
+      &quot;minimal_input&quot;: &quot;YAML duplicate key (also flow duplicate, recursive alias, JSON trailing garbage, JSON duplicate)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ x }}&quot;,
+      &quot;observed&quot;: &quot;ERR_CONFIG_PARSE has an empty catalog hint (codes.rs:51); CLI --json has no hint and wheel recovery_hints []. Codes consistent across JSON, YAML, CLI and wheel.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;low&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 72,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 6,
+  &quot;notes&quot;: &quot;Prebuilt binaries and wheel only. 20 parity pairs, 92 var-file executions per tool. All 52 successful renders byte-identical across HEAD, v1.9.0 and wheel. Not bugs (YAML 1.2 / serde_yaml, same as v1.9.0): underscore numbers are strings, &#x27;+18446744073709551616&#x27; errors. HEAD ERR_CONFIG_VARFILE vs v1.9.0 ERR_CONFIG_PARSE for decimal out-of-range is the documented FUZZ-004/007 change. No panics or timeouts. ~15 s.&quot;,
+  &quot;passed&quot;: 66,
+  &quot;probes&quot;: [
+    &quot;yaml-out-of-range-int-forms:18 (plain, negative, anchor/alias, mapping key, nested key, ? complex key, flow seq, flow map, nested seq, !!int, !!int on quoted, hex, octal, negative hex, underscore, plus-sign, 29-digit)&quot;,
+    &quot;json-out-of-range-int:4&quot;,
+    &quot;in-range/quoted-int-boundaries yaml+json:11&quot;,
+    &quot;json-vs-yaml-parity pairs:20 (40 renders)&quot;,
+    &quot;boundary (non-string keys, duplicate keys, merge key, recursive alias, top-level list/scalar/empty, !!binary, custom tag, .inf/.nan, trailing garbage):19&quot;,
+    &quot;render bytes HEAD vs v1.9.0 vs wheel rendered_text:52 compared, 0 differences&quot;,
+    &quot;hint presence CLI --json + wheel recovery_hints: every case&quot;
+  ],
+  &quot;seed&quot;: 20261221,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;var-file (recursive JSON/YAML values, CLI vs wheel ingress parity)&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0003 (PR #1258, head 427f66f9, baseline v1.9.0). Target: var-file (recursive JSON/YAML values, CLI vs wheel ingress parity). Ran 72 cases, 66 passed, 6 failed. Confirmed bugs: FUZZ-009.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">var-file (recursive JSON/YAML values, CLI vs wheel ingress parity)</th>
+        <td>72</td>
+        <td>66/72</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>var-file (recursive JSON/YAML values, CLI vs wheel ingress parity) (72 cases)</code></td><td>66/72 passed, 6 failed</td></tr>
+        <tr><th scope="row">shape-probe-001</th><td><code>printf &#x27;x: 0x10000000000000000\n&#x27; &gt; m.yaml &amp;&amp; sc-compose render --json --root . --file t1.txt --var-file m.yaml | template: {{ x }} | input: x: 0x10000000000000000 (also 0x1FFFFFFFFFFFFFFFF, -0x8000000000000001, 0o3777777777777777777777, -0o1000000000000000000001)</code></td><td>confirmed_bug</td></tr>
+        <tr><th scope="row">shape-probe-002</th><td><code>printf &#x27;x: !!int 18446744073709551616\n&#x27; &gt; m.yaml &amp;&amp; sc-compose render --json --root . --file t1.txt --var-file m.yaml | template: {{ x }} | input: x: !!int 18446744073709551616 (also x: !!int &#x27;18446744073709551616&#x27;)</code></td><td>confirmed_bug</td></tr>
+        <tr><th scope="row">shape-probe-003</th><td><code>printf &#x27;x: 1\nx: 2\n&#x27; &gt; m.yaml &amp;&amp; sc-compose render --json --root . --file t1.txt --var-file m.yaml | template: {{ x }} | input: YAML duplicate key (also flow duplicate, recursive alias, JSON trailing garbage, JSON duplicate)</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-009</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>hex.yaml &#x27;x: 0x10000000000000000&#x27;; oct.yaml &#x27;x: 0o3777777777777777777777&#x27;; tag.yaml &#x27;x: !!int 18446744073709551616&#x27;</code></dd>
+        <dt>Expected</dt><dd>Same as JSON {&quot;x&quot;:18446744073709551616} and plain YAML decimal: ERR_CONFIG_VARFILE with the catalog hint (codes.rs ERR_CONFIG_VARFILE covers an integer outside the JSON range)</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE exit 3, cause &#x27;x: invalid type: integer `18446744073709551616` as u128 ...&#x27;, no hint, CLI and wheel load_var_file, 3/3. Same code on v1.9.0. In-range 0xFFFFFFFFFFFFFFFF renders.</dd>
+        <dt>Requirement / ADR</dt><dd>codes.rs ERR_CONFIG_VARFILE description; FUZZ-004/007 JSON/YAML parity</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc. Accept 0x/0o (signed) literals and skip a &#x27;!!int&#x27; tag, or detect the u128 overflow on the deserialised value instead of re-reading source text.</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs:40-55 out_of_range_literal_at accepts only plain decimal digits (line 51-52) and strips only an &#x27;&amp;anchor&#x27; prefix (line 43), so 0x/0o literals and a &#x27;!!int &#x27; tag are not recognised.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>shape-probe-003 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ x }}</code></dd>
+        <dt>Input</dt><dd><code>YAML duplicate key (also flow duplicate, recursive alias, JSON trailing garbage, JSON duplicate)</code></dd>
+        <dt>Expected</dt><dd>Every coded error carries its catalog hint</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE has an empty catalog hint (codes.rs:51); CLI --json has no hint and wheel recovery_hints []. Codes consistent across JSON, YAML, CLI and wheel.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>ERR_CONFIG_PARSE catalog hint is empty</dd>
+        <dt>Recommended fix</dt><dd>None: classified as intentional boundary.</dd>
+      </dl>
+    </article>
+  </section>
+</section>

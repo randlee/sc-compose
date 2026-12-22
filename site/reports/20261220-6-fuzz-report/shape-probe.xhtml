@@ -1,0 +1,109 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SP-1&quot;,
+    &quot;SP-2&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-2&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Flow-style nesting of 256 or more (YAML flow and JSON, e.g. 300 or 100k) gives ERR_CONFIG_PARSE &#x27;recursion limit exceeded&#x27; from the parser; 129-255 and all block-style depths give ERR_CONFIG_VARFILE. Exit 3 either way, no hang (v1.9.0 timed out at 100k flow). The contract names only 129 -&gt; ERR_CONFIG_VARFILE, which holds. Owner ruling: whether deep flow input must also report ERR_CONFIG_VARFILE.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 116,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 8,
+  &quot;failed_breakdown&quot;: &quot;SP-1 5 (FUZZ-016), SP-2 3 (inconclusive)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-016&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel6/bin/sc-compose render --root . --file t.md --var-file d129.yaml&quot;,
+      &quot;diagnostic_code&quot;: null,
+      &quot;expected_oracle&quot;: &quot;Round-3 contract: the 128 nesting limit holds via aliases too; 129 gives ERR_CONFIG_VARFILE exit 3. v1.9.0 rejects this input (ERR_CONFIG_PARSE recursion limit, exit 3); the same depth written inline (YAML or JSON) is rejected by head.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-016&quot;,
+      &quot;merged_from&quot;: [
+        &quot;SP-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;d129.yaml: &#x27;a: &amp;x &#x27; + &#x27;[&#x27;*127 + &#x27;1&#x27; + &#x27;]&#x27;*127 + &#x27;\\nv: [*x]\\n&#x27;  (v reaches depth 129 only through the alias)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ v | tojson }}&quot;,
+      &quot;observed_result&quot;: &quot;exit 0, renders the 129-deep array (3/3). Depths 130, a 100-alias chain of 120-deep anchors (12,000 levels) and a 124-alias chain of 127-deep anchors (15,748 levels, 31,250 bytes rendered, 189 MB RSS) all load and render. No crash or stack overflow; chains of 125+ anchors stop at &#x27;repetition limit exceeded&#x27; (ERR_CONFIG_PARSE). v1.9.0 rejects all of them.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit test: &#x27;a: &amp;x &lt;127 brackets&gt;\\nv: [*x]&#x27; -&gt; ERR_CONFIG_VARFILE recursion limit; &#x27;v: *x&#x27; (depth 128) loads&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; record each anchor&#x27;s depth and reject an alias when stack depth + anchor depth exceeds MAX_DEPTH&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-3 N1 block-nesting limit (128) in the YAML event builder; JSON/YAML parity oracle; baseline v1.9.0 rejection.&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/yaml_events.rs:90 Event::Alias places a clone of the anchored Value without adding its depth to the current stack depth; MAX_DEPTH (line 19) is checked only in open() (line 117) for inline SequenceStart/MappingStart.&quot;,
+      &quot;seed&quot;: 20261224,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;var-file (YAML decoder, nesting limit)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;wall 177 s, over the 120 s budget; ulimit -v is rejected on macOS, so only timeout applied (RSS measured with /usr/bin/time -l, max 189 MB)&quot;,
+  &quot;passed&quot;: 108,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors. Ran 116 cases, 108 passed. Confirmed bugs: FUZZ-016. Candidates: SP-2 (inconclusive). Note: wall 177 s, over the 120 s budget; ulimit -v is rejected on macOS, so only timeout applied (RSS measured with /usr/bin/time -l, max 189 MB).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors</th>
+        <td>116</td>
+        <td>108/116</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-016</th><td><code>template: {{ v | tojson }} | input: d129.yaml: &#x27;a: &amp;x &#x27; + &#x27;[&#x27;*127 + &#x27;1&#x27; + &#x27;]&#x27;*127 + &#x27;\nv: [*x]\n&#x27;  (v reaches depth 129 only through the alias)</code></td><td>confirmed_bug: exit 0, renders the 129-deep array (3/3). Depths 130, a 100-alias chain of 120-deep anchors (12,000 levels) and a 124-alias chain of 127-deep anchors (15,748 levels, 31,250 bytes rendered, 189 MB RSS) all load and render. No crash or stack overflow; chains of 125+ anchors stop at &#x27;repetition limit exceeded&#x27; (ERR_CONFIG_PARSE). v1.9.0 rejects all of them.</td></tr>
+        <tr><th scope="row">SP-2</th><td><code>Flow-style nesting of 256 or more (YAML flow and JSON, e.g. 300 or 100k) gives ERR_CONFIG_PARSE &#x27;recursion limit exceeded&#x27; from the parser; 129-255 and all block-style depths give ERR_CONFIG_VARFILE. Exit 3 either way, no hang (v1.9.0 timed out at 100k flow). The contract names only 129 -&gt; ERR_CONFIG_VARFILE, which holds. Owner ruling: whether deep flow input must also report ERR_CONFIG_VARFILE.</code></td><td>inconclusive: Flow-style nesting of 256 or more (YAML flow and JSON, e.g. 300 or 100k) gives ERR_CONFIG_PARSE &#x27;recursion limit exceeded&#x27; from the parser; 129-255 and all block-style depths give ERR_CONFIG_VARFILE. Exit 3 either way, no hang (v1.9.0 timed out at 100k flow). The contract names only 129 -&gt; ERR_CONFIG_VARFILE, which holds. Owner ruling: whether deep flow input must also report ERR_CONFIG_VARFILE.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-016</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ v | tojson }}</code></dd>
+        <dt>Input</dt><dd><code>d129.yaml: &#x27;a: &amp;x &#x27; + &#x27;[&#x27;*127 + &#x27;1&#x27; + &#x27;]&#x27;*127 + &#x27;\nv: [*x]\n&#x27;  (v reaches depth 129 only through the alias)</code></dd>
+        <dt>Expected</dt><dd>Round-3 contract: the 128 nesting limit holds via aliases too; 129 gives ERR_CONFIG_VARFILE exit 3. v1.9.0 rejects this input (ERR_CONFIG_PARSE recursion limit, exit 3); the same depth written inline (YAML or JSON) is rejected by head.</dd>
+        <dt>Observed</dt><dd>exit 0, renders the 129-deep array (3/3). Depths 130, a 100-alias chain of 120-deep anchors (12,000 levels) and a 124-alias chain of 127-deep anchors (15,748 levels, 31,250 bytes rendered, 189 MB RSS) all load and render. No crash or stack overflow; chains of 125+ anchors stop at &#x27;repetition limit exceeded&#x27; (ERR_CONFIG_PARSE). v1.9.0 rejects all of them.</dd>
+        <dt>Requirement / ADR</dt><dd>Round-3 N1 block-nesting limit (128) in the YAML event builder; JSON/YAML parity oracle; baseline v1.9.0 rejection.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; record each anchor&#x27;s depth and reject an alias when stack depth + anchor depth exceeds MAX_DEPTH</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/yaml_events.rs:90 Event::Alias places a clone of the anchored Value without adding its depth to the current stack depth; MAX_DEPTH (line 19) is checked only in open() (line 117) for inline SequenceStart/MappingStart.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
