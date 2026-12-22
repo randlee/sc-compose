@@ -170,6 +170,7 @@ pub use validate::{
     validate_with_observer_and_delimiters_with_expansion,
 };
 pub use validation::BUILTIN_VARIABLE_NAMES;
+pub use var_file::decode::out_of_range_json_integer;
 #[doc(inline)]
 pub use var_file::{load_var_file, parse_var_file_contents};
 #[doc(inline)]

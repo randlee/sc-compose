@@ -26,14 +26,16 @@ pub(super) fn decode_var_file(contents: &str) -> Result<DecodedVarObject, sc_err
 }
 
 pub(super) fn decode_input(contents: &str) -> Result<DecodedInput, sc_error::Error> {
-    if let Ok(value) = crate::json_strict::parse(contents)
-        && json_integers_in_range(contents)
-    {
-        return Ok(DecodedInput::Json(value));
-    }
-    // JSON is YAML: an out-of-range integer and duplicate key are reported by the one decoder
-    // that preserves source locations and key paths.
-    yaml_events::parse(contents, yaml_events::Policy::VAR_FILE)
+    let text = match crate::json_strict::parse(contents) {
+        Ok(value) if out_of_range_json_integer(contents).is_none() => {
+            return Ok(DecodedInput::Json(value));
+        }
+        Ok(_) | Err(crate::json_strict::StrictJsonError::DuplicateKey { .. }) => {
+            join_surrogates(contents)
+        }
+        Err(_) => contents.to_owned(),
+    };
+    yaml_events::parse(&text, yaml_events::Policy::VAR_FILE)
         .map(DecodedInput::Yaml)
         .map_err(map_yaml_error)
 }
@@ -70,6 +72,7 @@ pub(super) fn map_yaml_error(error: yaml_events::YamlError) -> sc_error::Error {
     let parse = |cause: &str| {
         crate::codes::err_config_parse("var-file must be valid JSON or YAML").with_source(cause)
     };
+    let reason = error.reason();
     let mapped = match error.kind {
         yaml_events::YamlErrorKind::MergeKey => crate::codes::err_config_varfile(sc_error::fill(
             UNSUPPORTED_YAML_MERGE,
@@ -84,20 +87,14 @@ pub(super) fn map_yaml_error(error: yaml_events::YamlError) -> sc_error::Error {
         yaml_events::YamlErrorKind::DuplicateKey(key) => {
             parse(&sc_error::fill(DUPLICATE_MAPPING_KEY, &[&key]))
         }
-        yaml_events::YamlErrorKind::TooManyNodes => parse("YAML node limit exceeded"),
-        _ => parse("YAML syntax error"),
+        _ => parse(&reason),
     };
     located(mapped, &error.path, line, column)
 }
 
-/// The one integer rule for both grammars: an integer literal is an `i64` or a `u64`, or it is
-/// `OutOfRangeInteger`. It is never an `f64`. `text` is the literal as written, `digits` its
-/// magnitude in `radix`.
-/// `serde_json` hands every integer past `u64` up as an `f64`, so the integer tokens of a valid
-/// JSON document are classified here (false: one is out of range, and the YAML decoder, which
-/// locates it, reports it), by token: strings are skipped, and a token with `.`, `e`
-/// or `E` is a float.
-fn json_integers_in_range(json: &str) -> bool {
+/// Return the first integer outside the i64/u64 range. Input must be valid JSON.
+#[must_use]
+pub fn out_of_range_json_integer(json: &str) -> Option<&str> {
     let mut in_string = false;
     let mut escaped = false;
     let mut chars = json.char_indices().peekable();
@@ -124,10 +121,39 @@ fn json_integers_in_range(json: &str) -> bool {
             if !token.contains(['.', 'e', 'E']) {
                 let digits = token.strip_prefix('-').unwrap_or(token);
                 if yaml_events::integer(token.starts_with('-'), 10, digits).is_none() {
-                    return false;
+                    return Some(token);
                 }
             }
         }
     }
-    true
+    None
+}
+
+/// Joins escaped surrogate pairs and pads after the string to preserve later columns.
+fn join_surrogates(json: &str) -> String {
+    let mut text = String::with_capacity(json.len());
+    let (mut rest, mut in_string, mut lost) = (json, false, 0);
+    while let Some(ch) = rest.chars().next() {
+        let mut width = ch.len_utf8();
+        if in_string && ch == '\\' {
+            if let Some(joined) = rest
+                .get(..12)
+                .and_then(|pair| serde_json::from_str::<char>(&format!("\"{pair}\"")).ok())
+            {
+                text.push(joined);
+                lost += 11;
+                rest = &rest[12..];
+                continue;
+            }
+            width += rest[1..].chars().next().map_or(0, char::len_utf8);
+        } else if ch == '"' {
+            in_string = !in_string;
+        }
+        text.push_str(&rest[..width]);
+        rest = &rest[width..];
+        if ch == '"' && !in_string {
+            text.extend(std::iter::repeat_n(' ', std::mem::take(&mut lost)));
+        }
+    }
+    text
 }

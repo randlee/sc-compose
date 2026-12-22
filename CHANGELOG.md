@@ -90,6 +90,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 
 ### Fixed
 
+- Frontmatter errors report file lines, var-file syntax errors retain parser reasons, and JSON var-file errors after escaped emoji identify the real problem.
+
 - Errors in adjacent or nested conditional includes name the right file and line; `details.location.line_text` is source text; frontmatter errors in an included file carry the include chain.
 
 - Core YAML tags in verbatim form are honoured; frontmatter and report source metadata accept null and complex nested keys.

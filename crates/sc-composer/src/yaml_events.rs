@@ -68,9 +68,9 @@ pub(crate) struct SourceLocation {
 }
 
 impl SourceLocation {
-    fn from_span(span: Span) -> Self {
+    fn from_span(span: Span, offset: usize) -> Self {
         Self {
-            line: span.start.line(),
+            line: span.start.line() + offset,
             column: span.start.col() + 1,
         }
     }
@@ -119,26 +119,37 @@ impl YamlError {
             detail: None,
         }
     }
+
+    pub(crate) fn reason(&self) -> String {
+        match &self.kind {
+            YamlErrorKind::DuplicateKey(key) => format!("duplicate YAML key {key:?}"),
+            YamlErrorKind::MergeKey => "YAML merge keys are unsupported".to_owned(),
+            YamlErrorKind::OutOfRangeInteger(value) => {
+                format!("integer is outside the supported range: {value}")
+            }
+            YamlErrorKind::TooDeep => "YAML nesting exceeds the limit".to_owned(),
+            YamlErrorKind::TooManyNodes => "YAML node limit exceeded".to_owned(),
+            YamlErrorKind::UnresolvedAlias => "unresolved YAML alias".to_owned(),
+            YamlErrorKind::MultipleDocuments => "multiple YAML documents".to_owned(),
+            YamlErrorKind::NonStringKey => "YAML key is not a string".to_owned(),
+            YamlErrorKind::Syntax => self
+                .detail
+                .as_deref()
+                .unwrap_or("YAML syntax error")
+                .to_owned(),
+        }
+    }
 }
 
 impl std::fmt::Display for YamlError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.kind {
-            YamlErrorKind::DuplicateKey(key) => write!(f, "duplicate YAML key {key:?}"),
-            YamlErrorKind::MergeKey => f.write_str("YAML merge keys are unsupported"),
-            YamlErrorKind::OutOfRangeInteger(value) => {
-                write!(f, "integer is outside the supported range: {value}")
-            }
-            YamlErrorKind::TooDeep => f.write_str("YAML nesting exceeds the limit"),
-            YamlErrorKind::TooManyNodes => f.write_str("YAML node limit exceeded"),
-            YamlErrorKind::UnresolvedAlias => f.write_str("unresolved YAML alias"),
-            YamlErrorKind::MultipleDocuments => f.write_str("multiple YAML documents"),
-            YamlErrorKind::NonStringKey => f.write_str("YAML key is not a string"),
-            YamlErrorKind::Syntax => {
-                f.write_str(self.detail.as_deref().unwrap_or("YAML syntax error"))
-            }
-        }?;
-        write!(f, " at line {}, column {}", self.line, self.column)
+        write!(
+            f,
+            "{} at line {}, column {}",
+            self.reason(),
+            self.line,
+            self.column
+        )
     }
 }
 
@@ -241,7 +252,15 @@ fn metadata_key(key: &Yaml) -> String {
 
 /// Parse at most one YAML document with a caller-selected behavior policy.
 pub(crate) fn parse(contents: &str, policy: Policy) -> Result<Option<Yaml>, YamlError> {
-    let mut builder = Builder::new(policy);
+    parse_at(contents, policy, 1)
+}
+
+pub(crate) fn parse_at(
+    contents: &str,
+    policy: Policy,
+    first_line: usize,
+) -> Result<Option<Yaml>, YamlError> {
+    let mut builder = Builder::new(policy, first_line - 1);
     for event in Parser::new_from_str(contents) {
         let (event, span) = event.map_err(|error| {
             let alias =
@@ -252,17 +271,17 @@ pub(crate) fn parse(contents: &str, policy: Policy) -> Result<Option<Yaml>, Yaml
                 } else {
                     YamlErrorKind::Syntax
                 },
-                error.marker().line(),
+                error.marker().line() + builder.line_offset,
                 error.marker().col() + 1,
                 builder.current_path(None),
             );
-            mapped.detail = Some(error.to_string());
+            mapped.detail = Some(error.info().to_owned());
             mapped
         })?;
         if matches!(&event, Event::DocumentStart(_)) && builder.documents > 0 {
             return Err(builder.error(
                 YamlErrorKind::MultipleDocuments,
-                span.start.line(),
+                span.start.line() + builder.line_offset,
                 span.start.col() + 1,
             ));
         }
@@ -297,6 +316,7 @@ impl Frame {
 
 struct Builder {
     policy: Policy,
+    line_offset: usize,
     stack: Vec<Frame>,
     anchors: HashMap<usize, (Yaml, usize)>,
     root: Option<Yaml>,
@@ -306,9 +326,10 @@ struct Builder {
 }
 
 impl Builder {
-    fn new(policy: Policy) -> Self {
+    fn new(policy: Policy, line_offset: usize) -> Self {
         Self {
             policy,
+            line_offset,
             stack: Vec::new(),
             anchors: HashMap::new(),
             root: None,
@@ -349,7 +370,7 @@ impl Builder {
     }
 
     fn event(&mut self, event: Event<'_>, span: Span) -> Result<(), YamlError> {
-        let line = span.start.line();
+        let line = span.start.line() + self.line_offset;
         let column = span.start.col() + 1;
         if self.policy.json_subset && has_anchor_alias_or_tag(&event) {
             return Err(self.error(YamlErrorKind::UnresolvedAlias, line, column));
@@ -389,7 +410,7 @@ impl Builder {
                         tag.map(std::borrow::Cow::into_owned),
                         Vec::new(),
                         0,
-                        SourceLocation::from_span(span),
+                        SourceLocation::from_span(span, self.line_offset),
                     ),
                     line,
                     column,
@@ -404,7 +425,7 @@ impl Builder {
                         None,
                         HashSet::new(),
                         0,
-                        SourceLocation::from_span(span),
+                        SourceLocation::from_span(span, self.line_offset),
                     ),
                     line,
                     column,
