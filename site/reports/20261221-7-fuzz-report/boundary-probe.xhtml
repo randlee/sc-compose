@@ -1,0 +1,132 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0007 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 100,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-038&quot;,
+    &quot;FUZZ-039&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;HOME=&lt;tmp&gt; /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head render --root jm --file t.json.j2 --var a=1 ; same with --json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_JSON_MALFORMED&quot;,
+      &quot;expected_oracle&quot;: &quot;One error carries the same hints on every surface (hint sweep). --json and wheel both carry hint &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; and cause &#x27;rendered output failed the checked-render contract&#x27;; sibling validation-class diagnostics (ERR_VAL_DUPLICATE, ERR_VAL_UNDECLARED_TOKEN, ERR_VAL_MISSING_REQUIRED, ERR_VAL_UNBOUND_VARIABLE) print their &#x27;recovery:&#x27; line in plain mode&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-038&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BOUNDARY13-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--var a=1&quot;,
+      &quot;minimal_template&quot;: &quot;t.json.j2: &#x27;{\&quot;a\&quot;: {{ a }}\\n&#x27;&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;Plain stderr: only &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=&lt;abs&gt;/t.json.j2:1:9&#x27;, exit 2; no recovery line, no cause. --json: hints and cause present. v1.9.0 plain printed the cause line. 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/cli.rs: plain render of a malformed .json.j2 prints &#x27;recovery: Fix the template or its variables so the rendered output is valid JSON.&#x27; exactly once&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; fix in CLI error display&quot;,
+      &quot;requirement_trace&quot;: &quot;Error catalog hint contract (FUZZ-001/030 lineage); no requirement names plain-mode hint parity explicitly&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-compose/src/command_error.rs:140-168 (worker trace): VALIDATION-class Display prints diagnostics via format_diagnostic (crates/sc-composer/src/diagnostics/record.rs:88, no hints/cause) then only CommandError.recovery_hints, which are empty for this error; the per-diagnostic catalog hint added to the JSON envelope never reaches plain output. Not independently verified by the coordinator beyond the behaviour.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CLI plain-text error output: ERR_RENDER_JSON_MALFORMED drops its hint and cause&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;HOME=&lt;tmp&gt; /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head init --json --root ur ; /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose init --json --root ur   (ur/locked chmod 000)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;expected_oracle&quot;: &quot;CHANGELOG.md:42 &#x27;Each row is a failure whose code changed from v1.9.0&#x27;; attack 1: every observed change must be in the table&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-039&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe note 4&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--root naming a readable directory that contains an unreadable subdirectory&quot;,
+      &quot;minimal_template&quot;: &quot;none&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 ERR_CONFIG_PARSE &#x27;failed to read directory: &lt;root&gt;/locked&#x27; exit 3; head ERR_CONFIG_READ &#x27;failed to scan templates in &lt;root&gt;/locked&#x27; exit 3; wheel init_workspace ScConfigError ERR_CONFIG_READ (equal to CLI). No table row for init. 3/3.&quot;,
+      &quot;recommended_test&quot;: &quot;none (doc row)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix: add row &#x27;sc-compose init --root &lt;root with an unreadable subdirectory&gt; | ERR_CONFIG_PARSE | ERR_CONFIG_READ&#x27;&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;CHANGELOG.md:44-64 table omits init&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 Error code changes table completeness: init&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [],
+  &quot;passed&quot;: 99,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;init / planned init roots (file, missing, symlinks, relative, unreadable) CLI vs wheel vs v1.9.0; run_init expect panic attempt; hint sweep&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0007 (PR 1258, head 133eb7fa, baseline v1.9.0). Target: init / planned init roots (file, missing, symlinks, relative, unreadable) CLI vs wheel vs v1.9.0; run_init expect panic attempt; hint sweep. Ran 100 cases, 99 passed, 1 failed. Worker status: success. Confirmed bugs: FUZZ-038, FUZZ-039. Finding ids: FUZZ-038, FUZZ-039.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">init / planned init roots (file, missing, symlinks, relative, unreadable) CLI vs wheel vs v1.9.0; run_init expect panic attempt; hint sweep</th>
+        <td>100</td>
+        <td>99/100</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-038</th><td><code>template: t.json.j2: &#x27;{&quot;a&quot;: {{ a }}\n&#x27; | input: --var a=1</code></td><td>confirmed_bug: Plain stderr: only &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=&lt;abs&gt;/t.json.j2:1:9&#x27;, exit 2; no recovery line, no cause. --json: hints and cause present. v1.9.0 plain printed the cause line. 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">FUZZ-039</th><td><code>template: none | input: --root naming a readable directory that contains an unreadable subdirectory</code></td><td>confirmed_bug: v1.9.0 ERR_CONFIG_PARSE &#x27;failed to read directory: &lt;root&gt;/locked&#x27; exit 3; head ERR_CONFIG_READ &#x27;failed to scan templates in &lt;root&gt;/locked&#x27; exit 3; wheel init_workspace ScConfigError ERR_CONFIG_READ (equal to CLI). No table row for init. 3/3.</td></tr>
+        <tr><th scope="row">boundary-probe-passing</th><td><code>99 of 100 cases passed. Target: init / planned init roots (file, missing, symlinks, relative, unreadable) CLI vs wheel vs v1.9.0; run_init expect panic attempt; hint sweep</code></td><td>success: 99/100 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-038</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.json.j2: &#x27;{&quot;a&quot;: {{ a }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>--var a=1</code></dd>
+        <dt>Expected</dt><dd>One error carries the same hints on every surface (hint sweep). --json and wheel both carry hint &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; and cause &#x27;rendered output failed the checked-render contract&#x27;; sibling validation-class diagnostics (ERR_VAL_DUPLICATE, ERR_VAL_UNDECLARED_TOKEN, ERR_VAL_MISSING_REQUIRED, ERR_VAL_UNBOUND_VARIABLE) print their &#x27;recovery:&#x27; line in plain mode</dd>
+        <dt>Observed</dt><dd>Plain stderr: only &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=&lt;abs&gt;/t.json.j2:1:9&#x27;, exit 2; no recovery line, no cause. --json: hints and cause present. v1.9.0 plain printed the cause line. 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>Error catalog hint contract (FUZZ-001/030 lineage); no requirement names plain-mode hint parity explicitly</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; fix in CLI error display</dd>
+        <dt>Root cause</dt><dd>crates/sc-compose/src/command_error.rs:140-168 (worker trace): VALIDATION-class Display prints diagnostics via format_diagnostic (crates/sc-composer/src/diagnostics/record.rs:88, no hints/cause) then only CommandError.recovery_hints, which are empty for this error; the per-diagnostic catalog hint added to the JSON envelope never reaches plain output. Not independently verified by the coordinator beyond the behaviour.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-039</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>none</code></dd>
+        <dt>Input</dt><dd><code>--root naming a readable directory that contains an unreadable subdirectory</code></dd>
+        <dt>Expected</dt><dd>CHANGELOG.md:42 &#x27;Each row is a failure whose code changed from v1.9.0&#x27;; attack 1: every observed change must be in the table</dd>
+        <dt>Observed</dt><dd>v1.9.0 ERR_CONFIG_PARSE &#x27;failed to read directory: &lt;root&gt;/locked&#x27; exit 3; head ERR_CONFIG_READ &#x27;failed to scan templates in &lt;root&gt;/locked&#x27; exit 3; wheel init_workspace ScConfigError ERR_CONFIG_READ (equal to CLI). No table row for init. 3/3.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix: add row &#x27;sc-compose init --root &lt;root with an unreadable subdirectory&gt; | ERR_CONFIG_PARSE | ERR_CONFIG_READ&#x27;</dd>
+        <dt>Root cause</dt><dd>CHANGELOG.md:44-64 table omits init</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

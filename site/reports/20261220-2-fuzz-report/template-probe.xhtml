@@ -1,0 +1,80 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-inconclusive">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;template-probe-001&quot;
+  ],
+  &quot;cases_run&quot;: 112,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;template-probe-001&quot;,
+      &quot;observed&quot;: &quot;Plain text: &#x27;ERR_VAL_UNBOUND_VARIABLE: undefined variable: nope.x (u.md:1): undefined value (in u.md:1)&#x27;. The location appears twice but the cause text does not; v1.9.0 printed the location once. Cosmetic; same chain_text mechanism as FUZZ-006.&quot;,
+      &quot;owner&quot;: &quot;sc-compose CLI formatter (fold into the FUZZ-006 fix)&quot;
+    }
+  ],
+  &quot;passed&quot;: 111,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting. Ran 112 cases, 111 passed, 1 failed. No confirmed bugs. Other candidates: template-probe-001 inconclusive.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting</th>
+        <td>112</td>
+        <td>111/112</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting</code></td><td>111/112 passed, 1 failed</td></tr>
+        <tr><th scope="row">template-probe-001</th><td><code>Plain text: &#x27;ERR_VAL_UNBOUND_VARIABLE: undefined variable: nope.x (u.md:1): undefined value (in u.md:1)&#x27;. The location appears twice but the cause text does not; v1.9.0 printed the location once. Cosmetic; same chain_text mechanism as FUZZ-006.</code></td><td>inconclusive (owner: sc-compose CLI formatter (fold into the FUZZ-006 fix))</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>template-probe-001 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>Plain text: &#x27;ERR_VAL_UNBOUND_VARIABLE: undefined variable: nope.x (u.md:1): undefined value (in u.md:1)&#x27;. The location appears twice but the cause text does not; v1.9.0 printed the location once. Cosmetic; same chain_text mechanism as FUZZ-006.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: sc-compose CLI formatter (fold into the FUZZ-006 fix).</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: sc-compose CLI formatter (fold into the FUZZ-006 fix).</dd>
+      </dl>
+    </article>
+  </section>
+</section>

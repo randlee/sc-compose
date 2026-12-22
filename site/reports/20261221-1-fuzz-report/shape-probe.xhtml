@@ -1,0 +1,117 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0001 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SP-1&quot;,
+    &quot;SP-2&quot;,
+    &quot;SP-3&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;SP-2&quot;,
+      &quot;summary&quot;: &quot;Billion-laughs: 0.02 s, about 55 MB RSS, ERR_CONFIG_PARSE. The worker saw &#x27;repetition limit exceeded&#x27; missing from the --json message. Coordinator check: it is the --json cause, the plain text prints it once, and the wheel __cause__ holds it. Nothing is lost.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-3&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;The key path joins keys without quoting: key &#x27;a.b&#x27; gives `v.a.b.c` (reads as nesting), &#x27;a[1]&#x27; gives `v.a[1].c`, an empty key gives `v..c`, and a root-level non-string key &#x27;1: x&#x27; gives \&quot;invalid var-file value for ``\&quot;. v1.9.0 gave `v` or &#x27;var-file keys must be strings&#x27;. The paths are new, so this is not a regression. Owner ruling: path escaping syntax, and how a root-level path is shown.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 49,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 7,
+  &quot;failed_breakdown&quot;: &quot;SP-1 (FUZZ-020), SP-2 (intentional_boundary), SP-3 (inconclusive); 3 cases excluded as harness input errors&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-020&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel7/bin/sc-compose render --json --root . --file t.md --var-file i.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Round 4: var-file errors name the key path. v1.9.0 named it: &#x27;v.a.b: invalid type: integer ... at line 3 column 8&#x27;. Changing the code is accepted, but losing the location is not (&#x27;nothing duplicated or lost&#x27;).&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-020&quot;,
+      &quot;merged_from&quot;: [
+        &quot;SP-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;i.yaml: &#x27;v:\\n  a:\\n    b: 99999999999999999999999\\n&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;{{ v | tojson }}&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_VARFILE exit 3 &#x27;JSON integer 99999999999999999999999 is outside the representable range&#x27;, with no key path, path/line/column null; the wheel load_var_file is the same (3/3). Sequence form &#x27;v: {a: [1, 2, 9999...]}&#x27; likewise.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit test: nested out-of-range integer message names `v.a.b`&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; carry the path in OutOfRangeInteger (and RecursionLimit) and fill it in locate&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-4 key-path change; baseline v1.9.0 printed the location&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/yaml_events.rs:136 Builder::locate returns every non-Shape error unchanged, and mod.rs:86 maps VarFileDecodeError::OutOfRangeInteger { value } with no path. RecursionLimit carries no path either.&quot;,
+      &quot;seed&quot;: 20261225,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;var-file (YAML out-of-range integer location)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;peak RSS 55.3 MB; ulimit -v is unavailable on macOS, so timeout 20 s per command. Merge keys are rejected up front (ERR_CONFIG_VARFILE unsupported merge key), so they cannot reach the depth path&quot;,
+  &quot;passed&quot;: 39,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;alias-expanded depth 128/129 on every route, width vs depth, billion laughs, shape-error key paths&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0001 (PR 1258, head cd9ca092, baseline v1.9.0). Target: alias-expanded depth 128/129 on every route, width vs depth, billion laughs, shape-error key paths. Ran 49 cases, 39 passed. Confirmed bugs: FUZZ-020. Candidates: SP-2 (intentional_boundary), SP-3 (inconclusive). Note: peak RSS 55.3 MB; ulimit -v is unavailable on macOS, so timeout 20 s per command. Merge keys are rejected up front (ERR_CONFIG_VARFILE unsupported merge key), so they cannot reach the depth path.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">alias-expanded depth 128/129 on every route, width vs depth, billion laughs, shape-error key paths</th>
+        <td>49</td>
+        <td>39/49</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-020</th><td><code>template: {{ v | tojson }} | input: i.yaml: &#x27;v:\n  a:\n    b: 99999999999999999999999\n&#x27;</code></td><td>confirmed_bug: ERR_CONFIG_VARFILE exit 3 &#x27;JSON integer 99999999999999999999999 is outside the representable range&#x27;, with no key path, path/line/column null; the wheel load_var_file is the same (3/3). Sequence form &#x27;v: {a: [1, 2, 9999...]}&#x27; likewise.</td></tr>
+        <tr><th scope="row">SP-2</th><td><code>Billion-laughs: 0.02 s, about 55 MB RSS, ERR_CONFIG_PARSE. The worker saw &#x27;repetition limit exceeded&#x27; missing from the --json message. Coordinator check: it is the --json cause, the plain text prints it once, and the wheel __cause__ holds it. Nothing is lost.</code></td><td>intentional_boundary: Billion-laughs: 0.02 s, about 55 MB RSS, ERR_CONFIG_PARSE. The worker saw &#x27;repetition limit exceeded&#x27; missing from the --json message. Coordinator check: it is the --json cause, the plain text prints it once, and the wheel __cause__ holds it. Nothing is lost.</td></tr>
+        <tr><th scope="row">SP-3</th><td><code>The key path joins keys without quoting: key &#x27;a.b&#x27; gives `v.a.b.c` (reads as nesting), &#x27;a[1]&#x27; gives `v.a[1].c`, an empty key gives `v..c`, and a root-level non-string key &#x27;1: x&#x27; gives &quot;invalid var-file value for ``&quot;. v1.9.0 gave `v` or &#x27;var-file keys must be strings&#x27;. The paths are new, so this is not a regression. Owner ruling: path escaping syntax, and how a root-level path is shown.</code></td><td>inconclusive: The key path joins keys without quoting: key &#x27;a.b&#x27; gives `v.a.b.c` (reads as nesting), &#x27;a[1]&#x27; gives `v.a[1].c`, an empty key gives `v..c`, and a root-level non-string key &#x27;1: x&#x27; gives &quot;invalid var-file value for ``&quot;. v1.9.0 gave `v` or &#x27;var-file keys must be strings&#x27;. The paths are new, so this is not a regression. Owner ruling: path escaping syntax, and how a root-level path is shown.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-020</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ v | tojson }}</code></dd>
+        <dt>Input</dt><dd><code>i.yaml: &#x27;v:\n  a:\n    b: 99999999999999999999999\n&#x27;</code></dd>
+        <dt>Expected</dt><dd>Round 4: var-file errors name the key path. v1.9.0 named it: &#x27;v.a.b: invalid type: integer ... at line 3 column 8&#x27;. Changing the code is accepted, but losing the location is not (&#x27;nothing duplicated or lost&#x27;).</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_VARFILE exit 3 &#x27;JSON integer 99999999999999999999999 is outside the representable range&#x27;, with no key path, path/line/column null; the wheel load_var_file is the same (3/3). Sequence form &#x27;v: {a: [1, 2, 9999...]}&#x27; likewise.</dd>
+        <dt>Requirement / ADR</dt><dd>Round-4 key-path change; baseline v1.9.0 printed the location</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; carry the path in OutOfRangeInteger (and RecursionLimit) and fill it in locate</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/yaml_events.rs:136 Builder::locate returns every non-Shape error unchanged, and mod.rs:86 maps VarFileDecodeError::OutOfRangeInteger { value } with no path. RecursionLimit carries no path either.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

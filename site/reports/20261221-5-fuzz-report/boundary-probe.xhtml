@@ -1,0 +1,121 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0005 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-codes-r11&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Codes differ from v1.9.0 with the same exit 3: templates add missing source ERR_CONFIG_READ (was ERR_CONFIG_PARSE); frontmatter-init missing file ERR_RESOLVE_NOT_FOUND, directory ERR_CONFIG_READ, existing frontmatter ERR_CONFIG_READONLY (all were ERR_CONFIG_PARSE). Same class as CO-1r10, carried; ERR_CONFIG_READONLY appears in crates/sc-compose/tests/fixtures/error_contract_v190.json, so at least that one is a reviewed contract.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-route-r11&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Empty-path inputs take different routes on CLI and wheel (CLI ERR_CONFIG_PARSE from argument checks; wheel ERR_INCLUDE_IS_A_DIRECTORY / ERR_RENDER_WRITE / ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ), plus --format bogus and invalid --include name. Different codes, not hint divergence; outside the hint oracle.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-validate-plain-r11&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Plain `validate` prints diagnostics to stdout without recovery lines while `validate --json` includes the catalog hint. No duplicate/empty-path hint; not one of the run-11 failure conditions; recorded as a gap.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 95,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;failed_breakdown&quot;: &quot;FUZZ-031 (init missing root: CLI hint, wheel none). No duplicate or paraphrased hint (Jaccard &gt;= 0.6) and no empty &#x27;inspect path: &#x27; in 95 cases. Baseline parse check: v1.9.0 rejects --json before the subcommand (exit 3), so every comparison used &#x27;&lt;subcommand&gt; --json&#x27;; all 95 baseline runs parsed. Hint-less codes listed, not filed.&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-031&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;HOME=&lt;tmp&gt; /private/tmp/claude-501/s/194232678588/scratchpad/rel11/bin/sc-compose init --json --root missingroot  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel11/venv/bin/python -I -c &#x27;import sc_compose as s; s.init_workspace(\&quot;missingroot\&quot;)&#x27;&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Run-11 brief: compare wheel and CLI hints; the wheel does everything the CLI does (CLI thin, wheel superset). Same error, same hints.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-031&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BOUNDARY-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--root naming a directory that does not exist (missingroot)&quot;,
+      &quot;minimal_template&quot;: &quot;none&quot;,
+      &quot;observed_result&quot;: &quot;CLI: ERR_CONFIG_PARSE &#x27;failed to canonicalize workspace root missingroot&#x27; hints [&#x27;inspect path: missingroot&#x27;]. Wheel: ScConfigError ERR_CONFIG_PARSE &#x27;failed to canonicalize workspace root: missingroot&#x27; recovery_hints []. Code equal, hint and message wording differ. 3/3 coordinator, 3/3 worker.&quot;,
+      &quot;recommended_fix&quot;: &quot;Attach the inspect_path hint in sc_composer::init_workspace and delete the CLI&#x27;s own canonicalize step so both surfaces share one error&quot;,
+      &quot;recommended_test&quot;: &quot;bindings/python test: init_workspace(&#x27;missingroot&#x27;) recovery_hints == [&#x27;inspect path: missingroot&#x27;]; json_cli test asserting the same list&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; fix at the source&quot;,
+      &quot;requirement_trace&quot;: &quot;cli-thin/wheel-superset rule (owner memory); run-11 hint-parity oracle. No REQ/ADR names init hints specifically.&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-compose/src/commands/workspace.rs:14-19 canonicalizes the root in the CLI and attaches RecoveryHint::inspect_path before calling the library; crates/sc-composer/src/init_workspace.rs:19 (err_config_parse FAILED_TO_CANONICALIZE) attaches no hint. Logic duplicated in the CLI (coordinator read both sites at head).&quot;,
+      &quot;seed&quot;: 20261229,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;init_workspace recovery hints (CLI vs wheel parity)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 94,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;recovery hints across every reachable code: CLI --json (v1.9.0-parsed form, --json after subcommand), plain stderr, wheel; empty-path inspect hints; CLI/wheel parity&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0005 (PR 1258, head 2cb3ae34, baseline v1.9.0). Target: recovery hints across every reachable code: CLI --json (v1.9.0-parsed form, --json after subcommand), plain stderr, wheel; empty-path inspect hints; CLI/wheel parity. Ran 95 cases, 94 passed, 1 failed. Worker status: success. Confirmed bugs: FUZZ-031. Candidates: BP-codes-r11 (inconclusive), BP-route-r11 (inconclusive), BP-validate-plain-r11 (inconclusive). Breakdown: FUZZ-031 (init missing root: CLI hint, wheel none). No duplicate or paraphrased hint (Jaccard &gt;= 0.6) and no empty &#x27;inspect path: &#x27; in 95 cases. Baseline parse check: v1.9.0 rejects --json before the subcommand (exit 3), so every comparison used &#x27;&lt;subcommand&gt; --json&#x27;; all 95 baseline runs parsed. Hint-less codes listed, not filed.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">recovery hints across every reachable code: CLI --json (v1.9.0-parsed form, --json after subcommand), plain stderr, wheel; empty-path inspect hints; CLI/wheel parity</th>
+        <td>95</td>
+        <td>94/95</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-031</th><td><code>template: none | input: --root naming a directory that does not exist (missingroot)</code></td><td>confirmed_bug: CLI: ERR_CONFIG_PARSE &#x27;failed to canonicalize workspace root missingroot&#x27; hints [&#x27;inspect path: missingroot&#x27;]. Wheel: ScConfigError ERR_CONFIG_PARSE &#x27;failed to canonicalize workspace root: missingroot&#x27; recovery_hints []. Code equal, hint and message wording differ. 3/3 coordinator, 3/3 worker.</td></tr>
+        <tr><th scope="row">BP-codes-r11</th><td><code>Codes differ from v1.9.0 with the same exit 3: templates add missing source ERR_CONFIG_READ (was ERR_CONFIG_PARSE); frontmatter-init missing file ERR_RESOLVE_NOT_FOUND, directory ERR_CONFIG_READ, existing frontmatter ERR_CONFIG_READONLY (all were ERR_CONFIG_PARSE). Same class as CO-1r10, carried; ERR_CONFIG_READONLY appears in crates/sc-compose/tests/fixtures/error_contract_v190.json, so at least that one is a reviewed contract.</code></td><td>inconclusive: Codes differ from v1.9.0 with the same exit 3: templates add missing source ERR_CONFIG_READ (was ERR_CONFIG_PARSE); frontmatter-init missing file ERR_RESOLVE_NOT_FOUND, directory ERR_CONFIG_READ, existing frontmatter ERR_CONFIG_READONLY (all were ERR_CONFIG_PARSE). Same class as CO-1r10, carried; ERR_CONFIG_READONLY appears in crates/sc-compose/tests/fixtures/error_contract_v190.json, so at least that one is a reviewed contract.</td></tr>
+        <tr><th scope="row">BP-route-r11</th><td><code>Empty-path inputs take different routes on CLI and wheel (CLI ERR_CONFIG_PARSE from argument checks; wheel ERR_INCLUDE_IS_A_DIRECTORY / ERR_RENDER_WRITE / ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ), plus --format bogus and invalid --include name. Different codes, not hint divergence; outside the hint oracle.</code></td><td>inconclusive: Empty-path inputs take different routes on CLI and wheel (CLI ERR_CONFIG_PARSE from argument checks; wheel ERR_INCLUDE_IS_A_DIRECTORY / ERR_RENDER_WRITE / ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READ), plus --format bogus and invalid --include name. Different codes, not hint divergence; outside the hint oracle.</td></tr>
+        <tr><th scope="row">BP-validate-plain-r11</th><td><code>Plain `validate` prints diagnostics to stdout without recovery lines while `validate --json` includes the catalog hint. No duplicate/empty-path hint; not one of the run-11 failure conditions; recorded as a gap.</code></td><td>inconclusive: Plain `validate` prints diagnostics to stdout without recovery lines while `validate --json` includes the catalog hint. No duplicate/empty-path hint; not one of the run-11 failure conditions; recorded as a gap.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-031</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>none</code></dd>
+        <dt>Input</dt><dd><code>--root naming a directory that does not exist (missingroot)</code></dd>
+        <dt>Expected</dt><dd>Run-11 brief: compare wheel and CLI hints; the wheel does everything the CLI does (CLI thin, wheel superset). Same error, same hints.</dd>
+        <dt>Observed</dt><dd>CLI: ERR_CONFIG_PARSE &#x27;failed to canonicalize workspace root missingroot&#x27; hints [&#x27;inspect path: missingroot&#x27;]. Wheel: ScConfigError ERR_CONFIG_PARSE &#x27;failed to canonicalize workspace root: missingroot&#x27; recovery_hints []. Code equal, hint and message wording differ. 3/3 coordinator, 3/3 worker.</dd>
+        <dt>Requirement / ADR</dt><dd>cli-thin/wheel-superset rule (owner memory); run-11 hint-parity oracle. No REQ/ADR names init hints specifically.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; fix at the source</dd>
+        <dt>Root cause</dt><dd>crates/sc-compose/src/commands/workspace.rs:14-19 canonicalizes the root in the CLI and attaches RecoveryHint::inspect_path before calling the library; crates/sc-composer/src/init_workspace.rs:19 (err_config_parse FAILED_TO_CANONICALIZE) attaches no hint. Logic duplicated in the CLI (coordinator read both sites at head).</dd>
+        <dt>Recommended fix</dt><dd>Attach the inspect_path hint in sc_composer::init_workspace and delete the CLI&#x27;s own canonicalize step so both surfaces share one error</dd>
+      </dl>
+    </article>
+  </section>
+</section>

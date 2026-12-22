@@ -1,0 +1,98 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0003 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [],
+  &quot;cases_run&quot;: 155,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 15,
+  &quot;failed_breakdown&quot;: &quot;FUZZ-027 15 (3 pairs x 5 shapes). 22 other pairs equal v1.9.0 in all 5 shapes; (&#x27;{{&#x27;,&#x27;&#x27;) rejected at build, v1.9.0 failed every render with it, so nothing lost. 30 KEEP cases byte-identical.&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-027&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel9/bin/sc-compose render --root . --file t1.md --var n=V --variable-delimiters &#x27;[[&#x27; &#x27;end]]&#x27;  ;  wheel Renderer.with_delimiters(&#x27;[[&#x27;,&#x27;end]]&#x27;).render(&#x27;A [[ n end]] B&#x27;,{&#x27;n&#x27;:&#x27;V&#x27;})&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE (CLI) / ERR_VAL_ARGUMENT (wheel)&quot;,
+      &quot;expected_oracle&quot;: &quot;Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints &#x27;A V B&#x27; exit 0 for all three. (&#x27;{%x&#x27;,&#x27;x%}&#x27;) also rendered at 8c22badb (run 8 recheck).&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-027&quot;,
+      &quot;merged_from&quot;: [
+        &quot;TP-1&quot;,
+        &quot;TP-2&quot;,
+        &quot;TP-3 (run 9 template-probe ids)&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;n=V&quot;,
+      &quot;minimal_template&quot;: &quot;A [[ n end]] B  (also &#x27;A a n b B&#x27; with (&#x27;a&#x27;,&#x27;b&#x27;); &#x27;A {%x n x%} B&#x27; with (&#x27;{%x&#x27;,&#x27;x%}&#x27;))&quot;,
+      &quot;observed_result&quot;: &quot;Head refuses at build: CLI exit 3 &#x27;ERR_CONFIG_PARSE: custom delimiters rejected: argument &#x27;delimiters&#x27; is not valid: syntax error: unexpected `]`, expected end of variable block (in &lt;string&gt;:1)&#x27;; wheel ScValidationError ERR_VAL_ARGUMENT with the engine cause. 3/3 on CLI and wheel; template-probe saw the same in 5 template shapes (if, for, after a comment, adjacent) = 15 cases. (&#x27;${&#x27;,&#x27;}x&#x27;) still renders.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer renderer unit test: (&#x27;[[&#x27;,&#x27;end]]&#x27;), (&#x27;a&#x27;,&#x27;b&#x27;) and (&#x27;{%x&#x27;,&#x27;x%}&#x27;) build and render &#x27;A [[ n end]] B&#x27; -&gt; &#x27;A V B&#x27;; the existing bad-pair list still fails&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; probe with whitespace around the name (&#x27;{open} x {close}&#x27;), which still rejects the whitespace-led closes FUZZ-021 targets&quot;,
+      &quot;requirement_trace&quot;: &quot;Run-9 brief item 2: &#x27;pairs it wrongly rejects that v1.9.0 accepted and rendered correctly&#x27;; baseline regression rule&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/renderer.rs:386 builds the probe as format!(\&quot;{open}x{close}\&quot;) with no spaces. When close starts with an identifier character, or open ends with one, the glued &#x27;x&#x27; lexes into one identifier with the delimiter text (&#x27;xend&#x27;, &#x27;xb&#x27;, &#x27;xxx&#x27;), so the close delimiter is never seen and the probe fails although the pair works in every template that separates the name from the delimiters. Introduced by round 6 (26e863b9).&quot;,
+      &quot;seed&quot;: 20261227,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;Renderer.with_delimiters / CLI --variable-delimiters probe&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;RC4 and multi-pass with custom delimiters not run by this worker; RC4 covered by recheck FUZZ-011/014/015 and differential includes&quot;,
+  &quot;passed&quot;: 140,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;with_delimiters / --variable-delimiters probe: accepted-but-broken and wrongly-rejected pairs; KEEP bytes&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0003 (PR 1258, head 26e863b9, baseline v1.9.0). Target: with_delimiters / --variable-delimiters probe: accepted-but-broken and wrongly-rejected pairs; KEEP bytes. Ran 155 cases, 140 passed. Confirmed bugs: FUZZ-027. Note: RC4 and multi-pass with custom delimiters not run by this worker; RC4 covered by recheck FUZZ-011/014/015 and differential includes.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">with_delimiters / --variable-delimiters probe: accepted-but-broken and wrongly-rejected pairs; KEEP bytes</th>
+        <td>155</td>
+        <td>140/155</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-027</th><td><code>template: A [[ n end]] B  (also &#x27;A a n b B&#x27; with (&#x27;a&#x27;,&#x27;b&#x27;); &#x27;A {%x n x%} B&#x27; with (&#x27;{%x&#x27;,&#x27;x%}&#x27;)) | input: n=V</code></td><td>confirmed_bug: Head refuses at build: CLI exit 3 &#x27;ERR_CONFIG_PARSE: custom delimiters rejected: argument &#x27;delimiters&#x27; is not valid: syntax error: unexpected `]`, expected end of variable block (in &lt;string&gt;:1)&#x27;; wheel ScValidationError ERR_VAL_ARGUMENT with the engine cause. 3/3 on CLI and wheel; template-probe saw the same in 5 template shapes (if, for, after a comment, adjacent) = 15 cases. (&#x27;${&#x27;,&#x27;}x&#x27;) still renders.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-027</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>A [[ n end]] B  (also &#x27;A a n b B&#x27; with (&#x27;a&#x27;,&#x27;b&#x27;); &#x27;A {%x n x%} B&#x27; with (&#x27;{%x&#x27;,&#x27;x%}&#x27;))</code></dd>
+        <dt>Input</dt><dd><code>n=V</code></dd>
+        <dt>Expected</dt><dd>Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints &#x27;A V B&#x27; exit 0 for all three. (&#x27;{%x&#x27;,&#x27;x%}&#x27;) also rendered at 8c22badb (run 8 recheck).</dd>
+        <dt>Observed</dt><dd>Head refuses at build: CLI exit 3 &#x27;ERR_CONFIG_PARSE: custom delimiters rejected: argument &#x27;delimiters&#x27; is not valid: syntax error: unexpected `]`, expected end of variable block (in &lt;string&gt;:1)&#x27;; wheel ScValidationError ERR_VAL_ARGUMENT with the engine cause. 3/3 on CLI and wheel; template-probe saw the same in 5 template shapes (if, for, after a comment, adjacent) = 15 cases. (&#x27;${&#x27;,&#x27;}x&#x27;) still renders.</dd>
+        <dt>Requirement / ADR</dt><dd>Run-9 brief item 2: &#x27;pairs it wrongly rejects that v1.9.0 accepted and rendered correctly&#x27;; baseline regression rule</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; probe with whitespace around the name (&#x27;{open} x {close}&#x27;), which still rejects the whitespace-led closes FUZZ-021 targets</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/renderer.rs:386 builds the probe as format!(&quot;{open}x{close}&quot;) with no spaces. When close starts with an identifier character, or open ends with one, the glued &#x27;x&#x27; lexes into one identifier with the delimiter text (&#x27;xend&#x27;, &#x27;xb&#x27;, &#x27;xxx&#x27;), so the close delimiter is never seen and the probe fails although the pair works in every template that separates the name from the delimiters. Introduced by round 6 (26e863b9).</dd>
+        <dt>Recommended fix</dt><dd>Add test: crates/sc-composer renderer unit test: (&#x27;[[&#x27;,&#x27;end]]&#x27;), (&#x27;a&#x27;,&#x27;b&#x27;) and (&#x27;{%x&#x27;,&#x27;x%}&#x27;) build and render &#x27;A [[ n end]] B&#x27; -&gt; &#x27;A V B&#x27;; the existing bad-pair list still fails</dd>
+      </dl>
+    </article>
+  </section>
+</section>

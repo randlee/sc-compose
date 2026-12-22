@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>sc-compose 1.10.0 fuzz acceptance re-run rel-20261220-0002 (PR #1258)</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>sc-compose 1.10.0 fuzz acceptance re-run rel-20261220-0002 (PR #1258)</h1>
+    <p class="subtitle">Verdict: NOT RELEASE-READY</p>
+    <div class="top-status"><span class="status status-fail">FAIL</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+    <p>FAIL: 3 confirmed bugs (FUZZ-005, FUZZ-006, FUZZ-007); FUZZ-003 fixed.</p>
+    <table class="session-summary">
+      <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)</th>
+          <td>64</td>
+          <td>61/64</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">HEAD vs v1.9.0 KEEP list (no-frontmatter, lenient undefined, multi-pass, legacy escape), DEPRECATE families, metamorphic relations</th>
+          <td>76</td>
+          <td>76/76</td>
+          <td><span class="status status-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <th scope="row">JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity</th>
+          <td>90</td>
+          <td>86/90</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting</th>
+          <td>112</td>
+          <td>111/112</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p>NOT RELEASE-READY, 3 confirmed bugs (FUZZ-005, FUZZ-006, FUZZ-007, residuals of FUZZ-001, FUZZ-002 and FUZZ-004); FUZZ-003 fixed.</p>
+  </section>
+
+  <nav class="toc">
+    <strong>Worker Sections</strong>
+    <ul>
+      <li><a href="#boundary-probe">boundary-probe</a> <span class="status status-fail">FAIL</span></li>
+      <li><a href="#differential-probe">differential-probe</a> <span class="status status-pass">PASS</span></li>
+      <li><a href="#shape-probe">shape-probe</a> <span class="status status-fail">FAIL</span></li>
+      <li><a href="#template-probe">template-probe</a> <span class="status status-fail">FAIL</span></li>
+    </ul>
+  </nav>
+
+<div id="boundary-probe">
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-inconclusive">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;boundary-probe-001&quot;,
+    &quot;boundary-probe-002&quot;,
+    &quot;boundary-probe-003&quot;
+  ],
+  &quot;cases_run&quot;: 64,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;boundary-probe-001&quot;,
+      &quot;observed&quot;: &quot;The message wraps the command in markdown backticks. For a path that itself contains backticks, cutting the text at the first closing backtick gives a truncated command. The full command is quoted correctly and ran safely (coordinator run with rsplit: rc 0, nothing injected). The cut point is ambiguous for automated extraction only.&quot;,
+      &quot;owner&quot;: &quot;team-lead (decide whether diagnostics should carry the command as a separate field)&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;boundary-probe-002&quot;,
+      &quot;observed&quot;: &quot;A tab in a template or include filename is refused with ERR_CONFIG_READ (control characters); identical on v1.9.0; empty catalog hint.&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;boundary-probe-003&quot;,
+      &quot;observed&quot;: &quot;&#x27;--file -lead.j2&#x27; is read by clap as a flag; with --file=-lead.j2 the printed absolute path starts with &#x27;/&#x27;. Caused by how the worker called the CLI.&quot;
+    }
+  ],
+  &quot;passed&quot;: 61,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names). Ran 64 cases, 61 passed, 3 failed. No confirmed bugs. Other candidates: boundary-probe-001 inconclusive; boundary-probe-002 intentional_boundary; boundary-probe-003 intentional_boundary.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)</th>
+        <td>64</td>
+        <td>61/64</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)</code></td><td>61/64 passed, 3 failed</td></tr>
+        <tr><th scope="row">boundary-probe-001</th><td><code>The message wraps the command in markdown backticks. For a path that itself contains backticks, cutting the text at the first closing backtick gives a truncated command. The full command is quoted correctly and ran safely (coordinator run with rsplit: rc 0, nothing injected). The cut point is ambiguous for automated extraction only.</code></td><td>inconclusive (owner: team-lead (decide whether diagnostics should carry the command as a separate field))</td></tr>
+        <tr><th scope="row">boundary-probe-002</th><td><code>A tab in a template or include filename is refused with ERR_CONFIG_READ (control characters); identical on v1.9.0; empty catalog hint.</code></td><td>intentional_boundary</td></tr>
+        <tr><th scope="row">boundary-probe-003</th><td><code>&#x27;--file -lead.j2&#x27; is read by clap as a flag; with --file=-lead.j2 the printed absolute path starts with &#x27;/&#x27;. Caused by how the worker called the CLI.</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>boundary-probe-001 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>The message wraps the command in markdown backticks. For a path that itself contains backticks, cutting the text at the first closing backtick gives a truncated command. The full command is quoted correctly and ran safely (coordinator run with rsplit: rc 0, nothing injected). The cut point is ambiguous for automated extraction only.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: team-lead (decide whether diagnostics should carry the command as a separate field).</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: team-lead (decide whether diagnostics should carry the command as a separate field).</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-002 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>A tab in a template or include filename is refused with ERR_CONFIG_READ (control characters); identical on v1.9.0; empty catalog hint.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>None: classified as an intentional boundary.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-003 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>&#x27;--file -lead.j2&#x27; is read by clap as a flag; with --file=-lead.j2 the printed absolute path starts with &#x27;/&#x27;. Caused by how the worker called the CLI.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>None: classified as an intentional boundary.</dd>
+      </dl>
+    </article>
+  </section>
+</section></div>
+<div id="differential-probe">
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [],
+  &quot;cases_run&quot;: 76,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [],
+  &quot;passed&quot;: 76,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;HEAD vs v1.9.0 KEEP list (no-frontmatter, lenient undefined, multi-pass, legacy escape), DEPRECATE families, metamorphic relations&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: HEAD vs v1.9.0 KEEP list (no-frontmatter, lenient undefined, multi-pass, legacy escape), DEPRECATE families, metamorphic relations. Ran 76 cases, 76 passed, 0 failed. No confirmed bugs. No other candidates.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">HEAD vs v1.9.0 KEEP list (no-frontmatter, lenient undefined, multi-pass, legacy escape), DEPRECATE families, metamorphic relations</th>
+        <td>76</td>
+        <td>76/76</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>HEAD vs v1.9.0 KEEP list (no-frontmatter, lenient undefined, multi-pass, legacy escape), DEPRECATE families, metamorphic relations</code></td><td>76/76 passed, 0 failed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section></div>
+<div id="shape-probe">
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;shape-probe-001&quot;,
+    &quot;shape-probe-002&quot;,
+    &quot;shape-probe-003&quot;,
+    &quot;shape-probe-004&quot;
+  ],
+  &quot;cases_run&quot;: 90,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 4,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-007&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --json --root . --file t.tpl --var-file anc.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Equivalent JSON {\&quot;a\&quot;:18446744073709551616,\&quot;b\&quot;:18446744073709551616} gives ERR_CONFIG_VARFILE. Plain &#x27;a: 18446744073709551616&#x27; now gives ERR_CONFIG_VARFILE. An in-range integer key &#x27;1: x&#x27; gives ERR_CONFIG_VARFILE. The catalog says ERR_CONFIG_VARFILE covers an integer outside the JSON range and non-string keys.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-007&quot;,
+      &quot;merged_from&quot;: [
+        &quot;shape-probe-001&quot;,
+        &quot;shape-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;anc.yaml: &#x27;a: &amp;x 18446744073709551616\\nb: *x&#x27; ; bigkey.yaml: &#x27;18446744073709551616: x&#x27; (also nested &#x27;a: {18446744073709551616: x}&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }}&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_PARSE &#x27;var-file must be valid JSON or YAML&#x27; (cause &#x27;invalid type: integer ... as u128&#x27;), exit 3, from the CLI and the wheel load_var_file, 3/3. Same code as v1.9.0.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit tests: anchored and key out-of-range integers give ERR_CONFIG_VARFILE&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc. Add &#x27;:&#x27; to the terminators and skip an &#x27;&amp;anchor &#x27; / &#x27;!!tag &#x27; prefix, or detect the range on the YAML event stream.&quot;,
+      &quot;requirement_trace&quot;: &quot;codes.rs ERR_CONFIG_VARFILE description; FUZZ-004 (JSON/YAML parity)&quot;,
+      &quot;residual_of&quot;: &quot;FUZZ-004&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/decode.rs out_of_range_literal_at reads only the text at the serde_yaml error location. For an anchor, the location points at &#x27;&amp;x&#x27;. For a key, the literal ends with &#x27;:&#x27;, which is not in the terminator set (whitespace , ] } #), so &#x27;18446744073709551616:&#x27; is not read as a plain literal.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-composer var-file YAML ingress&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;shape-probe-003&quot;,
+      &quot;observed&quot;: &quot;Hex and !!int-tagged out-of-range integers give ERR_CONFIG_PARSE (same as v1.9.0). The docs do not say whether these forms count as integers.&quot;,
+      &quot;owner&quot;: &quot;architect&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;shape-probe-004&quot;,
+      &quot;observed&quot;: &quot;JSON {\&quot;a\&quot;:-0} renders &#x27;-0.0&#x27;; YAML &#x27;a: -0&#x27; renders &#x27;0&#x27;. Identical on v1.9.0, so not a regression; an edge case of JSON/YAML parity.&quot;,
+      &quot;owner&quot;: &quot;architect&quot;
+    }
+  ],
+  &quot;passed&quot;: 86,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity. Ran 90 cases, 86 passed, 4 failed. Confirmed bugs: FUZZ-007 (residual of FUZZ-004). Other candidates: shape-probe-003 inconclusive; shape-probe-004 inconclusive.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity</th>
+        <td>90</td>
+        <td>86/90</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity</code></td><td>86/90 passed, 4 failed</td></tr>
+        <tr><th scope="row">FUZZ-007</th><td><code>{{ a }}  |  input: anc.yaml: &#x27;a: &amp;x 18446744073709551616\nb: *x&#x27; ; bigkey.yaml: &#x27;18446744073709551616: x&#x27; (also nested &#x27;a: {18446744073709551616: x}&#x27;)</code></td><td>confirmed_bug (ERR_CONFIG_PARSE), residual of FUZZ-004: ERR_CONFIG_PARSE &#x27;var-file must be valid JSON or YAML&#x27; (cause &#x27;invalid type: integer ... as u128&#x27;), exit 3, from the CLI and the wheel load_var_file, 3/3. Same code as v1.9.0.</td></tr>
+        <tr><th scope="row">shape-probe-003</th><td><code>Hex and !!int-tagged out-of-range integers give ERR_CONFIG_PARSE (same as v1.9.0). The docs do not say whether these forms count as integers.</code></td><td>inconclusive (owner: architect)</td></tr>
+        <tr><th scope="row">shape-probe-004</th><td><code>JSON {&quot;a&quot;:-0} renders &#x27;-0.0&#x27;; YAML &#x27;a: -0&#x27; renders &#x27;0&#x27;. Identical on v1.9.0, so not a regression; an edge case of JSON/YAML parity.</code></td><td>inconclusive (owner: architect)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-007</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>anc.yaml: &#x27;a: &amp;x 18446744073709551616\nb: *x&#x27; ; bigkey.yaml: &#x27;18446744073709551616: x&#x27; (also nested &#x27;a: {18446744073709551616: x}&#x27;)</code></dd>
+        <dt>Expected</dt><dd>Equivalent JSON {&quot;a&quot;:18446744073709551616,&quot;b&quot;:18446744073709551616} gives ERR_CONFIG_VARFILE. Plain &#x27;a: 18446744073709551616&#x27; now gives ERR_CONFIG_VARFILE. An in-range integer key &#x27;1: x&#x27; gives ERR_CONFIG_VARFILE. The catalog says ERR_CONFIG_VARFILE covers an integer outside the JSON range and non-string keys.</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE &#x27;var-file must be valid JSON or YAML&#x27; (cause &#x27;invalid type: integer ... as u128&#x27;), exit 3, from the CLI and the wheel load_var_file, 3/3. Same code as v1.9.0.</dd>
+        <dt>Requirement / ADR</dt><dd>codes.rs ERR_CONFIG_VARFILE description; FUZZ-004 (JSON/YAML parity)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc. Add &#x27;:&#x27; to the terminators and skip an &#x27;&amp;anchor &#x27; / &#x27;!!tag &#x27; prefix, or detect the range on the YAML event stream.</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs out_of_range_literal_at reads only the text at the serde_yaml error location. For an anchor, the location points at &#x27;&amp;x&#x27;. For a key, the literal ends with &#x27;:&#x27;, which is not in the terminator set (whitespace , ] } #), so &#x27;18446744073709551616:&#x27; is not read as a plain literal.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>shape-probe-003 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>Hex and !!int-tagged out-of-range integers give ERR_CONFIG_PARSE (same as v1.9.0). The docs do not say whether these forms count as integers.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: architect.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: architect.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>shape-probe-004 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>JSON {&quot;a&quot;:-0} renders &#x27;-0.0&#x27;; YAML &#x27;a: -0&#x27; renders &#x27;0&#x27;. Identical on v1.9.0, so not a regression; an edge case of JSON/YAML parity.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: architect.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: architect.</dd>
+      </dl>
+    </article>
+  </section>
+</section></div>
+<div id="template-probe">
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-inconclusive">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;template-probe-001&quot;
+  ],
+  &quot;cases_run&quot;: 112,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;template-probe-001&quot;,
+      &quot;observed&quot;: &quot;Plain text: &#x27;ERR_VAL_UNBOUND_VARIABLE: undefined variable: nope.x (u.md:1): undefined value (in u.md:1)&#x27;. The location appears twice but the cause text does not; v1.9.0 printed the location once. Cosmetic; same chain_text mechanism as FUZZ-006.&quot;,
+      &quot;owner&quot;: &quot;sc-compose CLI formatter (fold into the FUZZ-006 fix)&quot;
+    }
+  ],
+  &quot;passed&quot;: 111,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting. Ran 112 cases, 111 passed, 1 failed. No confirmed bugs. Other candidates: template-probe-001 inconclusive.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting</th>
+        <td>112</td>
+        <td>111/112</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>Jinja behaviour, includes, multi-pass, JSON auto/legacy release probe (CLI+wheel), render-error formatting</code></td><td>111/112 passed, 1 failed</td></tr>
+        <tr><th scope="row">template-probe-001</th><td><code>Plain text: &#x27;ERR_VAL_UNBOUND_VARIABLE: undefined variable: nope.x (u.md:1): undefined value (in u.md:1)&#x27;. The location appears twice but the cause text does not; v1.9.0 printed the location once. Cosmetic; same chain_text mechanism as FUZZ-006.</code></td><td>inconclusive (owner: sc-compose CLI formatter (fold into the FUZZ-006 fix))</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>template-probe-001 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>Plain text: &#x27;ERR_VAL_UNBOUND_VARIABLE: undefined variable: nope.x (u.md:1): undefined value (in u.md:1)&#x27;. The location appears twice but the cause text does not; v1.9.0 printed the location once. Cosmetic; same chain_text mechanism as FUZZ-006.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: sc-compose CLI formatter (fold into the FUZZ-006 fix).</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: sc-compose CLI formatter (fold into the FUZZ-006 fix).</dd>
+      </dl>
+    </article>
+  </section>
+</section></div>
+<section class="section coordinator" id="coordinator-findings">
+<h2>Coordinator findings, prior-finding recheck and gates</h2>
+<h3>Prior findings re-check</h3>
+<table><thead><tr><th scope="col">Finding</th><th scope="col">Verdict</th><th scope="col">Evidence</th></tr></thead><tbody><tr><th scope="row">FUZZ-001</th><td>PARTIALLY FIXED</td><td>CLI --json: hints present 3/3 for ERR_CONFIG_VARFILE, ERR_RENDER_JSON_MALFORMED, ERR_INCLUDE_ESCAPE, ERR_INCLUDE_NOT_FOUND, ERR_INCLUDE_CYCLE, ERR_RESOLVE_ESCAPE, ERR_VAL_OBJECT_SHAPE; boundary-probe sweep of 30 codes found no CLI gap. Wheel: hints present for ERR_CONFIG_VARFILE, ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_NOT_FOUND, ERR_INCLUDE_CYCLE; recovery_hints == [] for ERR_INCLUDE_ESCAPE, ERR_RESOLVE_ESCAPE, ERR_RENDER_JSON_MALFORMED (3/3). Residual = FUZZ-005.</td></tr><tr><th scope="row">FUZZ-002</th><td>PARTIALLY FIXED</td><td>ERR_RENDER_TEMPLATE plain text prints the cause once (syntax, unknown filter/function/statement, unclosed, div0, include child; template-probe 22 cases). raise_exception still prints &#x27;ERR_RENDER_RAISED: boom: invalid operation: boom (in r.md:1): template raised an exception&#x27; (3/3). Residual = FUZZ-006.</td></tr><tr><th scope="row">FUZZ-003</th><td>FIXED</td><td>Path is POSIX single-quoted. The coordinator ran the printed command in /bin/sh for 8 hostile names x 3 reps (space, ; touch, $(touch), backtick touch, quote mix, $HOME, backslash, leading dash): rc 0, frontmatter added to the exact file, 0 injected files. boundary-probe repeated this for 15 names, including glob chars and unicode, in --json and plain text. Newline/tab names are refused earlier with ERR_CONFIG_READ (same as v1.9.0), so no command is printed for them.</td></tr><tr><th scope="row">FUZZ-004</th><td>PARTIALLY FIXED</td><td>Plain out-of-range integers now give ERR_CONFIG_VARFILE in JSON and YAML, CLI and wheel, at top level, nested, in arrays, negative, CRLF/BOM/multi-doc (3/3). Still ERR_CONFIG_PARSE for a YAML anchor/alias and for an out-of-range integer key (3/3, CLI and wheel). Residual = FUZZ-007.</td></tr></tbody></table>
+<h3>Confirmed bugs found by the coordinator</h3>
+<article class="finding"><h4>FUZZ-005 (residual of FUZZ-001, severity medium)</h4><dl>
+<dt>Command</dt><dd><code>/private/tmp/claude-501/s/194232678588/scratchpad/rel2/venv/bin/python -I wheel001.py &lt;root&gt;  # sc_compose.compose_file(ComposeRequest(root, ComposeMode.file(F), vars_input)) and catch ScComposeError</code></dd>
+<dt>Minimal template / frontmatter</dt><dd><code>inc_esc.md = &#x27;@&lt;../outside/x.md&gt;\n&#x27;; ../outside/x.md as the file (resolver escape); x.json.j2 = &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27;</code></dd>
+<dt>Input</dt><dd><code>vars_input={&#x27;value&#x27;: &#x27;a&quot;b&#x27;} for x.json.j2; none for the others</code></dd>
+<dt>Expected</dt><dd>Same catalog hint as CLI --json (codes.rs rows): &#x27;Keep the include inside a configured root, or add its directory as an allowed root.&#x27; / &#x27;Keep the template inside a configured root, ...&#x27; / &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; (FUZZ-001 scope: CLI and wheel)</dd>
+<dt>Observed</dt><dd>ScComposeError.code is correct, but recovery_hints == [] for ERR_INCLUDE_ESCAPE, ERR_RESOLVE_ESCAPE and ERR_RENDER_JSON_MALFORMED. The CLI --json shows the hint for all three.</dd>
+<dt>Diagnostic code</dt><dd>ERR_INCLUDE_ESCAPE, ERR_RESOLVE_ESCAPE, ERR_RENDER_JSON_MALFORMED</dd>
+<dt>Requirement / ADR</dt><dd>ADR-0029 (row hint); CHANGELOG [Unreleased] &#x27;Error hints added for 107 codes&#x27;; FUZZ-001 acceptance (CLI and wheel)</dd>
+<dt>Requirement / ADR follow-up</dt><dd>No new doc. Pass ExceptionDetails::with_hints(&amp;hints(&amp;error)) in roots_err, and the checked error&#x27;s catalog hint in output_check_error_to_pyerr.</dd>
+<dt>Root cause</dt><dd>bindings/python/src/errors.rs: roots_err (the escape-code arm) and output_check_error_to_pyerr build the exception with exception_with_attrs, which uses ExceptionDetails::default(). Neither calls sc_composer::hints(), which compose_error_to_pyerr does call. 992e346d changed only the generic path.</dd>
+<dt>Recommended test</dt><dd>bindings/python/tests/test_smoke.py: assert recovery_hints is non-empty for include escape, resolver escape and JSON-malformed compose_file failures</dd>
+<dt>Suggested owner</dt><dd>bindings/python errors.rs (comp-pnz27 follow-up)</dd>
+<dt>Reproductions</dt><dd>3; regression vs v1.9.0: no</dd></dl></article>
+<article class="finding"><h4>FUZZ-006 (residual of FUZZ-002, severity low)</h4><dl>
+<dt>Command</dt><dd><code>/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --root . --file r.md</code></dd>
+<dt>Minimal template / frontmatter</dt><dd><code>{{ raise_exception(&quot;boom&quot;) }}</code></dd>
+<dt>Input</dt><dd><code>none</code></dd>
+<dt>Expected</dt><dd>FUZZ-002 scope named raise_exception explicitly; commit 992e346d claims &#x27;plain-text errors no longer repeat their cause&#x27;. --json message is &#x27;boom&#x27; (once).</dd>
+<dt>Observed</dt><dd>stderr: &#x27;ERR_RENDER_RAISED: boom: invalid operation: boom (in r.md:1): template raised an exception&#x27;. The user text &#x27;boom&#x27; is printed twice (3/3).</dd>
+<dt>Diagnostic code</dt><dd>ERR_RENDER_RAISED</dd>
+<dt>Requirement / ADR</dt><dd>FUZZ-002 (prior report); no spec of plain-text format</dd>
+<dt>Requirement / ADR follow-up</dt><dd>No new doc. Drop the engine link when the error already carries the raised text, or print the location only.</dd>
+<dt>Root cause</dt><dd>crates/sc-compose/src/command_error.rs chain_text skips a source link only when it exactly equals an earlier link. The engine link &#x27;invalid operation: boom (in r.md:1)&#x27; contains the message but is not equal to it, so it is kept. The renderer.rs:297 wrapper adds &#x27;template raised an exception&#x27; at the end.</dd>
+<dt>Recommended test</dt><dd>crates/sc-compose/tests/fuzz_regressions.rs: the raise_exception stderr line contains &#x27;boom&#x27; exactly once</dd>
+<dt>Suggested owner</dt><dd>sc-compose CLI command_error formatter / sc-composer renderer raise error</dd>
+<dt>Note</dt><dd>v1.9.0 has no raise_exception (unknown function), so there is no baseline.</dd>
+<dt>Reproductions</dt><dd>3; regression vs v1.9.0: no</dd></dl></article>
+<p>FUZZ-007 is reported in the shape-probe panel.</p>
+<h3>Release corpus gate: GREEN</h3>
+<p>34 JSON templates scanned: 25 parser pass, 9 refused with no body, 0 parser fail. Baseline parity on all: yes. Non-empty stdout on error: 0. Owned actionable: 0.</p>
+<p>git ls-tree -r at the pinned commit, extracted with git archive (read at the pinned commits only; working trees not read). The file counts differ from the prior rg --hidden working-tree counts (10697/3443) by untracked files.</p><p>intentional_boundary: template guards rejected the generated input; no body emitted; identical exit and codes on v1.9.0</p>
+<table><thead><tr><th scope="col">Repo</th><th scope="col">Root</th><th scope="col">Pinned commit</th><th scope="col">Usable</th><th scope="col">Files at commit</th><th scope="col">JSON templates</th></tr></thead><tbody><tr><th scope="row">atm-core</th><td>/Users/randlee/github/atm-core</td><td>ea9b1ccd42083754495050bc3e8429f3d82a3de4</td><td>True</td><td>10692</td><td>26</td></tr><tr><th scope="row">hendrix</th><td>/Users/randlee/github/hendrix</td><td>2bad21071684b89e36e710c02738c9032b993d64</td><td>True</td><td>8326</td><td>0</td></tr><tr><th scope="row">atm-bd</th><td>/Users/randlee/github/atm-bd</td><td>811936c95440815a2c2126bd7c6358856625c498</td><td>True</td><td>3442</td><td>8</td></tr></tbody></table>
+<p>Oracle 2 (template-probe): PASS. Probe <code>{&quot;value&quot;: &quot;{{ value }}&quot;}</code>. Auto: rejected ERR_RENDER_JSON_MALFORMED, exit 2, stdout empty (CLI and wheel, 3/3). Legacy: one JSON-safe string plus exactly one WARN_JSON_LEGACY_ESCAPE_MODE via frontmatter, --json-escape-mode and ComposePolicy; CLI bytes identical to v1.9.0.</p>
+<h4>Corpus paths</h4>
+<table><thead><tr><th scope="col">Repo</th><th scope="col">Path</th><th scope="col">Mode</th><th scope="col">Quoted / bare placeholders</th><th scope="col">Validate codes</th><th scope="col">Required supplied</th><th scope="col">List vars</th><th scope="col">Input repairs</th><th scope="col">Render exit</th><th scope="col">Render error codes</th><th scope="col">Stdout non-empty on error</th><th scope="col">Oracle 1</th><th scope="col">v1.9.0 (exit, codes)</th><th scope="col">Baseline parity</th></tr></thead><tbody><tr><th scope="row">atm-core</th><td>.claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2</td><td>auto(default)</td><td>1 / 8</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>qa_round, review_mode, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>2</td><td>ERR_RENDER_TEMPLATE</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_TEMPLATE]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 9</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>review_mode, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2</td><td>auto(default)</td><td>0 / 9</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>qa_round, review_mode, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>2</td><td>ERR_RENDER_TEMPLATE</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_TEMPLATE]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/arch-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 12</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, reference_docs, review_mode, review_targets, worktree_path</td><td>reference_docs, review_targets</td><td>list:reference_docs, list:review_targets</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/dev-sanity-assignment.json.j2</td><td>auto(default)</td><td>2 / 13</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>base_sha, branch, changed_files, commit, deliverable_number, deliverable_text, deliverables_total, dev_bead_id, dev_bead_title, files_outside_owned_paths, owned_paths, sanity_bead, worktree_path</td><td>changed_files, files_outside_owned_paths, owned_paths</td><td>list:changed_files, list:files_outside_owned_paths, list:owned_paths</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/finding-bead.json.j2</td><td>auto(default)</td><td>7 / 22</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>adrs, description, difficulty, evidence, finding_ref, found_at_commit, found_on_layer, id, parent, phase, qa_bead, remedy, requirements, reviewer, screen, severity, sprint, sprint_bead, stack, title</td><td></td><td>enum:severity</td><td>2</td><td>ERR_RENDER_JSON_MALFORMED</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_JSON_MALFORMED]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/flaky-test-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 9</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/plan-scope-reviewer-assignment.json.j2</td><td>auto(default)</td><td>0 / 11</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, phase_root_doc, plan_docs, reference_docs, root, worktree_path</td><td>plan_docs, reference_docs</td><td>list:plan_docs, list:reference_docs</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/qa-bead.json.j2</td><td>auto(default)</td><td>4 / 30</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, checked_bead, checked_title, id, lint_command, max_sanity_rounds, phase, phase_feature, policy_path, pr_target, qa_member, reviewers_round1, round, sprint, sprint_bead, stack, stack_bead, worktree</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/req-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 12</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, reference_docs, sprint_doc, worktree_path</td><td>reference_docs</td><td>list:reference_docs</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/ruthless-boundary-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 9</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, qa_round, review_mode, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>2</td><td>ERR_RENDER_TEMPLATE</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_TEMPLATE]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/sanity-run-record.json.j2</td><td>auto(default)</td><td>0 / 23</td><td>ERR_VAL_MISSING_REQUIRED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>commit, completed_at, completed_local, dev, duration, duration_seconds, error, errors, final_verdict, findings, iteration, jev_elapsed_s, jev_receipts, kind, llm_elapsed_s, phase, pr_number, reviewer, run_id, sprint, started_at, task, verdict</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/schema-reviewer-assignment.json.j2</td><td>auto(default)</td><td>0 / 9</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, policy_path, review_mode, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-bd-orchestration/templates/workflow-issue-bead.json.j2</td><td>auto(default)</td><td>6 / 0</td><td>ERR_VAL_MISSING_REQUIRED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>description, id, parent, remedy, title</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-beads/templates/dev-sanity-bead.json.j2</td><td>auto(default)</td><td>4 / 25</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, checked_title, dev_bead, difficulty, id, lint_command, max_sanity_rounds, parent, phase, phase_feature, policy_path, pr_target, qa_bead, sprint, sprint_bead, stack, stack_bead, worktree</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-beads/templates/plan-root.json.j2</td><td>auto(default)</td><td>2 / 12</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>acceptance_criteria, description, design, id, integration_branch, phase, plan_scope, title</td><td></td><td>enum:plan_scope</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-beads/templates/sprint-bead.json.j2</td><td>auto(default)</td><td>2 / 23</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>acceptance_criteria, adrs, branch, closure_type, description, design, difficulty, id, layer, owned_paths, parent, phase, pr_target, relation, requirements, sprint, stack, target_boundary, title, worktree</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/atm-beads/templates/stack-bead.json.j2</td><td>auto(default)</td><td>4 / 3</td><td>ERR_VAL_MISSING_REQUIRED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>id, integration_branch, phase</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/codex-orchestration/arch-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 16</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, reference_docs, review_mode, review_targets, worktree_path</td><td>reference_docs, review_targets</td><td>list:reference_docs, list:review_targets</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 8</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/codex-orchestration/plan-scope-reviewer-assignment.json.j2</td><td>auto(default)</td><td>0 / 11</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, commit, phase_root_doc, plan_docs, reference_docs, worktree_path</td><td>plan_docs, reference_docs</td><td>list:plan_docs, list:reference_docs</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/codex-orchestration/req-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 16</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>reference_docs</td><td>reference_docs</td><td>list:reference_docs</td><td>2</td><td>ERR_RENDER_JSON_MALFORMED</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_JSON_MALFORMED]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/codex-orchestration/ruthless-boundary-qa-assignment.json.j2</td><td>auto(default)</td><td>0 / 8</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>qa_round, review_mode, review_targets, worktree_path</td><td>review_targets</td><td>list:review_targets</td><td>2</td><td>ERR_RENDER_TEMPLATE</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_TEMPLATE]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/plan-hardening/plan-hardening-finding-bead.json.j2</td><td>auto(default)</td><td>4 / 11</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>category, correction, finding_ref, id, issue, phase, reviewer, root, severity, step_bead</td><td></td><td>enum:severity</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>.claude/skills/plan-hardening/plan-hardening-step-bead.json.j2</td><td>auto(default)</td><td>4 / 8</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>cycle, id, phase, root, route_to, step</td><td></td><td>enum:step</td><td>2</td><td>ERR_RENDER_JSON_MALFORMED</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_JSON_MALFORMED]</td><td>True</td></tr><tr><th scope="row">atm-core</th><td>release/scoop/manifest.json.j2</td><td>auto(default)</td><td>0 / 8</td><td>ERR_VAL_MISSING_REQUIRED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>binary, description, extract_dir, homepage, license, version, windows_sha256, windows_url</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/qa/finding-bead.json.j2</td><td>auto(default)</td><td>7 / 22</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>adrs, description, difficulty, evidence, finding_ref, found_at_commit, found_on_layer, id, parent, phase, qa_bead, remedy, requirements, reviewer, screen, severity, sprint, sprint_bead, stack, title</td><td></td><td>enum:severity</td><td>2</td><td>ERR_RENDER_JSON_MALFORMED</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_JSON_MALFORMED]</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/qa/qa-bead.json.j2</td><td>auto(default)</td><td>4 / 30</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>branch, checked_bead, checked_title, id, lint_command, max_sanity_rounds, phase, phase_feature, policy_path, pr_target, qa_member, reviewers_round1, round, sprint, sprint_bead, stack, stack_bead, worktree</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/skills/atm-beads/templates/plan-root.json.j2</td><td>auto(default)</td><td>2 / 12</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>acceptance_criteria, description, design, id, integration_branch, phase, plan_scope, title</td><td></td><td>enum:plan_scope</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/skills/atm-beads/templates/sprint-bead.json.j2</td><td>auto(default)</td><td>2 / 23</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>acceptance_criteria, adrs, branch, closure_type, description, design, difficulty, id, layer, owned_paths, parent, phase, pr_target, relation, requirements, sprint, stack, target_boundary, title, worktree</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/skills/atm-beads/templates/stack-bead.json.j2</td><td>auto(default)</td><td>4 / 3</td><td>ERR_VAL_MISSING_REQUIRED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>id, integration_branch, phase</td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/skills/plan-hardening/plan-hardening-finding-bead.json.j2</td><td>auto(default)</td><td>4 / 11</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>category, correction, finding_ref, id, issue, phase, reviewer, root, severity, step_bead</td><td></td><td>enum:severity</td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>python/atm_bd/skills/plan-hardening/plan-hardening-step-bead.json.j2</td><td>auto(default)</td><td>4 / 8</td><td>ERR_VAL_MISSING_REQUIRED, INFO_VAL_DEFAULT_USED, WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY</td><td>cycle, id, phase, root, route_to, step</td><td></td><td>enum:step</td><td>2</td><td>ERR_RENDER_JSON_MALFORMED</td><td>False</td><td>N/A(render refused)</td><td>2, [ERR_RENDER_JSON_MALFORMED]</td><td>True</td></tr><tr><th scope="row">atm-bd</th><td>release/scoop/manifest.json.j2</td><td>auto(default)</td><td>0 / 8</td><td>ERR_VAL_MISSING_FRONTMATTER, ERR_VAL_UNDECLARED_TOKEN</td><td></td><td></td><td></td><td>0</td><td></td><td>False</td><td>PASS</td><td>0, []</td><td>True</td></tr></tbody></table>
+<h3>Keep list: PASS</h3><p>Render-byte regressions vs v1.9.0: 0. no-frontmatter (30), lenient undefined, multi-pass (12), legacy escape (6 cases, 12 comparisons), template-probe 38+22+9 and shape-probe 44 valid inputs all byte-identical</p>
+<h3>Deprecated-v17 observations</h3><ul><li>deprecated-v17: differential-probe: comment/raw-block tokens, tag words and hyphenated names behave identically on HEAD and v1.9.0; nothing differed, so nothing to label</li></ul>
+</section>
+
+
+  <section class="section metadata">
+    <h2>Metadata</h2>
+    <table class="metadata-table"><tbody>
+      <tr><th scope="row">Campaign id</th><td>rel-20261220-0002</td></tr>
+      <tr><th scope="row">Pull request</th><td>#1258</td></tr>
+      <tr><th scope="row">Head</th><td>992e346d</td></tr>
+      <tr><th scope="row">Baseline</th><td>v1.9.0 (baseline-v1.9.0/target/release/sc-compose (1.9.0, reused, not rebuilt))</td></tr>
+      <tr><th scope="row">Target</th><td>full</td></tr>
+      <tr><th scope="row">Seed</th><td>20261220</td></tr>
+      <tr><th scope="row">Head binary</th><td>pnz27-rerun/target/release/sc-compose (1.10.0, built once, CARGO_BUILD_JOBS=2)</td></tr>
+      <tr><th scope="row">Wheel</th><td>sc_compose-1.10.0-cp39-abi3-macosx_11_0_arm64.whl built once from HEAD (CARGO_BUILD_JOBS=2) into a scratch venv</td></tr>
+      <tr><th scope="row">Workers / cases per worker / timeout</th><td>4 / 100 / 120 s</td></tr>
+      <tr><th scope="row">Total cases</th><td>342</td></tr>
+      <tr><th scope="row">Confirmed bugs</th><td>3</td></tr>
+      <tr><th scope="row">Intentional boundaries</th><td>2</td></tr>
+      <tr><th scope="row">Inconclusive</th><td>4</td></tr>
+      <tr><th scope="row">Fixed since prior report</th><td>FUZZ-003</td></tr>
+      <tr><th scope="row">Partially fixed</th><td>FUZZ-001, FUZZ-002, FUZZ-004</td></tr>
+      <tr><th scope="row">Render-byte regressions vs v1.9.0</th><td>0</td></tr>
+      <tr><th scope="row">Keep list</th><td>PASS</td></tr>
+      <tr><th scope="row">Corpus gate</th><td>GREEN</td></tr>
+      <tr><th scope="row">Promoted tests</th><td>none (promote_regressions=false)</td></tr>
+      <tr><th scope="row">Unresolved FUZZ-005</th><td>bindings/python (comp-pnz27 follow-up)</td></tr>
+      <tr><th scope="row">Unresolved FUZZ-006</th><td>sc-compose CLI formatter</td></tr>
+      <tr><th scope="row">Unresolved FUZZ-007</th><td>sc-composer var-file YAML ingress</td></tr>
+      <tr><th scope="row">Limit 1</th><td>case counts 64-112 per worker, against a budget of 100 (boundary 64, differential 76, shape 90, template 112)</td></tr>
+      <tr><th scope="row">Limit 2</th><td>10 s timeout per command, not per worker; worker wall clock 69-164 s against the 120 s budget (shape and template ran over)</td></tr>
+      <tr><th scope="row">Limit 3</th><td>no v1.9.0 wheel; wheel compared with the HEAD CLI only</td></tr>
+      <tr><th scope="row">Limit 4</th><td>corpus JSON bodies parsed with Python json, not serde_json</td></tr>
+      <tr><th scope="row">Limit 5</th><td>no bd/Dolt; beads composition not fuzzed</td></tr>
+      <tr><th scope="row">Limit 6</th><td>promote_regressions=false: no tests added; cargo test and just lint not run</td></tr>
+      <tr><th scope="row">Limit 7</th><td>macOS arm64 only; FUZZ-003 checked on POSIX sh only (Windows quoting not checked)</td></tr>
+    </tbody></table>
+  </section>
+
+  <footer>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

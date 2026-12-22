@@ -1,0 +1,132 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0007 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 94,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-040&quot;,
+    &quot;FUZZ-041&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;python3 -I epipe.py /private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head render --json --root . --file big.md   (epipe.py: os.pipe(), close read end, child stdout=write end); also templates list --json, validate --json, examples list --json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_WRITE&quot;,
+      &quot;expected_oracle&quot;: &quot;Hint sweep: the cause must not be repeated; CHANGELOG.md:137 ERR_RENDER_WRITE exit 2 (holds)&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-040&quot;,
+      &quot;merged_from&quot;: [
+        &quot;TP13-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;stdout is a pipe whose reader has closed&quot;,
+      &quot;minimal_template&quot;: &quot;big.md: 300000 &#x27;x&#x27; characters&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;exit 2, no panic, but stderr prints &#x27;ERR_RENDER_WRITE: Broken pipe (os error 32)&#x27; twice; the plain-mode command prints it once. 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/cli.rs: templates list --json with a closed-reader pipe exits 2 and ERR_RENDER_WRITE appears exactly once on stderr&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; fix in main.rs error path&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md:137&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-compose/src/main.rs:271 eprintln!(\&quot;{error}\\n{print_error:#}\&quot;) (worker trace): when the original error is the stdout write failure, the failed JSON-envelope write prints the same text again&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CLI --json error reporting on a broken stdout pipe&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;bash -c &#x27;/private/tmp/claude-501/s/194232678588/scratchpad/rel13/bin/sc-compose-head templates list --json &gt;&amp;-; echo $?&#x27; ; same for /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose&quot;,
+      &quot;diagnostic_code&quot;: &quot;none (closed fd) / ERR_RENDER_WRITE (EPIPE)&quot;,
+      &quot;expected_oracle&quot;: &quot;CHANGELOG.md:81 &#x27;Examples and template pack listings report ERR_RENDER_WRITE and exit status 2 when stdout cannot be written; v1.9.0 panicked (exit 101) on a closed stdout&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-041&quot;,
+      &quot;merged_from&quot;: [
+        &quot;TP13-2&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;stdout fd closed (&gt;&amp;-)&quot;,
+      &quot;minimal_template&quot;: &quot;none&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;Closed fd: head exits 0 with no ERR_RENDER_WRITE and v1.9.0 exits 0 with no panic (both drop output silently). The exit 2 vs exit 101 difference appears only on a broken pipe (EPIPE): head ERR_RENDER_WRITE exit 2, v1.9.0 panic exit 101. The sentence holds for EPIPE, not for a closed stdout. 3/3.&quot;,
+      &quot;recommended_test&quot;: &quot;none unless the owner chooses the code route&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Owner decides: reword to &#x27;broken pipe&#x27; (doc) or make a closed fd fail (code); no new requirement&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md:81&quot;,
+      &quot;root_cause&quot;: &quot;Rust std stdout treats EBADF as success; CHANGELOG.md:81 wording&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 Fixed: closed-stdout claim&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [],
+  &quot;passed&quot;: 92,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;Jinja/includes/delimiters; KEEP bytes, lenient undefined, multi-pass, json_escape_mode legacy; closed and broken stdout on every printing command&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0007 (PR 1258, head 133eb7fa, baseline v1.9.0). Target: Jinja/includes/delimiters; KEEP bytes, lenient undefined, multi-pass, json_escape_mode legacy; closed and broken stdout on every printing command. Ran 94 cases, 92 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-040, FUZZ-041. Finding ids: FUZZ-040, FUZZ-041.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Jinja/includes/delimiters; KEEP bytes, lenient undefined, multi-pass, json_escape_mode legacy; closed and broken stdout on every printing command</th>
+        <td>94</td>
+        <td>92/94</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-040</th><td><code>template: big.md: 300000 &#x27;x&#x27; characters | input: stdout is a pipe whose reader has closed</code></td><td>confirmed_bug: exit 2, no panic, but stderr prints &#x27;ERR_RENDER_WRITE: Broken pipe (os error 32)&#x27; twice; the plain-mode command prints it once. 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">FUZZ-041</th><td><code>template: none | input: stdout fd closed (&gt;&amp;-)</code></td><td>confirmed_bug: Closed fd: head exits 0 with no ERR_RENDER_WRITE and v1.9.0 exits 0 with no panic (both drop output silently). The exit 2 vs exit 101 difference appears only on a broken pipe (EPIPE): head ERR_RENDER_WRITE exit 2, v1.9.0 panic exit 101. The sentence holds for EPIPE, not for a closed stdout. 3/3.</td></tr>
+        <tr><th scope="row">template-probe-passing</th><td><code>92 of 94 cases passed. Target: Jinja/includes/delimiters; KEEP bytes, lenient undefined, multi-pass, json_escape_mode legacy; closed and broken stdout on every printing command</code></td><td>success: 92/94 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-040</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>big.md: 300000 &#x27;x&#x27; characters</code></dd>
+        <dt>Input</dt><dd><code>stdout is a pipe whose reader has closed</code></dd>
+        <dt>Expected</dt><dd>Hint sweep: the cause must not be repeated; CHANGELOG.md:137 ERR_RENDER_WRITE exit 2 (holds)</dd>
+        <dt>Observed</dt><dd>exit 2, no panic, but stderr prints &#x27;ERR_RENDER_WRITE: Broken pipe (os error 32)&#x27; twice; the plain-mode command prints it once. 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md:137</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; fix in main.rs error path</dd>
+        <dt>Root cause</dt><dd>crates/sc-compose/src/main.rs:271 eprintln!(&quot;{error}\n{print_error:#}&quot;) (worker trace): when the original error is the stdout write failure, the failed JSON-envelope write prints the same text again</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-041</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>none</code></dd>
+        <dt>Input</dt><dd><code>stdout fd closed (&gt;&amp;-)</code></dd>
+        <dt>Expected</dt><dd>CHANGELOG.md:81 &#x27;Examples and template pack listings report ERR_RENDER_WRITE and exit status 2 when stdout cannot be written; v1.9.0 panicked (exit 101) on a closed stdout&#x27;</dd>
+        <dt>Observed</dt><dd>Closed fd: head exits 0 with no ERR_RENDER_WRITE and v1.9.0 exits 0 with no panic (both drop output silently). The exit 2 vs exit 101 difference appears only on a broken pipe (EPIPE): head ERR_RENDER_WRITE exit 2, v1.9.0 panic exit 101. The sentence holds for EPIPE, not for a closed stdout. 3/3.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md:81</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Owner decides: reword to &#x27;broken pipe&#x27; (doc) or make a closed fd fail (code); no new requirement</dd>
+        <dt>Root cause</dt><dd>Rust std stdout treats EBADF as success; CHANGELOG.md:81 wording</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

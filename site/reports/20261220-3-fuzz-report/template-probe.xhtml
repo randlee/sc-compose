@@ -1,0 +1,144 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0003 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;campaign_id&quot;: &quot;rel-20261220-0003&quot;,
+  &quot;candidates&quot;: [
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;sc-compose render --root . --file t.md --strict (also --json)&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_VAL_UNDECLARED_TOKEN&quot;,
+      &quot;expected_oracle&quot;: &quot;docs/requirements.md FR-3: an error from included content must name the included file, its own line number and the include chain&quot;,
+      &quot;id&quot;: &quot;template-probe-001&quot;,
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;t.md: \&quot;---\\nrequired_variables: []\\n---\\n@&lt;a.md&gt;\\n\&quot;; a.md: \&quot;l1\\n{{ q.r }}\\n\&quot;&quot;,
+      &quot;observed&quot;: &quot;ERR_VAL_UNDECLARED_TOKEN with path t.md, line null, include_chain []; hint &#x27;inspect path: .../t.md&#x27; points at the wrong file. Same location on v1.9.0.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;medium&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;inconclusive&quot;,
+      &quot;command&quot;: &quot;sc-compose render --root . --file t.md&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_RENDER_RAISED&quot;,
+      &quot;expected_oracle&quot;: &quot;Plain text keeps cause and location; FR-3 names included file and line&quot;,
+      &quot;id&quot;: &quot;template-probe-002&quot;,
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;t.md: \&quot;---\\nrequired_variables: []\\n---\\n@&lt;a.md&gt;\\n\&quot;; a.md: \&quot;x\\n{{ raise_exception(&#x27;in include&#x27;) }}\\n\&quot;&quot;,
+      &quot;observed&quot;: &quot;Plain text &#x27;ERR_RENDER_RAISED: in include: template raised an exception | include_chain=t.md -&gt; a.md&#x27;, no file:line; --json has path a.md line 2. v1.9.0 had no raise_exception.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;low&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;inconclusive&quot;,
+      &quot;command&quot;: &quot;sc-compose render --json --root . --file t.md ; wheel compose_file&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_RENDER_RAISED&quot;,
+      &quot;expected_oracle&quot;: &quot;Every coded error carries its catalog hint&quot;,
+      &quot;id&quot;: &quot;template-probe-003&quot;,
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;{{ raise_exception(&#x27;boom here&#x27;) }}&quot;,
+      &quot;observed&quot;: &quot;ERR_RENDER_RAISED has no hints in CLI or wheel, matching its empty catalog hint (codes.rs:40)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;low&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 141,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;notes&quot;: &quot;Every case same stdout bytes and exit on HEAD and v1.9.0 (no KEEP regressions). No panics/timeouts. Release probe PASS: &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; under auto gives ERR_RENDER_JSON_MALFORMED, exit 2, empty stdout (CLI and wheel with hint); legacy via frontmatter and --json-escape-mode byte-identical to v1.9.0 with exactly one WARN_JSON_LEGACY_ESCAPE_MODE. Plain-text errors for syntax, unknown filter, type, strict undefined, include cycle, not-found, escape, directory show cause and location once. Limits: 141 cases vs ~100 budget; bare {{{ b }}} multi-pass cases fail on both versions so no working multi-pass pass configuration tested; wheel tested file mode only.&quot;,
+  &quot;passed&quot;: 138,
+  &quot;probes&quot;: [
+    &quot;jinja behaviour: nested loops, conditionals, macros, filters, whitespace control, unicode, set/raw/comment (18)&quot;,
+    &quot;seeded random atom templates against HEAD and BASE (48)&quot;,
+    &quot;@&lt;path&gt; includes: nested, relative, ../, cycle, self, missing, escape, directory, unicode, raw block, no frontmatter, errors in included files (35)&quot;,
+    &quot;multi-pass {{ }} / {{{ }}} with and without frontmatter, --all (8)&quot;,
+    &quot;render error kinds (20)&quot;,
+    &quot;json escape modes auto/legacy (12)&quot;
+  ],
+  &quot;seed&quot;: 20261221,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;template-probe&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0003 (PR #1258, head 427f66f9, baseline v1.9.0). Target: template-probe. Ran 141 cases, 138 passed, 3 failed. Confirmed bugs: FUZZ-011.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">template-probe</th>
+        <td>141</td>
+        <td>138/141</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>template-probe (141 cases)</code></td><td>138/141 passed, 3 failed</td></tr>
+        <tr><th scope="row">template-probe-001</th><td><code>sc-compose render --root . --file t.md --strict (also --json) | template: t.md: &quot;---\nrequired_variables: []\n---\n@&lt;a.md&gt;\n&quot;; a.md: &quot;l1\n{{ q.r }}\n&quot; | input: none</code></td><td>confirmed_bug</td></tr>
+        <tr><th scope="row">template-probe-002</th><td><code>sc-compose render --root . --file t.md | template: t.md: &quot;---\nrequired_variables: []\n---\n@&lt;a.md&gt;\n&quot;; a.md: &quot;x\n{{ raise_exception(&#x27;in include&#x27;) }}\n&quot; | input: none</code></td><td>inconclusive</td></tr>
+        <tr><th scope="row">template-probe-003</th><td><code>sc-compose render --json --root . --file t.md ; wheel compose_file | template: {{ raise_exception(&#x27;boom here&#x27;) }} | input: none</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-011</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md &#x27;---\nrequired_variables: []\n---\n@&lt;a.md&gt;\n&#x27;; a.md &#x27;l1\n{{ q.r }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>docs/requirements.md FR-3: &#x27;A render or validation error raised from included content must name the included file and its own line number, plus the include chain&#x27; (ADR-0026 D10)</dd>
+        <dt>Observed</dt><dd>ERR_VAL_UNDECLARED_TOKEN path t.md, line null, include_chain []; head adds hint &#x27;inspect path: .../t.md&#x27; (wrong file), 3/3. Same location on v1.9.0.</dd>
+        <dt>Requirement / ADR</dt><dd>docs/requirements.md FR-3; ADR-0026 D10</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; implement FR-3 for validation diagnostics.</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/validation/diagnostics.rs:52-62 builds every undeclared-token diagnostic with at(..., resolved_path), the root, without the token&#x27;s source file, line or include chain.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>template-probe-002 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md: &quot;---\nrequired_variables: []\n---\n@&lt;a.md&gt;\n&quot;; a.md: &quot;x\n{{ raise_exception(&#x27;in include&#x27;) }}\n&quot;</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>Plain text keeps cause and location; FR-3 names included file and line</dd>
+        <dt>Observed</dt><dd>Plain text &#x27;ERR_RENDER_RAISED: in include: template raised an exception | include_chain=t.md -&gt; a.md&#x27;, no file:line; --json has path a.md line 2. v1.9.0 had no raise_exception.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Owner: architect.</dd>
+        <dt>Root cause</dt><dd>plain-text raise has no file:line (in --json); architect ruled the root form text without location; included-file form vs FR-3 needs an architect decision</dd>
+        <dt>Recommended fix</dt><dd>None: classified as inconclusive.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>template-probe-003 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ raise_exception(&#x27;boom here&#x27;) }}</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>Every coded error carries its catalog hint</dd>
+        <dt>Observed</dt><dd>ERR_RENDER_RAISED has no hints in CLI or wheel, matching its empty catalog hint (codes.rs:40)</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>ERR_RENDER_RAISED catalog hint is empty</dd>
+        <dt>Recommended fix</dt><dd>None: classified as intentional boundary.</dd>
+      </dl>
+    </article>
+  </section>
+</section>

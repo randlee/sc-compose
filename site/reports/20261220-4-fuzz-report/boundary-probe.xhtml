@@ -1,0 +1,88 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;BP-RC5-001&quot;,
+    &quot;BP-RC3-002&quot;,
+    &quot;BP-RC2-003&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;BP-RC5-001&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_READ (missing var-file) carries hint &#x27;inspect path: nope.yaml&#x27; in CLI --json and the wheel although the catalog hint is empty&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none&quot;,
+      &quot;requirement_trace&quot;: &quot;structured RecoveryHintKind::InspectPath (crates/sc-composer/src/error/recovery.rs:63); CLI and wheel agree; extra path hint, nothing lost or repeated&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;BP-RC3-002&quot;,
+      &quot;observed_result&quot;: &quot;PowerShell rule leaves a word starting with &#x27;@&#x27; bare (splat parse). Not reachable: the only caller prints resolved absolute paths (drive letter first on Windows); &#x27;@&#x27; later in the path parses as a literal.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;optional hardening: drop &#x27;@&#x27; from the PowerShell bare list; owner team-lead&quot;,
+      &quot;requirement_trace&quot;: &quot;RC3 allow-list; latent only, no user-visible reproduction&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;BP-RC2-003&quot;,
+      &quot;observed_result&quot;: &quot;plain text for an error in an included file is &#x27;... (in inc/bad.md:2) | include_chain=t.md -&gt; inc/bad.md&#x27;. Location once, nothing repeated, same suffix on v1.9.0&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none&quot;,
+      &quot;requirement_trace&quot;: &quot;accepted plain-text wording ruling; FR-3 requires the include chain&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 78,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;finding_ids&quot;: [],
+  &quot;note&quot;: &quot;finished at ~140s, over the 120s budget; result accepted complete&quot;,
+  &quot;passed&quot;: 75,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors. Ran 78 cases, 75 passed, 3 failed. No confirmed bugs. Candidates: BP-RC5-001 (intentional_boundary); BP-RC3-002 (inconclusive); BP-RC2-003 (intentional_boundary).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">boundary-probe: RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors</th>
+        <td>78</td>
+        <td>75/78</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">BP-RC5-001</th><td><code>ERR_CONFIG_READ (missing var-file) carries hint &#x27;inspect path: nope.yaml&#x27; in CLI --json and the wheel although the catalog hint is empty</code></td><td>intentional_boundary: ERR_CONFIG_READ (missing var-file) carries hint &#x27;inspect path: nope.yaml&#x27; in CLI --json and the wheel although the catalog hint is empty</td></tr>
+        <tr><th scope="row">BP-RC3-002</th><td><code>PowerShell rule leaves a word starting with &#x27;@&#x27; bare (splat parse). Not reachable: the only caller prints resolved absolute paths (drive letter first on Windows); &#x27;@&#x27; later in the path parses as a literal.</code></td><td>inconclusive: PowerShell rule leaves a word starting with &#x27;@&#x27; bare (splat parse). Not reachable: the only caller prints resolved absolute paths (drive letter first on Windows); &#x27;@&#x27; later in the path parses as a literal.</td></tr>
+        <tr><th scope="row">BP-RC2-003</th><td><code>plain text for an error in an included file is &#x27;... (in inc/bad.md:2) | include_chain=t.md -&gt; inc/bad.md&#x27;. Location once, nothing repeated, same suffix on v1.9.0</code></td><td>intentional_boundary: plain text for an error in an included file is &#x27;... (in inc/bad.md:2) | include_chain=t.md -&gt; inc/bad.md&#x27;. Location once, nothing repeated, same suffix on v1.9.0</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

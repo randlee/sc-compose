@@ -1,0 +1,61 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0005 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-mp-delims-r11&quot;,
+      &quot;summary&quot;: &quot;--all / --brace-count combined with --variable-delimiters is a clap conflict on both v1.9.0 and head (exit 3); multi-pass with custom delimiters is not reachable on the CLI, so parity is identical refusal.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 184,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;0 failures; all-26-letter pairs accepted and render v1.9.0 bytes; &#x27;-&#x27;-leading delimiters and multi-pass+custom delimiters are clap-refused on both binaries (void, identical); --all parity void in this worker, covered by differential-probe&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 184,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;custom delimiters: single-letter closes a..z, pairs covering 25/26 letters, all-26-letter pairs, symbol/Unicode pairs, nested loops/comments; wheel with_delimiters; --brace-count 3; no-frontmatter bytes&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0005 (PR 1258, head 2cb3ae34, baseline v1.9.0). Target: custom delimiters: single-letter closes a..z, pairs covering 25/26 letters, all-26-letter pairs, symbol/Unicode pairs, nested loops/comments; wheel with_delimiters; --brace-count 3; no-frontmatter bytes. Ran 184 cases, 184 passed, 0 failed. Worker status: success. No confirmed bugs. Candidates: TP-mp-delims-r11 (intentional_boundary). Breakdown: 0 failures; all-26-letter pairs accepted and render v1.9.0 bytes; &#x27;-&#x27;-leading delimiters and multi-pass+custom delimiters are clap-refused on both binaries (void, identical); --all parity void in this worker, covered by differential-probe">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">custom delimiters: single-letter closes a..z, pairs covering 25/26 letters, all-26-letter pairs, symbol/Unicode pairs, nested loops/comments; wheel with_delimiters; --brace-count 3; no-frontmatter bytes</th>
+        <td>184</td>
+        <td>184/184</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">TP-mp-delims-r11</th><td><code>--all / --brace-count combined with --variable-delimiters is a clap conflict on both v1.9.0 and head (exit 3); multi-pass with custom delimiters is not reachable on the CLI, so parity is identical refusal.</code></td><td>intentional_boundary: --all / --brace-count combined with --variable-delimiters is a clap conflict on both v1.9.0 and head (exit 3); multi-pass with custom delimiters is not reachable on the CLI, so parity is identical refusal.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

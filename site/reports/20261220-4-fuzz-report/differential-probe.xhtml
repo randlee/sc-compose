@@ -1,0 +1,65 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;differential-probe-001&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;differential-probe-001&quot;,
+      &quot;observed_result&quot;: &quot;CLI stdout adds one trailing newline vs wheel rendered_text (println!), head and v1.9.0 CLI identical&quot;,
+      &quot;reproduction_count&quot;: 1,
+      &quot;requirement_follow_up&quot;: &quot;none&quot;,
+      &quot;requirement_trace&quot;: &quot;compose_output.rs:108-110&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 100,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;passed&quot;: 100,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;head vs v1.9.0 differential + metamorphic&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: head vs v1.9.0 differential + metamorphic. Ran 100 cases, 100 passed, 0 failed. No confirmed bugs. Candidates: differential-probe-001 (intentional_boundary).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">differential-probe: head vs v1.9.0 differential + metamorphic</th>
+        <td>100</td>
+        <td>100/100</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">differential-probe-001</th><td><code>CLI stdout adds one trailing newline vs wheel rendered_text (println!), head and v1.9.0 CLI identical</code></td><td>intentional_boundary: CLI stdout adds one trailing newline vs wheel rendered_text (println!), head and v1.9.0 CLI identical</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>sc-compose 1.10.0 release fuzz rel-20261220-0001</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>sc-compose 1.10.0 release fuzz rel-20261220-0001</h1>
+    <p class="subtitle">Verdict: NOT RELEASE-READY</p>
+    <div class="top-status"><span class="status status-fail">FAIL</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+    <p>FAIL: 4 confirmed bugs (FUZZ-001..004); verdict NOT RELEASE-READY.</p>
+    <table class="session-summary">
+      <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command</th>
+          <td>141</td>
+          <td>129/141</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic</th>
+          <td>114</td>
+          <td>112/114</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">JSON/YAML var-file values and ingress, CLI vs wheel parity</th>
+          <td>110</td>
+          <td>102/110</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys</th>
+          <td>98</td>
+          <td>96/98</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <nav class="toc">
+    <strong>Worker Sections</strong>
+    <ul>
+      <li><a href="#boundary-probe">boundary-probe</a> <span class="status status-fail">FAIL</span></li>
+      <li><a href="#differential-probe">differential-probe</a> <span class="status status-fail">FAIL</span></li>
+      <li><a href="#shape-probe">shape-probe</a> <span class="status status-fail">FAIL</span></li>
+      <li><a href="#template-probe">template-probe</a> <span class="status status-fail">FAIL</span></li>
+    </ul>
+  </nav>
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 141,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 12,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-001&quot;,
+    &quot;FUZZ-003&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-002&quot;,
+        &quot;shape-probe-001&quot;,
+        &quot;template-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;top.json = [1]  (also x.json.j2 &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; with --var &#x27;value=a\&quot;b&#x27;; @&lt;../outside/x.md&gt; include)&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.&quot;,
+      &quot;requirement_trace&quot;: &quot;ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9&quot;,
+      &quot;root_cause&quot;: &quot;sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;printf &#x27;Hi {{ name }}\\n&#x27; &gt; &#x27;a b.md&#x27;; /Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose validate --json --root . --file &#x27;a b.md&#x27;; then run the printed command in sh&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_VAL_MISSING_FRONTMATTER&quot;,
+      &quot;expected_oracle&quot;: &quot;Campaign focus 4: the printed `sc-compose frontmatter-init --file &lt;path&gt;` must be accepted by the CLI as printed. requirements FR-1: diagnostics include a direct fix command.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-003&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;template file named &#x27;a b.md&#x27; (or containing ; &#x27; \&quot; ` $ \\)&quot;,
+      &quot;minimal_template&quot;: &quot;Hi {{ name }}  (no frontmatter)&quot;,
+      &quot;observed_result&quot;: &quot;Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; quote the path (POSIX single quotes; platform-appropriate on Windows).&quot;,
+      &quot;requirement_trace&quot;: &quot;docs/requirements.md FR-1 (direct fix command)&quot;,
+      &quot;root_cause&quot;: &quot;codes.rs:29 message template interpolates {path} unquoted; validation/diagnostics.rs:287 passes path.display().&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-composer validation (err_val_missing_frontmatter raise site / codes.rs:29)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::missing_frontmatter_fix_command_is_shell_safe_as_printed (cfg(unix))&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-003&quot;,
+      &quot;next_owner&quot;: &quot;architect (clap usage-error ruling vs CLI/wheel code parity)&quot;,
+      &quot;observed_result&quot;: &quot;extract --format bogus: CLI ERR_CONFIG_PARSE (clap value error) vs wheel ERR_EXTRACT_FORMAT_UNSUPPORTED; same on v1.9.0&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-004&quot;,
+      &quot;next_owner&quot;: &quot;sc-composer extraction owner&quot;,
+      &quot;observed_result&quot;: &quot;extract --include 1bad / a-b accepted with empty result; &#x27;&#x27; and &#x27;a b&#x27; rejected&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-005&quot;,
+      &quot;next_owner&quot;: &quot;architect&quot;,
+      &quot;observed_result&quot;: &quot;ERR_VAL_MISSING_FRONTMATTER and repeated-variable ERR_EXTRACT_AMBIGUOUS emitted as warnings while catalog severity is Error&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-006&quot;,
+      &quot;next_owner&quot;: &quot;sc-compose frontmatter-init owner&quot;,
+      &quot;observed_result&quot;: &quot;frontmatter-init on path with missing parent dir gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root&#x27; instead of a RESOLVE_NOT_FOUND code&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-007&quot;,
+      &quot;next_owner&quot;: &quot;sc-composer include owner&quot;,
+      &quot;observed_result&quot;: &quot;ERR_INCLUDE_ESCAPE &#x27;Allowed roots&#x27; list omits the enforced --root/cwd&quot;
+    }
+  ],
+  &quot;passed&quot;: 129,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe in campaign rel-20261220-0001 exercised: negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command. 141 cases ran, 129 passed, 12 failed. Classification confirmed_bug. Findings: FUZZ-001, FUZZ-003. Other candidates: 5.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command</th>
+        <td>141</td>
+        <td>129/141</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">boundary-probe-002 (FUZZ-001)</th><td><code>template: v={{ v }}| | input: top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></td><td>confirmed_bug: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+        <tr><th scope="row">boundary-probe-001 (FUZZ-003)</th><td><code>template: Hi {{ name }}  (no frontmatter) | input: template file named &#x27;a b.md&#x27; (or containing ; &#x27; &quot; ` $ \)</code></td><td>confirmed_bug: Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.</td></tr>
+        <tr><th scope="row">boundary-probe-003</th><td><code>extract --format bogus: CLI ERR_CONFIG_PARSE (clap value error) vs wheel ERR_EXTRACT_FORMAT_UNSUPPORTED; same on v1.9.0</code></td><td>inconclusive; owner: architect (clap usage-error ruling vs CLI/wheel code parity)</td></tr>
+        <tr><th scope="row">boundary-probe-004</th><td><code>extract --include 1bad / a-b accepted with empty result; &#x27;&#x27; and &#x27;a b&#x27; rejected</code></td><td>inconclusive; owner: sc-composer extraction owner</td></tr>
+        <tr><th scope="row">boundary-probe-005</th><td><code>ERR_VAL_MISSING_FRONTMATTER and repeated-variable ERR_EXTRACT_AMBIGUOUS emitted as warnings while catalog severity is Error</code></td><td>inconclusive; owner: architect</td></tr>
+        <tr><th scope="row">boundary-probe-006</th><td><code>frontmatter-init on path with missing parent dir gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root&#x27; instead of a RESOLVE_NOT_FOUND code</code></td><td>inconclusive; owner: sc-compose frontmatter-init owner</td></tr>
+        <tr><th scope="row">boundary-probe-007</th><td><code>ERR_INCLUDE_ESCAPE &#x27;Allowed roots&#x27; list omits the enforced --root/cwd</code></td><td>inconclusive; owner: sc-composer include owner</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-001</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></dd>
+        <dt>Expected</dt><dd>Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;</dd>
+        <dt>Observed</dt><dd>CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</dd>
+        <dt>Requirement / ADR</dt><dd>ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.</dd>
+        <dt>Root cause</dt><dd>sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-003</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Hi {{ name }}  (no frontmatter)</code></dd>
+        <dt>Input</dt><dd><code>template file named &#x27;a b.md&#x27; (or containing ; &#x27; &quot; ` $ \)</code></dd>
+        <dt>Expected</dt><dd>Campaign focus 4: the printed `sc-compose frontmatter-init --file &lt;path&gt;` must be accepted by the CLI as printed. requirements FR-1: diagnostics include a direct fix command.</dd>
+        <dt>Observed</dt><dd>Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.</dd>
+        <dt>Requirement / ADR</dt><dd>docs/requirements.md FR-1 (direct fix command)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; quote the path (POSIX single quotes; platform-appropriate on Windows).</dd>
+        <dt>Root cause</dt><dd>codes.rs:29 message template interpolates {path} unquoted; validation/diagnostics.rs:287 passes path.display().</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 114,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;deprecated_v17&quot;: [
+    {
+      &quot;label&quot;: &quot;deprecated-v17&quot;,
+      &quot;observation&quot;: &quot;Tokens inside {# #} comments and raw blocks reported as variables (validate, wheel discover_tokens); identical HEAD and v1.9.0&quot;,
+      &quot;repro&quot;: &quot;x {{ name }} {# {{ cvar }} #} {% raw %}{{ rvar }}{% endraw %} -&gt; cvar, rvar listed&quot;
+    },
+    {
+      &quot;label&quot;: &quot;deprecated-v17&quot;,
+      &quot;observation&quot;: &quot;Tag words raw and endraw reported as tokens; filter argument &#x27;upper&#x27; also reported (adjacent to the filter tag-word rule)&quot;,
+      &quot;repro&quot;: &quot;{% raw %}..{% endraw %} {% filter upper %}q{% endfilter %} -&gt; raw, endraw, upper&quot;
+    },
+    {
+      &quot;label&quot;: &quot;deprecated-v17&quot;,
+      &quot;observation&quot;: &quot;Hyphenated name my-name reported as one token&quot;,
+      &quot;repro&quot;: &quot;{{ my-name }} -&gt; my-name&quot;
+    }
+  ],
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-002&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --root . --file s.md&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_TEMPLATE&quot;,
+      &quot;expected_oracle&quot;: &quot;v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-002&quot;,
+      &quot;merged_from&quot;: [
+        &quot;differential-probe-001&quot;,
+        &quot;template-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }&quot;,
+      &quot;observed_result&quot;: &quot;&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.&quot;,
+      &quot;regression_vs_v190&quot;: true,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; fix the formatter or drop the duplicated source text.&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md:66 (Display is the row message); no spec of plain-text format&quot;,
+      &quot;root_cause&quot;: &quot;Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI error formatter / sc-composer render error construction&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::plain_text_render_error_does_not_repeat_its_cause&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;differential-probe-002&quot;,
+      &quot;next_owner&quot;: &quot;sc-compose CLI owner&quot;,
+      &quot;observed_result&quot;: &quot;--var before --all: plain-text error lost the ERR_CONFIG_PARSE prefix (JSON code and exit 3 unchanged)&quot;
+    }
+  ],
+  &quot;passed&quot;: 112,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe in campaign rel-20261220-0001 exercised: HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic. 114 cases ran, 112 passed, 2 failed. Classification confirmed_bug. Findings: FUZZ-002. Other candidates: 1.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic</th>
+        <td>114</td>
+        <td>112/114</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">differential-probe-001 (FUZZ-002)</th><td><code>template: {{ a } | input: none</code></td><td>confirmed_bug: &#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</td></tr>
+        <tr><th scope="row">differential-probe-002</th><td><code>--var before --all: plain-text error lost the ERR_CONFIG_PARSE prefix (JSON code and exit 3 unchanged)</code></td><td>inconclusive; owner: sc-compose CLI owner</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-002</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.</dd>
+        <dt>Observed</dt><dd>&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md:66 (Display is the row message); no spec of plain-text format</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; fix the formatter or drop the duplicated source text.</dd>
+        <dt>Root cause</dt><dd>Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 110,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 8,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-004&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-002&quot;,
+        &quot;shape-probe-001&quot;,
+        &quot;template-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;top.json = [1]  (also x.json.j2 &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; with --var &#x27;value=a\&quot;b&#x27;; @&lt;../outside/x.md&gt; include)&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.&quot;,
+      &quot;requirement_trace&quot;: &quot;ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9&quot;,
+      &quot;root_cause&quot;: &quot;sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file big.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Equivalent JSON and YAML inputs give the same code; ERR_CONFIG_VARFILE catalog description covers &#x27;an integer outside the JSON range&#x27;.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-004&quot;,
+      &quot;merged_from&quot;: [
+        &quot;shape-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;big.yaml: &#x27;v: 18446744073709551616&#x27;  vs big.json &#x27;{\&quot;v\&quot;:18446744073709551616}&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc.&quot;,
+      &quot;requirement_trace&quot;: &quot;codes.rs:52 ERR_CONFIG_VARFILE description&quot;,
+      &quot;root_cause&quot;: &quot;YAML ingress fails in serde deserialization before the range check that JSON reaches.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-composer var-file YAML ingress&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::out_of_range_integer_var_file_code_matches_across_json_and_yaml&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;shape-probe-003&quot;,
+      &quot;next_owner&quot;: &quot;bindings/python owner&quot;,
+      &quot;observed_result&quot;: &quot;Same code ERR_VAL_OBJECT_SHAPE raised as ScConfigError (load_var_file) vs ScValidationError (input_value_from_yaml)&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;shape-probe-004&quot;,
+      &quot;next_owner&quot;: null,
+      &quot;observed_result&quot;: &quot;1e400/NaN/trailing-comma JSON var-files fall back to YAML and render as strings; identical to v1.9.0&quot;
+    }
+  ],
+  &quot;passed&quot;: 102,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;JSON/YAML var-file values and ingress, CLI vs wheel parity&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe in campaign rel-20261220-0001 exercised: JSON/YAML var-file values and ingress, CLI vs wheel parity. 110 cases ran, 102 passed, 8 failed. Classification confirmed_bug. Findings: FUZZ-001, FUZZ-004. Other candidates: 2.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">JSON/YAML var-file values and ingress, CLI vs wheel parity</th>
+        <td>110</td>
+        <td>102/110</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">shape-probe-001 (FUZZ-001)</th><td><code>template: v={{ v }}| | input: top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></td><td>confirmed_bug: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+        <tr><th scope="row">shape-probe-002 (FUZZ-004)</th><td><code>template: v={{ v }}| | input: big.yaml: &#x27;v: 18446744073709551616&#x27;  vs big.json &#x27;{&quot;v&quot;:18446744073709551616}&#x27;</code></td><td>confirmed_bug: JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.</td></tr>
+        <tr><th scope="row">shape-probe-003</th><td><code>Same code ERR_VAL_OBJECT_SHAPE raised as ScConfigError (load_var_file) vs ScValidationError (input_value_from_yaml)</code></td><td>inconclusive; owner: bindings/python owner</td></tr>
+        <tr><th scope="row">shape-probe-004</th><td><code>1e400/NaN/trailing-comma JSON var-files fall back to YAML and render as strings; identical to v1.9.0</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-001</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></dd>
+        <dt>Expected</dt><dd>Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;</dd>
+        <dt>Observed</dt><dd>CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</dd>
+        <dt>Requirement / ADR</dt><dd>ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.</dd>
+        <dt>Root cause</dt><dd>sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-004</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>big.yaml: &#x27;v: 18446744073709551616&#x27;  vs big.json &#x27;{&quot;v&quot;:18446744073709551616}&#x27;</code></dd>
+        <dt>Expected</dt><dd>Equivalent JSON and YAML inputs give the same code; ERR_CONFIG_VARFILE catalog description covers &#x27;an integer outside the JSON range&#x27;.</dd>
+        <dt>Observed</dt><dd>JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.</dd>
+        <dt>Requirement / ADR</dt><dd>codes.rs:52 ERR_CONFIG_VARFILE description</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc.</dd>
+        <dt>Root cause</dt><dd>YAML ingress fails in serde deserialization before the range check that JSON reaches.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 98,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-002&quot;,
+        &quot;shape-probe-001&quot;,
+        &quot;template-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;top.json = [1]  (also x.json.j2 &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; with --var &#x27;value=a\&quot;b&#x27;; @&lt;../outside/x.md&gt; include)&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.&quot;,
+      &quot;requirement_trace&quot;: &quot;ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9&quot;,
+      &quot;root_cause&quot;: &quot;sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --root . --file s.md&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_TEMPLATE&quot;,
+      &quot;expected_oracle&quot;: &quot;v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-002&quot;,
+      &quot;merged_from&quot;: [
+        &quot;differential-probe-001&quot;,
+        &quot;template-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }&quot;,
+      &quot;observed_result&quot;: &quot;&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.&quot;,
+      &quot;regression_vs_v190&quot;: true,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; fix the formatter or drop the duplicated source text.&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md:66 (Display is the row message); no spec of plain-text format&quot;,
+      &quot;root_cause&quot;: &quot;Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI error formatter / sc-composer render error construction&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::plain_text_render_error_does_not_repeat_its_cause&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;template-probe-003&quot;,
+      &quot;next_owner&quot;: null,
+      &quot;observed_result&quot;: &quot;WARN_JSON_LEGACY_ESCAPE_MODE not printed in human mode (present in --json and wheel); same as v1.9.0&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;template-probe-004&quot;,
+      &quot;next_owner&quot;: null,
+      &quot;observed_result&quot;: &quot;--json envelope key order changed from alphabetical to declaration order; content identical; not in CHANGELOG&quot;
+    }
+  ],
+  &quot;passed&quot;: 96,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe in campaign rel-20261220-0001 exercised: Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys. 98 cases ran, 96 passed, 2 failed. Classification confirmed_bug. Findings: FUZZ-001, FUZZ-002. Other candidates: 2.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys</th>
+        <td>98</td>
+        <td>96/98</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">template-probe-001 (FUZZ-001)</th><td><code>template: v={{ v }}| | input: top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></td><td>confirmed_bug: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+        <tr><th scope="row">template-probe-002 (FUZZ-002)</th><td><code>template: {{ a } | input: none</code></td><td>confirmed_bug: &#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</td></tr>
+        <tr><th scope="row">template-probe-003</th><td><code>WARN_JSON_LEGACY_ESCAPE_MODE not printed in human mode (present in --json and wheel); same as v1.9.0</code></td><td>intentional_boundary</td></tr>
+        <tr><th scope="row">template-probe-004</th><td><code>--json envelope key order changed from alphabetical to declaration order; content identical; not in CHANGELOG</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-001</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></dd>
+        <dt>Expected</dt><dd>Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;</dd>
+        <dt>Observed</dt><dd>CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</dd>
+        <dt>Requirement / ADR</dt><dd>ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.</dd>
+        <dt>Root cause</dt><dd>sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-002</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.</dd>
+        <dt>Observed</dt><dd>&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md:66 (Display is the row message); no spec of plain-text format</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; fix the formatter or drop the duplicated source text.</dd>
+        <dt>Root cause</dt><dd>Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+
+
+  <section class="section metadata">
+    <h2>Metadata</h2>
+    <table class="metadata-table"><tbody>
+      <tr><th scope="row">Campaign id</th><td>rel-20261220-0001</td></tr>
+      <tr><th scope="row">Head</th><td>3aaa95d6</td></tr>
+      <tr><th scope="row">Baseline</th><td>v1.9.0 (4d0bf3c5)</td></tr>
+      <tr><th scope="row">Seed</th><td>20261220</td></tr>
+      <tr><th scope="row">Render-byte regressions vs v1.9.0</th><td>0</td></tr>
+      <tr><th scope="row">Release-corpus gate</th><td>green (34 JSON templates across 3 pinned roots, 25 parser PASS, 9 refused with no body and v1.9.0 parity, 0 parser FAIL; release probe PASS)</td></tr>
+      <tr><th scope="row">Confirmed bug FUZZ-001</th><td>severity medium: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+      <tr><th scope="row">Confirmed bug FUZZ-002</th><td>severity low: &#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</td></tr>
+      <tr><th scope="row">Confirmed bug FUZZ-003</th><td>severity high: Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.</td></tr>
+      <tr><th scope="row">Confirmed bug FUZZ-004</th><td>severity low: JSON -&gt; ERR_CONFIG_VARFILE; YAML -&gt; ERR_CONFIG_PARSE (cause &#x27;invalid type: integer ... as u128&#x27;). Same on v1.9.0 and in the wheel load_var_file.</td></tr>
+      <tr><th scope="row">Promoted tests</th><td>branch fuzz/release-1.10.0-regressions commit 3c682c0c (tests fail at head by design)</td></tr>
+      <tr><th scope="row">Deprecated-v17 observations</th><td>3</td></tr>
+      <tr><th scope="row">Limit 1</th><td>workers exceeded 100-case budget (98-141 cases each)</td></tr>
+      <tr><th scope="row">Limit 2</th><td>per-worker timeout enforced per command (10s), not per worker wall clock; worker durations 100-178s</td></tr>
+      <tr><th scope="row">Limit 3</th><td>includes not exercised by template-probe (wrong syntax); covered by boundary-probe only for escape/cycle/missing</td></tr>
+      <tr><th scope="row">Limit 4</th><td>no v1.9.0 wheel; wheel compared to HEAD CLI only</td></tr>
+      <tr><th scope="row">Limit 5</th><td>no bd/Dolt; beads composition not fuzzed beyond CLI dry paths (not exercised)</td></tr>
+      <tr><th scope="row">Limit 6</th><td>full cargo test --workspace / just lint not run (machine-load rules); targeted fuzz_regressions test, fmt --check and clippy on that target run</td></tr>
+      <tr><th scope="row">Limit 7</th><td>macOS arm64 only</td></tr>
+    </tbody></table>
+  </section>
+
+  <footer>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

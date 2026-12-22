@@ -1,0 +1,61 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0005 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DEP-r11&quot;,
+      &quot;summary&quot;: &quot;DEPRECATE list labelled only: {{ my-name }}, {% if for %}x{% endif %}, {# {{ x }} #}y equal v1.9.0 bytes; no deprecation diagnostic exists or is specified.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 61,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;0 failures; baseline parse check done via render --help and per-case usage-error scan; none voided&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 61,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;KEEP list head vs v1.9.0 (no-frontmatter bytes, lenient undefined, multi-pass --all/--brace-count 2/3/4, json_escape_mode legacy), metamorphic, determinism, CLI vs wheel bytes, DEPRECATE labels&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261221-0005 (PR 1258, head 2cb3ae34, baseline v1.9.0). Target: KEEP list head vs v1.9.0 (no-frontmatter bytes, lenient undefined, multi-pass --all/--brace-count 2/3/4, json_escape_mode legacy), metamorphic, determinism, CLI vs wheel bytes, DEPRECATE labels. Ran 61 cases, 61 passed, 0 failed. Worker status: success. No confirmed bugs. Candidates: DEP-r11 (intentional_boundary). Breakdown: 0 failures; baseline parse check done via render --help and per-case usage-error scan; none voided">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">KEEP list head vs v1.9.0 (no-frontmatter bytes, lenient undefined, multi-pass --all/--brace-count 2/3/4, json_escape_mode legacy), metamorphic, determinism, CLI vs wheel bytes, DEPRECATE labels</th>
+        <td>61</td>
+        <td>61/61</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">DEP-r11</th><td><code>DEPRECATE list labelled only: {{ my-name }}, {% if for %}x{% endif %}, {# {{ x }} #}y equal v1.9.0 bytes; no deprecation diagnostic exists or is specified.</code></td><td>intentional_boundary: DEPRECATE list labelled only: {{ my-name }}, {% if for %}x{% endif %}, {# {{ x }} #}y equal v1.9.0 bytes; no deprecation diagnostic exists or is specified.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

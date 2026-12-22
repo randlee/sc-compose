@@ -1,0 +1,144 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;shape-probe-001&quot;,
+    &quot;shape-probe-002&quot;,
+    &quot;shape-probe-003&quot;,
+    &quot;shape-probe-004&quot;
+  ],
+  &quot;cases_run&quot;: 90,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 4,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-007&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --json --root . --file t.tpl --var-file anc.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Equivalent JSON {\&quot;a\&quot;:18446744073709551616,\&quot;b\&quot;:18446744073709551616} gives ERR_CONFIG_VARFILE. Plain &#x27;a: 18446744073709551616&#x27; now gives ERR_CONFIG_VARFILE. An in-range integer key &#x27;1: x&#x27; gives ERR_CONFIG_VARFILE. The catalog says ERR_CONFIG_VARFILE covers an integer outside the JSON range and non-string keys.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-007&quot;,
+      &quot;merged_from&quot;: [
+        &quot;shape-probe-001&quot;,
+        &quot;shape-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;anc.yaml: &#x27;a: &amp;x 18446744073709551616\\nb: *x&#x27; ; bigkey.yaml: &#x27;18446744073709551616: x&#x27; (also nested &#x27;a: {18446744073709551616: x}&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }}&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_PARSE &#x27;var-file must be valid JSON or YAML&#x27; (cause &#x27;invalid type: integer ... as u128&#x27;), exit 3, from the CLI and the wheel load_var_file, 3/3. Same code as v1.9.0.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit tests: anchored and key out-of-range integers give ERR_CONFIG_VARFILE&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc. Add &#x27;:&#x27; to the terminators and skip an &#x27;&amp;anchor &#x27; / &#x27;!!tag &#x27; prefix, or detect the range on the YAML event stream.&quot;,
+      &quot;requirement_trace&quot;: &quot;codes.rs ERR_CONFIG_VARFILE description; FUZZ-004 (JSON/YAML parity)&quot;,
+      &quot;residual_of&quot;: &quot;FUZZ-004&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/decode.rs out_of_range_literal_at reads only the text at the serde_yaml error location. For an anchor, the location points at &#x27;&amp;x&#x27;. For a key, the literal ends with &#x27;:&#x27;, which is not in the terminator set (whitespace , ] } #), so &#x27;18446744073709551616:&#x27; is not read as a plain literal.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-composer var-file YAML ingress&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;shape-probe-003&quot;,
+      &quot;observed&quot;: &quot;Hex and !!int-tagged out-of-range integers give ERR_CONFIG_PARSE (same as v1.9.0). The docs do not say whether these forms count as integers.&quot;,
+      &quot;owner&quot;: &quot;architect&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;shape-probe-004&quot;,
+      &quot;observed&quot;: &quot;JSON {\&quot;a\&quot;:-0} renders &#x27;-0.0&#x27;; YAML &#x27;a: -0&#x27; renders &#x27;0&#x27;. Identical on v1.9.0, so not a regression; an edge case of JSON/YAML parity.&quot;,
+      &quot;owner&quot;: &quot;architect&quot;
+    }
+  ],
+  &quot;passed&quot;: 86,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity. Ran 90 cases, 86 passed, 4 failed. Confirmed bugs: FUZZ-007 (residual of FUZZ-004). Other candidates: shape-probe-003 inconclusive; shape-probe-004 inconclusive.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity</th>
+        <td>90</td>
+        <td>86/90</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>JSON/YAML var-file values and ingress, FUZZ-004 generalisation, CLI vs wheel parity</code></td><td>86/90 passed, 4 failed</td></tr>
+        <tr><th scope="row">FUZZ-007</th><td><code>{{ a }}  |  input: anc.yaml: &#x27;a: &amp;x 18446744073709551616\nb: *x&#x27; ; bigkey.yaml: &#x27;18446744073709551616: x&#x27; (also nested &#x27;a: {18446744073709551616: x}&#x27;)</code></td><td>confirmed_bug (ERR_CONFIG_PARSE), residual of FUZZ-004: ERR_CONFIG_PARSE &#x27;var-file must be valid JSON or YAML&#x27; (cause &#x27;invalid type: integer ... as u128&#x27;), exit 3, from the CLI and the wheel load_var_file, 3/3. Same code as v1.9.0.</td></tr>
+        <tr><th scope="row">shape-probe-003</th><td><code>Hex and !!int-tagged out-of-range integers give ERR_CONFIG_PARSE (same as v1.9.0). The docs do not say whether these forms count as integers.</code></td><td>inconclusive (owner: architect)</td></tr>
+        <tr><th scope="row">shape-probe-004</th><td><code>JSON {&quot;a&quot;:-0} renders &#x27;-0.0&#x27;; YAML &#x27;a: -0&#x27; renders &#x27;0&#x27;. Identical on v1.9.0, so not a regression; an edge case of JSON/YAML parity.</code></td><td>inconclusive (owner: architect)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-007</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>anc.yaml: &#x27;a: &amp;x 18446744073709551616\nb: *x&#x27; ; bigkey.yaml: &#x27;18446744073709551616: x&#x27; (also nested &#x27;a: {18446744073709551616: x}&#x27;)</code></dd>
+        <dt>Expected</dt><dd>Equivalent JSON {&quot;a&quot;:18446744073709551616,&quot;b&quot;:18446744073709551616} gives ERR_CONFIG_VARFILE. Plain &#x27;a: 18446744073709551616&#x27; now gives ERR_CONFIG_VARFILE. An in-range integer key &#x27;1: x&#x27; gives ERR_CONFIG_VARFILE. The catalog says ERR_CONFIG_VARFILE covers an integer outside the JSON range and non-string keys.</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE &#x27;var-file must be valid JSON or YAML&#x27; (cause &#x27;invalid type: integer ... as u128&#x27;), exit 3, from the CLI and the wheel load_var_file, 3/3. Same code as v1.9.0.</dd>
+        <dt>Requirement / ADR</dt><dd>codes.rs ERR_CONFIG_VARFILE description; FUZZ-004 (JSON/YAML parity)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc. Add &#x27;:&#x27; to the terminators and skip an &#x27;&amp;anchor &#x27; / &#x27;!!tag &#x27; prefix, or detect the range on the YAML event stream.</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs out_of_range_literal_at reads only the text at the serde_yaml error location. For an anchor, the location points at &#x27;&amp;x&#x27;. For a key, the literal ends with &#x27;:&#x27;, which is not in the terminator set (whitespace , ] } #), so &#x27;18446744073709551616:&#x27; is not read as a plain literal.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>shape-probe-003 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>Hex and !!int-tagged out-of-range integers give ERR_CONFIG_PARSE (same as v1.9.0). The docs do not say whether these forms count as integers.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: architect.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: architect.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>shape-probe-004 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>JSON {&quot;a&quot;:-0} renders &#x27;-0.0&#x27;; YAML &#x27;a: -0&#x27; renders &#x27;0&#x27;. Identical on v1.9.0, so not a regression; an edge case of JSON/YAML parity.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: architect.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: architect.</dd>
+      </dl>
+    </article>
+  </section>
+</section>

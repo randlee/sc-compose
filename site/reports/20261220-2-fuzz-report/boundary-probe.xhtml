@@ -1,0 +1,120 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-inconclusive">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0002 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;boundary-probe-001&quot;,
+    &quot;boundary-probe-002&quot;,
+    &quot;boundary-probe-003&quot;
+  ],
+  &quot;cases_run&quot;: 64,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;boundary-probe-001&quot;,
+      &quot;observed&quot;: &quot;The message wraps the command in markdown backticks. For a path that itself contains backticks, cutting the text at the first closing backtick gives a truncated command. The full command is quoted correctly and ran safely (coordinator run with rsplit: rc 0, nothing injected). The cut point is ambiguous for automated extraction only.&quot;,
+      &quot;owner&quot;: &quot;team-lead (decide whether diagnostics should carry the command as a separate field)&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;boundary-probe-002&quot;,
+      &quot;observed&quot;: &quot;A tab in a template or include filename is refused with ERR_CONFIG_READ (control characters); identical on v1.9.0; empty catalog hint.&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;boundary-probe-003&quot;,
+      &quot;observed&quot;: &quot;&#x27;--file -lead.j2&#x27; is read by clap as a flag; with --file=-lead.j2 the printed absolute path starts with &#x27;/&#x27;. Caused by how the worker called the CLI.&quot;
+    }
+  ],
+  &quot;passed&quot;: 61,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261220-0002 (PR #1258, head 992e346d, baseline v1.9.0). Target: negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names). Ran 64 cases, 61 passed, 3 failed. No confirmed bugs. Other candidates: boundary-probe-001 inconclusive; boundary-probe-002 intentional_boundary; boundary-probe-003 intentional_boundary.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)</th>
+        <td>64</td>
+        <td>61/64</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>negative contract: malformed frontmatter, var-files, include/resolver traversal, coded-error hint sweep (30 codes), FUZZ-003 printed-command execution (15 names)</code></td><td>61/64 passed, 3 failed</td></tr>
+        <tr><th scope="row">boundary-probe-001</th><td><code>The message wraps the command in markdown backticks. For a path that itself contains backticks, cutting the text at the first closing backtick gives a truncated command. The full command is quoted correctly and ran safely (coordinator run with rsplit: rc 0, nothing injected). The cut point is ambiguous for automated extraction only.</code></td><td>inconclusive (owner: team-lead (decide whether diagnostics should carry the command as a separate field))</td></tr>
+        <tr><th scope="row">boundary-probe-002</th><td><code>A tab in a template or include filename is refused with ERR_CONFIG_READ (control characters); identical on v1.9.0; empty catalog hint.</code></td><td>intentional_boundary</td></tr>
+        <tr><th scope="row">boundary-probe-003</th><td><code>&#x27;--file -lead.j2&#x27; is read by clap as a flag; with --file=-lead.j2 the printed absolute path starts with &#x27;/&#x27;. Caused by how the worker called the CLI.</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>boundary-probe-001 (inconclusive)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>The message wraps the command in markdown backticks. For a path that itself contains backticks, cutting the text at the first closing backtick gives a truncated command. The full command is quoted correctly and ran safely (coordinator run with rsplit: rc 0, nothing injected). The cut point is ambiguous for automated extraction only.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended. Product decision owner: team-lead (decide whether diagnostics should carry the command as a separate field).</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>Owner: team-lead (decide whether diagnostics should carry the command as a separate field).</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-002 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>A tab in a template or include filename is refused with ERR_CONFIG_READ (control characters); identical on v1.9.0; empty catalog hint.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>None: classified as an intentional boundary.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-003 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Not recorded in the evidence; see description above.</code></dd>
+        <dt>Input</dt><dd><code>Not recorded in the evidence for this candidate.</code></dd>
+        <dt>Expected</dt><dd>Not recorded in the evidence for this candidate.</dd>
+        <dt>Observed</dt><dd>&#x27;--file -lead.j2&#x27; is read by clap as a flag; with --file=-lead.j2 the printed absolute path starts with &#x27;/&#x27;. Caused by how the worker called the CLI.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>Not established; candidate is not a confirmed bug.</dd>
+        <dt>Recommended fix</dt><dd>None: classified as an intentional boundary.</dd>
+      </dl>
+    </article>
+  </section>
+</section>

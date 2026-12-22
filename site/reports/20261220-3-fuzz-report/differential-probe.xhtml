@@ -1,0 +1,77 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0003 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;campaign_id&quot;: &quot;rel-20261220-0003&quot;,
+  &quot;candidates&quot;: [
+    {
+      &quot;classification_suggested&quot;: &quot;intentional_boundary&quot;,
+      &quot;command&quot;: &quot;sc-compose render --root . --file t.md --var-file v.json  vs  wheel compose_file(...).rendered_text&quot;,
+      &quot;diagnostic&quot;: &quot;none&quot;,
+      &quot;expected_oracle&quot;: &quot;CLI vs wheel output bytes match&quot;,
+      &quot;id&quot;: &quot;differential-probe-001&quot;,
+      &quot;minimal_input&quot;: &quot;{\&quot;a\&quot;:\&quot;x\&quot;}&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }}&quot;,
+      &quot;observed&quot;: &quot;CLI stdout &#x27;x\\n&#x27;, wheel rendered_text &#x27;x&#x27;; CLI --json payload.body is &#x27;x&#x27; (matches wheel). The CLI ends stdout with one newline, same on v1.9.0. Not a regression.&quot;,
+      &quot;reproduction_count&quot;: 20,
+      &quot;severity&quot;: &quot;low&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 100,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;notes&quot;: &quot;About 6 s. No panics, timeouts or internal errors. No rendered-byte difference vs v1.9.0 in any KEEP family. Limits: multi-pass with included files not tested; wheel compared for HEAD only (no v1.9.0 wheel); legacy warning presence checked by grep, wording not compared.&quot;,
+  &quot;passed&quot;: 100,
+  &quot;probes&quot;: [
+    &quot;A-nofm no-frontmatter HEAD vs v1.9.0 stdout bytes and exit status: 30/30 identical&quot;,
+    &quot;B-lenient undefined vars and fields, HEAD vs v1.9.0: 10/10 identical&quot;,
+    &quot;C-multipass {{ }} then {{{ }}}, including a value that contains a template and a passes frontmatter: 10/10 identical&quot;,
+    &quot;D-legacy json_escape_mode on a .md template (both versions reject it with ERR_JSON_ESCAPE_MODE_NON_JSON, exit 2, identical): 10&quot;,
+    &quot;D2-legacy json_escape_mode on a .json template with hostile values: rendered bytes identical and the legacy warning present in validate --json on both versions, 10/10&quot;,
+    &quot;E-deprecated tokens in comments/raw blocks, tag words as tokens, hyphenated names: 10, no panic, no hang, rendered bytes identical to v1.9.0 so no deprecated-v17 label needed&quot;,
+    &quot;F-metamorphic unused var and unused field added, var order reversed, JSON vs YAML equivalent var-files, repeated run, CLI vs wheel: 20&quot;
+  ],
+  &quot;seed&quot;: 20261221,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;differential-probe&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261220-0003 (PR #1258, head 427f66f9, baseline v1.9.0). Target: differential-probe. Ran 100 cases, 100 passed, 0 failed. No confirmed bugs.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">differential-probe</th>
+        <td>100</td>
+        <td>100/100</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>differential-probe (100 cases)</code></td><td>100/100 passed, 0 failed</td></tr>
+        <tr><th scope="row">differential-probe-001</th><td><code>sc-compose render --root . --file t.md --var-file v.json  vs  wheel compose_file(...).rendered_text | template: {{ a }} | input: {&quot;a&quot;:&quot;x&quot;}</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

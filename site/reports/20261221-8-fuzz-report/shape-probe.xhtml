@@ -1,0 +1,63 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0008 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;budget_note&quot;: &quot;over 100-case budget (147)&quot;,
+  &quot;cases_run&quot;: 147,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;SHAPE14-budget&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;shape-probe ran 147 cases against a 100-case budget (counted per binary family); serial, 20 s per command, no added load. A budget overrun, not a finding.&quot;,
+      &quot;severity&quot;: &quot;none&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 147,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;SHAPE13 trailing-newline bytes (plain, --output, --json body, wheel), var-file KEEP bytes, var-file rechecks&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0008 (PR 1258, head 9ed879e2, baseline v1.9.0). Target: SHAPE13 trailing-newline bytes (plain, --output, --json body, wheel), var-file KEEP bytes, var-file rechecks. Ran 147 cases, 147/147 passed. Findings: none.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">shape-probe: SHAPE13 trailing-newline bytes (plain, --output, --json body, wheel), var-file KEEP bytes, var-file rechecks</th>
+        <td>147</td>
+        <td>147/147</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">shape-probe-passing</th><td><code>147 of 147 cases passed. Target: SHAPE13 trailing-newline bytes (plain, --output, --json body, wheel), var-file KEEP bytes, var-file rechecks</code></td><td>success: 147/147 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

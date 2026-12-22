@@ -1,0 +1,110 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0002 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;DP-1&quot;,
+    &quot;DP-2&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DP-2&quot;,
+      &quot;summary&quot;: &quot;Missing --var-file: plain &#x27;recovery: inspect zz.json&#x27;, --json hints [&#x27;inspect path: zz.json&#x27;]. The plain line is byte-identical to v1.9.0 and is the text form of the same hint; nothing repeated or lost; ERR_CONFIG_READ, not ERR_VAL.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 90,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 4,
+  &quot;failed_breakdown&quot;: &quot;DP-1 3 (FUZZ-024), DP-2 1 (intentional_boundary)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-024&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose render --root . --file t.md --var-file dj.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Round 5: every YAML decode error carries the key path and line; nothing lost vs v1.9.0. v1.9.0: &#x27;b: duplicate entry with key \&quot;c\&quot; at line 1 column 12&#x27; / &#x27;duplicate entry with key \&quot;a\&quot;&#x27;.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-024&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DP-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;dj.json &#x27;{\&quot;x\&quot;:1,\&quot;b\&quot;:{\&quot;c\&quot;:1,\&quot;c\&quot;:2}}&#x27;  (also YAML &#x27;x: 1\\nb:\\n  c: 1\\n  c: 2&#x27;; top-level &#x27;{\&quot;a\&quot;:1,\&quot;a\&quot;:2}&#x27; / &#x27;a: 1\\na: 2&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }}&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_PARSE exit 3 (same code): &#x27;invalid var-file value for `b`: var-file must be valid JSON or YAML (line 1): duplicate mapping key&#x27;; top level &#x27;var-file must be valid JSON or YAML (line 1): duplicate mapping key&#x27;. The duplicated key name is gone, the path stops at the parent (b, or nothing at top level) and the column is gone; --json cause [&#x27;duplicate mapping key&#x27;] (3/3).&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit test: &#x27;{\&quot;b\&quot;:{\&quot;c\&quot;:1,\&quot;c\&quot;:2}}&#x27; error names `b.c` and its line&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; push the duplicated key onto the path (or into the message) before raising&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-5 change list (key path and line on every YAML decode error); campaign rule &#x27;nothing duplicated or lost&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/decode.rs:12 sends any JSON that fails the duplicate-rejecting parse to yaml_events::parse; yaml_events.rs:188-190 takes the key (key.take()) and then raises invalid(\&quot;duplicate mapping key\&quot;) without it, so the shared locate step can only name the parent frame. Introduced with the event decoder (9c606cc8, round 2).&quot;,
+      &quot;seed&quot;: 20261226,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;var-file decode (duplicate keys, JSON and YAML)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;json_escape_mode legacy and includes not in the seeded set (covered by template-probe and the corpus gate)&quot;,
+  &quot;passed&quot;: 86,
+  &quot;peak_rss_mb&quot;: 32,
+  &quot;render_byte_regressions_vs_v190&quot;: 0,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: 60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays. Ran 90 cases, 86 passed. Confirmed bugs: FUZZ-024. Candidates: DP-2 (intentional_boundary). Note: json_escape_mode legacy and includes not in the seeded set (covered by template-probe and the corpus gate).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays</th>
+        <td>90</td>
+        <td>86/90</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-024</th><td><code>template: {{ a }} | input: dj.json &#x27;{&quot;x&quot;:1,&quot;b&quot;:{&quot;c&quot;:1,&quot;c&quot;:2}}&#x27;  (also YAML &#x27;x: 1\nb:\n  c: 1\n  c: 2&#x27;; top-level &#x27;{&quot;a&quot;:1,&quot;a&quot;:2}&#x27; / &#x27;a: 1\na: 2&#x27;)</code></td><td>confirmed_bug: ERR_CONFIG_PARSE exit 3 (same code): &#x27;invalid var-file value for `b`: var-file must be valid JSON or YAML (line 1): duplicate mapping key&#x27;; top level &#x27;var-file must be valid JSON or YAML (line 1): duplicate mapping key&#x27;. The duplicated key name is gone, the path stops at the parent (b, or nothing at top level) and the column is gone; --json cause [&#x27;duplicate mapping key&#x27;] (3/3).</td></tr>
+        <tr><th scope="row">DP-2</th><td><code>Missing --var-file: plain &#x27;recovery: inspect zz.json&#x27;, --json hints [&#x27;inspect path: zz.json&#x27;]. The plain line is byte-identical to v1.9.0 and is the text form of the same hint; nothing repeated or lost; ERR_CONFIG_READ, not ERR_VAL.</code></td><td>intentional_boundary: Missing --var-file: plain &#x27;recovery: inspect zz.json&#x27;, --json hints [&#x27;inspect path: zz.json&#x27;]. The plain line is byte-identical to v1.9.0 and is the text form of the same hint; nothing repeated or lost; ERR_CONFIG_READ, not ERR_VAL.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-024</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>dj.json &#x27;{&quot;x&quot;:1,&quot;b&quot;:{&quot;c&quot;:1,&quot;c&quot;:2}}&#x27;  (also YAML &#x27;x: 1\nb:\n  c: 1\n  c: 2&#x27;; top-level &#x27;{&quot;a&quot;:1,&quot;a&quot;:2}&#x27; / &#x27;a: 1\na: 2&#x27;)</code></dd>
+        <dt>Expected</dt><dd>Round 5: every YAML decode error carries the key path and line; nothing lost vs v1.9.0. v1.9.0: &#x27;b: duplicate entry with key &quot;c&quot; at line 1 column 12&#x27; / &#x27;duplicate entry with key &quot;a&quot;&#x27;.</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE exit 3 (same code): &#x27;invalid var-file value for `b`: var-file must be valid JSON or YAML (line 1): duplicate mapping key&#x27;; top level &#x27;var-file must be valid JSON or YAML (line 1): duplicate mapping key&#x27;. The duplicated key name is gone, the path stops at the parent (b, or nothing at top level) and the column is gone; --json cause [&#x27;duplicate mapping key&#x27;] (3/3).</dd>
+        <dt>Requirement / ADR</dt><dd>Round-5 change list (key path and line on every YAML decode error); campaign rule &#x27;nothing duplicated or lost&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; push the duplicated key onto the path (or into the message) before raising</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs:12 sends any JSON that fails the duplicate-rejecting parse to yaml_events::parse; yaml_events.rs:188-190 takes the key (key.take()) and then raises invalid(&quot;duplicate mapping key&quot;) without it, so the shared locate step can only name the parent frame. Introduced with the event decoder (9c606cc8, round 2).</dd>
+        <dt>Recommended fix</dt><dd>Add test: crates/sc-composer var_file unit test: &#x27;{&quot;b&quot;:{&quot;c&quot;:1,&quot;c&quot;:2}}&#x27; error names `b.c` and its line</dd>
+      </dl>
+    </article>
+  </section>
+</section>

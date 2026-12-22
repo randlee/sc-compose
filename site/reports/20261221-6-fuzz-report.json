@@ -1,0 +1,1226 @@
+{
+  "campaign": {
+    "campaign_id": "rel-20261221-0006",
+    "run": 12,
+    "pr": 1258,
+    "head": "321dc8dd0b13d3f14d6c5c08d21923412fef71af",
+    "worktree_path": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun",
+    "target": "full",
+    "baseline_ref": "v1.9.0",
+    "seed": 20261230,
+    "max_workers": 4,
+    "cases_per_worker": 100,
+    "per_worker_timeout_s": 120,
+    "promote_regressions": false,
+    "campaign_dir": "/private/tmp/claude-501/s/194232678588/scratchpad/rel12",
+    "head_binary": "cargo build --release -p sc-compose, CARGO_BUILD_JOBS=2, frozen copy",
+    "wheel": "sc_compose-1.10.0-cp39-abi3-macosx_11_0_arm64.whl built once (maturin, CARGO_BUILD_JOBS=2)",
+    "baseline_binary": "baseline-v1.9.0/target/release/sc-compose (not rebuilt)",
+    "command_timeout": "timeout 20 s per command; workers serial",
+    "budget_note": "differential-probe (195) and template-probe (133) exceeded the 100-case cap; all serial"
+  },
+  "prior_findings_recheck": [
+    {
+      "finding_id": "FUZZ-001",
+      "status": "fixed",
+      "evidence": "boundary-probe: top.json [1] ERR_CONFIG_VARFILE one hint; @<../../outside.md> ERR_INCLUDE_ESCAPE one hint, --json and plain"
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "status": "fixed",
+      "evidence": "template-probe: '{{ a }' ERR_RENDER_TEMPLATE s.md 1:6, one hint, location once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "status": "fixed",
+      "evidence": "coordinator: validate --json on 'a b;$(touch P2) `x`.md' prints one single-quoted frontmatter-init command; P2 not created; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "status": "fixed",
+      "evidence": "shape-probe: 'v: 2^64' ERR_CONFIG_VARFILE (1,4), wheel same"
+    },
+    {
+      "finding_id": "FUZZ-005",
+      "status": "fixed",
+      "evidence": "coordinator: wheel ScIncludeError ERR_INCLUDE_ESCAPE, ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each one catalog hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-006",
+      "status": "fixed",
+      "evidence": "template-probe: raise_exception('boom') ERR_RENDER_RAISED 'boom', cause once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-007",
+      "status": "fixed",
+      "evidence": "shape-probe: anchor+alias 2^64 `a` (1,4), nested `v` (2,3)"
+    },
+    {
+      "finding_id": "FUZZ-008",
+      "status": "carried",
+      "evidence": "not re-executed; quote_shell_arg unchanged since run-9 pwsh evidence (carried)"
+    },
+    {
+      "finding_id": "FUZZ-009",
+      "status": "fixed",
+      "evidence": "shape-probe: 0o..., !!int 2^64, 0x1_0000... (latter is a YAML 1.2 string, same as v1.9.0)"
+    },
+    {
+      "finding_id": "FUZZ-010",
+      "status": "fixed",
+      "evidence": "boundary-probe: --var 'a b=1' ERR_CONFIG_PARSE one hint"
+    },
+    {
+      "finding_id": "FUZZ-011",
+      "status": "fixed",
+      "evidence": "template-probe: --strict undeclared in a.md 2:4, chain [t.md,a.md]; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-012",
+      "status": "fixed",
+      "evidence": "shape-probe: 2^128 `v` (1,7); [-(2^128+1)] `v[0]` (1,5)"
+    },
+    {
+      "finding_id": "FUZZ-013",
+      "status": "as_ruled_partial",
+      "evidence": "as ruled on var-file (CLI+wheel, 5 forms, 3/3); NOT on frontmatter or extraction -> FUZZ-032"
+    },
+    {
+      "finding_id": "FUZZ-014",
+      "status": "fixed",
+      "evidence": "template-probe: ERR_VAL_UNBOUND_VARIABLE u.md 2:4 chain; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-015",
+      "status": "fixed",
+      "evidence": "template-probe: '{{ 1 + }}' no cause; nested unknown filter b.md:2 chain t->a->b once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-016",
+      "status": "fixed",
+      "evidence": "shape-probe: 130-deep ERR_CONFIG_VARFILE recursion limit (1,131)"
+    },
+    {
+      "finding_id": "FUZZ-017",
+      "status": "fixed",
+      "evidence": "coordinator: wheel '<a>x</b>' ERR_EXTRACT_MALFORMED one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-018",
+      "status": "fixed",
+      "evidence": "coordinator: with_delimiters('','') ScValidationError ERR_VAL_ARGUMENT one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-019",
+      "status": "fixed",
+      "evidence": "coordinator: include=[1] ERR_VAL_ARGUMENT one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-020",
+      "status": "fixed",
+      "evidence": "shape-probe: block `v.a.b` (3,8), flow `v.a[2]` (1,15), wheel same"
+    },
+    {
+      "finding_id": "FUZZ-021",
+      "status": "fixed",
+      "evidence": "template-probe: 6 bad pairs rejected ERR_VAL_ARGUMENT (wheel); CLI ERR_CONFIG_PARSE; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-022",
+      "status": "fixed",
+      "evidence": "coordinator: include='name' ERR_VAL_ARGUMENT one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-023",
+      "status": "fixed",
+      "evidence": "coordinator: raw static mismatch ERR_EXTRACT_RAW_STATIC_MISMATCH one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-024",
+      "status": "fixed",
+      "evidence": "shape-probe: nested dup `b.c` (1,19) cause once; YAML `b.c` (4,3)"
+    },
+    {
+      "finding_id": "FUZZ-025",
+      "status": "fixed",
+      "evidence": "boundary-probe: missing file ERR_RESOLVE_NOT_FOUND one hint"
+    },
+    {
+      "finding_id": "FUZZ-026",
+      "status": "fixed",
+      "evidence": "coordinator: TOML duplicate key ERR_EXTRACT_TOML_DUPLICATE_KEY one hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-027",
+      "status": "fixed",
+      "evidence": "template-probe: 4 pairs render 'A V B' CLI and wheel; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-028",
+      "status": "fixed",
+      "evidence": "boundary-probe: [a, a] ERR_VAL_DUPLICATE exactly one hint"
+    },
+    {
+      "finding_id": "FUZZ-029",
+      "status": "fixed",
+      "evidence": "template-probe: ('[[','x'), ('x','x') 'A V B', equal v1.9.0; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-030",
+      "status": "fixed",
+      "evidence": "boundary-probe: wheel frontmatter_init('') catalog hint only, no empty inspect path"
+    },
+    {
+      "finding_id": "SP-1",
+      "status": "fixed",
+      "evidence": "shape-probe: `v.b` (3,8); `v` (1,7)"
+    },
+    {
+      "finding_id": "SP-1r9",
+      "status": "fixed",
+      "evidence": "shape-probe: (2,1); (1,8)"
+    },
+    {
+      "finding_id": "SP-3",
+      "status": "fixed",
+      "evidence": "shape-probe: quoted v[\"a.b\"].c, v[\"\"].c; root non-string key (1,1)"
+    },
+    {
+      "finding_id": "TP-1",
+      "status": "fixed",
+      "evidence": "template-probe: undeclared/unbound one catalog hint, no inspect path; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-031",
+      "status": "fixed",
+      "evidence": "boundary-probe + differential-probe: missing root CLI and wheel ['inspect path: missingroot'], equal message; also missing/sub, ./missingroot, dangling symlink, with and without --dry-run; 3/3"
+    }
+  ],
+  "workers": [
+    {
+      "correlation_id": "boundary-probe",
+      "target": "init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep",
+      "status": "success",
+      "cases_run": 62,
+      "passed": 60,
+      "failed": 2,
+      "finding_ids": [
+        "FUZZ-033"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "coordinator",
+      "target": "FUZZ-001..031, SP-1, SP-1r9, SP-3, TP-1 recheck; reproduction of every candidate (3x); release-corpus pins",
+      "status": "success",
+      "cases_run": 60,
+      "passed": 60,
+      "failed": 0,
+      "finding_ids": [],
+      "error": null
+    },
+    {
+      "correlation_id": "differential-probe",
+      "target": "error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate",
+      "status": "success",
+      "cases_run": 195,
+      "passed": 186,
+      "failed": 9,
+      "finding_ids": [
+        "FUZZ-034",
+        "FUZZ-035",
+        "FUZZ-036",
+        "FUZZ-037"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "shape-probe",
+      "target": "var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction",
+      "status": "success",
+      "cases_run": 72,
+      "passed": 70,
+      "failed": 2,
+      "finding_ids": [
+        "FUZZ-032"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "template-probe",
+      "target": "loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0",
+      "status": "success",
+      "cases_run": 133,
+      "passed": 133,
+      "failed": 0,
+      "finding_ids": [],
+      "error": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FUZZ-032",
+      "worker_correlation_id": "shape-probe",
+      "merged_from": [
+        "SP12-1"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "YAML ingress parity: var-file vs frontmatter vs extraction (FUZZ-013 exception scope)",
+      "command": "sc-compose render --root . --file d.md ; sc-compose render --root . --file t.md --var-file v.yaml ; sc-compose --json extract --format yaml t1.yaml r1.yaml",
+      "minimal_template": "d.md: '---\\ndefaults:\\n  v: [-]\\n---\\n{{ v }}\\n'",
+      "minimal_input": "v.yaml: 'v: [-]\\n'; extract rendered 'k: hi\\nz: [-]\\n'",
+      "expected_oracle": "Brief: FUZZ-013 approved exception (lone '-' flow entry -> ERR_CONFIG_PARSE) verified on frontmatter, var-file and extraction",
+      "observed_result": "var-file: ERR_CONFIG_PARSE exit 3 (CLI and wheel load_var_file). Frontmatter defaults: exit 0, renders [\"-\"]. Extraction: exit 0, v=hi. Same YAML, three outcomes. 3/3 worker, 3/3 coordinator.",
+      "diagnostic_code": "ERR_CONFIG_PARSE (var-file only)",
+      "reproduction_count": 3,
+      "root_cause": "var-file parses with saphyr-parser (crates/sc-composer/src/var_file/yaml_events.rs:10); frontmatter (crates/sc-composer/src/frontmatter/parser.rs:39) and YAML extraction use serde_yaml, which accepts '-'. Two YAML parsers for one input language.",
+      "requirement_trace": "No requirement or ADR currently covers this behavior.",
+      "requirement_follow_up": "Owner ruling: does the FUZZ-013 exception cover all YAML ingress? If yes, parse all three through one YAML path (fix at the source, no per-surface checks).",
+      "recommended_fix": "One YAML parser for var-file, frontmatter and extraction",
+      "recommended_test": "Parity test feeding 'v: [-]' to load_var_file, frontmatter defaults and extract --format yaml, asserting one outcome"
+    },
+    {
+      "finding_id": "FUZZ-033",
+      "worker_correlation_id": "boundary-probe",
+      "merged_from": [
+        "BOUNDARY-1"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "init on a root that is a regular file (CLI vs wheel parity; reported path)",
+      "command": "sc-compose init --json --root afile ; python -I -c \"import sc_compose as s; s.init_workspace('afile')\"",
+      "minimal_template": "none",
+      "minimal_input": "--root naming an existing regular file",
+      "expected_oracle": "CLI and wheel give equal code and hints; message reports the root given",
+      "observed_result": "Code equal (ERR_CONFIG_READ), hints equal (both empty). CLI message 'failed to read text file: <canon>/afile/.gitignore' (a derived, nonexistent path; same as v1.9.0); wheel 'failed to scan templates in <canon>/afile'. 3/3 worker, 3/3 coordinator.",
+      "diagnostic_code": "ERR_CONFIG_READ",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-compose/src/commands/workspace.rs:12 runs sc_composer::planned_init_changes before init_workspace; the plan fails first reading <root>/.gitignore. The wheel calls init_workspace directly and fails at the template scan. No up-front directory check.",
+      "requirement_trace": "cli-thin/wheel-superset rule; run-12 init attack oracle. No requirement or ADR currently covers this behavior.",
+      "requirement_follow_up": "none needed; fix at the source",
+      "recommended_fix": "Check the root is a directory once in the library before planning or scanning; one error naming the root with an inspect-path hint",
+      "recommended_test": "json_cli init --root <file> and wheel init_workspace(<file>) give equal message and hints"
+    },
+    {
+      "finding_id": "FUZZ-034",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "DIFF-1"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "CHANGELOG 1.10.0 Error code changes table: frontmatter-init rows",
+      "command": "v1.9.0: sc-compose frontmatter-init --json --file has.md ; ... --file /abs/has.md",
+      "minimal_template": "has.md: '---\\nrequired_variables: [a]\\n---\\n{{ a }}\\n'",
+      "minimal_input": "relative vs absolute --file",
+      "expected_oracle": "Table rows '<missing file>' and '<file that already has frontmatter>': v1.9.0 code ERR_CONFIG_PARSE for that failure",
+      "observed_result": "v1.9.0 relative path: ERR_CONFIG_PARSE 'failed to canonicalize root: ' for any failure. v1.9.0 absolute path: ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READONLY, same as head. The rows describe a fixed relative-path canonicalize bug, not a code change for those failures. 3/3.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "reproduction_count": 3,
+      "root_cause": "CHANGELOG.md:49,51 row wording",
+      "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes' (codes are contract)",
+      "requirement_follow_up": "Doc fix: one row 'frontmatter-init --file <relative path> (any failure)' ERR_CONFIG_PARSE -> the failure's own code",
+      "recommended_fix": "Reword rows 49 and 51",
+      "recommended_test": "none (doc)"
+    },
+    {
+      "finding_id": "FUZZ-035",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "DIFF-2"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "CHANGELOG 1.10.0 Error code changes table: YAML integer row",
+      "command": "v1.9.0: sc-compose render --json --root . --file t.md --var-file big.yaml",
+      "minimal_template": "t.md: 'x'",
+      "minimal_input": "'v: 18446744073709551616\\n'; also 'v: -9223372036854775809\\n'",
+      "expected_oracle": "Table row: old code 'none (accepted as a float)'",
+      "observed_result": "v1.9.0 rejects with ERR_CONFIG_PARSE exit 3 ('invalid type: integer ... as u128'); head ERR_CONFIG_VARFILE. Old-code cell wrong; the below-i64 case is missing. 3/3.",
+      "diagnostic_code": "ERR_CONFIG_VARFILE",
+      "reproduction_count": 3,
+      "root_cause": "CHANGELOG.md:52",
+      "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes'",
+      "requirement_follow_up": "Doc fix",
+      "recommended_fix": "Row: 'YAML integer outside i64/u64' ERR_CONFIG_PARSE -> ERR_CONFIG_VARFILE",
+      "recommended_test": "none (doc)"
+    },
+    {
+      "finding_id": "FUZZ-036",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "DIFF-3"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "Python template_init wrong-type argument code",
+      "command": "python -I -c \"import sc_compose as s; s.template_init('fm.md','abc')\"",
+      "minimal_template": "fm.md: 'x {{ a }}\\n'",
+      "minimal_input": "passes='abc' (str for a list); passes=[{'v':'x'}]",
+      "expected_oracle": "CHANGELOG.md:54: wrong type or shape -> ERR_VAL_ARGUMENT (ScValidationError)",
+      "observed_result": "ScConfigError ERR_CONFIG_PARSE \"invalid template-init pass groups: TypeError: Can't extract `str` to `Vec`\". 3/3 worker, 3/3 coordinator.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "reproduction_count": 3,
+      "root_cause": "bindings/python/src/functions.rs:368 maps the extraction failure through parse_error (errors.rs:127 err_config_parse) instead of the ERR_VAL_ARGUMENT path",
+      "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes' row 54",
+      "requirement_follow_up": "none needed",
+      "recommended_fix": "Route template_init pass-group extraction through the shared ERR_VAL_ARGUMENT argument error",
+      "recommended_test": "bindings/python: template_init(path,'abc') raises ScValidationError ERR_VAL_ARGUMENT"
+    },
+    {
+      "finding_id": "FUZZ-037",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "DIFF-4"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "CHANGELOG 1.10.0 Error code changes table completeness",
+      "command": "see differential-probe attack_a2.json cases xt_raw_static, render_raise, render_pass_global_mix, render_flow_dash, tiP_dir",
+      "minimal_template": "various",
+      "minimal_input": "various",
+      "expected_oracle": "Brief: a code change vs v1.9.0 for the same failure that is missing from the table is a finding",
+      "observed_result": "Missing from the table (documented only in other sections): extract --format raw static mismatch ERR_EXTRACT_UNSUPPORTED -> ERR_EXTRACT_RAW_STATIC_MISMATCH; raise_exception ERR_RENDER_TEMPLATE -> ERR_RENDER_RAISED; --var before --pass with --all exit 0 -> ERR_CONFIG_PARSE; var-file 'v: [-]' exit 0 -> ERR_CONFIG_PARSE (FUZZ-013); template-init --file <directory> ERR_CONFIG_PARSE -> ERR_CONFIG_READ. Not counted: unknown frontmatter key warning (new warning), lint no-args exit change (redesign).",
+      "diagnostic_code": "various",
+      "reproduction_count": 1,
+      "root_cause": "CHANGELOG.md:42-55 table incomplete",
+      "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes' (codes are contract)",
+      "requirement_follow_up": "Doc fix",
+      "recommended_fix": "Add five rows",
+      "recommended_test": "none (doc)"
+    }
+  ],
+  "other_candidates": [
+    {
+      "finding_id": "SP12-2",
+      "worker_correlation_id": "shape-probe",
+      "classification": "inconclusive",
+      "severity": "low",
+      "observed_result": "'? [a]\\n: 1' ERR_VAL_OBJECT_SHAPE at (1,5): the key's closing ']' not its start. Code and hint right; column convention unruled.",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "BOUNDARY-2",
+      "worker_correlation_id": "boundary-probe",
+      "classification": "inconclusive",
+      "severity": "low",
+      "observed_result": "Wheel has no planned-init list (CLI --dry-run would_affect); planned_init_changes not exposed. Wheel-superset gap pending ruling.",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "DIFF-5",
+      "worker_correlation_id": "differential-probe",
+      "classification": "inconclusive",
+      "severity": "low",
+      "observed_result": "CHANGELOG says templates list exited 3 in v1.9.0 on stdout write failure; observed v1.9.0 exit 101 (panic) on EPIPE. Head ERR_RENDER_WRITE exit 2 holds. Exit-3 mode not found.",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "DIFF-6",
+      "worker_correlation_id": "differential-probe",
+      "classification": "inconclusive",
+      "severity": "low",
+      "observed_result": "Wheel str/path args of wrong type raise bare TypeError with no code; render_template accepts a non-mapping context. No v1.9.0 wheel to compare; row-54 scope unclear.",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "DIFF-4-excluded",
+      "worker_correlation_id": "differential-probe",
+      "classification": "intentional_boundary",
+      "severity": "none",
+      "observed_result": "Unknown frontmatter key warning and lint no-arg exit are new behaviour, not error-code changes for the same failure."
+    }
+  ],
+  "error_code_changes_vs_v190": [
+    {
+      "command": "templates add <missing source>",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_CONFIG_READ",
+      "changelog": "in table"
+    },
+    {
+      "command": "frontmatter-init --file <missing> (relative)",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_RESOLVE_NOT_FOUND",
+      "changelog": "table row wrong cause (FUZZ-034); absolute path unchanged"
+    },
+    {
+      "command": "frontmatter-init --file <missing parent>",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_RESOLVE_NOT_FOUND",
+      "changelog": "in table"
+    },
+    {
+      "command": "frontmatter-init --file <directory>",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_CONFIG_READ",
+      "changelog": "in table"
+    },
+    {
+      "command": "frontmatter-init --file <has frontmatter> (relative)",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_CONFIG_READONLY",
+      "changelog": "table row wrong cause (FUZZ-034)"
+    },
+    {
+      "command": "render --var-file YAML > u64",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_CONFIG_VARFILE",
+      "changelog": "table old code wrong (FUZZ-035)"
+    },
+    {
+      "command": "render --var-file YAML < i64",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_CONFIG_VARFILE",
+      "changelog": "missing (FUZZ-035)"
+    },
+    {
+      "command": "extract --format raw static mismatch",
+      "v190": "ERR_EXTRACT_UNSUPPORTED",
+      "head": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+      "changelog": "missing (FUZZ-037)"
+    },
+    {
+      "command": "render raise_exception",
+      "v190": "ERR_RENDER_TEMPLATE",
+      "head": "ERR_RENDER_RAISED",
+      "changelog": "missing (FUZZ-037)"
+    },
+    {
+      "command": "render --all --var before --pass",
+      "v190": "none (exit 0)",
+      "head": "ERR_CONFIG_PARSE",
+      "changelog": "missing (FUZZ-037)"
+    },
+    {
+      "command": "render --var-file 'v: [-]'",
+      "v190": "none (exit 0)",
+      "head": "ERR_CONFIG_PARSE",
+      "changelog": "missing (FUZZ-037)"
+    },
+    {
+      "command": "template-init --file <directory>",
+      "v190": "ERR_CONFIG_PARSE",
+      "head": "ERR_CONFIG_READ",
+      "changelog": "missing (FUZZ-037)"
+    },
+    {
+      "command": "Python extract_variables bad filter",
+      "v190": "ERR_EXTRACT_INVALID_REQUEST",
+      "head": "ERR_VAL_ARGUMENT",
+      "changelog": "in table"
+    },
+    {
+      "command": "Python template_init(path,'abc')",
+      "v190": "n/a",
+      "head": "ERR_CONFIG_PARSE",
+      "changelog": "contradicts table row (FUZZ-036)"
+    }
+  ],
+  "keep_list": {
+    "status": "PASS",
+    "detail": "no-frontmatter bytes 108+11 cases equal; lenient undefined; multi-pass --all and --brace-count 2/3/4; json_escape_mode legacy body equal + exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE"
+  },
+  "deprecated": {
+    "status": "PASS",
+    "detail": "WARN_JSON_LEGACY_ESCAPE_MODE label present 3/3"
+  },
+  "release_corpus_gate": {
+    "roots": [
+      {
+        "repo": "atm-core",
+        "pinned_commit": "ea9b1ccd42083754495050bc3e8429f3d82a3de4",
+        "usable": true,
+        "files_at_commit": 10692,
+        "json_templates": 26
+      },
+      {
+        "repo": "hendrix",
+        "pinned_commit": "2bad21071684b89e36e710c02738c9032b993d64",
+        "usable": true,
+        "files_at_commit": 8326,
+        "json_templates": 0
+      },
+      {
+        "repo": "atm-bd",
+        "pinned_commit": "811936c95440815a2c2126bd7c6358856625c498",
+        "usable": true,
+        "files_at_commit": 3442,
+        "json_templates": 8
+      }
+    ],
+    "summary": {
+      "json_templates_scanned": 34,
+      "parser_pass": 7,
+      "refused_no_body": 27,
+      "parser_fail": 0,
+      "baseline_parity_all": true
+    },
+    "oracle2": "auto: ERR_RENDER_JSON_MALFORMED, empty stdout; legacy: one escaped string + exactly one WARN_JSON_LEGACY_ESCAPE_MODE, equal v1.9.0",
+    "status": "GREEN"
+  },
+  "hints": {
+    "status": "PASS",
+    "detail": "no duplicate hint per code, no empty inspect-path hint in sampled outputs (boundary, shape, template, coordinator); not exhaustive"
+  },
+  "summary": {
+    "all_successful": true,
+    "confirmed_bugs": 6,
+    "confirmed_ids": [
+      "FUZZ-032",
+      "FUZZ-033",
+      "FUZZ-034",
+      "FUZZ-035",
+      "FUZZ-036",
+      "FUZZ-037"
+    ],
+    "intentional_boundaries": 1,
+    "inconclusive": 4,
+    "failed_workers": 0,
+    "failed_worker_ids": [],
+    "cases_total": 522,
+    "render_byte_regressions_vs_v190": 0,
+    "keep_list": "PASS",
+    "deprecate_labels": "PASS",
+    "corpus_gate": "GREEN",
+    "fixed": [
+      "FUZZ-001",
+      "FUZZ-002",
+      "FUZZ-003",
+      "FUZZ-004",
+      "FUZZ-005",
+      "FUZZ-006",
+      "FUZZ-007",
+      "FUZZ-009",
+      "FUZZ-010",
+      "FUZZ-011",
+      "FUZZ-012",
+      "FUZZ-014",
+      "FUZZ-015",
+      "FUZZ-016",
+      "FUZZ-017",
+      "FUZZ-018",
+      "FUZZ-019",
+      "FUZZ-020",
+      "FUZZ-021",
+      "FUZZ-022",
+      "FUZZ-023",
+      "FUZZ-024",
+      "FUZZ-025",
+      "FUZZ-026",
+      "FUZZ-027",
+      "FUZZ-028",
+      "FUZZ-029",
+      "FUZZ-030",
+      "SP-1",
+      "SP-1r9",
+      "SP-3",
+      "TP-1",
+      "FUZZ-031"
+    ],
+    "as_ruled_partial": [
+      "FUZZ-013"
+    ],
+    "carried": [
+      "FUZZ-008"
+    ],
+    "not_fixed": [],
+    "verdict": "NOT RELEASE-READY (6 low confirmed: FUZZ-032 YAML parity, FUZZ-033 init file-root message, FUZZ-036 wheel code; FUZZ-034/035/037 CHANGELOG table)"
+  },
+  "output_path": "site/reports/20261221-6-fuzz-report.html",
+  "json_output_path": "site/reports/20261221-6-fuzz-report.json",
+  "title": "sc-compose 1.10.0 fuzz acceptance run 12 rel-20261221-0006 (PR #1258) FAIL",
+  "status": "FAIL",
+  "summary_html": "<table><thead><tr><th>Fuzz run description</th><th>Iterations</th><th>Pass</th><th>Result</th></tr></thead><tbody><tr><td>boundary-probe: init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep</td><td>62</td><td>60/62</td><td>FAIL</td></tr><tr><td>coordinator: FUZZ-001..031, SP-1, SP-1r9, SP-3, TP-1 recheck; reproduction of every candidate (3x); release-corpus pins</td><td>60</td><td>60/60</td><td>PASS</td></tr><tr><td>differential-probe: error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate</td><td>195</td><td>186/195</td><td>FAIL</td></tr><tr><td>shape-probe: var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction</td><td>72</td><td>70/72</td><td>FAIL</td></tr><tr><td>template-probe: loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0</td><td>133</td><td>133/133</td><td>PASS</td></tr></tbody></table><p>NOT RELEASE-READY (6 low confirmed: FUZZ-032 YAML parity, FUZZ-033 init file-root message, FUZZ-036 wheel code; FUZZ-034/035/037 CHANGELOG table)</p>",
+  "sections": [
+    {
+      "id": "boundary-probe",
+      "title": "boundary-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-6-fuzz-report/boundary-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "boundary-probe",
+        "target": "init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep",
+        "status": "success",
+        "cases_run": 62,
+        "passed": 60,
+        "failed": 2,
+        "finding_ids": [
+          "FUZZ-033"
+        ],
+        "error": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-033",
+            "worker_correlation_id": "boundary-probe",
+            "merged_from": [
+              "BOUNDARY-1"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "init on a root that is a regular file (CLI vs wheel parity; reported path)",
+            "command": "sc-compose init --json --root afile ; python -I -c \"import sc_compose as s; s.init_workspace('afile')\"",
+            "minimal_template": "none",
+            "minimal_input": "--root naming an existing regular file",
+            "expected_oracle": "CLI and wheel give equal code and hints; message reports the root given",
+            "observed_result": "Code equal (ERR_CONFIG_READ), hints equal (both empty). CLI message 'failed to read text file: <canon>/afile/.gitignore' (a derived, nonexistent path; same as v1.9.0); wheel 'failed to scan templates in <canon>/afile'. 3/3 worker, 3/3 coordinator.",
+            "diagnostic_code": "ERR_CONFIG_READ",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-compose/src/commands/workspace.rs:12 runs sc_composer::planned_init_changes before init_workspace; the plan fails first reading <root>/.gitignore. The wheel calls init_workspace directly and fails at the template scan. No up-front directory check.",
+            "requirement_trace": "cli-thin/wheel-superset rule; run-12 init attack oracle. No requirement or ADR currently covers this behavior.",
+            "requirement_follow_up": "none needed; fix at the source",
+            "recommended_fix": "Check the root is a directory once in the library before planning or scanning; one error naming the root with an inspect-path hint",
+            "recommended_test": "json_cli init --root <file> and wheel init_workspace(<file>) give equal message and hints"
+          }
+        ],
+        "other_candidates": [
+          {
+            "finding_id": "BOUNDARY-2",
+            "worker_correlation_id": "boundary-probe",
+            "classification": "inconclusive",
+            "severity": "low",
+            "observed_result": "Wheel has no planned-init list (CLI --dry-run would_affect); planned_init_changes not exposed. Wheel-superset gap pending ruling.",
+            "next_owner": "team-lead"
+          }
+        ]
+      },
+      "context_text": "Worker boundary-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep. Ran 62 cases, 60 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-033. Other candidates: BOUNDARY-2 (inconclusive). Finding ids: FUZZ-033.",
+      "body_html": "<p>Worker boundary-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: init roots (missing, relative, symlinked, dangling symlink, file, trailing slash, unicode; --dry-run) CLI/wheel/v1.9.0; hint uniqueness sweep. Ran 62 cases, 60 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-033. Other candidates: BOUNDARY-2 (inconclusive). Finding ids: FUZZ-033.</p>"
+    },
+    {
+      "id": "coordinator",
+      "title": "coordinator",
+      "status": "PASS",
+      "xhtml_path": "20261221-6-fuzz-report/coordinator.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "coordinator",
+        "target": "FUZZ-001..031, SP-1, SP-1r9, SP-3, TP-1 recheck; reproduction of every candidate (3x); release-corpus pins",
+        "status": "success",
+        "cases_run": 60,
+        "passed": 60,
+        "failed": 0,
+        "finding_ids": [],
+        "error": null,
+        "findings": [],
+        "other_candidates": [],
+        "prior_findings_recheck": [
+          {
+            "finding_id": "FUZZ-001",
+            "status": "fixed",
+            "evidence": "boundary-probe: top.json [1] ERR_CONFIG_VARFILE one hint; @<../../outside.md> ERR_INCLUDE_ESCAPE one hint, --json and plain"
+          },
+          {
+            "finding_id": "FUZZ-002",
+            "status": "fixed",
+            "evidence": "template-probe: '{{ a }' ERR_RENDER_TEMPLATE s.md 1:6, one hint, location once; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-003",
+            "status": "fixed",
+            "evidence": "coordinator: validate --json on 'a b;$(touch P2) `x`.md' prints one single-quoted frontmatter-init command; P2 not created; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-004",
+            "status": "fixed",
+            "evidence": "shape-probe: 'v: 2^64' ERR_CONFIG_VARFILE (1,4), wheel same"
+          },
+          {
+            "finding_id": "FUZZ-005",
+            "status": "fixed",
+            "evidence": "coordinator: wheel ScIncludeError ERR_INCLUDE_ESCAPE, ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each one catalog hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-006",
+            "status": "fixed",
+            "evidence": "template-probe: raise_exception('boom') ERR_RENDER_RAISED 'boom', cause once; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-007",
+            "status": "fixed",
+            "evidence": "shape-probe: anchor+alias 2^64 `a` (1,4), nested `v` (2,3)"
+          },
+          {
+            "finding_id": "FUZZ-008",
+            "status": "carried",
+            "evidence": "not re-executed; quote_shell_arg unchanged since run-9 pwsh evidence (carried)"
+          },
+          {
+            "finding_id": "FUZZ-009",
+            "status": "fixed",
+            "evidence": "shape-probe: 0o..., !!int 2^64, 0x1_0000... (latter is a YAML 1.2 string, same as v1.9.0)"
+          },
+          {
+            "finding_id": "FUZZ-010",
+            "status": "fixed",
+            "evidence": "boundary-probe: --var 'a b=1' ERR_CONFIG_PARSE one hint"
+          },
+          {
+            "finding_id": "FUZZ-011",
+            "status": "fixed",
+            "evidence": "template-probe: --strict undeclared in a.md 2:4, chain [t.md,a.md]; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-012",
+            "status": "fixed",
+            "evidence": "shape-probe: 2^128 `v` (1,7); [-(2^128+1)] `v[0]` (1,5)"
+          },
+          {
+            "finding_id": "FUZZ-013",
+            "status": "as_ruled_partial",
+            "evidence": "as ruled on var-file (CLI+wheel, 5 forms, 3/3); NOT on frontmatter or extraction -> FUZZ-032"
+          },
+          {
+            "finding_id": "FUZZ-014",
+            "status": "fixed",
+            "evidence": "template-probe: ERR_VAL_UNBOUND_VARIABLE u.md 2:4 chain; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-015",
+            "status": "fixed",
+            "evidence": "template-probe: '{{ 1 + }}' no cause; nested unknown filter b.md:2 chain t->a->b once; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-016",
+            "status": "fixed",
+            "evidence": "shape-probe: 130-deep ERR_CONFIG_VARFILE recursion limit (1,131)"
+          },
+          {
+            "finding_id": "FUZZ-017",
+            "status": "fixed",
+            "evidence": "coordinator: wheel '<a>x</b>' ERR_EXTRACT_MALFORMED one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-018",
+            "status": "fixed",
+            "evidence": "coordinator: with_delimiters('','') ScValidationError ERR_VAL_ARGUMENT one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-019",
+            "status": "fixed",
+            "evidence": "coordinator: include=[1] ERR_VAL_ARGUMENT one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-020",
+            "status": "fixed",
+            "evidence": "shape-probe: block `v.a.b` (3,8), flow `v.a[2]` (1,15), wheel same"
+          },
+          {
+            "finding_id": "FUZZ-021",
+            "status": "fixed",
+            "evidence": "template-probe: 6 bad pairs rejected ERR_VAL_ARGUMENT (wheel); CLI ERR_CONFIG_PARSE; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-022",
+            "status": "fixed",
+            "evidence": "coordinator: include='name' ERR_VAL_ARGUMENT one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-023",
+            "status": "fixed",
+            "evidence": "coordinator: raw static mismatch ERR_EXTRACT_RAW_STATIC_MISMATCH one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-024",
+            "status": "fixed",
+            "evidence": "shape-probe: nested dup `b.c` (1,19) cause once; YAML `b.c` (4,3)"
+          },
+          {
+            "finding_id": "FUZZ-025",
+            "status": "fixed",
+            "evidence": "boundary-probe: missing file ERR_RESOLVE_NOT_FOUND one hint"
+          },
+          {
+            "finding_id": "FUZZ-026",
+            "status": "fixed",
+            "evidence": "coordinator: TOML duplicate key ERR_EXTRACT_TOML_DUPLICATE_KEY one hint; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-027",
+            "status": "fixed",
+            "evidence": "template-probe: 4 pairs render 'A V B' CLI and wheel; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-028",
+            "status": "fixed",
+            "evidence": "boundary-probe: [a, a] ERR_VAL_DUPLICATE exactly one hint"
+          },
+          {
+            "finding_id": "FUZZ-029",
+            "status": "fixed",
+            "evidence": "template-probe: ('[[','x'), ('x','x') 'A V B', equal v1.9.0; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-030",
+            "status": "fixed",
+            "evidence": "boundary-probe: wheel frontmatter_init('') catalog hint only, no empty inspect path"
+          },
+          {
+            "finding_id": "SP-1",
+            "status": "fixed",
+            "evidence": "shape-probe: `v.b` (3,8); `v` (1,7)"
+          },
+          {
+            "finding_id": "SP-1r9",
+            "status": "fixed",
+            "evidence": "shape-probe: (2,1); (1,8)"
+          },
+          {
+            "finding_id": "SP-3",
+            "status": "fixed",
+            "evidence": "shape-probe: quoted v[\"a.b\"].c, v[\"\"].c; root non-string key (1,1)"
+          },
+          {
+            "finding_id": "TP-1",
+            "status": "fixed",
+            "evidence": "template-probe: undeclared/unbound one catalog hint, no inspect path; 3/3"
+          },
+          {
+            "finding_id": "FUZZ-031",
+            "status": "fixed",
+            "evidence": "boundary-probe + differential-probe: missing root CLI and wheel ['inspect path: missingroot'], equal message; also missing/sub, ./missingroot, dangling symlink, with and without --dry-run; 3/3"
+          }
+        ],
+        "release_corpus_gate": {
+          "roots": [
+            {
+              "repo": "atm-core",
+              "pinned_commit": "ea9b1ccd42083754495050bc3e8429f3d82a3de4",
+              "usable": true,
+              "files_at_commit": 10692,
+              "json_templates": 26
+            },
+            {
+              "repo": "hendrix",
+              "pinned_commit": "2bad21071684b89e36e710c02738c9032b993d64",
+              "usable": true,
+              "files_at_commit": 8326,
+              "json_templates": 0
+            },
+            {
+              "repo": "atm-bd",
+              "pinned_commit": "811936c95440815a2c2126bd7c6358856625c498",
+              "usable": true,
+              "files_at_commit": 3442,
+              "json_templates": 8
+            }
+          ],
+          "summary": {
+            "json_templates_scanned": 34,
+            "parser_pass": 7,
+            "refused_no_body": 27,
+            "parser_fail": 0,
+            "baseline_parity_all": true
+          },
+          "oracle2": "auto: ERR_RENDER_JSON_MALFORMED, empty stdout; legacy: one escaped string + exactly one WARN_JSON_LEGACY_ESCAPE_MODE, equal v1.9.0",
+          "status": "GREEN"
+        },
+        "error_code_changes_vs_v190": [
+          {
+            "command": "templates add <missing source>",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_CONFIG_READ",
+            "changelog": "in table"
+          },
+          {
+            "command": "frontmatter-init --file <missing> (relative)",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_RESOLVE_NOT_FOUND",
+            "changelog": "table row wrong cause (FUZZ-034); absolute path unchanged"
+          },
+          {
+            "command": "frontmatter-init --file <missing parent>",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_RESOLVE_NOT_FOUND",
+            "changelog": "in table"
+          },
+          {
+            "command": "frontmatter-init --file <directory>",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_CONFIG_READ",
+            "changelog": "in table"
+          },
+          {
+            "command": "frontmatter-init --file <has frontmatter> (relative)",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_CONFIG_READONLY",
+            "changelog": "table row wrong cause (FUZZ-034)"
+          },
+          {
+            "command": "render --var-file YAML > u64",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_CONFIG_VARFILE",
+            "changelog": "table old code wrong (FUZZ-035)"
+          },
+          {
+            "command": "render --var-file YAML < i64",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_CONFIG_VARFILE",
+            "changelog": "missing (FUZZ-035)"
+          },
+          {
+            "command": "extract --format raw static mismatch",
+            "v190": "ERR_EXTRACT_UNSUPPORTED",
+            "head": "ERR_EXTRACT_RAW_STATIC_MISMATCH",
+            "changelog": "missing (FUZZ-037)"
+          },
+          {
+            "command": "render raise_exception",
+            "v190": "ERR_RENDER_TEMPLATE",
+            "head": "ERR_RENDER_RAISED",
+            "changelog": "missing (FUZZ-037)"
+          },
+          {
+            "command": "render --all --var before --pass",
+            "v190": "none (exit 0)",
+            "head": "ERR_CONFIG_PARSE",
+            "changelog": "missing (FUZZ-037)"
+          },
+          {
+            "command": "render --var-file 'v: [-]'",
+            "v190": "none (exit 0)",
+            "head": "ERR_CONFIG_PARSE",
+            "changelog": "missing (FUZZ-037)"
+          },
+          {
+            "command": "template-init --file <directory>",
+            "v190": "ERR_CONFIG_PARSE",
+            "head": "ERR_CONFIG_READ",
+            "changelog": "missing (FUZZ-037)"
+          },
+          {
+            "command": "Python extract_variables bad filter",
+            "v190": "ERR_EXTRACT_INVALID_REQUEST",
+            "head": "ERR_VAL_ARGUMENT",
+            "changelog": "in table"
+          },
+          {
+            "command": "Python template_init(path,'abc')",
+            "v190": "n/a",
+            "head": "ERR_CONFIG_PARSE",
+            "changelog": "contradicts table row (FUZZ-036)"
+          }
+        ]
+      },
+      "context_text": "Worker coordinator of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: FUZZ-001..031, SP-1, SP-1r9, SP-3, TP-1 recheck; reproduction of every candidate (3x); release-corpus pins. Ran 60 cases, 60 passed, 0 failed. Worker status: success. No confirmed bugs. Finding ids: none.",
+      "body_html": "<p>Worker coordinator of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: FUZZ-001..031, SP-1, SP-1r9, SP-3, TP-1 recheck; reproduction of every candidate (3x); release-corpus pins. Ran 60 cases, 60 passed, 0 failed. Worker status: success. No confirmed bugs. Finding ids: none.</p>"
+    },
+    {
+      "id": "differential-probe",
+      "title": "differential-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-6-fuzz-report/differential-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "differential-probe",
+        "target": "error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate",
+        "status": "success",
+        "cases_run": 195,
+        "passed": 186,
+        "failed": 9,
+        "finding_ids": [
+          "FUZZ-034",
+          "FUZZ-035",
+          "FUZZ-036",
+          "FUZZ-037"
+        ],
+        "error": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-034",
+            "worker_correlation_id": "differential-probe",
+            "merged_from": [
+              "DIFF-1"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "CHANGELOG 1.10.0 Error code changes table: frontmatter-init rows",
+            "command": "v1.9.0: sc-compose frontmatter-init --json --file has.md ; ... --file /abs/has.md",
+            "minimal_template": "has.md: '---\\nrequired_variables: [a]\\n---\\n{{ a }}\\n'",
+            "minimal_input": "relative vs absolute --file",
+            "expected_oracle": "Table rows '<missing file>' and '<file that already has frontmatter>': v1.9.0 code ERR_CONFIG_PARSE for that failure",
+            "observed_result": "v1.9.0 relative path: ERR_CONFIG_PARSE 'failed to canonicalize root: ' for any failure. v1.9.0 absolute path: ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READONLY, same as head. The rows describe a fixed relative-path canonicalize bug, not a code change for those failures. 3/3.",
+            "diagnostic_code": "ERR_CONFIG_PARSE",
+            "reproduction_count": 3,
+            "root_cause": "CHANGELOG.md:49,51 row wording",
+            "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes' (codes are contract)",
+            "requirement_follow_up": "Doc fix: one row 'frontmatter-init --file <relative path> (any failure)' ERR_CONFIG_PARSE -> the failure's own code",
+            "recommended_fix": "Reword rows 49 and 51",
+            "recommended_test": "none (doc)"
+          },
+          {
+            "finding_id": "FUZZ-035",
+            "worker_correlation_id": "differential-probe",
+            "merged_from": [
+              "DIFF-2"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "CHANGELOG 1.10.0 Error code changes table: YAML integer row",
+            "command": "v1.9.0: sc-compose render --json --root . --file t.md --var-file big.yaml",
+            "minimal_template": "t.md: 'x'",
+            "minimal_input": "'v: 18446744073709551616\\n'; also 'v: -9223372036854775809\\n'",
+            "expected_oracle": "Table row: old code 'none (accepted as a float)'",
+            "observed_result": "v1.9.0 rejects with ERR_CONFIG_PARSE exit 3 ('invalid type: integer ... as u128'); head ERR_CONFIG_VARFILE. Old-code cell wrong; the below-i64 case is missing. 3/3.",
+            "diagnostic_code": "ERR_CONFIG_VARFILE",
+            "reproduction_count": 3,
+            "root_cause": "CHANGELOG.md:52",
+            "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes'",
+            "requirement_follow_up": "Doc fix",
+            "recommended_fix": "Row: 'YAML integer outside i64/u64' ERR_CONFIG_PARSE -> ERR_CONFIG_VARFILE",
+            "recommended_test": "none (doc)"
+          },
+          {
+            "finding_id": "FUZZ-036",
+            "worker_correlation_id": "differential-probe",
+            "merged_from": [
+              "DIFF-3"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "Python template_init wrong-type argument code",
+            "command": "python -I -c \"import sc_compose as s; s.template_init('fm.md','abc')\"",
+            "minimal_template": "fm.md: 'x {{ a }}\\n'",
+            "minimal_input": "passes='abc' (str for a list); passes=[{'v':'x'}]",
+            "expected_oracle": "CHANGELOG.md:54: wrong type or shape -> ERR_VAL_ARGUMENT (ScValidationError)",
+            "observed_result": "ScConfigError ERR_CONFIG_PARSE \"invalid template-init pass groups: TypeError: Can't extract `str` to `Vec`\". 3/3 worker, 3/3 coordinator.",
+            "diagnostic_code": "ERR_CONFIG_PARSE",
+            "reproduction_count": 3,
+            "root_cause": "bindings/python/src/functions.rs:368 maps the extraction failure through parse_error (errors.rs:127 err_config_parse) instead of the ERR_VAL_ARGUMENT path",
+            "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes' row 54",
+            "requirement_follow_up": "none needed",
+            "recommended_fix": "Route template_init pass-group extraction through the shared ERR_VAL_ARGUMENT argument error",
+            "recommended_test": "bindings/python: template_init(path,'abc') raises ScValidationError ERR_VAL_ARGUMENT"
+          },
+          {
+            "finding_id": "FUZZ-037",
+            "worker_correlation_id": "differential-probe",
+            "merged_from": [
+              "DIFF-4"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "CHANGELOG 1.10.0 Error code changes table completeness",
+            "command": "see differential-probe attack_a2.json cases xt_raw_static, render_raise, render_pass_global_mix, render_flow_dash, tiP_dir",
+            "minimal_template": "various",
+            "minimal_input": "various",
+            "expected_oracle": "Brief: a code change vs v1.9.0 for the same failure that is missing from the table is a finding",
+            "observed_result": "Missing from the table (documented only in other sections): extract --format raw static mismatch ERR_EXTRACT_UNSUPPORTED -> ERR_EXTRACT_RAW_STATIC_MISMATCH; raise_exception ERR_RENDER_TEMPLATE -> ERR_RENDER_RAISED; --var before --pass with --all exit 0 -> ERR_CONFIG_PARSE; var-file 'v: [-]' exit 0 -> ERR_CONFIG_PARSE (FUZZ-013); template-init --file <directory> ERR_CONFIG_PARSE -> ERR_CONFIG_READ. Not counted: unknown frontmatter key warning (new warning), lint no-args exit change (redesign).",
+            "diagnostic_code": "various",
+            "reproduction_count": 1,
+            "root_cause": "CHANGELOG.md:42-55 table incomplete",
+            "requirement_trace": "CHANGELOG.md 1.10.0 'Error code changes' (codes are contract)",
+            "requirement_follow_up": "Doc fix",
+            "recommended_fix": "Add five rows",
+            "recommended_test": "none (doc)"
+          }
+        ],
+        "other_candidates": [
+          {
+            "finding_id": "DIFF-5",
+            "worker_correlation_id": "differential-probe",
+            "classification": "inconclusive",
+            "severity": "low",
+            "observed_result": "CHANGELOG says templates list exited 3 in v1.9.0 on stdout write failure; observed v1.9.0 exit 101 (panic) on EPIPE. Head ERR_RENDER_WRITE exit 2 holds. Exit-3 mode not found.",
+            "next_owner": "team-lead"
+          },
+          {
+            "finding_id": "DIFF-6",
+            "worker_correlation_id": "differential-probe",
+            "classification": "inconclusive",
+            "severity": "low",
+            "observed_result": "Wheel str/path args of wrong type raise bare TypeError with no code; render_template accepts a non-mapping context. No v1.9.0 wheel to compare; row-54 scope unclear.",
+            "next_owner": "team-lead"
+          },
+          {
+            "finding_id": "DIFF-4-excluded",
+            "worker_correlation_id": "differential-probe",
+            "classification": "intentional_boundary",
+            "severity": "none",
+            "observed_result": "Unknown frontmatter key warning and lint no-arg exit are new behaviour, not error-code changes for the same failure."
+          }
+        ]
+      },
+      "context_text": "Worker differential-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate. Ran 195 cases, 186 passed, 9 failed. Worker status: success. Confirmed bugs: FUZZ-034, FUZZ-035, FUZZ-036, FUZZ-037. Other candidates: DIFF-5 (inconclusive), DIFF-6 (inconclusive), DIFF-4-excluded (intentional_boundary). Finding ids: FUZZ-034, FUZZ-035, FUZZ-036, FUZZ-037.",
+      "body_html": "<p>Worker differential-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate. Ran 195 cases, 186 passed, 9 failed. Worker status: success. Confirmed bugs: FUZZ-034, FUZZ-035, FUZZ-036, FUZZ-037. Other candidates: DIFF-5 (inconclusive), DIFF-6 (inconclusive), DIFF-4-excluded (intentional_boundary). Finding ids: FUZZ-034, FUZZ-035, FUZZ-036, FUZZ-037.</p>"
+    },
+    {
+      "id": "shape-probe",
+      "title": "shape-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-6-fuzz-report/shape-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "shape-probe",
+        "target": "var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction",
+        "status": "success",
+        "cases_run": 72,
+        "passed": 70,
+        "failed": 2,
+        "finding_ids": [
+          "FUZZ-032"
+        ],
+        "error": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-032",
+            "worker_correlation_id": "shape-probe",
+            "merged_from": [
+              "SP12-1"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "YAML ingress parity: var-file vs frontmatter vs extraction (FUZZ-013 exception scope)",
+            "command": "sc-compose render --root . --file d.md ; sc-compose render --root . --file t.md --var-file v.yaml ; sc-compose --json extract --format yaml t1.yaml r1.yaml",
+            "minimal_template": "d.md: '---\\ndefaults:\\n  v: [-]\\n---\\n{{ v }}\\n'",
+            "minimal_input": "v.yaml: 'v: [-]\\n'; extract rendered 'k: hi\\nz: [-]\\n'",
+            "expected_oracle": "Brief: FUZZ-013 approved exception (lone '-' flow entry -> ERR_CONFIG_PARSE) verified on frontmatter, var-file and extraction",
+            "observed_result": "var-file: ERR_CONFIG_PARSE exit 3 (CLI and wheel load_var_file). Frontmatter defaults: exit 0, renders [\"-\"]. Extraction: exit 0, v=hi. Same YAML, three outcomes. 3/3 worker, 3/3 coordinator.",
+            "diagnostic_code": "ERR_CONFIG_PARSE (var-file only)",
+            "reproduction_count": 3,
+            "root_cause": "var-file parses with saphyr-parser (crates/sc-composer/src/var_file/yaml_events.rs:10); frontmatter (crates/sc-composer/src/frontmatter/parser.rs:39) and YAML extraction use serde_yaml, which accepts '-'. Two YAML parsers for one input language.",
+            "requirement_trace": "No requirement or ADR currently covers this behavior.",
+            "requirement_follow_up": "Owner ruling: does the FUZZ-013 exception cover all YAML ingress? If yes, parse all three through one YAML path (fix at the source, no per-surface checks).",
+            "recommended_fix": "One YAML parser for var-file, frontmatter and extraction",
+            "recommended_test": "Parity test feeding 'v: [-]' to load_var_file, frontmatter defaults and extract --format yaml, asserting one outcome"
+          }
+        ],
+        "other_candidates": [
+          {
+            "finding_id": "SP12-2",
+            "worker_correlation_id": "shape-probe",
+            "classification": "inconclusive",
+            "severity": "low",
+            "observed_result": "'? [a]\\n: 1' ERR_VAL_OBJECT_SHAPE at (1,5): the key's closing ']' not its start. Code and hint right; column convention unruled.",
+            "next_owner": "team-lead"
+          }
+        ]
+      },
+      "context_text": "Worker shape-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction. Ran 72 cases, 70 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-032. Other candidates: SP12-2 (inconclusive). Finding ids: FUZZ-032.",
+      "body_html": "<p>Worker shape-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction. Ran 72 cases, 70 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-032. Other candidates: SP12-2 (inconclusive). Finding ids: FUZZ-032.</p>"
+    },
+    {
+      "id": "template-probe",
+      "title": "template-probe",
+      "status": "PASS",
+      "xhtml_path": "20261221-6-fuzz-report/template-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "template-probe",
+        "target": "loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0",
+        "status": "success",
+        "cases_run": 133,
+        "passed": 133,
+        "failed": 0,
+        "finding_ids": [],
+        "error": null,
+        "findings": [],
+        "other_candidates": []
+      },
+      "context_text": "Worker template-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0. Ran 133 cases, 133 passed, 0 failed. Worker status: success. No confirmed bugs. Finding ids: none.",
+      "body_html": "<p>Worker template-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0. Ran 133 cases, 133 passed, 0 failed. Worker status: success. No confirmed bugs. Finding ids: none.</p>"
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0002 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;BP-7&quot;,
+    &quot;BP-8&quot;,
+    &quot;BP-9&quot;,
+    &quot;BP-10&quot;,
+    &quot;BP-11&quot;,
+    &quot;BP-12&quot;,
+    &quot;BP-13&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-9&quot;,
+      &quot;next_owner&quot;: &quot;comp-phase-ab.5&quot;,
+      &quot;summary&quot;: &quot;template_init(&#x27;t.md&#x27;,[(&#x27;x&#x27;,{})]) -&gt; ScConfigError ERR_CONFIG_PARSE \&quot;invalid template-init pass groups: TypeError: &#x27;str&#x27; object cannot be interpreted as an integer\&quot;, hints [] (catalog empty), __cause__ None. Code present and message once, so RC5 holds literally; the embedded TypeError text is a wheel-formatted text item. Owner: confirm it belongs with comp-phase-ab.5.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-10&quot;,
+      &quot;next_owner&quot;: &quot;comp-phase-ab.8&quot;,
+      &quot;summary&quot;: &quot;ComposePolicy(allowed_roots=b&#x27;ab&#x27;) -&gt; uncoded TypeError &#x27;expected str, bytes or os.PathLike object, not int&#x27;; [b&#x27;/tmp&#x27;] -&gt; uncoded TypeError. include=b&#x27;ab&#x27; -&gt; ERR_VAL_ARGUMENT. Bare str is rejected the same on all five params, as claimed; bytes is outside that claim. Owner ruling: whether PyO3/os.fspath argument-conversion errors must be coded.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;BP-11&quot;,
+      &quot;summary&quot;: &quot;ComposePolicy(allowed_roots=[&#x27;nope&#x27;]) -&gt; ERR_CONFIG_PARSE &#x27;No such file or directory (os error 2)&#x27;, no path, no __cause__. Accepted: root errors formatted in the wheel (comp-phase-ab.5).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-13&quot;,
+      &quot;next_owner&quot;: &quot;comp-phase-ab.8&quot;,
+      &quot;summary&quot;: &quot;ComposePolicy(max_include_depth=-1) -&gt; uncoded OverflowError from PyO3 integer conversion. Same class as BP-10 (argument conversion before sc-compose code).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 155,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 9,
+  &quot;failed_breakdown&quot;: &quot;BP-7 3 (ERR_EXTRACT_INVALID_REQUEST two hints -&gt; FUZZ-025), BP-8 1 (ERR_RESOLVE_NOT_FOUND two hints -&gt; FUZZ-025), BP-12 1 (TOML duplicate key repeated text -&gt; FUZZ-026), BP-9 1 (inconclusive), BP-10 1 (inconclusive), BP-13 1 (inconclusive), BP-11 1 (accepted item comp-phase-ab.5)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-025&quot;,
+    &quot;FUZZ-026&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract et er --format raw --include x --exclude x  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose verify --json --root . --file t.md --var x=1 none.txt  ;  wheel extract_variables(&#x27;a {{x}} b&#x27;,&#x27;a 1 b&#x27;,format=&#x27;raw&#x27;,include=[&#x27;x&#x27;],exclude=[&#x27;x&#x27;])&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_EXTRACT_INVALID_REQUEST / ERR_RESOLVE_NOT_FOUND&quot;,
+      &quot;expected_oracle&quot;: &quot;Round 5: extract errors have exactly ONE hint, the catalog&#x27;s, for every extract code; RC5: exact hints. Same class as FUZZ-023.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-025&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-7&quot;,
+        &quot;BP-8&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;er &#x27;a 1 b&#x27; with include=x and exclude=x / a deployed path that does not exist&quot;,
+      &quot;minimal_template&quot;: &quot;et &#x27;a {{ x }} b&#x27; / t.md &#x27;hello {{ x }}&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;ERR_EXTRACT_INVALID_REQUEST hints [&#x27;review configuration: extraction request sources and filters&#x27;, &#x27;Correct the request field the message names (sources, variable filters or confidence).&#x27;] on plain, --json and wheel. ERR_RESOLVE_NOT_FOUND (verify) hints [&#x27;inspect path: none.txt&#x27;, &#x27;Check that the path named in the message exists and is readable, or name an existing profile.&#x27;] on --json and wheel; plain prints two recovery lines. v1.9.0 printed one hint for each (3/3).&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: extract include=exclude and verify missing deployed file give exactly the one catalog hint&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; one hint source: drop the site hint where the code has a catalog hint&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-5 change list (one catalog hint per extract code); RC2/RC5&quot;,
+      &quot;root_cause&quot;: &quot;A site RecoveryHint is still attached next to a non-empty catalog hint: crates/sc-composer/src/extract/error.rs:9-15 invalid_request adds ReviewConfiguration{\&quot;extraction request sources and filters\&quot;}; crates/sc-composer/src/verify.rs:84 adds InspectPath{deployed_path}. Round 5 removed the &#x27;inspect input:&#x27; extract rows and ERR_VAL &#x27;inspect path:&#x27; but not these raisers. Other raisers to sweep with the same rule: template_init.rs:102, variables.rs:95, frontmatter/parser.rs:42,111, write_output.rs:236,300.&quot;,
+      &quot;seed&quot;: 20261226,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;recovery hints (extract invalid request, verify deployed path)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract tt tr --format toml  ;  wheel extract_variables(&#x27;a = \&quot;{{x}}\&quot;&#x27;,&#x27;a = \&quot;1\&quot;\\na = \&quot;2\&quot;\\n&#x27;,format=&#x27;toml&#x27;)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_EXTRACT_TOML_DUPLICATE_KEY&quot;,
+      &quot;expected_oracle&quot;: &quot;RC2: no repeated text; nothing lost vs v1.9.0, which named the key: &#x27;duplicate key `a` in document root&#x27;. The JSON format gives &#x27;duplicate key in extracted input: a&#x27;.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-026&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-12&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;a = \&quot;1\&quot;\\na = \&quot;2\&quot;&quot;,
+      &quot;minimal_template&quot;: &quot;a = \&quot;{{x}}\&quot;&quot;,
+      &quot;observed_result&quot;: &quot;ERR_EXTRACT_TOML_DUPLICATE_KEY message &#x27;duplicate key in extracted input: duplicate key&#x27;; plain &#x27;duplicate key in extracted input: duplicate key: TOML parse error at line 2, column 1 ... duplicate key&#x27;. &#x27;duplicate key&#x27; appears three times and the key name `a` is gone; one catalog hint (3/3).&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer extract unit test: TOML &#x27;a = \&quot;1\&quot;\\na = \&quot;2\&quot;&#x27; message names `a` once&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; fill {key} with the duplicated key (the toml span names it) or keep the toml error only as the cause&quot;,
+      &quot;requirement_trace&quot;: &quot;RC2 (no repeated text); campaign rule &#x27;nothing duplicated or lost&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/extract/toml.rs:102-106 fills the {key} slot of DUPLICATE_KEY_IN_EXTRACTED_INPUT with error.message(), which in toml 0.9 is the bare text &#x27;duplicate key&#x27;, then attaches the same error as the source.&quot;,
+      &quot;seed&quot;: 20261226,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;extract TOML duplicate key&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;155 cases and ~150 s wall, over the 100-case / 120 s budget; result complete and used. RC3: 15 hostile names in /bin/sh, one argv each, no sentinel; pwsh installed, cfg(windows) quote_shell_arg rule re-implemented, 15 names pass. Str helper: bare str and str subclass -&gt; ERR_VAL_ARGUMENT on allowed_roots, include, exclude, passes, contexts. Extract: every other code one catalog hint on CLI plain, --json and wheel (formats xml, json, yaml, toml, raw; ini rejected by clap). XML/JSON/TOML parse reason once as cause; FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError reach __cause__ for load_var_file, frontmatter_init, compose_file, validate, verify, init_workspace.&quot;,
+  &quot;panel_note&quot;: &quot;boundary-probe envelope as returned&quot;,
+  &quot;passed&quot;: 146,
+  &quot;seed&quot;: 20261226,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep. Ran 155 cases, 146 passed. Confirmed bugs: FUZZ-025, FUZZ-026. Candidates: BP-9 (inconclusive), BP-10 (inconclusive), BP-11 (intentional_boundary), BP-13 (inconclusive). Note: 155 cases and ~150 s wall, over the 100-case / 120 s budget; result complete and used. RC3: 15 hostile names in /bin/sh, one argv each, no sentinel; pwsh installed, cfg(windows) quote_shell_arg rule re-implemented, 15 names pass. Str helper: bare str and str subclass -&gt; ERR_VAL_ARGUMENT on allowed_roots, include, exclude, passes, contexts. Extract: every other code one catalog hint on CLI plain, --json and wheel (formats xml, json, yaml, toml, raw; ini rejected by clap). XML/JSON/TOML parse reason once as cause; FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError reach __cause__ for load_var_file, frontmatter_init, compose_file, validate, verify, init_workspace..">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep</th>
+        <td>155</td>
+        <td>146/155</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-025</th><td><code>template: et &#x27;a {{ x }} b&#x27; / t.md &#x27;hello {{ x }}&#x27; | input: er &#x27;a 1 b&#x27; with include=x and exclude=x / a deployed path that does not exist</code></td><td>confirmed_bug: ERR_EXTRACT_INVALID_REQUEST hints [&#x27;review configuration: extraction request sources and filters&#x27;, &#x27;Correct the request field the message names (sources, variable filters or confidence).&#x27;] on plain, --json and wheel. ERR_RESOLVE_NOT_FOUND (verify) hints [&#x27;inspect path: none.txt&#x27;, &#x27;Check that the path named in the message exists and is readable, or name an existing profile.&#x27;] on --json and wheel; plain prints two recovery lines. v1.9.0 printed one hint for each (3/3).</td></tr>
+        <tr><th scope="row">FUZZ-026</th><td><code>template: a = &quot;{{x}}&quot; | input: a = &quot;1&quot;\na = &quot;2&quot;</code></td><td>confirmed_bug: ERR_EXTRACT_TOML_DUPLICATE_KEY message &#x27;duplicate key in extracted input: duplicate key&#x27;; plain &#x27;duplicate key in extracted input: duplicate key: TOML parse error at line 2, column 1 ... duplicate key&#x27;. &#x27;duplicate key&#x27; appears three times and the key name `a` is gone; one catalog hint (3/3).</td></tr>
+        <tr><th scope="row">BP-9</th><td><code>template_init(&#x27;t.md&#x27;,[(&#x27;x&#x27;,{})]) -&gt; ScConfigError ERR_CONFIG_PARSE &quot;invalid template-init pass groups: TypeError: &#x27;str&#x27; object cannot be interpreted as an integer&quot;, hints [] (catalog empty), __cause__ None. Code present and message once, so RC5 holds literally; the embedded TypeError text is a wheel-formatted text item. Owner: confirm it belongs with comp-phase-ab.5.</code></td><td>inconclusive: template_init(&#x27;t.md&#x27;,[(&#x27;x&#x27;,{})]) -&gt; ScConfigError ERR_CONFIG_PARSE &quot;invalid template-init pass groups: TypeError: &#x27;str&#x27; object cannot be interpreted as an integer&quot;, hints [] (catalog empty), __cause__ None. Code present and message once, so RC5 holds literally; the embedded TypeError text is a wheel-formatted text item. Owner: confirm it belongs with comp-phase-ab.5.</td></tr>
+        <tr><th scope="row">BP-10</th><td><code>ComposePolicy(allowed_roots=b&#x27;ab&#x27;) -&gt; uncoded TypeError &#x27;expected str, bytes or os.PathLike object, not int&#x27;; [b&#x27;/tmp&#x27;] -&gt; uncoded TypeError. include=b&#x27;ab&#x27; -&gt; ERR_VAL_ARGUMENT. Bare str is rejected the same on all five params, as claimed; bytes is outside that claim. Owner ruling: whether PyO3/os.fspath argument-conversion errors must be coded.</code></td><td>inconclusive: ComposePolicy(allowed_roots=b&#x27;ab&#x27;) -&gt; uncoded TypeError &#x27;expected str, bytes or os.PathLike object, not int&#x27;; [b&#x27;/tmp&#x27;] -&gt; uncoded TypeError. include=b&#x27;ab&#x27; -&gt; ERR_VAL_ARGUMENT. Bare str is rejected the same on all five params, as claimed; bytes is outside that claim. Owner ruling: whether PyO3/os.fspath argument-conversion errors must be coded.</td></tr>
+        <tr><th scope="row">BP-11</th><td><code>ComposePolicy(allowed_roots=[&#x27;nope&#x27;]) -&gt; ERR_CONFIG_PARSE &#x27;No such file or directory (os error 2)&#x27;, no path, no __cause__. Accepted: root errors formatted in the wheel (comp-phase-ab.5).</code></td><td>intentional_boundary: ComposePolicy(allowed_roots=[&#x27;nope&#x27;]) -&gt; ERR_CONFIG_PARSE &#x27;No such file or directory (os error 2)&#x27;, no path, no __cause__. Accepted: root errors formatted in the wheel (comp-phase-ab.5).</td></tr>
+        <tr><th scope="row">BP-13</th><td><code>ComposePolicy(max_include_depth=-1) -&gt; uncoded OverflowError from PyO3 integer conversion. Same class as BP-10 (argument conversion before sc-compose code).</code></td><td>inconclusive: ComposePolicy(max_include_depth=-1) -&gt; uncoded OverflowError from PyO3 integer conversion. Same class as BP-10 (argument conversion before sc-compose code).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-025</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>et &#x27;a {{ x }} b&#x27; / t.md &#x27;hello {{ x }}&#x27;</code></dd>
+        <dt>Input</dt><dd><code>er &#x27;a 1 b&#x27; with include=x and exclude=x / a deployed path that does not exist</code></dd>
+        <dt>Expected</dt><dd>Round 5: extract errors have exactly ONE hint, the catalog&#x27;s, for every extract code; RC5: exact hints. Same class as FUZZ-023.</dd>
+        <dt>Observed</dt><dd>ERR_EXTRACT_INVALID_REQUEST hints [&#x27;review configuration: extraction request sources and filters&#x27;, &#x27;Correct the request field the message names (sources, variable filters or confidence).&#x27;] on plain, --json and wheel. ERR_RESOLVE_NOT_FOUND (verify) hints [&#x27;inspect path: none.txt&#x27;, &#x27;Check that the path named in the message exists and is readable, or name an existing profile.&#x27;] on --json and wheel; plain prints two recovery lines. v1.9.0 printed one hint for each (3/3).</dd>
+        <dt>Requirement / ADR</dt><dd>Round-5 change list (one catalog hint per extract code); RC2/RC5</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; one hint source: drop the site hint where the code has a catalog hint</dd>
+        <dt>Root cause</dt><dd>A site RecoveryHint is still attached next to a non-empty catalog hint: crates/sc-composer/src/extract/error.rs:9-15 invalid_request adds ReviewConfiguration{&quot;extraction request sources and filters&quot;}; crates/sc-composer/src/verify.rs:84 adds InspectPath{deployed_path}. Round 5 removed the &#x27;inspect input:&#x27; extract rows and ERR_VAL &#x27;inspect path:&#x27; but not these raisers. Other raisers to sweep with the same rule: template_init.rs:102, variables.rs:95, frontmatter/parser.rs:42,111, write_output.rs:236,300.</dd>
+        <dt>Recommended fix</dt><dd>Add test: crates/sc-compose/tests/json_cli.rs: extract include=exclude and verify missing deployed file give exactly the one catalog hint</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-026</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>a = &quot;{{x}}&quot;</code></dd>
+        <dt>Input</dt><dd><code>a = &quot;1&quot;\na = &quot;2&quot;</code></dd>
+        <dt>Expected</dt><dd>RC2: no repeated text; nothing lost vs v1.9.0, which named the key: &#x27;duplicate key `a` in document root&#x27;. The JSON format gives &#x27;duplicate key in extracted input: a&#x27;.</dd>
+        <dt>Observed</dt><dd>ERR_EXTRACT_TOML_DUPLICATE_KEY message &#x27;duplicate key in extracted input: duplicate key&#x27;; plain &#x27;duplicate key in extracted input: duplicate key: TOML parse error at line 2, column 1 ... duplicate key&#x27;. &#x27;duplicate key&#x27; appears three times and the key name `a` is gone; one catalog hint (3/3).</dd>
+        <dt>Requirement / ADR</dt><dd>RC2 (no repeated text); campaign rule &#x27;nothing duplicated or lost&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; fill {key} with the duplicated key (the toml span names it) or keep the toml error only as the cause</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/extract/toml.rs:102-106 fills the {key} slot of DUPLICATE_KEY_IN_EXTRACTED_INPUT with error.message(), which in toml 0.9 is the bare text &#x27;duplicate key&#x27;, then attaches the same error as the source.</dd>
+        <dt>Recommended fix</dt><dd>Add test: crates/sc-composer extract unit test: TOML &#x27;a = &quot;1&quot;\na = &quot;2&quot;&#x27; message names `a` once</dd>
+      </dl>
+    </article>
+  </section>
+</section>

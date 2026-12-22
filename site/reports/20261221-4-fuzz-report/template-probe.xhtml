@@ -1,0 +1,104 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0004 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-2r10&quot;,
+      &quot;summary&quot;: &quot;(&#x27;{{&#x27;,&#x27;&#x27;), (&#x27;{{&#x27;,&#x27; }}&#x27;), tab/tab: v1.9.0 accepted and every render failed ERR_RENDER_TEMPLATE exit 2; head refuses at build ERR_CONFIG_PARSE exit 3. No working render lost (FUZZ-021 design). (&#x27;x&#x27;,&#x27;x&#x27;) in if/no-space shapes also failed on v1.9.0.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 136,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 20,
+  &quot;failed_breakdown&quot;: &quot;FUZZ-029 3 (x/x plain, for, after comment); TP-2r10 17 intentional (pairs v1.9.0 failed at render, head refuses at build). Multi-pass + custom delimiters 6/6 equal v1.9.0. Wheel and --pass not run within budget (wheel covered by coordinator for FUZZ-029).&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-029&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel10/bin/sc-compose render --root . --file t.md --var n=V --variable-delimiters &#x27;[[&#x27; &#x27;x&#x27;  ;  wheel Renderer.with_delimiters(&#x27;[[&#x27;,&#x27;x&#x27;).render(&#x27;A [[ n x B&#x27;,{&#x27;n&#x27;:&#x27;V&#x27;})&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE (CLI) / ERR_VAL_ARGUMENT (wheel)&quot;,
+      &quot;expected_oracle&quot;: &quot;Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints &#x27;A V B&#x27; exit 0 for (&#x27;x&#x27;,&#x27;x&#x27;) and (&#x27;[[&#x27;,&#x27;x&#x27;), also inside {% for %} and after a comment.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-029&quot;,
+      &quot;merged_from&quot;: [
+        &quot;TP-1r10&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;n=V&quot;,
+      &quot;minimal_template&quot;: &quot;A [[ n x B   (also &#x27;A x n x B&#x27; with (&#x27;x&#x27;,&#x27;x&#x27;))&quot;,
+      &quot;observed_result&quot;: &quot;Head refuses at build: CLI exit 3 &#x27;ERR_CONFIG_PARSE: custom delimiters rejected: argument &#x27;delimiters&#x27; is not valid: syntax error: unexpected end of variable block (in &lt;string&gt;:1)&#x27;; wheel ScValidationError ERR_VAL_ARGUMENT, same engine cause. 3/3 CLI, 3/3 wheel. Coordinator sweep of 15 x-bearing pairs x 2 shapes: only a close delimiter exactly equal to &#x27;x&#x27; fails; (&#x27;xx&#x27;,&#x27;xx&#x27;), (&#x27;&lt;x&#x27;,&#x27;x&gt;&#x27;), (&#x27;x%&#x27;,&#x27;%x&#x27;), (&#x27;{x&#x27;,&#x27;x}&#x27;), (&#x27;&lt;&lt;&#x27;,&#x27;x&gt;&gt;&#x27;), (&#x27;x&#x27;,&#x27;]]&#x27;), (&#x27;ok&#x27;,&#x27;ok&#x27;), (&#x27;o&#x27;,&#x27;k&#x27;) all equal v1.9.0.&quot;,
+      &quot;recommended_fix&quot;: &quot;In with_delimiters pick the probe name from a short list (e.g. &#x27;x&#x27;, &#x27;y&#x27;, &#x27;z&#x27;) skipping any that is a substring of open or close; keep the rendered == &#x27;ok&#x27; assertion&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer renderer unit test: (&#x27;x&#x27;,&#x27;x&#x27;) and (&#x27;[[&#x27;,&#x27;x&#x27;) build and render &#x27;A [[ n x B&#x27; -&gt; &#x27;A V B&#x27;; existing rejected-pair table unchanged&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; choose a probe variable name that occurs in neither delimiter (or test both candidate names), keeping the &#x27;renders ok&#x27; check&quot;,
+      &quot;requirement_trace&quot;: &quot;Run-10 brief: FUZZ-027 area attack (delimiter pairs v1.9.0 accepted and rendered must still render); baseline regression rule&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/renderer.rs:386 probe = format!(\&quot;{open} x {close}\&quot;) with the variable named x (line 399 context! { x =&gt; \&quot;ok\&quot; }). When close == \&quot;x\&quot; the probe is &#x27;[[ x x&#x27;: the lexer reads the first &#x27;x&#x27; as the close delimiter, giving an empty variable block, so the pair is rejected although every template that uses a different name renders. Introduced by round 7 (c5f68ec7) replacing the round-6 glued probe.&quot;,
+      &quot;seed&quot;: 20261228,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;Renderer.with_delimiters / CLI --variable-delimiters probe&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 116,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;--variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: --variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes. Ran 136 cases, 116 passed, 20 failed. Worker status: success. Confirmed bugs: FUZZ-029. Candidates: TP-2r10 (intentional_boundary). Breakdown: FUZZ-029 3 (x/x plain, for, after comment); TP-2r10 17 intentional (pairs v1.9.0 failed at render, head refuses at build). Multi-pass + custom delimiters 6/6 equal v1.9.0. Wheel and --pass not run within budget (wheel covered by coordinator for FUZZ-029).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">--variable-delimiters / with_delimiters: word-like, whitespace, empty close, x/ok-bearing pairs, 5 template shapes; multi-pass with custom delimiters; KEEP bytes</th>
+        <td>136</td>
+        <td>116/136</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-029</th><td><code>template: A [[ n x B   (also &#x27;A x n x B&#x27; with (&#x27;x&#x27;,&#x27;x&#x27;)) | input: n=V</code></td><td>confirmed_bug: Head refuses at build: CLI exit 3 &#x27;ERR_CONFIG_PARSE: custom delimiters rejected: argument &#x27;delimiters&#x27; is not valid: syntax error: unexpected end of variable block (in &lt;string&gt;:1)&#x27;; wheel ScValidationError ERR_VAL_ARGUMENT, same engine cause. 3/3 CLI, 3/3 wheel. Coordinator sweep of 15 x-bearing pairs x 2 shapes: only a close delimiter exactly equal to &#x27;x&#x27; fails; (&#x27;xx&#x27;,&#x27;xx&#x27;), (&#x27;&lt;x&#x27;,&#x27;x&gt;&#x27;), (&#x27;x%&#x27;,&#x27;%x&#x27;), (&#x27;{x&#x27;,&#x27;x}&#x27;), (&#x27;&lt;&lt;&#x27;,&#x27;x&gt;&gt;&#x27;), (&#x27;x&#x27;,&#x27;]]&#x27;), (&#x27;ok&#x27;,&#x27;ok&#x27;), (&#x27;o&#x27;,&#x27;k&#x27;) all equal v1.9.0.</td></tr>
+        <tr><th scope="row">TP-2r10</th><td><code>(&#x27;{{&#x27;,&#x27;&#x27;), (&#x27;{{&#x27;,&#x27; }}&#x27;), tab/tab: v1.9.0 accepted and every render failed ERR_RENDER_TEMPLATE exit 2; head refuses at build ERR_CONFIG_PARSE exit 3. No working render lost (FUZZ-021 design). (&#x27;x&#x27;,&#x27;x&#x27;) in if/no-space shapes also failed on v1.9.0.</code></td><td>intentional_boundary: (&#x27;{{&#x27;,&#x27;&#x27;), (&#x27;{{&#x27;,&#x27; }}&#x27;), tab/tab: v1.9.0 accepted and every render failed ERR_RENDER_TEMPLATE exit 2; head refuses at build ERR_CONFIG_PARSE exit 3. No working render lost (FUZZ-021 design). (&#x27;x&#x27;,&#x27;x&#x27;) in if/no-space shapes also failed on v1.9.0.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-029</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>A [[ n x B   (also &#x27;A x n x B&#x27; with (&#x27;x&#x27;,&#x27;x&#x27;))</code></dd>
+        <dt>Input</dt><dd><code>n=V</code></dd>
+        <dt>Expected</dt><dd>Pairs v1.9.0 accepted and rendered correctly must still render: v1.9.0 prints &#x27;A V B&#x27; exit 0 for (&#x27;x&#x27;,&#x27;x&#x27;) and (&#x27;[[&#x27;,&#x27;x&#x27;), also inside {% for %} and after a comment.</dd>
+        <dt>Observed</dt><dd>Head refuses at build: CLI exit 3 &#x27;ERR_CONFIG_PARSE: custom delimiters rejected: argument &#x27;delimiters&#x27; is not valid: syntax error: unexpected end of variable block (in &lt;string&gt;:1)&#x27;; wheel ScValidationError ERR_VAL_ARGUMENT, same engine cause. 3/3 CLI, 3/3 wheel. Coordinator sweep of 15 x-bearing pairs x 2 shapes: only a close delimiter exactly equal to &#x27;x&#x27; fails; (&#x27;xx&#x27;,&#x27;xx&#x27;), (&#x27;&lt;x&#x27;,&#x27;x&gt;&#x27;), (&#x27;x%&#x27;,&#x27;%x&#x27;), (&#x27;{x&#x27;,&#x27;x}&#x27;), (&#x27;&lt;&lt;&#x27;,&#x27;x&gt;&gt;&#x27;), (&#x27;x&#x27;,&#x27;]]&#x27;), (&#x27;ok&#x27;,&#x27;ok&#x27;), (&#x27;o&#x27;,&#x27;k&#x27;) all equal v1.9.0.</dd>
+        <dt>Requirement / ADR</dt><dd>Run-10 brief: FUZZ-027 area attack (delimiter pairs v1.9.0 accepted and rendered must still render); baseline regression rule</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; choose a probe variable name that occurs in neither delimiter (or test both candidate names), keeping the &#x27;renders ok&#x27; check</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/renderer.rs:386 probe = format!(&quot;{open} x {close}&quot;) with the variable named x (line 399 context! { x =&gt; &quot;ok&quot; }). When close == &quot;x&quot; the probe is &#x27;[[ x x&#x27;: the lexer reads the first &#x27;x&#x27; as the close delimiter, giving an empty variable block, so the pair is rejected although every template that uses a different name renders. Introduced by round 7 (c5f68ec7) replacing the round-6 glued probe.</dd>
+        <dt>Recommended fix</dt><dd>In with_delimiters pick the probe name from a short list (e.g. &#x27;x&#x27;, &#x27;y&#x27;, &#x27;z&#x27;) skipping any that is a substring of open or close; keep the rendered == &#x27;ok&#x27; assertion</dd>
+      </dl>
+    </article>
+  </section>
+</section>

@@ -1,0 +1,62 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-inconclusive">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0004 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [],
+  &quot;cases_run&quot;: 35,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: {
+    &quot;action&quot;: &quot;covered by coordinator, not retried&quot;,
+    &quot;code&quot;: &quot;worker.timeout&quot;,
+    &quot;message&quot;: &quot;no result envelope within budget&quot;,
+    &quot;recoverable&quot;: true
+  },
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker&#x27;s own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 35,
+  &quot;status&quot;: &quot;timed_out&quot;,
+  &quot;target&quot;: &quot;hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0. Ran 35 cases, 35 passed, 0 failed. Worker status: timed_out. No confirmed bugs. Breakdown: No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker&#x27;s own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">hint duplication across every code (static site-hint map + CLI --json/plain/wheel), code stability vs v1.9.0</th>
+        <td>35</td>
+        <td>35/35</td>
+        <td>
+          <span class="status status-error">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">boundary-probe</th><td><code>No envelope returned within the 120 s budget. Its 35 raw head/v1.9.0 runs on disk were analysed by the coordinator with the worker&#x27;s own an.py: most invocations lacked --root/--file and hit argument parsing (ERR_CONFIG_PARSE, 0 hints, same as v1.9.0); 4 reached real errors with 1 hint each and showed code moves (CO-1r10). The coordinator ran the hint sweep itself (see coordinator).</code></td><td>timed_out: 35/35 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+  </section>
+</section>

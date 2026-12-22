@@ -1,0 +1,111 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261221-0003 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-Io&quot;,
+      &quot;next_owner&quot;: &quot;comp-phase-ab.5&quot;,
+      &quot;summary&quot;: &quot;XML Io cause to wheel OSError: unreachable. xml_model.rs:139 reads with Reader::from_str, so quick-xml 0.41 cannot raise Error::Io from any input. By reading the code, if it were raised the cause is Box&lt;Arc&lt;io::Error&gt;&gt; (xml_model.rs:128), and bindings/python/src/errors.rs:202 downcasts each link to std::io::Error, which an Arc does not match, so it would become a plain Exception, not OSError. Latent; not user-visible. Owner: keep the comment&#x27;s claim or unwrap the Arc.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;RC3-tab&quot;,
+      &quot;summary&quot;: &quot;A file name with a TAB is refused by validate with ERR_CONFIG_READ (control characters), same as v1.9.0, so no command is printed.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 150,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 9,
+  &quot;failed_breakdown&quot;: &quot;FUZZ-027 6 (3 pairs x CLI + wheel; (&#x27;${&#x27;,&#x27;}x&#x27;) passed); FUZZ-028 3 (CLI --json, plain, wheel). Passed: 68 recheck cases, 4 template-edit hint cases, 18 RC3 sh names (tab name refused as in v1.9.0), 12 pwsh names, 3 DEPRECATE, 34 corpus templates + oracle 2. Inconclusive BP-Io not counted as failed.&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-028&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel9/bin/sc-compose render --json --root . --file t.md --var a=1&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_VAL_DUPLICATE&quot;,
+      &quot;expected_oracle&quot;: &quot;One hint per error across all codes (round 6); v1.9.0 had one hint (plain &#x27;recovery: review configuration: required_variables&#x27;).&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-028&quot;,
+      &quot;merged_from&quot;: [
+        &quot;site-hint sweep left uncovered by boundary-probe&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--var a=1&quot;,
+      &quot;minimal_template&quot;: &quot;---\\nrequired_variables: [a, a]\\n---\\n{{ a }}\\n&quot;,
+      &quot;observed_result&quot;: &quot;ERR_VAL_DUPLICATE &#x27;duplicate frontmatter variable declaration: a&#x27; with hints [&#x27;review configuration: required_variables&#x27;, &#x27;Declare the variable once in frontmatter.&#x27;]; plain prints two &#x27;recovery:&#x27; lines; wheel ScValidationError recovery_hints has the same two entries. 3/3.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: required_variables [a, a] gives exactly the one catalog hint&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; drop the site hint at normalizer.rs:46 (the catalog hint covers it)&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-6 change list (one hint per error across ALL codes; hints() no longer de-duplicates)&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/frontmatter/normalizer.rs:46-50 attaches a ReviewConfiguration{required_variables} site hint, and codes.rs:19 gives ERR_VAL_DUPLICATE the catalog hint &#x27;Declare the variable once in frontmatter.&#x27;; details.rs:68 hints() appends the catalog hint after site hints. Round 5/6 removed the site hint from other raisers with a catalog hint but not this one. The other remaining site-hint raisers (variables.rs:95, template_init.rs:102, verify.rs:127, frontmatter/parser.rs:42,110, normalizer.rs:89,129, directive_inspection.rs:61,71, var_file/mod.rs:26, render_check.rs:112, write_output.rs:298, lint_operations.rs:252, template_edit.rs:65) raise ERR_CONFIG_PARSE, ERR_CONFIG_READ or ERR_RENDER_WRITE, whose catalog hint is empty, so they give one hint.&quot;,
+      &quot;seed&quot;: 20261227,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;recovery hints (frontmatter duplicate declaration)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;passed&quot;: 141,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-001..026, SP-1, SP-3, TP-1 recheck; FUZZ-027 reproduction; site-hint sweep; RC3 sh + PowerShell; XML Io; DEPRECATE; release-corpus gate&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261221-0003 (PR 1258, head 26e863b9, baseline v1.9.0). Target: FUZZ-001..026, SP-1, SP-3, TP-1 recheck; FUZZ-027 reproduction; site-hint sweep; RC3 sh + PowerShell; XML Io; DEPRECATE; release-corpus gate. Ran 150 cases, 141 passed. Confirmed bugs: FUZZ-028. Candidates: BP-Io (inconclusive), RC3-tab (intentional_boundary). ">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">FUZZ-001..026, SP-1, SP-3, TP-1 recheck; FUZZ-027 reproduction; site-hint sweep; RC3 sh + PowerShell; XML Io; DEPRECATE; release-corpus gate</th>
+        <td>150</td>
+        <td>141/150</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-028</th><td><code>template: ---\nrequired_variables: [a, a]\n---\n{{ a }}\n | input: --var a=1</code></td><td>confirmed_bug: ERR_VAL_DUPLICATE &#x27;duplicate frontmatter variable declaration: a&#x27; with hints [&#x27;review configuration: required_variables&#x27;, &#x27;Declare the variable once in frontmatter.&#x27;]; plain prints two &#x27;recovery:&#x27; lines; wheel ScValidationError recovery_hints has the same two entries. 3/3.</td></tr>
+        <tr><th scope="row">BP-Io</th><td><code>XML Io cause to wheel OSError: unreachable. xml_model.rs:139 reads with Reader::from_str, so quick-xml 0.41 cannot raise Error::Io from any input. By reading the code, if it were raised the cause is Box&lt;Arc&lt;io::Error&gt;&gt; (xml_model.rs:128), and bindings/python/src/errors.rs:202 downcasts each link to std::io::Error, which an Arc does not match, so it would become a plain Exception, not OSError. Latent; not user-visible. Owner: keep the comment&#x27;s claim or unwrap the Arc.</code></td><td>inconclusive: XML Io cause to wheel OSError: unreachable. xml_model.rs:139 reads with Reader::from_str, so quick-xml 0.41 cannot raise Error::Io from any input. By reading the code, if it were raised the cause is Box&lt;Arc&lt;io::Error&gt;&gt; (xml_model.rs:128), and bindings/python/src/errors.rs:202 downcasts each link to std::io::Error, which an Arc does not match, so it would become a plain Exception, not OSError. Latent; not user-visible. Owner: keep the comment&#x27;s claim or unwrap the Arc.</td></tr>
+        <tr><th scope="row">RC3-tab</th><td><code>A file name with a TAB is refused by validate with ERR_CONFIG_READ (control characters), same as v1.9.0, so no command is printed.</code></td><td>intentional_boundary: A file name with a TAB is refused by validate with ERR_CONFIG_READ (control characters), same as v1.9.0, so no command is printed.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-028</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>---\nrequired_variables: [a, a]\n---\n{{ a }}\n</code></dd>
+        <dt>Input</dt><dd><code>--var a=1</code></dd>
+        <dt>Expected</dt><dd>One hint per error across all codes (round 6); v1.9.0 had one hint (plain &#x27;recovery: review configuration: required_variables&#x27;).</dd>
+        <dt>Observed</dt><dd>ERR_VAL_DUPLICATE &#x27;duplicate frontmatter variable declaration: a&#x27; with hints [&#x27;review configuration: required_variables&#x27;, &#x27;Declare the variable once in frontmatter.&#x27;]; plain prints two &#x27;recovery:&#x27; lines; wheel ScValidationError recovery_hints has the same two entries. 3/3.</dd>
+        <dt>Requirement / ADR</dt><dd>Round-6 change list (one hint per error across ALL codes; hints() no longer de-duplicates)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; drop the site hint at normalizer.rs:46 (the catalog hint covers it)</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/frontmatter/normalizer.rs:46-50 attaches a ReviewConfiguration{required_variables} site hint, and codes.rs:19 gives ERR_VAL_DUPLICATE the catalog hint &#x27;Declare the variable once in frontmatter.&#x27;; details.rs:68 hints() appends the catalog hint after site hints. Round 5/6 removed the site hint from other raisers with a catalog hint but not this one. The other remaining site-hint raisers (variables.rs:95, template_init.rs:102, verify.rs:127, frontmatter/parser.rs:42,110, normalizer.rs:89,129, directive_inspection.rs:61,71, var_file/mod.rs:26, render_check.rs:112, write_output.rs:298, lint_operations.rs:252, template_edit.rs:65) raise ERR_CONFIG_PARSE, ERR_CONFIG_READ or ERR_RENDER_WRITE, whose catalog hint is empty, so they give one hint.</dd>
+        <dt>Recommended fix</dt><dd>Add test: crates/sc-compose/tests/json_cli.rs: required_variables [a, a] gives exactly the one catalog hint</dd>
+      </dl>
+    </article>
+  </section>
+</section>

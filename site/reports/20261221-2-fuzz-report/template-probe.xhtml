@@ -1,0 +1,73 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0002 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;TP-1&quot;,
+    &quot;TP-2&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-1r8&quot;,
+      &quot;summary&quot;: &quot;with_delimiters(&#x27;&#x27;,&#x27;&#x27;) has __cause__ None: the emptiness check runs before minijinja, so there is no engine error to chain. Non-empty bad pairs carry the engine cause.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-2&quot;,
+      &quot;summary&quot;: &quot;(&#x27;[[&#x27;,&#x27;[[&#x27;) is accepted and &#x27;a [[ x [[ b&#x27; renders &#x27;a 1 b&#x27;; a legal pair.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 40,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;0 as returned. Coordinator overrode its ruling on whitespace pairs: (&#x27; &#x27;,&#x27; &#x27;) and (&#x27;\\n&#x27;,&#x27;\\n&#x27;) never render an expression (counted under coordinator, FUZZ-021)&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;wall ~150 s, over the 120 s budget; result complete and used&quot;,
+  &quot;passed&quot;: 40,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes. Ran 40 cases, 40 passed. No confirmed bugs. Candidates: TP-1r8 (intentional_boundary), TP-2 (intentional_boundary). Note: wall ~150 s, over the 120 s budget; result complete and used.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes</th>
+        <td>40</td>
+        <td>40/40</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">TP-1r8</th><td><code>with_delimiters(&#x27;&#x27;,&#x27;&#x27;) has __cause__ None: the emptiness check runs before minijinja, so there is no engine error to chain. Non-empty bad pairs carry the engine cause.</code></td><td>intentional_boundary: with_delimiters(&#x27;&#x27;,&#x27;&#x27;) has __cause__ None: the emptiness check runs before minijinja, so there is no engine error to chain. Non-empty bad pairs carry the engine cause.</td></tr>
+        <tr><th scope="row">TP-2</th><td><code>(&#x27;[[&#x27;,&#x27;[[&#x27;) is accepted and &#x27;a [[ x [[ b&#x27; renders &#x27;a 1 b&#x27;; a legal pair.</code></td><td>intentional_boundary: (&#x27;[[&#x27;,&#x27;[[&#x27;) is accepted and &#x27;a [[ x [[ b&#x27; renders &#x27;a 1 b&#x27;; a legal pair.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

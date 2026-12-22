@@ -1,0 +1,76 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0004 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-1r10&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Var-file errors (duplicate key, out-of-range int) carry the key path and line:col only in the message text; the diagnostic&#x27;s path/line/column fields are null. Unchanged from the accepted FUZZ-004/012/024 fixes and runs 8-9. Owner ruling: should var-file diagnostics fill path (the var-file) and line/column? Not a regression vs v1.9.0.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;SP-2r10&quot;,
+      &quot;summary&quot;: &quot;JSON -0 renders -0.0, YAML -0 renders 0; v1.9.0 identical (parser semantics).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;SP-3r10&quot;,
+      &quot;summary&quot;: &quot;A 400-digit integer: v1.9.0 accepted it (exit 0) while rejecting a 30-digit one; head rejects both with ERR_CONFIG_VARFILE + path/line/column (FUZZ-004/012 contract). YAML message says &#x27;JSON integer&#x27; (SP-2r9 wording).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 57,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;0 oracle failures; 3 notes (SP-1r10 inconclusive, SP-2r10/SP-3r10 intentional) not counted as passed. SP-1r9 fixed.&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 54,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0. Ran 57 cases, 54 passed, 0 failed. Worker status: success. No confirmed bugs. Candidates: SP-1r10 (inconclusive), SP-2r10 (intentional_boundary), SP-3r10 (intentional_boundary). Breakdown: 0 oracle failures; 3 notes (SP-1r10 inconclusive, SP-2r10/SP-3r10 intentional) not counted as passed. SP-1r9 fixed.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">var-file duplicate keys located at the key (JSON/YAML, nested, lists, quoting, BOM/CRLF/tab/UTF-8), integer edges after the scan rewrite, 22 recursive trees vs v1.9.0</th>
+        <td>57</td>
+        <td>54/57</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SP-1r10</th><td><code>Var-file errors (duplicate key, out-of-range int) carry the key path and line:col only in the message text; the diagnostic&#x27;s path/line/column fields are null. Unchanged from the accepted FUZZ-004/012/024 fixes and runs 8-9. Owner ruling: should var-file diagnostics fill path (the var-file) and line/column? Not a regression vs v1.9.0.</code></td><td>inconclusive: Var-file errors (duplicate key, out-of-range int) carry the key path and line:col only in the message text; the diagnostic&#x27;s path/line/column fields are null. Unchanged from the accepted FUZZ-004/012/024 fixes and runs 8-9. Owner ruling: should var-file diagnostics fill path (the var-file) and line/column? Not a regression vs v1.9.0.</td></tr>
+        <tr><th scope="row">SP-2r10</th><td><code>JSON -0 renders -0.0, YAML -0 renders 0; v1.9.0 identical (parser semantics).</code></td><td>intentional_boundary: JSON -0 renders -0.0, YAML -0 renders 0; v1.9.0 identical (parser semantics).</td></tr>
+        <tr><th scope="row">SP-3r10</th><td><code>A 400-digit integer: v1.9.0 accepted it (exit 0) while rejecting a 30-digit one; head rejects both with ERR_CONFIG_VARFILE + path/line/column (FUZZ-004/012 contract). YAML message says &#x27;JSON integer&#x27; (SP-2r9 wording).</code></td><td>intentional_boundary: A 400-digit integer: v1.9.0 accepted it (exit 0) while rejecting a 30-digit one; head rejects both with ERR_CONFIG_VARFILE + path/line/column (FUZZ-004/012 contract). YAML message says &#x27;JSON integer&#x27; (SP-2r9 wording).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

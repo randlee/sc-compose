@@ -1,0 +1,120 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 114,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;deprecated_v17&quot;: [
+    {
+      &quot;label&quot;: &quot;deprecated-v17&quot;,
+      &quot;observation&quot;: &quot;Tokens inside {# #} comments and raw blocks reported as variables (validate, wheel discover_tokens); identical HEAD and v1.9.0&quot;,
+      &quot;repro&quot;: &quot;x {{ name }} {# {{ cvar }} #} {% raw %}{{ rvar }}{% endraw %} -&gt; cvar, rvar listed&quot;
+    },
+    {
+      &quot;label&quot;: &quot;deprecated-v17&quot;,
+      &quot;observation&quot;: &quot;Tag words raw and endraw reported as tokens; filter argument &#x27;upper&#x27; also reported (adjacent to the filter tag-word rule)&quot;,
+      &quot;repro&quot;: &quot;{% raw %}..{% endraw %} {% filter upper %}q{% endfilter %} -&gt; raw, endraw, upper&quot;
+    },
+    {
+      &quot;label&quot;: &quot;deprecated-v17&quot;,
+      &quot;observation&quot;: &quot;Hyphenated name my-name reported as one token&quot;,
+      &quot;repro&quot;: &quot;{{ my-name }} -&gt; my-name&quot;
+    }
+  ],
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-002&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --root . --file s.md&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_TEMPLATE&quot;,
+      &quot;expected_oracle&quot;: &quot;v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-002&quot;,
+      &quot;merged_from&quot;: [
+        &quot;differential-probe-001&quot;,
+        &quot;template-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }&quot;,
+      &quot;observed_result&quot;: &quot;&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.&quot;,
+      &quot;regression_vs_v190&quot;: true,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; fix the formatter or drop the duplicated source text.&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md:66 (Display is the row message); no spec of plain-text format&quot;,
+      &quot;root_cause&quot;: &quot;Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI error formatter / sc-composer render error construction&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::plain_text_render_error_does_not_repeat_its_cause&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;differential-probe-002&quot;,
+      &quot;next_owner&quot;: &quot;sc-compose CLI owner&quot;,
+      &quot;observed_result&quot;: &quot;--var before --all: plain-text error lost the ERR_CONFIG_PARSE prefix (JSON code and exit 3 unchanged)&quot;
+    }
+  ],
+  &quot;passed&quot;: 112,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe in campaign rel-20261220-0001 exercised: HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic. 114 cases ran, 112 passed, 2 failed. Classification confirmed_bug. Findings: FUZZ-002. Other candidates: 1.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic</th>
+        <td>114</td>
+        <td>112/114</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">differential-probe-001 (FUZZ-002)</th><td><code>template: {{ a } | input: none</code></td><td>confirmed_bug: &#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</td></tr>
+        <tr><th scope="row">differential-probe-002</th><td><code>--var before --all: plain-text error lost the ERR_CONFIG_PARSE prefix (JSON code and exit 3 unchanged)</code></td><td>inconclusive; owner: sc-compose CLI owner</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-002</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.</dd>
+        <dt>Observed</dt><dd>&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md:66 (Display is the row message); no spec of plain-text format</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; fix the formatter or drop the duplicated source text.</dd>
+        <dt>Root cause</dt><dd>Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

@@ -1,0 +1,254 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261221-0005 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;out_of_scope&quot;,
+      &quot;id&quot;: &quot;BP-Io&quot;,
+      &quot;next_owner&quot;: &quot;comp-phase-ab.5&quot;,
+      &quot;summary&quot;: &quot;XML Io Arc downcast: out of scope (phase ab), carried.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 122,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;88 recheck cases (3 runs each, deterministic) all at expected outcome; 34 corpus JSON templates: 25 parser pass, 9 refused with no body, 0 parser fail, baseline parity all; oracle 2 auto rejects, legacy 1 WARN and bytes equal v1.9.0&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;passed&quot;: 122,
+  &quot;prior_findings_recheck&quot;: [
+    {
+      &quot;evidence&quot;: &quot;top.json [1] -&gt; ERR_CONFIG_VARFILE + one catalog hint; x.json.j2 -&gt; ERR_RENDER_JSON_MALFORMED + one hint; @&lt;../outside/x.md&gt; (--root in --file t.md) -&gt; ERR_INCLUDE_ESCAPE + one hint, CLI --json and plain; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;{{ a }&#x27; -&gt; &#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27; once, one recovery line; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-002&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;validate --json on &#x27;a b;$(touch P2) `x`.md&#x27; prints one single-quoted frontmatter-init command; quote_shell_arg untouched in c5f68ec7..2cb3ae34, run-9 sh execution evidence still applies; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-003&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;v: 18446744073709551616&#x27; -&gt; ERR_CONFIG_VARFILE exit 3 &#x27;invalid var-file value for `v`: ... (line 1, column 4)&#x27;; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-004&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;wheel: ScIncludeError ERR_INCLUDE_ESCAPE, ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each exactly its catalog hint; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-005&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)&#x27; once; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-006&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;anchor+alias 2^64, root key 2^64, nested key 2^64 -&gt; ERR_CONFIG_VARFILE exit 3 with line and column; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-007&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;PowerShell quoting: quote_shell_arg untouched in c5f68ec7..2cb3ae34; run-9 pwsh evidence still applies. Not re-executed this round&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-008&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;0x1_0000_0000_0000_0000, 0o3777777777777777777777, !!int 2^64 -&gt; ERR_CONFIG_VARFILE with key path `x`, line and column; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-009&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;CLI &#x27;ERR_CONFIG_PARSE: invalid `--var` entry: invalid variable name `a b`&#x27; once with one hint; wheel ERR_VAL_ARGUMENT + one catalog hint; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-010&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;--strict undeclared in included a.md -&gt; ERR_VAL_UNDECLARED_TOKEN a.md line 2 column 4 include_chain [t.md, a.md]; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-011&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;2^128 JSON/YAML and -(2^128+1) in an array -&gt; ERR_CONFIG_VARFILE exit 3 with path/line/column; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-012&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;v: [-]&#x27;, &#x27;[a, -]&#x27;, &#x27;{a: -}&#x27;, &#x27;{\&quot;v\&quot;: -}&#x27;, &#x27;[-, a]&#x27; -&gt; ERR_CONFIG_PARSE exit 3, parser reason as cause; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-013&quot;,
+      &quot;status&quot;: &quot;as ruled&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;--unknown-var-mode error: ERR_VAL_UNBOUND_VARIABLE u.md 2:4 include_chain [t.md, u.md]; plain location=u.md:2:4 once; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-014&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;{{ 1 + }}&#x27; no cause; raise_exception message &#x27;boom&#x27; cause [&#x27;template raised an exception&#x27;]; nested unknown filter b.md line 2 chain [t,a,b]; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-015&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;alias to 127-deep anchor in [ ] -&gt; ERR_CONFIG_VARFILE &#x27;`v[0]`: var-file nesting exceeds the recursion limit (line 2, column 5)&#x27;; 126 loads; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-016&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;&lt;a&gt;x&lt;/b&gt;&#x27; -&gt; ERR_EXTRACT_MALFORMED plain message once; --json message + cause [reason] once; unclosed attribute the same; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-017&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;with_delimiters(&#x27;&#x27;,&#x27;&#x27;) -&gt; ScValidationError ERR_VAL_ARGUMENT \&quot;argument &#x27;delimiters&#x27; is not valid\&quot; + catalog hint; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-018&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;include=[1]/exclude=[1] -&gt; ScValidationError ERR_VAL_ARGUMENT &#x27;include|exclude entries must be strings or VariableName instances&#x27;; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-019&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;block &#x27;v.a.b&#x27; -&gt; `v.a.b` (line 3, column 8); flow -&gt; `v.a[2]` (line 1, column 15); wheel identical; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-020&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;(&#x27;{{&#x27;,&#x27;&#x27;), (&#x27; &#x27;,&#x27; &#x27;), (&#x27;{{&#x27;,&#x27; }}&#x27;), (&#x27;{{&#x27;,&#x27;\\t}}&#x27;), (&#x27;\\n&#x27;,&#x27;\\n&#x27;), (&#x27;&#x27;,&#x27;&#x27;) rejected at build with ERR_VAL_ARGUMENT and the engine cause (wheel); CLI --variable-delimiters &#x27;{{&#x27; &#x27; }}&#x27; -&gt; ERR_CONFIG_PARSE; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-021&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;include=&#x27;name&#x27; / exclude=&#x27;abc&#x27; -&gt; ERR_VAL_ARGUMENT &#x27;expected a list, not a string&#x27; + catalog hint; include=[&#x27;name&#x27;] -&gt; {&#x27;name&#x27;:&#x27;bob&#x27;}; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-022&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;raw static mismatch and XML malformed carry their one catalog hint only, CLI --json, plain and wheel; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-023&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;&#x27;{\&quot;x\&quot;:1,\&quot;b\&quot;:{\&quot;c\&quot;:1,\&quot;c\&quot;:2}}&#x27; -&gt; `b.c` (line 1, column 19, the key) cause [&#x27;duplicate mapping key `c`&#x27;]; YAML nested `b.c` (line 4, column 3); top level JSON/YAML name `a`; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-024&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;ERR_EXTRACT_INVALID_REQUEST and verify ERR_RESOLVE_NOT_FOUND: exactly one catalog hint on --json, plain and wheel; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-025&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;TOML &#x27;a = \&quot;1\&quot;\\na = \&quot;2\&quot;&#x27; -&gt; ERR_EXTRACT_TOML_DUPLICATE_KEY &#x27;duplicate key in extracted input: a&#x27;, one toml cause, one hint; CLI, --json and wheel; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-026&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;(&#x27;[[&#x27;,&#x27;end]]&#x27;), (&#x27;a&#x27;,&#x27;b&#x27;), (&#x27;{%x&#x27;,&#x27;x%}&#x27;), (&#x27;${&#x27;,&#x27;}x&#x27;) render &#x27;A V B&#x27; on CLI and wheel; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-027&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;required_variables [a, a] -&gt; ERR_VAL_DUPLICATE with exactly [&#x27;Declare the variable once in frontmatter.&#x27;] on --json, plain and wheel; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-028&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;(&#x27;[[&#x27;,&#x27;x&#x27;) and (&#x27;x&#x27;,&#x27;x&#x27;) render &#x27;A V B&#x27; on CLI and wheel (3/3); template-probe: every single-letter close a..z with &#x27;[[&#x27; and same-letter pairs (52 CLI + wheel), pairs covering 25 and all 26 letters, all equal v1.9.0, none rejected&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-029&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;TEMPLATE_EXISTS -&gt; [&#x27;inspect path: &lt;dest&gt;&#x27;, &#x27;Delete the existing template or use a different name.&#x27;] (no repeat) CLI --json/plain/wheel; APPEND_NO_FINAL_NEWLINE -&gt; [&#x27;inspect path: out.jsonl&#x27;, &#x27;Add a final newline to the append target.&#x27;]; wheel frontmatter_init(&#x27;&#x27;) ERR_RESOLVE_NOT_FOUND -&gt; catalog hint only, no empty &#x27;inspect path: &#x27;; boundary-probe 95-case Jaccard sweep found no duplicate/paraphrase; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-030&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;JSON out-of-range int names path, line and column: `v.b` (line 3, column 10); top level `v` (line 1, column 7); 3/3&quot;,
+      &quot;finding_id&quot;: &quot;SP-1&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;Duplicate key is now located at the KEY: &#x27;v: 1\\nv: 2&#x27; -&gt; (line 2, column 1); &#x27;{\&quot;v\&quot;:1,\&quot;v\&quot;:2}&#x27; -&gt; column 8 (the key&#x27;s opening quote); shape-probe 12 duplicate-key shapes (nested, lists, quoted, BOM, CRLF, tab, UTF-8) all at the key; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;SP-1r9&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;v[\&quot;a.b\&quot;].c, v[\&quot;\&quot;].c, v[\&quot;a[1]\&quot;].c quoted; root non-string key -&gt; no path + (line 1, column 1); 3/3&quot;,
+      &quot;finding_id&quot;: &quot;SP-3&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    },
+    {
+      &quot;evidence&quot;: &quot;ERR_VAL_UNDECLARED_TOKEN / ERR_VAL_UNBOUND_VARIABLE hints are the catalog hint only; no &#x27;inspect path:&#x27;; 3/3&quot;,
+      &quot;finding_id&quot;: &quot;TP-1&quot;,
+      &quot;status&quot;: &quot;fixed&quot;
+    }
+  ],
+  &quot;release_corpus_gate&quot;: {
+    &quot;oracle2&quot;: {
+      &quot;auto_codes&quot;: [
+        &quot;ERR_RENDER_JSON_MALFORMED&quot;
+      ],
+      &quot;auto_exit&quot;: 2,
+      &quot;legacy_body&quot;: &quot;{\&quot;value\&quot;: \&quot;a\\\&quot;b\&quot;}\n&quot;,
+      &quot;legacy_exit&quot;: 0,
+      &quot;legacy_plain_bytes_equal_v190&quot;: true,
+      &quot;legacy_warn_count&quot;: 1
+    },
+    &quot;status&quot;: &quot;GREEN&quot;,
+    &quot;summary&quot;: {
+      &quot;baseline_parity_all&quot;: true,
+      &quot;json_templates_scanned&quot;: 34,
+      &quot;parser_fail&quot;: 0,
+      &quot;parser_pass&quot;: 25,
+      &quot;refused_no_body&quot;: 9
+    }
+  },
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-001..030, SP-1, SP-1r9, SP-3, TP-1 recheck; FUZZ-029/030 confirmation; SHAPE-1 and BOUNDARY-1 reproduction; release-corpus gate&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261221-0005 (PR 1258, head 2cb3ae34, baseline v1.9.0). Target: FUZZ-001..030, SP-1, SP-1r9, SP-3, TP-1 recheck; FUZZ-029/030 confirmation; SHAPE-1 and BOUNDARY-1 reproduction; release-corpus gate. Ran 122 cases, 122 passed, 0 failed. Worker status: success. No confirmed bugs. Candidates: BP-Io (out_of_scope). Breakdown: 88 recheck cases (3 runs each, deterministic) all at expected outcome; 34 corpus JSON templates: 25 parser pass, 9 refused with no body, 0 parser fail, baseline parity all; oracle 2 auto rejects, legacy 1 WARN and bytes equal v1.9.0">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">FUZZ-001..030, SP-1, SP-1r9, SP-3, TP-1 recheck; FUZZ-029/030 confirmation; SHAPE-1 and BOUNDARY-1 reproduction; release-corpus gate</th>
+        <td>122</td>
+        <td>122/122</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">BP-Io</th><td><code>XML Io Arc downcast: out of scope (phase ab), carried.</code></td><td>out_of_scope: XML Io Arc downcast: out of scope (phase ab), carried.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

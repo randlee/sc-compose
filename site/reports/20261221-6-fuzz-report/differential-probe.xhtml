@@ -1,0 +1,230 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0006 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 195,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 9,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-034&quot;,
+    &quot;FUZZ-035&quot;,
+    &quot;FUZZ-036&quot;,
+    &quot;FUZZ-037&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;v1.9.0: sc-compose frontmatter-init --json --file has.md ; ... --file /abs/has.md&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Table rows &#x27;&lt;missing file&gt;&#x27; and &#x27;&lt;file that already has frontmatter&gt;&#x27;: v1.9.0 code ERR_CONFIG_PARSE for that failure&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-034&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;relative vs absolute --file&quot;,
+      &quot;minimal_template&quot;: &quot;has.md: &#x27;---\\nrequired_variables: [a]\\n---\\n{{ a }}\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 relative path: ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; for any failure. v1.9.0 absolute path: ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READONLY, same as head. The rows describe a fixed relative-path canonicalize bug, not a code change for those failures. 3/3.&quot;,
+      &quot;recommended_fix&quot;: &quot;Reword rows 49 and 51&quot;,
+      &quot;recommended_test&quot;: &quot;none (doc)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix: one row &#x27;frontmatter-init --file &lt;relative path&gt; (any failure)&#x27; ERR_CONFIG_PARSE -&gt; the failure&#x27;s own code&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; (codes are contract)&quot;,
+      &quot;root_cause&quot;: &quot;CHANGELOG.md:49,51 row wording&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 Error code changes table: frontmatter-init rows&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;v1.9.0: sc-compose render --json --root . --file t.md --var-file big.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Table row: old code &#x27;none (accepted as a float)&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-035&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF-2&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;&#x27;v: 18446744073709551616\\n&#x27;; also &#x27;v: -9223372036854775809\\n&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;t.md: &#x27;x&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 rejects with ERR_CONFIG_PARSE exit 3 (&#x27;invalid type: integer ... as u128&#x27;); head ERR_CONFIG_VARFILE. Old-code cell wrong; the below-i64 case is missing. 3/3.&quot;,
+      &quot;recommended_fix&quot;: &quot;Row: &#x27;YAML integer outside i64/u64&#x27; ERR_CONFIG_PARSE -&gt; ERR_CONFIG_VARFILE&quot;,
+      &quot;recommended_test&quot;: &quot;none (doc)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;CHANGELOG.md:52&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 Error code changes table: YAML integer row&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;python -I -c \&quot;import sc_compose as s; s.template_init(&#x27;fm.md&#x27;,&#x27;abc&#x27;)\&quot;&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;CHANGELOG.md:54: wrong type or shape -&gt; ERR_VAL_ARGUMENT (ScValidationError)&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-036&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF-3&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;passes=&#x27;abc&#x27; (str for a list); passes=[{&#x27;v&#x27;:&#x27;x&#x27;}]&quot;,
+      &quot;minimal_template&quot;: &quot;fm.md: &#x27;x {{ a }}\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;ScConfigError ERR_CONFIG_PARSE \&quot;invalid template-init pass groups: TypeError: Can&#x27;t extract `str` to `Vec`\&quot;. 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_fix&quot;: &quot;Route template_init pass-group extraction through the shared ERR_VAL_ARGUMENT argument error&quot;,
+      &quot;recommended_test&quot;: &quot;bindings/python: template_init(path,&#x27;abc&#x27;) raises ScValidationError ERR_VAL_ARGUMENT&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; row 54&quot;,
+      &quot;root_cause&quot;: &quot;bindings/python/src/functions.rs:368 maps the extraction failure through parse_error (errors.rs:127 err_config_parse) instead of the ERR_VAL_ARGUMENT path&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;Python template_init wrong-type argument code&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;see differential-probe attack_a2.json cases xt_raw_static, render_raise, render_pass_global_mix, render_flow_dash, tiP_dir&quot;,
+      &quot;diagnostic_code&quot;: &quot;various&quot;,
+      &quot;expected_oracle&quot;: &quot;Brief: a code change vs v1.9.0 for the same failure that is missing from the table is a finding&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-037&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF-4&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;various&quot;,
+      &quot;minimal_template&quot;: &quot;various&quot;,
+      &quot;observed_result&quot;: &quot;Missing from the table (documented only in other sections): extract --format raw static mismatch ERR_EXTRACT_UNSUPPORTED -&gt; ERR_EXTRACT_RAW_STATIC_MISMATCH; raise_exception ERR_RENDER_TEMPLATE -&gt; ERR_RENDER_RAISED; --var before --pass with --all exit 0 -&gt; ERR_CONFIG_PARSE; var-file &#x27;v: [-]&#x27; exit 0 -&gt; ERR_CONFIG_PARSE (FUZZ-013); template-init --file &lt;directory&gt; ERR_CONFIG_PARSE -&gt; ERR_CONFIG_READ. Not counted: unknown frontmatter key warning (new warning), lint no-args exit change (redesign).&quot;,
+      &quot;recommended_fix&quot;: &quot;Add five rows&quot;,
+      &quot;recommended_test&quot;: &quot;none (doc)&quot;,
+      &quot;reproduction_count&quot;: 1,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; (codes are contract)&quot;,
+      &quot;root_cause&quot;: &quot;CHANGELOG.md:42-55 table incomplete&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 Error code changes table completeness&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;DIFF-5&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;CHANGELOG says templates list exited 3 in v1.9.0 on stdout write failure; observed v1.9.0 exit 101 (panic) on EPIPE. Head ERR_RENDER_WRITE exit 2 holds. Exit-3 mode not found.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;DIFF-6&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;Wheel str/path args of wrong type raise bare TypeError with no code; render_template accepts a non-mapping context. No v1.9.0 wheel to compare; row-54 scope unclear.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;DIFF-4-excluded&quot;,
+      &quot;observed_result&quot;: &quot;Unknown frontmatter key warning and lint no-arg exit are new behaviour, not error-code changes for the same failure.&quot;,
+      &quot;severity&quot;: &quot;none&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 186,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate. Ran 195 cases, 186 passed, 9 failed. Worker status: success. Confirmed bugs: FUZZ-034, FUZZ-035, FUZZ-036, FUZZ-037. Other candidates: DIFF-5 (inconclusive), DIFF-6 (inconclusive), DIFF-4-excluded (intentional_boundary). Finding ids: FUZZ-034, FUZZ-035, FUZZ-036, FUZZ-037.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate</th>
+        <td>195</td>
+        <td>186/195</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-034</th><td><code>template: has.md: &#x27;---\nrequired_variables: [a]\n---\n{{ a }}\n&#x27; | input: relative vs absolute --file</code></td><td>confirmed_bug: v1.9.0 relative path: ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; for any failure. v1.9.0 absolute path: ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READONLY, same as head. The rows describe a fixed relative-path canonicalize bug, not a code change for those failures. 3/3.</td></tr>
+        <tr><th scope="row">FUZZ-035</th><td><code>template: t.md: &#x27;x&#x27; | input: &#x27;v: 18446744073709551616\n&#x27;; also &#x27;v: -9223372036854775809\n&#x27;</code></td><td>confirmed_bug: v1.9.0 rejects with ERR_CONFIG_PARSE exit 3 (&#x27;invalid type: integer ... as u128&#x27;); head ERR_CONFIG_VARFILE. Old-code cell wrong; the below-i64 case is missing. 3/3.</td></tr>
+        <tr><th scope="row">FUZZ-036</th><td><code>template: fm.md: &#x27;x {{ a }}\n&#x27; | input: passes=&#x27;abc&#x27; (str for a list); passes=[{&#x27;v&#x27;:&#x27;x&#x27;}]</code></td><td>confirmed_bug: ScConfigError ERR_CONFIG_PARSE &quot;invalid template-init pass groups: TypeError: Can&#x27;t extract `str` to `Vec`&quot;. 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">FUZZ-037</th><td><code>template: various | input: various</code></td><td>confirmed_bug: Missing from the table (documented only in other sections): extract --format raw static mismatch ERR_EXTRACT_UNSUPPORTED -&gt; ERR_EXTRACT_RAW_STATIC_MISMATCH; raise_exception ERR_RENDER_TEMPLATE -&gt; ERR_RENDER_RAISED; --var before --pass with --all exit 0 -&gt; ERR_CONFIG_PARSE; var-file &#x27;v: [-]&#x27; exit 0 -&gt; ERR_CONFIG_PARSE (FUZZ-013); template-init --file &lt;directory&gt; ERR_CONFIG_PARSE -&gt; ERR_CONFIG_READ. Not counted: unknown frontmatter key warning (new warning), lint no-args exit change (redesign).</td></tr>
+        <tr><th scope="row">differential-probe-passing</th><td><code>186 of 195 cases passed. Target: error-code differential vs v1.9.0 and CHANGELOG table; KEEP bytes; DEPRECATE labels; release-corpus gate</code></td><td>success: 186/195 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-034</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>has.md: &#x27;---\nrequired_variables: [a]\n---\n{{ a }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>relative vs absolute --file</code></dd>
+        <dt>Expected</dt><dd>Table rows &#x27;&lt;missing file&gt;&#x27; and &#x27;&lt;file that already has frontmatter&gt;&#x27;: v1.9.0 code ERR_CONFIG_PARSE for that failure</dd>
+        <dt>Observed</dt><dd>v1.9.0 relative path: ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; for any failure. v1.9.0 absolute path: ERR_RESOLVE_NOT_FOUND / ERR_CONFIG_READONLY, same as head. The rows describe a fixed relative-path canonicalize bug, not a code change for those failures. 3/3.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; (codes are contract)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix: one row &#x27;frontmatter-init --file &lt;relative path&gt; (any failure)&#x27; ERR_CONFIG_PARSE -&gt; the failure&#x27;s own code</dd>
+        <dt>Root cause</dt><dd>CHANGELOG.md:49,51 row wording</dd>
+        <dt>Recommended fix</dt><dd>Reword rows 49 and 51</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-035</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md: &#x27;x&#x27;</code></dd>
+        <dt>Input</dt><dd><code>&#x27;v: 18446744073709551616\n&#x27;; also &#x27;v: -9223372036854775809\n&#x27;</code></dd>
+        <dt>Expected</dt><dd>Table row: old code &#x27;none (accepted as a float)&#x27;</dd>
+        <dt>Observed</dt><dd>v1.9.0 rejects with ERR_CONFIG_PARSE exit 3 (&#x27;invalid type: integer ... as u128&#x27;); head ERR_CONFIG_VARFILE. Old-code cell wrong; the below-i64 case is missing. 3/3.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix</dd>
+        <dt>Root cause</dt><dd>CHANGELOG.md:52</dd>
+        <dt>Recommended fix</dt><dd>Row: &#x27;YAML integer outside i64/u64&#x27; ERR_CONFIG_PARSE -&gt; ERR_CONFIG_VARFILE</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-036</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>fm.md: &#x27;x {{ a }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>passes=&#x27;abc&#x27; (str for a list); passes=[{&#x27;v&#x27;:&#x27;x&#x27;}]</code></dd>
+        <dt>Expected</dt><dd>CHANGELOG.md:54: wrong type or shape -&gt; ERR_VAL_ARGUMENT (ScValidationError)</dd>
+        <dt>Observed</dt><dd>ScConfigError ERR_CONFIG_PARSE &quot;invalid template-init pass groups: TypeError: Can&#x27;t extract `str` to `Vec`&quot;. 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; row 54</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed</dd>
+        <dt>Root cause</dt><dd>bindings/python/src/functions.rs:368 maps the extraction failure through parse_error (errors.rs:127 err_config_parse) instead of the ERR_VAL_ARGUMENT path</dd>
+        <dt>Recommended fix</dt><dd>Route template_init pass-group extraction through the shared ERR_VAL_ARGUMENT argument error</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-037</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>various</code></dd>
+        <dt>Input</dt><dd><code>various</code></dd>
+        <dt>Expected</dt><dd>Brief: a code change vs v1.9.0 for the same failure that is missing from the table is a finding</dd>
+        <dt>Observed</dt><dd>Missing from the table (documented only in other sections): extract --format raw static mismatch ERR_EXTRACT_UNSUPPORTED -&gt; ERR_EXTRACT_RAW_STATIC_MISMATCH; raise_exception ERR_RENDER_TEMPLATE -&gt; ERR_RENDER_RAISED; --var before --pass with --all exit 0 -&gt; ERR_CONFIG_PARSE; var-file &#x27;v: [-]&#x27; exit 0 -&gt; ERR_CONFIG_PARSE (FUZZ-013); template-init --file &lt;directory&gt; ERR_CONFIG_PARSE -&gt; ERR_CONFIG_READ. Not counted: unknown frontmatter key warning (new warning), lint no-args exit change (redesign).</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; (codes are contract)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix</dd>
+        <dt>Root cause</dt><dd>CHANGELOG.md:42-55 table incomplete</dd>
+        <dt>Recommended fix</dt><dd>Add five rows</dd>
+      </dl>
+    </article>
+  </section>
+</section>
