@@ -54,9 +54,17 @@ def test_different_head_output_is_one_candidate(tmp_path, monkeypatch):
 
 
 def test_unsupported_baseline_is_void(tmp_path, monkeypatch):
-    status, report = _run_with_probe(tmp_path, monkeypatch, harness.Case("one", {}, []), base_code=2, base_text="Usage: old")
+    status, report = _run_with_probe(tmp_path, monkeypatch, harness.Case("one", {}, []), base_code=3, base_text="Usage: old")
     assert status == 0
     assert report["data"]["summary"]["void"] == 1
+    assert report["data"]["findings"] == []
+
+
+def test_baseline_configuration_error_is_not_void(tmp_path, monkeypatch):
+    status, report = _run_with_probe(tmp_path, monkeypatch, harness.Case("one", {}, []),
+                                     base_code=3, base_text="configuration error")
+    assert status == 0
+    assert report["data"]["summary"]["void"] == 0
     assert report["data"]["findings"] == []
 
 
