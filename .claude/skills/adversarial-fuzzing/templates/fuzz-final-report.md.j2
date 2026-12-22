@@ -1,0 +1,34 @@
+---
+name: fuzz-final-report
+version: 1.0.0
+description: The only completion output of an adversarial-fuzzing campaign.
+required_variables:
+  - pr
+  - commit
+  - report_path
+  - summary.workers
+  - summary.failed_workers
+  - summary.iterations
+  - summary.confirmed_bugs
+  - summary.intentional_boundaries
+  - summary.inconclusive
+  - summary.promoted_tests
+  - findings
+---
+# Fuzz campaign report
+
+- PR: #{{ pr }}
+- Commit: {{ commit }}
+- Report: {{ report_path }}
+
+| Workers | Failed workers | Iterations | Confirmed bugs | Intentional boundaries | Inconclusive | Promoted tests |
+| --- | --- | --- | --- | --- | --- | --- |
+| {{ summary.workers }} | {{ summary.failed_workers }} | {{ summary.iterations }} | {{ summary.confirmed_bugs }} | {{ summary.intentional_boundaries }} | {{ summary.inconclusive }} | {{ summary.promoted_tests }} |
+
+## Findings
+
+{% for finding in findings %}
+- {{ finding.id }} ({{ finding.status }}): {{ finding.summary }}
+{% else %}
+None.
+{% endfor %}

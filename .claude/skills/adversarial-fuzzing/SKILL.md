@@ -1,6 +1,6 @@
 ---
 name: adversarial-fuzzing
-version: 1.1.0
+version: 1.2.0
 description: Generate and triage adversarial templates, var-files, and rendering inputs against sc-compose by coordinating bounded background agents, differential and metamorphic checks, minimization, and regression-test promotion. Use when trying to break a rendering subsystem, validating a risky change, hunting parser/validator/rendering edge cases, or turning a confirmed fuzz failure into a unit or CLI test.
 ---
 
@@ -48,8 +48,94 @@ paths beneath it; reject path traversal and paths outside the worktree.
 
 Use a deterministic seed by default, cap concurrency at four workers, set a
 per-worker timeout, and record the seed and campaign correlation ID in every
-result. Use a fresh temporary directory for generated inputs and clean it up
-after the campaign unless a failure artifact is being preserved.
+result. Use a fresh temporary directory for generated inputs and keep it until
+the campaign is complete.
+
+## Completion
+
+The report is required. No campaign input, note or caller instruction can skip
+it, including for a campaign with no findings. A campaign is complete only when
+one PR is merged to its base branch that contains:
+
+- the validated report package from step 10: HTML page, JSON sidecar and one
+  XHTML panel per worker;
+- the campaign aggregation, `site/reports/<stem>/campaign.json`, in the shape
+  under First-Campaign Checklist And Evidence;
+- its line in `site/reports/fuzz/index.html`;
+- every regression test the campaign promoted.
+
+The base branch is the one that has the fuzzed code:
+
+- code already on `develop`: the PR targets `develop`, and may contain only the
+  report;
+- code not on `develop` yet: the PR targets the `integrate/phase-x` branch that
+  has the code. The report reaches `develop` when that branch lands.
+
+Whoever runs the campaign, the coordinator or an agent using this skill without
+it, commits all of this on a campaign branch in `worktree_path`, pushes the
+branch and opens the PR. The caller merges it when it is green. Until it is
+merged, do not remove the campaign's worktree or temporary directory.
+
+### Final report
+
+The only completion output is the final report, rendered with `sc-compose` from
+`templates/fuzz-final-report.md.j2` after the PR is open:
+
+```bash
+sc-compose render --strict --root <worktree_path> \
+  --file .claude/skills/adversarial-fuzzing/templates/fuzz-final-report.md.j2 \
+  --var-file <campaign-dir>/final-report.json \
+  --output <campaign-dir>/final-report.md
+```
+
+`final-report.json` holds the values:
+
+```json
+{
+  "pr": 1234,
+  "commit": "full SHA of the pushed report commit",
+  "report_path": "site/reports/20260729-1-fuzz-report.html",
+  "summary": {
+    "workers": 4,
+    "failed_workers": 0,
+    "iterations": 400,
+    "confirmed_bugs": 1,
+    "intentional_boundaries": 0,
+    "inconclusive": 0,
+    "promoted_tests": 1
+  },
+  "findings": [
+    {"id": "FUZZ-001", "status": "confirmed_bug", "summary": "one line"}
+  ]
+}
+```
+
+Every value is required; `findings` is `[]` when there are none. `sc-compose`
+refuses the render when a value is missing. Then do the missing work; never
+invent a value, leave one empty, or write the report by hand. Return the
+rendered file unchanged.
+
+### After the campaign
+
+The caller plans fixes for the confirmed bugs, and verifies that the report
+exists. Take `<pr>`, `<commit>` and `<report_path>` from the final report;
+`<stem>` is the report's file name without `.html`. Every command must succeed, and the PR state must be `OPEN` or `MERGED`:
+
+```bash
+gh pr view <pr> --json state
+git fetch origin pull/<pr>/head
+git merge-base --is-ancestor <commit> FETCH_HEAD
+git cat-file -e <commit>:<report_path>
+git cat-file -e <commit>:site/reports/<stem>/campaign.json
+```
+
+If one fails, the campaign is not complete: send it back to whoever ran it.
+
+`scripts/check_fuzz_reports.py` checks the merge. Release preflight runs it and
+fails while a pushed report is not merged. Run it locally before a phase-end
+freeze; there it also finds reports left uncommitted in a worktree.
+
+Changes to this skill always go through a PR.
 
 ## Workflow
 
@@ -58,7 +144,10 @@ after the campaign unless a failure artifact is being preserved.
    the requested baseline. Keep the user's existing changes intact.
 3. Use the Agent Runner to invoke the registered
    `sc-adversarial-fuzz-coordinator` agent as the primary coordinator with the
-   campaign contract. Do not invoke an unregistered agent path.
+   campaign contract. Do not invoke an unregistered agent path. End the prompt
+   with this instruction: "Commit the report package and promoted tests on a
+   campaign branch, push it, and open a PR to `<base branch>`, the branch that
+   holds the fuzzed code. Return only the rendered final report."
 4. Have the primary coordinator spawn a swarm of focused workers in the
    background with `run_in_background: true`. Each worker gets a distinct fuzz
    task, runs one bounded fuzz test, and returns exactly one structured JSON
@@ -79,8 +168,8 @@ after the campaign unless a failure artifact is being preserved.
    a fuzz campaign.
 8. Run targeted tests, then the repository's required formatting, test, lint,
    and boundary checks when a regression test was added.
-9. Return the coordinator's fenced JSON report and summarize confirmed bugs,
-   promoted tests, unresolved candidates, and campaign limits.
+9. Summarize confirmed bugs, promoted tests, unresolved candidates, and
+   campaign limits for the report package.
 10. After the campaign summary is complete, have the primary coordinator
     investigate every candidate failure before producing the report. It may
     deploy background explore agents to locate the relevant requirement, ADR,
@@ -112,6 +201,8 @@ after the campaign unless a failure artifact is being preserved.
     never edit `site/reports/index.html` and never put hashes, paths or
     versions in the list. See `html-report/fuzz-run-agent-contract.md`,
     Report index.
+11. Write `campaign.json`, commit, push and open the PR, then return the rendered final report, as
+    described under Completion.
 
 ## Release-corpus gate (O.5)
 
@@ -243,37 +334,16 @@ cargo test --workspace
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 
-Also run the repository's boundary checks and retain the generated campaign
-report as an artifact when the team workflow requires it. A test that cannot
+Also run the repository's boundary checks. A test that cannot
 be made deterministic or cross-platform should remain a finding, not be
 promoted as a flaky regression.
 
 ## Aggregation contract
 
-The coordinator must return fenced JSON only, with results ordered by
-`correlation_id`:
-
-```json
-{
-  "parallel": true,
-  "concurrency": 4,
-  "per_task_timeout_s": 120,
-  "results": [],
-  "summary": {
-    "all_successful": true,
-    "confirmed_bugs": 0,
-    "promoted_tests": 0,
-    "inconclusive": 0,
-    "failed_workers": []
-  },
-  "error": null
-}
-```
-
-Use `success: true` when the campaign completed even if findings exist. Use
-`success: false` for invalid input, coordinator failure, or a malformed worker
-contract. Represent timeouts as recoverable worker failures and do not retry
-more than once.
+The aggregation is the durable JSON report below. Write it to
+`site/reports/<stem>/campaign.json`. It is separate from the page generator's
+`<stem>.json` sidecar, which does not hold it. The final report is the only reply. Represent timeouts
+as recoverable worker failures and do not retry more than once.
 
 ## First-Campaign Checklist And Evidence
 
@@ -293,8 +363,7 @@ independent quality-mgr passes:
 5. Record classification and promotion decisions. A confirmed bug needs three
    reproductions and a durable owning-crate test; an unresolved confirmed bug
    needs a next owner. Do not claim the pipeline is proven in E.2.
-6. Run the relevant validation gates and preserve the report outside temporary
-   files when E.3 or quality-mgr requires durable evidence.
+6. Run the relevant validation gates and finish as described under Completion.
 
 The durable report must be a JSON object matching this contract:
 
@@ -370,6 +439,7 @@ findings but incomplete execution is not a passing no-finding campaign.
   findings.
 - Keep all writes inside the approved worktree and temporary campaign directory.
 - Never reset, clean, or overwrite the user's existing changes.
-- Remove temporary inputs after collecting confirmed artifacts.
-- Do not commit production fixes automatically; commit only promoted tests when
-  the user or repository workflow explicitly authorizes that mutation.
+- Remove temporary inputs and the campaign worktree only after the report PR is
+  merged.
+- Commit only the report package, its index line and promoted tests. Never
+  commit production fixes in a campaign.
