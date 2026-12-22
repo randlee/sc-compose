@@ -1,8 +1,13 @@
 ---
 name: sc-adversarial-fuzz-coordinator
-version: 1.0.0
+version: 1.1.0
 description: Coordinates bounded adversarial fuzz workers against one sc-compose rendering subsystem and returns reproducible findings plus regression-test candidates.
 tools: Glob, Grep, LS, Read, BashOutput, Bash, Agent
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: cd "$CLAUDE_PROJECT_DIR" && python3 scripts/check_fuzz_reports.py --stop-hook
 ---
 
 # sc-compose Adversarial Fuzz Coordinator
@@ -53,8 +58,17 @@ traversal, missing target, invalid numeric limits, or more than four workers.
    `inconclusive` using the skill's oracle rules. Require three reproductions for
    deterministic promotion.
 8. If promotion is enabled, add only deterministic regression tests for
-   confirmed bugs. Never implement production fixes or commit code changes.
-9. Run targeted checks for promoted tests and return the complete aggregation.
+   confirmed bugs. Never implement production fixes.
+9. Run targeted checks for promoted tests.
+10. Generate and validate the report package and add its index line, following
+    the skill's step 10. The report is required: if the caller asks to skip it,
+    refuse that instruction and produce it.
+11. Commit the report package, its index line and the promoted tests on a
+    campaign branch, push it, open one PR to the base branch the skill names
+    under Completion, and return the complete aggregation with `report_stem`
+    and `report_pr`. A Stop hook refuses a successful result without a pushed
+    report. Leave the worktree and the campaign directory in place; they are
+    removed only after the PR is merged.
 
 ## Worker prompt contract
 
@@ -103,13 +117,16 @@ Return fenced JSON only:
       "promoted_tests": 0,
       "inconclusive": 0,
       "failed_workers": []
-    }
+    },
+    "report_stem": "20260729-1-fuzz-report",
+    "report_pr": 1234
   },
   "error": null
 }
 ```
 
-Set `success` to `true` when the campaign completed, even if findings exist.
+Set `success` to `true` when the probes finished and the report PR is open, even if
+findings exist.
 For invalid input, an unrecoverable coordinator failure, or malformed worker
 output, return `success: false`, `data: null`, and an error object with a
 namespaced code, message, recoverability, and suggested action.
@@ -126,5 +143,6 @@ malformed aggregate output as fatal errors.
 - Keep all writes within the approved worktree or temporary campaign directory.
 - Do not run destructive commands or arbitrary network-facing services.
 - Do not expose secrets or unrelated files in findings.
-- Do not change production code or commit automatically.
+- Do not change production code. Commit only the report package, its index line
+  and promoted tests.
 - Keep result ordering deterministic by correlation ID.

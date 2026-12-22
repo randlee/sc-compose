@@ -1,6 +1,6 @@
 ---
 name: adversarial-fuzzing
-version: 1.1.0
+version: 1.2.0
 description: Generate and triage adversarial templates, var-files, and rendering inputs against sc-compose by coordinating bounded background agents, differential and metamorphic checks, minimization, and regression-test promotion. Use when trying to break a rendering subsystem, validating a risky change, hunting parser/validator/rendering edge cases, or turning a confirmed fuzz failure into a unit or CLI test.
 ---
 
@@ -48,8 +48,37 @@ paths beneath it; reject path traversal and paths outside the worktree.
 
 Use a deterministic seed by default, cap concurrency at four workers, set a
 per-worker timeout, and record the seed and campaign correlation ID in every
-result. Use a fresh temporary directory for generated inputs and clean it up
-after the campaign unless a failure artifact is being preserved.
+result. Use a fresh temporary directory for generated inputs and keep it until
+the campaign is complete.
+
+## Completion
+
+The report is required. No campaign input, note or caller instruction can skip
+it, including for a campaign with no findings. A campaign is complete only when
+one PR is merged to its base branch that contains:
+
+- the validated report package from step 10: HTML page, JSON sidecar and one
+  XHTML panel per worker;
+- its line in `site/reports/fuzz/index.html`;
+- every regression test the campaign promoted.
+
+The base branch is the one that has the fuzzed code:
+
+- code already on `develop`: the PR targets `develop`, and may contain only the
+  report;
+- code not on `develop` yet: the PR targets the `integrate/phase-x` branch that
+  has the code. The report reaches `develop` when that branch lands.
+
+The coordinator commits all of this on a campaign branch in `worktree_path` and opens
+the PR. The caller merges it when it is green. Until it is merged, report the
+campaign as incomplete and do not remove its worktree or temporary directory.
+
+`scripts/check_fuzz_reports.py` enforces this. As the coordinator's Stop hook it
+refuses a successful result without a pushed report. In release preflight it
+fails while a pushed report is not merged. Run it locally before a phase-end
+freeze; there it also finds reports left uncommitted in a worktree.
+
+Changes to this skill always go through a PR.
 
 ## Workflow
 
@@ -243,8 +272,7 @@ cargo test --workspace
 cargo clippy --all-targets --all-features -- -D warnings
 ```
 
-Also run the repository's boundary checks and retain the generated campaign
-report as an artifact when the team workflow requires it. A test that cannot
+Also run the repository's boundary checks. A test that cannot
 be made deterministic or cross-platform should remain a finding, not be
 promoted as a flaky regression.
 
@@ -266,11 +294,15 @@ The coordinator must return fenced JSON only, with results ordered by
     "inconclusive": 0,
     "failed_workers": []
   },
+  "report_stem": "20260729-1-fuzz-report",
+  "report_pr": 1234,
   "error": null
 }
 ```
 
-Use `success: true` when the campaign completed even if findings exist. Use
+Use `success: true` when the probes finished and the report PR is open, even if
+findings exist. A result without `report_stem` and `report_pr` is
+`success: false`. Use
 `success: false` for invalid input, coordinator failure, or a malformed worker
 contract. Represent timeouts as recoverable worker failures and do not retry
 more than once.
@@ -293,8 +325,7 @@ independent quality-mgr passes:
 5. Record classification and promotion decisions. A confirmed bug needs three
    reproductions and a durable owning-crate test; an unresolved confirmed bug
    needs a next owner. Do not claim the pipeline is proven in E.2.
-6. Run the relevant validation gates and preserve the report outside temporary
-   files when E.3 or quality-mgr requires durable evidence.
+6. Run the relevant validation gates and finish as described under Completion.
 
 The durable report must be a JSON object matching this contract:
 
@@ -370,6 +401,7 @@ findings but incomplete execution is not a passing no-finding campaign.
   findings.
 - Keep all writes inside the approved worktree and temporary campaign directory.
 - Never reset, clean, or overwrite the user's existing changes.
-- Remove temporary inputs after collecting confirmed artifacts.
-- Do not commit production fixes automatically; commit only promoted tests when
-  the user or repository workflow explicitly authorizes that mutation.
+- Remove temporary inputs and the campaign worktree only after the report PR is
+  merged.
+- Commit only the report package, its index line and promoted tests. Never
+  commit production fixes in a campaign.
