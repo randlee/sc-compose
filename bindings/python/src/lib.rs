@@ -1,8 +1,21 @@
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "PyO3 extracted arguments use owned PyRef values."
+)]
+
+mod config;
 mod convert;
 mod enums;
 mod errors;
 mod functions;
+mod packs;
+mod reports;
 mod types;
+mod wire;
+
+#[cfg(test)]
+#[path = "../../../crates/test-support/fs_fixture.rs"]
+mod fs_fixture;
 
 use pyo3::prelude::*;
 use pyo3::types::PyList;
@@ -16,9 +29,11 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
         PyList::new(py, BUILTIN_VARIABLE_NAMES)?,
     )?;
 
-    errors::register(module)?;
+    module.add_class::<errors::PyScError>()?;
     enums::register(module)?;
     types::register(module)?;
     functions::register(module)?;
+    packs::register(module)?;
+    reports::register(module)?;
     Ok(())
 }

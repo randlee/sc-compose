@@ -1,0 +1,40 @@
+{
+  "reviewer": "comp-0l261 (hexide-bd-reviewer)",
+  "mode": "aggressive",
+  "scope": "python",
+  "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 2604,
+      "limit": 2615
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.73",
+      "severity": "important",
+      "location": "re-implements",
+      "summary": "comp-0l261 F1 important python/src/packs.rs:105-119: classified_pack_error re-implements compose_error_to_pyerr",
+      "net_line_delta": -15,
+      "outcome": "fix w3_13"
+    },
+    {
+      "id": "comp-phase-aa.74",
+      "severity": "important",
+      "location": "and",
+      "summary": "comp-0l261 F2 important python/src/errors.rs:160-186: coded_error and Option<Code> are a second error constructor with a dead CONFIG fallbac",
+      "net_line_delta": -10,
+      "outcome": "fix w3_13"
+    },
+    {
+      "id": "comp-phase-aa.75",
+      "severity": "minor",
+      "location": "registration",
+      "summary": "comp-0l261 F3 minor python/src/enums.rs:18-22: DiagnosticCode registration repeats add_values' loop by hand",
+      "net_line_delta": -3,
+      "outcome": "fix w3_13"
+    }
+  ],
+  "net_line_delta": -28
+}

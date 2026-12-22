@@ -1,0 +1,53 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0006 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 133,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;other_candidates&quot;: [],
+  &quot;passed&quot;: 133,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0. Ran 133 cases, 133 passed, 0 failed. Worker status: success. No confirmed bugs. Finding ids: none.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0</th>
+        <td>133</td>
+        <td>133/133</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">template-probe-passing</th><td><code>133 of 133 cases passed. Target: loops, control flow, includes, custom delimiters, multi-pass, no-frontmatter bytes vs v1.9.0</code></td><td>success: 133/133 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

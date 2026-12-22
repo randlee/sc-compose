@@ -1,0 +1,32 @@
+boundary_id = "BOUNDARY-ScComposeConfig"
+owner_package = "sc-compose-config"
+owner_crate_path = "sc_compose_config"
+name = "ScComposeConfigAdapter"
+
+[public]
+facade = "load"
+
+[implementation]
+type = "configuration_adapter"
+module = "sc_compose_config"
+visibility = "public"
+constructor = "none"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = ["sc-compose", "sc-compose-packs", "sc-compose-py", "sc-composer-beads-python"]
+allowed_dependencies = ["sc-config", "sc-error", "serde", "serde_json"]
+forbidden_edges = []
+
+[references]
+scope = "outside_owner_crate"
+forbidden = ["ATM_HOME", "agent_team_mail", "atm_core", "sc_composer", "sc_composer_beads", "sc_compose", "sc_compose_py"]
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "active"

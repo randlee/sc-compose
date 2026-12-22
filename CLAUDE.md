@@ -44,8 +44,8 @@ This repo is intentionally independent from ATM. Do not introduce
 ## Boundary Rules
 
 1. `sc-composer` must remain a pure library.
-2. `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, and standalone observability crates only.
-3. `bindings/python` is a Python-facing adapter package that may depend on `sc-composer` only.
+2. `sc-compose` may depend on `sc-error`, `sc-composer`, `sc-composer-beads`, `sc-compose-config`, `sc-compose-packs`, `sc-compose-reports`, and standalone observability crates only.
+3. `bindings/python` is a Python-facing adapter package that may depend on `sc-error`, `sc-composer`, `sc-compose-config`, `sc-compose-packs`, and `sc-compose-reports` only.
 4. `bindings/python` must not depend on `sc-compose`, `sc-observability`, or ATM-specific crates.
 5. `sc-composer` must not depend on `bindings/python`.
 6. Do not read `ATM_HOME`.
@@ -64,7 +64,7 @@ This repo is intentionally independent from ATM. Do not introduce
     on it. See [ADR-0018](./docs/adrs/0018-sc-sha-hash-ownership.md) and
     [ADR-0020](./docs/adrs/0020-generated-go-binding-strategy.md).
 11. `sc-composer-beads` is the host-neutral Beads formula-composition library.
-    It may depend only on `sc-composer`, workspace serde/error dependencies,
+    It may depend only on `sc-error`, `sc-composer`, workspace serde/error dependencies,
     and the approved `process-wrap` platform-containment dependency. It must
     not depend on `sc-compose`, a foreign-language adapter, Beads source or
     database libraries, or ATM/runtime code. See
@@ -72,10 +72,32 @@ This repo is intentionally independent from ATM. Do not introduce
 12. `sc-compose` is the CLI adapter over `sc-composer-beads`; the Beads
     library must not depend on the CLI.
 13. `bindings/sc-composer-beads-python` is the Python-facing adapter for
-    `sc-composer-beads` only. It may depend on that crate plus approved
-    PyO3/maturin/serde dependencies. It must not depend on `sc-compose`,
+    `sc-composer-beads` only. It may depend on that crate, `sc-error`, `sc-compose-config`,
+    plus approved PyO3/maturin/serde dependencies. It must not depend on `sc-compose`,
     `sc-composer`, a Beads source/database library, ATM/runtime code, or
     another adapter.
+14. `sc-compose-config` (planned; phase Z) is the configuration adapter (allowed roots). It may
+    depend only on `sc-error`, `sc-config` plus approved serde/error dependencies. It must
+    not depend on `sc-composer`, `sc-composer-beads`, a foreign-language
+    adapter, or ATM code; `sc-composer` and `sc-composer-beads` must not depend
+    on it. It may be depended on by `sc-compose`, `sc-compose-packs`,
+    `bindings/python`, and `bindings/sc-composer-beads-python`. See
+    [ADR-0027](./docs/adrs/0027-cli-config-file-allowed-roots.md).
+15. `sc-compose-packs` (planned; phase Z) is the template/example
+    pack library. It may depend on `sc-error`, `sc-composer`, `sc-compose-config`, and
+    approved serde/error dependencies. It must not depend on `sc-compose`,
+    `sc-composer-beads`, a foreign-language adapter, or ATM code. It may be
+    depended on by `sc-compose` and `bindings/python`.
+16. `sc-compose-reports` (planned; phase Z; production, Rand 2026-12-13 15:10: 'reports are part of product they stay.') owns reports. It does not own an sc-lint runner: sc-lint is an
+    installed dev tool, not product (Rand ruling, 2026-12-13). It may depend on `sc-error`, `sc-composer` and approved serde/error
+    dependencies. It must not depend on `sc-compose`, a foreign-language
+    adapter, or ATM code. It may be depended on by `sc-compose` and `bindings/python`.
+17. `sc-error` (planned; phase aa) is the shared error value: `Error`, `Code`,
+    `Class`, `Severity`, `fill` and the `error_codes!` macro. It has no
+    dependencies and names nothing from sc-compose or ATM. Any crate may
+    depend on it. It moves to the sc-observability repository as its own
+    crate when `Logger::log_error` is built there. See
+    [ADR-0029](./docs/adrs/0029-one-error-value-per-library.md).
 
 ## Team Communication
 

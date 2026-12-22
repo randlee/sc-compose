@@ -54,7 +54,7 @@ fn include_dangling_symlink_boundary_precedes_not_found_across_commands() {
             if json {
                 cli.arg("--json");
             }
-            let output = cli.output().unwrap();
+            let output = cli.run();
             let text = format!(
                 "{}{}",
                 String::from_utf8_lossy(&output.stdout),

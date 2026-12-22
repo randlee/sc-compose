@@ -1,29 +1,30 @@
 from os import PathLike
-from typing import Any, Literal
+from typing import Any, Literal, Mapping, Sequence
 
 
-class ScComposeError(Exception):
-    message: str
-    code: str | None
-    recovery_hints: list[str]
-    diagnostic_kind: str | None
-    diagnostic_message: str | None
-    diagnostic_occurrence: int | None
+class ScError:
+    @property
+    def code(self) -> str: ...
+    @property
+    def class_name(self) -> str: ...
+    @property
+    def severity(self) -> str: ...
+    @property
+    def message(self) -> str: ...
+    @property
+    def details(self) -> dict[str, Any]: ...
+    @property
+    def hints(self) -> list[str]: ...
+    @property
+    def cause(self) -> list[dict[str, Any]]: ...
+    def to_json(self) -> str: ...
+    def __str__(self) -> str: ...
+    def __repr__(self) -> str: ...
 
 
-class ScRenderError(ScComposeError): ...
-
-
-class ScValidationError(ScComposeError): ...
-
-
-class ScResolveError(ScComposeError): ...
-
-
-class ScIncludeError(ScComposeError): ...
-
-
-class ScConfigError(ScComposeError): ...
+class EffectiveRoots:
+    roots: list[dict[str, str]]
+    warnings: list[dict[str, str]]
 
 
 class RuntimeKind:
@@ -46,6 +47,11 @@ class UnknownVariablePolicy:
     IGNORE: str
 
 
+class JsonEscapeMode:
+    AUTO: str
+    LEGACY: str
+
+
 class VariableSource:
     EXPLICIT_INPUT: str
     ENVIRONMENT: str
@@ -62,39 +68,80 @@ class DiagnosticSeverity:
 
 
 class DiagnosticCode:
+    ERR_INTERNAL: str
+    ERR_ARGUMENT: str
+    ERR_IO: str
+    ERR_USAGE: str
     ERR_RESOLVE_NOT_FOUND: str
+    ERR_RESOLVE_ESCAPE: str
     ERR_RESOLVE_AMBIGUOUS: str
     ERR_INCLUDE_ESCAPE: str
     ERR_INCLUDE_NOT_FOUND: str
+    ERR_INCLUDE_PERMISSION_DENIED: str
+    ERR_INCLUDE_IS_A_DIRECTORY: str
+    ERR_INCLUDE_FILESYSTEM_LOOP: str
     ERR_INCLUDE_CYCLE: str
     ERR_INCLUDE_DEPTH: str
     ERR_INCLUDE_DYNAMIC_UNRESOLVED: str
     ERR_VAL_OBJECT_SHAPE: str
-    ERR_VAL_NESTED_ARRAY_UNSUPPORTED: str
     ERR_VAL_DUPLICATE: str
     WARN_VAL_CONFLICTING_DEFAULT_SECTIONS: str
+    WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY: str
+    WARN_CONFIG_SINGLE_PASS_ALL_FALLBACK: str
+    WARN_BEADS_STAGING_CLEANUP: str
+    WARN_CONFIG_FILE_UNPARSABLE: str
+    WARN_CONFIG_FILE_UNREADABLE: str
+    WARN_CONFIG_UNKNOWN_KEY: str
+    WARN_CONFIG_ROOT_MISSING: str
+    WARN_CONFIG_ROOT_NOT_FOLDER: str
+    WARN_CONFIG_INVALID_VALUE: str
+    WARN_LINT_REDUNDANT_FILTER_CHAIN: str
+    WARN_JSON_LEGACY_ESCAPE_MODE: str
+    WARN_JSON_QUOTED_PLACEHOLDER: str
+    ERR_JSON_MODE_CONTRACT: str
+    ERR_JSON_MODE_INCLUDE_CONFLICT: str
     ERR_VAL_EMPTY: str
     ERR_VAL_MISSING_FRONTMATTER: str
     ERR_VAL_MISSING_REQUIRED: str
     ERR_VAL_MISSING_NESTED_FIELD: str
     ERR_VAL_SHAPE_MISMATCH: str
+    ERR_VAL_ARRAY_SHAPE_MISMATCH: str
     ERR_VAL_UNDECLARED_TOKEN: str
     ERR_VAL_EXTRA_INPUT: str
     ERR_VAL_UNBOUND_VARIABLE: str
     INFO_VAL_DEFAULT_USED: str
     ERR_RENDER_STDIN_DOUBLE_READ: str
+    ERR_RENDER_TEMPLATE: str
+    ERR_RENDER_RAISED: str
     ERR_RENDER_WRITE: str
+    ERR_RENDER_APPEND_NOT_OBJECT: str
+    ERR_RENDER_APPEND_NO_FINAL_NEWLINE: str
     ERR_CONFIG_READONLY: str
-    ERR_CONFIG_MODE: str
+    ERR_JSON_ESCAPE_MODE_NON_JSON: str
+    ERR_JSON_LEGACY_NON_STRING: str
+    ERR_RENDER_JSON_MALFORMED: str
+    ERR_RENDER_JSON_DEPTH_LIMIT: str
+    ERR_CONFIG_READ: str
     ERR_CONFIG_PARSE: str
     ERR_CONFIG_VARFILE: str
     ERR_CONFIG_PACK_NOT_FOUND: str
+    ERR_CONFIG_HELP_TOPIC_NOT_FOUND: str
     ERR_CONFIG_PACK_NOT_RENDERABLE: str
     ERR_CONFIG_TEMPLATE_EXISTS: str
-    ERR_EXTRACT_INVALID_REQUEST: str
     ERR_EXTRACT_MALFORMED: str
     ERR_EXTRACT_UNSUPPORTED: str
+    ERR_EXTRACT_AMBIGUOUS: str
+    WARN_EXTRACT_NOT_OBSERVED: str
+    WARN_EXTRACT_LOW_CONFIDENCE: str
+    WARN_EXTRACT_DIRTY_PREFIX_STRIPPED: str
+    ERR_EXTRACT_JSON_MALFORMED: str
+    ERR_EXTRACT_JSON_DUPLICATE_KEY: str
+    ERR_EXTRACT_JSON_PATH_MISSING: str
+    ERR_EXTRACT_JSON_SHAPE_MISMATCH: str
+    ERR_EXTRACT_JSON_VALUE_UNSUPPORTED: str
+    ERR_EXTRACT_JSON_AMBIGUOUS: str
     ERR_EXTRACT_TEMPLATE_UNSUPPORTED: str
+    ERR_EXTRACT_RAW_STATIC_MISMATCH: str
     ERR_EXTRACT_XML_ELEMENT_MISMATCH: str
     ERR_EXTRACT_XML_ATTRIBUTE_MISMATCH: str
     ERR_EXTRACT_XML_CHILD_STRUCTURE_MISMATCH: str
@@ -102,14 +149,7 @@ class DiagnosticCode:
     ERR_EXTRACT_XML_CONTROL_FLOW_UNSUPPORTED: str
     ERR_EXTRACT_XML_DYNAMIC_ELEMENT_NAME: str
     ERR_EXTRACT_XML_NAMESPACE_UNSUPPORTED: str
-    ERR_EXTRACT_AMBIGUOUS: str
     ERR_EXTRACT_FORMAT_UNSUPPORTED: str
-    ERR_EXTRACT_JSON_MALFORMED: str
-    ERR_EXTRACT_JSON_DUPLICATE_KEY: str
-    ERR_EXTRACT_JSON_PATH_MISSING: str
-    ERR_EXTRACT_JSON_SHAPE_MISMATCH: str
-    ERR_EXTRACT_JSON_VALUE_UNSUPPORTED: str
-    ERR_EXTRACT_JSON_AMBIGUOUS: str
     ERR_EXTRACT_YAML_MALFORMED: str
     ERR_EXTRACT_YAML_DUPLICATE_KEY: str
     ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED: str
@@ -125,24 +165,24 @@ class DiagnosticCode:
     ERR_EXTRACT_TOML_SHAPE_MISMATCH: str
     ERR_EXTRACT_TOML_VALUE_UNSUPPORTED: str
     ERR_EXTRACT_TOML_AMBIGUOUS: str
-    WARN_EXTRACT_NOT_OBSERVED: str
-    WARN_EXTRACT_LOW_CONFIDENCE: str
-    WARN_EXTRACT_DIRTY_PREFIX_STRIPPED: str
 
 
 class VariableName:
-    def __init__(self, value: str) -> None: ...
+    @staticmethod
+    def create(value: str) -> VariableName | ScError: ...
     def __str__(self) -> str: ...
 
 
 class ProfileName:
-    def __init__(self, value: str) -> None: ...
+    @staticmethod
+    def create(value: str) -> ProfileName | ScError: ...
     def __str__(self) -> str: ...
 
 
 class ConfiningRoot:
-    def __init__(self, path: str | PathLike[str]) -> None: ...
-    def confine(self, candidate: str | PathLike[str]) -> str: ...
+    @staticmethod
+    def create(path: str | PathLike[str]) -> ConfiningRoot | ScError: ...
+    def confine(self, candidate: str | PathLike[str]) -> str | ScError: ...
     def __str__(self) -> str: ...
 
 
@@ -152,9 +192,9 @@ class ResolverPolicy:
 
 class ComposeMode:
     @staticmethod
-    def file(template_path: str | PathLike[str]) -> ComposeMode: ...
+    def file(template_path: str | PathLike[str]) -> ComposeMode | ScError: ...
     @staticmethod
-    def profile(kind: str, name: str | ProfileName) -> ComposeMode: ...
+    def profile(kind: str, name: str | ProfileName) -> ComposeMode | ScError: ...
     @property
     def template_path(self) -> str | None: ...
     @property
@@ -164,15 +204,16 @@ class ComposeMode:
 
 
 class ComposePolicy:
-    def __init__(
-        self,
-        strict_undeclared_variables: bool = False,
-        unknown_variable_policy: str = "ignore",
+    @staticmethod
+    def create(
+        strict_undeclared_variables: bool | None = False,
+        unknown_variable_policy: str | None = "ignore",
         unbound_variable_policy: str | None = None,
-        max_include_depth: int = 32,
+        max_include_depth: int | None = 32,
         allowed_roots: list[str | PathLike[str] | ConfiningRoot] | None = None,
         passes: list[PassConfig] | None = None,
-    ) -> None: ...
+        json_escape_mode: str | None = None,
+    ) -> ComposePolicy | ScError: ...
     @property
     def strict_undeclared_variables(self) -> bool: ...
     @property
@@ -187,16 +228,18 @@ class ComposePolicy:
     def resolver_policy(self) -> ResolverPolicy: ...
     @property
     def passes(self) -> list[PassConfig]: ...
+    @property
+    def json_escape_mode(self) -> str | None: ...
 
 
 class PassConfig:
-    def __init__(
-        self,
+    @staticmethod
+    def create(
         pass_number: int,
         required_variables: list[str | VariableName] | None = None,
         defaults: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
-    ) -> None: ...
+    ) -> PassConfig | ScError: ...
     @property
     def pass_number(self) -> int: ...
     @property
@@ -208,8 +251,8 @@ class PassConfig:
 
 
 class ComposeRequest:
-    def __init__(
-        self,
+    @staticmethod
+    def create(
         root: str | PathLike[str],
         mode: ComposeMode,
         vars_input: dict[str, Any] | None = None,
@@ -219,7 +262,7 @@ class ComposeRequest:
         user_prompt: str | None = None,
         policy: ComposePolicy | None = None,
         runtime: str | None = None,
-    ) -> None: ...
+    ) -> ComposeRequest | ScError: ...
     @property
     def root(self) -> str: ...
     @property
@@ -337,6 +380,17 @@ class ValidationReport:
     def errors(self) -> list[Diagnostic]: ...
     @property
     def resolve_result(self) -> ResolveResult: ...
+    @property
+    def check_state(self) -> str | None: ...
+
+
+class LintReport:
+    @property
+    def schema_version(self) -> str: ...
+    @property
+    def payload(self) -> dict[str, Any]: ...
+    @property
+    def diagnostics(self) -> list[dict[str, Any]]: ...
 
 
 class VerifyResult:
@@ -357,7 +411,8 @@ class VerifyResult:
 
 
 class NamedTemplateAsset:
-    def __init__(self, template_name: str, template_text: str) -> None: ...
+    @staticmethod
+    def create(template_name: str, template_text: str) -> NamedTemplateAsset | ScError: ...
     @property
     def template_name(self) -> str: ...
     @property
@@ -365,13 +420,13 @@ class NamedTemplateAsset:
 
 
 class LoadedTemplateRequest:
-    def __init__(
-        self,
+    @staticmethod
+    def create(
         template_name: str,
         template_text: str,
         context: dict[str, Any],
         supporting_templates: list[NamedTemplateAsset] | None = None,
-    ) -> None: ...
+    ) -> LoadedTemplateRequest | ScError: ...
 
 
 class RenderedArtifact:
@@ -433,6 +488,17 @@ class FrontmatterInitResult:
     def would_change(self) -> bool: ...
 
 
+class WriteResult:
+    @property
+    def output_path(self) -> str | None: ...
+    @property
+    def bytes_written(self) -> int | None: ...
+    @property
+    def would_change(self) -> bool | None: ...
+    @property
+    def appended(self) -> bool: ...
+
+
 class InitResult:
     @property
     def prompts_dir(self) -> str: ...
@@ -449,9 +515,9 @@ class InitResult:
 class Renderer:
     def __init__(self) -> None: ...
     @classmethod
-    def with_delimiters(cls, open: str, close: str) -> Renderer: ...
-    def render(self, template: str, context: dict[str, Any]) -> str: ...
-    def render_named(self, name: str, template: str, context: dict[str, Any]) -> str: ...
+    def with_delimiters(cls, open: str, close: str) -> Renderer | ScError: ...
+    def render(self, template: str, context: dict[str, Any]) -> str | ScError: ...
+    def render_named(self, name: str, template: str, context: dict[str, Any]) -> str | ScError: ...
 
 
 BUILTIN_VARIABLE_NAMES: list[str]
@@ -459,53 +525,241 @@ BUILTIN_VARIABLE_NAMES: list[str]
 
 # compose(), compose_file() and render_loaded_template() apply the CLI's
 # checked-render contract: a JSON template (by extension) whose output is not
-# one complete JSON document raises ScRenderError ERR_RENDER_JSON_MALFORMED.
-def compose(request: ComposeRequest) -> ComposeResult: ...
-def compose_file(request: ComposeRequest) -> ComposeResult: ...
-def validate(request: ComposeRequest) -> ValidationReport: ...
+# one complete JSON document returns ScError ERR_RENDER_JSON_MALFORMED.
+def compose(request: ComposeRequest) -> ComposeResult | ScError: ...
+def compose_multi_pass(
+    request: ComposeRequest,
+    *,
+    passes: Sequence[dict[str, Any]] | None = (),
+) -> ComposeResult | ScError: ...
+
+
+def compose_file(request: ComposeRequest) -> ComposeResult | ScError: ...
+def validate(request: ComposeRequest, *, check_render: bool | None = False, passes: Sequence[Mapping[str, Any]] | None = None) -> ValidationReport | ScError: ...
 def verify(
     request: ComposeRequest,
     deployed_path: str | PathLike[str],
-) -> VerifyResult: ...
-def resolve_template_path(request: ComposeRequest) -> ResolveResult: ...
-def resolve_profile(request: ComposeRequest) -> ResolveResult: ...
-def render_template(template: str, context: dict[str, Any]) -> str: ...
+    *,
+    passes: Sequence[Mapping[str, Any]] | None = None,
+    builtin_vars: Sequence[tuple[str, str]] | None = (),
+) -> VerifyResult | ScError: ...
+def resolve_template_path(request: ComposeRequest) -> ResolveResult | ScError: ...
+def resolve_profile(request: ComposeRequest) -> ResolveResult | ScError: ...
+def render_template(template: str, context: dict[str, Any]) -> str | ScError: ...
 def extract_variables(
     template: str,
     rendered: str,
     *,
-    format: Literal["xml", "json", "yaml", "toml", "raw"] = "xml",
+    format: Literal["xml", "json", "yaml", "toml", "raw"] | None = "xml",
     include: list[str] | None = None,
     exclude: list[str] | None = None,
-) -> ExtractionReport: ...
+) -> ExtractionReport | ScError: ...
 
 
 XmlPathSegment = ExtractionPathSegment
-def render_loaded_template(request: LoadedTemplateRequest) -> RenderedArtifact: ...
-def parse_template_document(input: str) -> ParsedTemplate: ...
+def render_loaded_template(request: LoadedTemplateRequest) -> RenderedArtifact | ScError: ...
+def parse_template_document(input: str) -> ParsedTemplate | ScError: ...
 # Expects fully resolved per-pass contexts and applies each pass header's
 # frontmatter defaults beneath caller-supplied values. Use compose() for
 # request/policy resolution, validation, and variable-source tracking.
 def render_all(
     parsed: ParsedTemplate,
     contexts: list[tuple[int, dict[str, Any]]],
-) -> str: ...
+) -> str | ScError: ...
 def expand_includes(
     template_path: str | PathLike[str],
     root: str | PathLike[str],
     policy: ComposePolicy | None = None,
-) -> ExpandedTemplate: ...
+) -> ExpandedTemplate | ScError: ...
 def frontmatter_init(
     path: str | PathLike[str],
-    force: bool = False,
-    dry_run: bool = False,
-) -> FrontmatterInitResult: ...
-def init_workspace(root: str | PathLike[str], dry_run: bool = False) -> InitResult: ...
-def validate_input_value(value: Any) -> None: ...
-def input_value_from_yaml(input: str) -> Any: ...
-def to_forward_slash(path: str | PathLike[str]) -> str: ...
-def discover_tokens(text: str) -> list[VariableName]: ...
+    force: bool | None = False,
+    dry_run: bool | None = False,
+) -> FrontmatterInitResult | ScError: ...
+def collect_variables(
+    *,
+    var: Sequence[str] | None = (),
+    env_prefix: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> dict[str, Any] | ScError: ...
+def load_var_file(path: str | PathLike[str]) -> dict[str, Any] | ScError: ...
+def template_init(
+    path: str | PathLike[str],
+    passes: Sequence[tuple[int, Mapping[str, str]]],
+    *,
+    force: bool | None = False,
+    dry_run: bool | None = False,
+) -> FrontmatterInitResult | ScError: ...
+def write_composed(
+    result: ComposeResult,
+    *,
+    output: str | PathLike[str] | None = None,
+    dry_run: bool | None = False,
+    append: bool | None = False,
+) -> WriteResult | ScError: ...
+def init_workspace(root: str | PathLike[str], dry_run: bool | None = False) -> InitResult | ScError: ...
+def load_allowed_roots(start: str | PathLike[str]) -> EffectiveRoots | ScError: ...
+def validate_input_value(value: Any) -> None | ScError: ...
+def input_value_from_yaml(input: str) -> Any | ScError: ...
+def to_forward_slash(path: str | PathLike[str]) -> str | ScError: ...
+def discover_tokens(text: str) -> list[VariableName] | ScError: ...
 def discover_tokens_with_brace_count(
     text: str, brace_count: int
-) -> list[VariableName]: ...
-def discover_all_pass_tokens(parsed: ParsedTemplate) -> dict[int, list[VariableName]]: ...
+) -> list[VariableName] | ScError: ...
+def discover_all_pass_tokens(parsed: ParsedTemplate) -> dict[int, list[VariableName]] | ScError: ...
+
+
+class TemplateMeta:
+    @property
+    def name(self) -> str: ...
+    @property
+    def path(self) -> str: ...
+    @property
+    def description(self) -> str | None: ...
+    @property
+    def version(self) -> str | None: ...
+
+
+class Example:
+    @property
+    def name(self) -> str: ...
+    @property
+    def path(self) -> str: ...
+    @property
+    def description(self) -> str | None: ...
+    @property
+    def version(self) -> str | None: ...
+    @property
+    def required_variables(self) -> list[str] | None: ...
+    @property
+    def sample_vars(self) -> str | None: ...
+
+
+class TemplatePack:
+    @property
+    def root(self) -> str: ...
+    @property
+    def template_path(self) -> str: ...
+    @property
+    def input_defaults(self) -> dict[str, Any]: ...
+
+
+class TemplateAddResult:
+    @property
+    def name(self) -> str: ...
+    @property
+    def source(self) -> str: ...
+    @property
+    def destination(self) -> str: ...
+    @property
+    def changed(self) -> bool: ...
+
+
+def list_examples(*, data_dir: str | PathLike[str] | None = None) -> list[Example] | ScError: ...
+def suggest_example(name: str, *, data_dir: str | PathLike[str] | None = None) -> str | None | ScError: ...
+def get_example(name: str, *, data_dir: str | PathLike[str] | None = None) -> TemplatePack | None | ScError: ...
+def list_templates(*, templates_dir: str | PathLike[str] | None = None) -> list[TemplateMeta] | ScError: ...
+def get_template(name: str, *, templates_dir: str | PathLike[str] | None = None) -> TemplatePack | None | ScError: ...
+def add_template(source: str | PathLike[str], *, name: str | None = None, templates_dir: str | PathLike[str] | None = None) -> TemplateAddResult | ScError: ...
+def lint_templates(templates: Sequence[str | PathLike[str]] | None = (), *, root: str | PathLike[str] | None = ".") -> LintReport | ScError: ...
+
+
+class ReportsInitResult:
+    @property
+    def workspace_root(self) -> str: ...
+    @property
+    def created_paths(self) -> list[str]: ...
+
+
+class ReportsSmokeResult:
+    @property
+    def report_id(self) -> str: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def produced_at(self) -> str: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def entrypoint(self) -> str: ...
+    @property
+    def metadata(self) -> str: ...
+    @property
+    def artifacts(self) -> list[str]: ...
+    @property
+    def archived_artifacts(self) -> list[str]: ...
+    @property
+    def warnings(self) -> list[dict[str, Any]]: ...
+
+
+class ReportIndex:
+    @property
+    def report_count(self) -> int: ...
+    @property
+    def entries(self) -> list[dict[str, Any]]: ...
+
+
+class ReportVerifyResult:
+    @property
+    def required_count(self) -> int: ...
+    @property
+    def verified_count(self) -> int: ...
+
+
+class ReportCatalog:
+    @property
+    def catalog_path(self) -> str: ...
+    @property
+    def report_count(self) -> int: ...
+    @property
+    def reports(self) -> list[dict[str, Any]]: ...
+
+
+class RenderManyResult:
+    @property
+    def output_count(self) -> int: ...
+    @property
+    def manifest_path(self) -> str: ...
+    @property
+    def entries(self) -> list[dict[str, Any]]: ...
+    @property
+    def generated_outputs(self) -> list[str]: ...
+
+
+class MaterializedReport:
+    @property
+    def report_id(self) -> str: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def produced_at(self) -> str: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def entrypoint(self) -> str: ...
+    @property
+    def metadata(self) -> str: ...
+    @property
+    def artifacts(self) -> list[str]: ...
+    @property
+    def archived_artifacts(self) -> list[str]: ...
+
+
+class PublishManifestResult:
+    @property
+    def manifest_path(self) -> str: ...
+    @property
+    def report_count(self) -> int: ...
+    @property
+    def manifest(self) -> dict[str, Any]: ...
+
+
+def reports_init(root: str | PathLike[str]) -> ReportsInitResult | ScError: ...
+def reports_smoke(root: str | PathLike[str], *, fixture: str | PathLike[str], vars: str | PathLike[str], archive: bool | None = False) -> ReportsSmokeResult | ScError: ...
+def reports_index(root: str | PathLike[str]) -> ReportIndex | ScError: ...
+def reports_verify(root: str | PathLike[str]) -> ReportVerifyResult | ScError: ...
+def report_catalog(root: str | PathLike[str]) -> ReportCatalog | ScError: ...
+def report_render_many(root: str | PathLike[str], *, id: str, glob: str, output_dir: str | PathLike[str], template: str | None = None, family: str | None = None) -> RenderManyResult | ScError: ...
+def reports_finalize(root: str | PathLike[str], *, report_id: str, kind: str, status: str | None = "pass", entrypoint: str | PathLike[str], artifacts: Sequence[str | PathLike[str]] | None = (), archive: bool | None = False) -> MaterializedReport | ScError: ...
+def reports_render_spec(root: str | PathLike[str], *, spec_path: str | PathLike[str], archive: bool | None = False) -> ReportsSmokeResult | ScError: ...
+def reports_publish_manifest(root: str | PathLike[str]) -> PublishManifestResult | ScError: ...

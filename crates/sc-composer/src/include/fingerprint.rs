@@ -1,5 +1,6 @@
 //! Construction of the caller-owned sc-sha composition manifest.
 
+use crate::messages::{ALLOWED_ROOT, CANNOT_DERIVE_A, INCLUDE_PATH_IS, INVALID_CANONICAL_INCLUDE};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -9,8 +10,9 @@ use sc_sha::{
 };
 
 use super::expansion::ExpansionState;
-use crate::error::{ComposeError, IncludeError};
-use crate::{ConfiningRoot, DiagnosticCode};
+use crate::ConfiningRoot;
+use crate::codes;
+use crate::error::ComposeError;
 
 /// Source-composition identity plus the evidence used to calculate it.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,21 +33,13 @@ impl ExpansionState {
             edges: self.edges.clone(),
         };
         let source_sha = calculate_composition_hash(&manifest).map_err(|error| {
-            ComposeError::from(IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                format!("resolved include manifest is invalid: {error}"),
-                self.active_chain.clone(),
-            ))
+            sc_error::Error::internal("failed to hash the include manifest").with_source(error)
         })?;
 
         Ok(CompositionFingerprint {
             source_sha,
             manifest,
-            resolved_files: self
-                .resolved_files
-                .iter()
-                .map(Clone::clone)
-                .collect::<Vec<_>>(),
+            resolved_files: self.resolved_files.clone(),
         })
     }
 }
@@ -55,7 +49,7 @@ pub(super) fn canonical_source(
     path: &Path,
     root: &Path,
     allowed_roots: &[ConfiningRoot],
-) -> Result<CanonicalSource, IncludeError> {
+) -> Result<CanonicalSource, sc_error::Error> {
     let relative = if let Ok(relative) = path.strip_prefix(root) {
         relative.to_path_buf()
     } else if let Some((index, allowed)) = allowed_roots
@@ -63,36 +57,27 @@ pub(super) fn canonical_source(
         .enumerate()
         .find(|(_, allowed)| path.starts_with(allowed.as_path()))
     {
-        let relative = path.strip_prefix(allowed.as_path()).map_err(|_error| {
-            IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                format!("cannot derive a canonical source for {}", path.display()),
-                Vec::new(),
-            )
+        let relative = path.strip_prefix(allowed.as_path()).map_err(|error| {
+            sc_error::Error::internal(sc_error::fill(CANNOT_DERIVE_A, &[&path.display()]))
+                .with_source(error)
         })?;
-        let mut prefixed = PathBuf::from(format!("allowed-root-{index}"));
+        let mut prefixed = PathBuf::from(sc_error::fill(ALLOWED_ROOT, &[&index]));
         prefixed.push(relative);
         prefixed
     } else {
-        return Err(IncludeError::new(
-            DiagnosticCode::ErrIncludeEscape,
-            format!(
-                "include path is outside the configured source roots: {}",
-                path.display()
-            ),
-            Vec::new(),
-        ));
+        return Err(codes::err_include_escape(sc_error::fill(
+            INCLUDE_PATH_IS,
+            &[&path.display()],
+        )));
     };
 
     let value = crate::to_forward_slash(&relative);
     CanonicalTemplatePath::try_from(value)
         .map(CanonicalSource::LocalPath)
         .map_err(|error| {
-            IncludeError::new(
-                DiagnosticCode::ErrConfigRead,
-                format!("invalid canonical include source: {error}"),
-                Vec::new(),
-            )
+            codes::err_config_read(sc_error::fill(INVALID_CANONICAL_INCLUDE, &[&error]))
+                .with_class(codes::INCLUDE)
+                .with_field("path", path)
         })
 }
 

@@ -1,34 +1,32 @@
 //! Pure known-template extraction contract and report model.
 
+use crate::messages::VARIABLE_HAS_MULTIPLE;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::diagnostics::DiagnosticCode;
 use crate::types::VariableName;
 
+mod confidence;
 mod error;
 mod input_limits;
 mod json;
+mod pipeline;
+mod placeholder;
 mod raw;
 pub(crate) mod raw_text;
+mod structural;
 mod toml;
 mod xml;
 mod xml_prefix;
 mod yaml;
 
-fn line_column(source: &str, byte_offset: usize) -> (usize, usize) {
-    let prefix = &source[..byte_offset];
-    let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
-    let column_start = prefix.rfind('\n').map_or(0, |index| index + 1);
-    let column = source[column_start..byte_offset].chars().count() + 1;
-    (line, column)
-}
+use crate::template_scanner::line_column;
 
 #[cfg(test)]
 mod tests;
 
-pub use error::ExtractError;
+use crate::ComposeError;
 pub use json::{JsonExtractionReport, JsonExtractionSource, JsonPathSegment};
 pub use raw::{RawExtractionReport, RawExtractionSource, RawPathSegment};
 pub use toml::{TomlExtractionReport, TomlExtractionSource, TomlPathSegment};
@@ -73,20 +71,104 @@ pub enum ExtractionSource {
     Raw(RawExtractionSource),
 }
 
-/// Output format supported by the initial extraction contract.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExtractFormat {
-    /// Known-template XML output.
-    Xml,
-    /// Known-template JSON output.
-    Json,
-    /// Known-template YAML output.
-    Yaml,
-    /// Known-template TOML output.
-    Toml,
-    /// Known-template raw text.
-    Raw,
+impl ExtractionSource {
+    /// Stable source kind used by presentation adapters.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Xml(XmlExtractionSource::Attribute { .. }) => "attribute",
+            Self::Xml(XmlExtractionSource::TextNode) => "text_node",
+            Self::Xml(XmlExtractionSource::ElementContent) => "element_content",
+            Self::Json(JsonExtractionSource::StringValue)
+            | Self::Toml(TomlExtractionSource::StringValue) => "string_value",
+            Self::Yaml(YamlExtractionSource::StringScalar) => "string_scalar",
+            Self::Raw(RawExtractionSource::TextSpan) => "text_span",
+        }
+    }
+    /// Attribute name, when this source names an XML attribute.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Xml(XmlExtractionSource::Attribute { name }) => Some(name),
+            _ => None,
+        }
+    }
+}
+
+impl ExtractionPathSegment {
+    /// Stable segment kind used by presentation adapters.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Xml(XmlPathSegment::Element { .. }) => "element",
+            Self::Xml(XmlPathSegment::Attribute { .. }) => "attribute",
+            Self::Json(JsonPathSegment::ObjectKey { .. }) => "object_key",
+            Self::Json(JsonPathSegment::ArrayIndex { .. })
+            | Self::Toml(TomlPathSegment::ArrayIndex { .. }) => "array_index",
+            Self::Yaml(YamlPathSegment::MappingKey { .. }) => "mapping_key",
+            Self::Yaml(YamlPathSegment::SequenceIndex { .. }) => "sequence_index",
+            Self::Toml(TomlPathSegment::TableKey { .. }) => "table_key",
+            Self::Raw(_) => "text_span",
+        }
+    }
+    /// Element, attribute or mapping-key name, when present.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            Self::Xml(
+                XmlPathSegment::Element { name, .. } | XmlPathSegment::Attribute { name },
+            ) => Some(name),
+            Self::Json(JsonPathSegment::ObjectKey { key })
+            | Self::Yaml(YamlPathSegment::MappingKey { key })
+            | Self::Toml(TomlPathSegment::TableKey { key }) => Some(key),
+            _ => None,
+        }
+    }
+    /// XML element ordinal or sequence/array index, when present.
+    #[must_use]
+    pub const fn ordinal(&self) -> Option<usize> {
+        match self {
+            Self::Xml(XmlPathSegment::Element { ordinal, .. }) => Some(*ordinal),
+            Self::Json(JsonPathSegment::ArrayIndex { index })
+            | Self::Toml(TomlPathSegment::ArrayIndex { index })
+            | Self::Yaml(YamlPathSegment::SequenceIndex { index }) => Some(*index),
+            _ => None,
+        }
+    }
+}
+
+crate::wire_enum! {
+    /// Output format supported by the initial extraction contract.
+    pub enum ExtractFormat {
+        /// Known-template XML output.
+        Xml = "xml",
+        /// Known-template JSON output.
+        Json = "json",
+        /// Known-template YAML output.
+        Yaml = "yaml",
+        /// Known-template TOML output.
+        Toml = "toml",
+        /// Known-template raw text.
+        Raw = "raw",
+    }
+}
+
+#[cfg(test)]
+mod format_wire_tests {
+    use super::ExtractFormat;
+
+    #[test]
+    fn format_names_match_serde_wire_names() {
+        for format in [
+            ExtractFormat::Xml,
+            ExtractFormat::Json,
+            ExtractFormat::Yaml,
+            ExtractFormat::Toml,
+            ExtractFormat::Raw,
+        ] {
+            assert_eq!(serde_json::to_value(format).unwrap(), format.as_str());
+        }
+    }
 }
 
 /// In-memory request for known-template extraction.
@@ -105,6 +187,11 @@ pub struct ExtractRequest<'a> {
 }
 
 impl<'a> ExtractRequest<'a> {
+    pub(crate) fn selects(&self, variable: &VariableName) -> bool {
+        (self.include.is_empty() || self.include.contains(variable))
+            && !self.exclude.contains(variable)
+    }
+
     /// Create an in-memory extraction request.
     #[must_use]
     pub const fn new(
@@ -127,40 +214,50 @@ impl<'a> ExtractRequest<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`ExtractError::InvalidRequest`] for empty sources, duplicate
+    /// Returns `ERR_ARGUMENT` for empty sources, duplicate
     /// filters, or a variable present in both filters.
-    pub fn validate(&self) -> Result<(), ExtractError> {
+    pub fn validate(&self) -> Result<(), ComposeError> {
         if self.template.trim().is_empty() {
-            return Err(ExtractError::invalid_request(
-                "template source must not be empty",
+            return Err(crate::extract::error::invalid_request(
+                "template",
+                "nonempty source",
+                self.template,
             ));
         }
         if self.rendered.trim().is_empty() {
-            return Err(ExtractError::invalid_request(
-                "rendered source must not be empty",
+            return Err(crate::extract::error::invalid_request(
+                "rendered",
+                "nonempty source",
+                self.rendered,
             ));
         }
 
         let mut include = BTreeSet::new();
         for variable in self.include {
             if !include.insert(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "duplicate include variable: {variable}"
-                )));
+                return Err(crate::extract::error::invalid_request(
+                    "include",
+                    "unique variables",
+                    variable,
+                ));
             }
         }
 
         let mut exclude = BTreeSet::new();
         for variable in self.exclude {
             if !exclude.insert(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "duplicate exclude variable: {variable}"
-                )));
+                return Err(crate::extract::error::invalid_request(
+                    "exclude",
+                    "unique variables",
+                    variable,
+                ));
             }
             if include.contains(variable) {
-                return Err(ExtractError::invalid_request(format!(
-                    "variable appears in both include and exclude filters: {variable}"
-                )));
+                return Err(crate::extract::error::invalid_request(
+                    "exclude",
+                    "variables absent from include",
+                    variable,
+                ));
             }
         }
 
@@ -186,7 +283,7 @@ impl<P, S> ExtractionReport<P, S> {
     ///
     /// # Errors
     ///
-    /// Returns [`ExtractError::InvalidRequest`] for a non-finite or out of
+    /// Returns `ERR_ARGUMENT` for a non-finite or out of
     /// range confidence. Repeated variables remain in `occurrences`, but are
     /// omitted from `values` and receive an `Ambiguous` diagnostic so callers
     /// can inspect the evidence without accidentally consuming a guessed value.
@@ -196,13 +293,13 @@ impl<P, S> ExtractionReport<P, S> {
         occurrences: Vec<ExtractionOccurrence<P, S>>,
         confidence: f64,
         diagnostics: Vec<ExtractionDiagnostic>,
-    ) -> Result<Self, ExtractError> {
+    ) -> Result<Self, ComposeError> {
         Self::new_with_ambiguity_code(
             values,
             occurrences,
             confidence,
             diagnostics,
-            DiagnosticCode::ErrExtractAmbiguous,
+            crate::codes::ERR_EXTRACT_AMBIGUOUS,
         )
     }
 
@@ -210,50 +307,45 @@ impl<P, S> ExtractionReport<P, S> {
     ///
     /// # Errors
     ///
-    /// Returns [`ExtractError::InvalidRequest`] when confidence is not finite
+    /// Returns `ERR_ARGUMENT` when confidence is not finite
     /// or falls outside the inclusive range `0.0..=1.0`.
     pub fn new_with_ambiguity_code(
-        values: BTreeMap<VariableName, String>,
+        mut values: BTreeMap<VariableName, String>,
         occurrences: Vec<ExtractionOccurrence<P, S>>,
         mut confidence: f64,
-        diagnostics: Vec<ExtractionDiagnostic>,
-        ambiguity_code: DiagnosticCode,
-    ) -> Result<Self, ExtractError> {
+        mut diagnostics: Vec<ExtractionDiagnostic>,
+        ambiguity_code: sc_error::Code,
+    ) -> Result<Self, ComposeError> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
-            return Err(ExtractError::invalid_request(
-                "confidence must be finite and within 0.0..=1.0",
+            return Err(crate::extract::error::invalid_request(
+                "confidence",
+                "a finite number within 0.0..=1.0",
+                confidence,
             ));
         }
 
-        let mut values = values;
-        let mut diagnostics = diagnostics;
         let mut seen = BTreeSet::new();
-        let mut duplicate_diagnostics = Vec::new();
         let mut has_duplicates = false;
         for (index, occurrence) in occurrences.iter().enumerate() {
             if !seen.insert(&occurrence.variable) {
                 has_duplicates = true;
                 values.remove(&occurrence.variable);
-                duplicate_diagnostics.push(ExtractionDiagnostic::new(
+                diagnostics.push(ExtractionDiagnostic::new(
                     ambiguity_code,
                     ExtractionDiagnosticKind::Ambiguous,
-                    format!(
-                        "variable has multiple structural occurrences: {}",
-                        occurrence.variable
-                    ),
+                    sc_error::fill(VARIABLE_HAS_MULTIPLE, &[&occurrence.variable]),
                     Some(OccurrenceIndex(index)),
                 ));
             }
         }
-        diagnostics.extend(duplicate_diagnostics);
         if has_duplicates {
             confidence = confidence.min(0.5);
             if !diagnostics
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::WarnExtractLowConfidence)
+                .any(|diagnostic| diagnostic.code == crate::codes::WARN_EXTRACT_LOW_CONFIDENCE)
             {
                 diagnostics.push(ExtractionDiagnostic::new(
-                    DiagnosticCode::WarnExtractLowConfidence,
+                    crate::codes::WARN_EXTRACT_LOW_CONFIDENCE,
                     ExtractionDiagnosticKind::NotObserved,
                     "duplicate variable occurrences prevent a high-confidence extraction",
                     None,
@@ -268,6 +360,32 @@ impl<P, S> ExtractionReport<P, S> {
             diagnostics,
         })
     }
+}
+
+fn collect_captures<P, S>(
+    request: &ExtractRequest<'_>,
+    captures: impl IntoIterator<Item = (VariableName, Vec<P>, S, String)>,
+) -> (
+    BTreeMap<VariableName, String>,
+    Vec<ExtractionOccurrence<P, S>>,
+) {
+    let mut values = BTreeMap::new();
+    let mut occurrences = Vec::new();
+    for (variable, path, source, rendered_text) in captures {
+        if !request.selects(&variable) {
+            continue;
+        }
+        values
+            .entry(variable.clone())
+            .or_insert_with(|| rendered_text.clone());
+        occurrences.push(ExtractionOccurrence {
+            variable,
+            path,
+            source,
+            rendered_text: Some(rendered_text),
+        });
+    }
+    (values, occurrences)
 }
 
 /// Evidence for one variable occurrence in a structured output.
@@ -318,7 +436,8 @@ pub enum OccurrenceSource {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExtractionDiagnostic {
     /// Stable diagnostic code.
-    pub code: DiagnosticCode,
+    #[serde(with = "crate::details::code_serde")]
+    pub code: sc_error::Code,
     /// Semantic diagnostic category.
     pub kind: ExtractionDiagnosticKind,
     /// Human-readable diagnostic message.
@@ -331,7 +450,7 @@ impl ExtractionDiagnostic {
     /// Construct a diagnostic with stable code, category, and message.
     #[must_use]
     pub fn new(
-        code: DiagnosticCode,
+        code: sc_error::Code,
         kind: ExtractionDiagnosticKind,
         message: impl Into<String>,
         occurrence: Option<OccurrenceIndex>,
@@ -368,23 +487,30 @@ pub struct OccurrenceIndex(pub usize);
 ///
 /// # Errors
 ///
-/// Invalid requests return [`ExtractError::InvalidRequest`]. XML requests are
+/// Invalid requests return `ERR_ARGUMENT`. XML requests are
 /// evaluated against the known-template structural extraction contract.
 pub fn extract(
     request: &ExtractRequest<'_>,
-) -> Result<ExtractionReport<ExtractionPathSegment, ExtractionSource>, ExtractError> {
+) -> Result<ExtractionReport<ExtractionPathSegment, ExtractionSource>, ComposeError> {
     request.validate()?;
     match request.format {
-        ExtractFormat::Xml => xml::extract_xml(request).map(map_xml_report),
-        ExtractFormat::Json => json::extract_json(request).map(map_json_report),
-        ExtractFormat::Yaml => yaml::extract_yaml(request).map(map_yaml_report),
-        ExtractFormat::Toml => toml::extract_toml(request).map(map_toml_report),
-        ExtractFormat::Raw => raw::extract_raw(request).map(map_raw_report),
+        ExtractFormat::Xml => xml::extract_xml(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Xml, ExtractionSource::Xml)),
+        ExtractFormat::Json => json::extract_json(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Json, ExtractionSource::Json)),
+        ExtractFormat::Yaml => yaml::extract_yaml(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Yaml, ExtractionSource::Yaml)),
+        ExtractFormat::Toml => toml::extract_toml(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Toml, ExtractionSource::Toml)),
+        ExtractFormat::Raw => raw::extract_raw(request)
+            .map(|report| map_report(report, ExtractionPathSegment::Raw, ExtractionSource::Raw)),
     }
 }
 
-fn map_raw_report(
-    report: RawExtractionReport,
+fn map_report<P, S>(
+    report: ExtractionReport<P, S>,
+    map_path: impl Fn(P) -> ExtractionPathSegment,
+    map_source: impl Fn(S) -> ExtractionSource,
 ) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
     ExtractionReport {
         values: report.values,
@@ -393,108 +519,8 @@ fn map_raw_report(
             .into_iter()
             .map(|occurrence| ExtractionOccurrence {
                 variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Raw)
-                    .collect(),
-                source: ExtractionSource::Raw(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_xml_report(
-    report: XmlExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Xml)
-                    .collect(),
-                source: ExtractionSource::Xml(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_json_report(
-    report: JsonExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Json)
-                    .collect(),
-                source: ExtractionSource::Json(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_yaml_report(
-    report: YamlExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Yaml)
-                    .collect(),
-                source: ExtractionSource::Yaml(occurrence.source),
-                rendered_text: occurrence.rendered_text,
-            })
-            .collect(),
-        confidence: report.confidence,
-        diagnostics: report.diagnostics,
-    }
-}
-
-fn map_toml_report(
-    report: TomlExtractionReport,
-) -> ExtractionReport<ExtractionPathSegment, ExtractionSource> {
-    ExtractionReport {
-        values: report.values,
-        occurrences: report
-            .occurrences
-            .into_iter()
-            .map(|occurrence| ExtractionOccurrence {
-                variable: occurrence.variable,
-                path: occurrence
-                    .path
-                    .into_iter()
-                    .map(ExtractionPathSegment::Toml)
-                    .collect(),
-                source: ExtractionSource::Toml(occurrence.source),
+                path: occurrence.path.into_iter().map(&map_path).collect(),
+                source: map_source(occurrence.source),
                 rendered_text: occurrence.rendered_text,
             })
             .collect(),

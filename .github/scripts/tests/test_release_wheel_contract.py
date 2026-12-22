@@ -67,6 +67,22 @@ class WheelContractTest(unittest.TestCase):
             self.assertTrue(flags, rel)
             self.assertIn("manylinux2014", flags, rel)
 
+    def test_all_zig_wheel_jobs_use_fixed_maturin(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("maturin[zig]==1.14.1", ci)
+        for prefix in (ROOT, ROOT / "plugins/sc-publish"):
+            action = (prefix / ".github/actions/setup-python-release-build/action.yml").read_text(encoding="utf-8")
+            # sc-publish 2878ff5 pins maturin and ziglang separately.
+            self.assertIn("maturin==1.16.0", action)
+            self.assertIn("ziglang==0.17.1", action)
+            for workflow in ("release.yml", "prerelease-archive.yml"):
+                text = (prefix / ".github/workflows" / workflow).read_text(encoding="utf-8")
+                self.assertIn("./.github/actions/setup-python-release-build", text)
+                self.assertIn("--zig", text)
+        preflight = (ROOT / ".github/workflows/go-native-preflight.yml").read_text(encoding="utf-8")
+        self.assertIn("./.github/actions/setup-python-release-build", preflight)
+        self.assertIn("--zig", preflight)
+
     def test_produced_arm64_tag_is_asserted_as_manylinux2014_aarch64(self):
         text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("*manylinux2014_aarch64*.whl", text)

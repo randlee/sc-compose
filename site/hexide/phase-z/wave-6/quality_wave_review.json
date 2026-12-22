@@ -1,0 +1,78 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "24f017685105b341599cc5ae76dbb862412423c6...35d32fcd5f8ab4ff53c34d8c2c17d194386c9714"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2701,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5288,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12735,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6934,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 766,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.180",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/support/mod.rs:123",
+   "summary": "sc_compose() now points HOME/USERPROFILE at a temp dir but leaves the child's cwd in the checkout; config_context.rs uses the cwd as workspace root and sc-compose-config load.rs:219-231 walks ancestors for the nearest `.sc` dir, skipping only the configured home. With HOME overridden, a real ~/.sc above the checkout (exists on this host) is no longer skipped and is read as project config, so results depend on the host.",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.181",
+   "severity": "blocking",
+   "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:608",
+   "summary": "comp-9gvas (W6.1) named fuzz_regressions.rs:608 and :631, but literal_round_trip (python) and assert_sh_round_trip (sh) still call Command::output() with no deadline; the file already uses bounded_command at line 826 and the delta does not touch it. A hung child blocks the suite.",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.182",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/snapshot.rs:103",
+   "summary": "snapshot::render_error(impl Display) turns io::Error/ConfiningRoot errors into BeadComposeError::RenderFailed { message: String } with no source, so source() is None; this wave routes more sites through it (render.rs:115,177,181,193). DirectSnapshotFailed/DirectSourceFailed already keep boxed sources.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 11,
+ "summary": "FAIL: 3 open findings (2 blocking test-code, 1 minor). Reviews were read-only: Rust QA agent was stopped before it ran (machine-load concern), so only cargo fmt --check (pass) and sc-lint line counts were run; clippy, tests, wheels, xwin and CLI/wheel base-vs-head comparison were NOT run. All 8 open wave-5 findings verified fixed. Duplicates not refiled: W6QA-001 = comp-phase-z.166, W6QA-003 = .130, RBP-F051 declined .39. net_line_delta values are estimates."
+}

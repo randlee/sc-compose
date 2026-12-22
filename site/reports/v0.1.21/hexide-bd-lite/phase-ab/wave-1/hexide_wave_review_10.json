@@ -1,0 +1,93 @@
+{
+  "reviewer": "hexide-bd-reviewer (hexide-wave-review 10)",
+  "mode": "aggressive",
+  "scope": [
+    "CHANGELOG.md"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "CHANGELOG.md",
+      "lines": 855,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.69",
+      "severity": "important",
+      "location": "CHANGELOG.md:88",
+      "summary": "unreleased 1.10.0 rows record ERR_VAL_ARGUMENT, ScConfigError and ErrorJson that never shipped",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.71",
+      "severity": "important",
+      "location": "crates/sc-compose-packs/src/store.rs:399",
+      "summary": "three typed-only ReviewConfiguration hints never reach any output",
+      "net_line_delta": -30,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.72",
+      "severity": "minor",
+      "location": "CHANGELOG.md:25",
+      "summary": "test and bead-id notes in the user-facing changelog",
+      "net_line_delta": -3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.86",
+      "severity": "minor",
+      "location": "CHANGELOG.md:659",
+      "summary": "release 1.4.0 has two Changed sections",
+      "net_line_delta": -2,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.100",
+      "severity": "important",
+      "location": "CHANGELOG.md:75",
+      "summary": "code table names ERR_CONFIG_READ where ERR_IO ships",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.101",
+      "severity": "important",
+      "location": "CHANGELOG.md:28",
+      "summary": "migration note omits atm-bd wheel consumer",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.102",
+      "severity": "important",
+      "location": "CHANGELOG.md:42",
+      "summary": "repeated entries and items no release contained",
+      "net_line_delta": -11,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.103",
+      "severity": "minor",
+      "location": "CHANGELOG.md:16",
+      "summary": "internal structure notes",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.104",
+      "severity": "minor",
+      "location": "CHANGELOG.md:64",
+      "summary": "lone-dash scope note probably stale",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -56,
+  "not_reviewed": [
+    "CHANGELOG.md rows 73,74,76,77,80-83 and the 107-code count on line 11 not verified; no builds run"
+  ]
+}

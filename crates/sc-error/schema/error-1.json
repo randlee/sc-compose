@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sc-error/1 error document",
+  "type": "object",
+  "required": ["schema", "code", "class", "severity", "message", "details", "hints", "cause"],
+  "properties": {
+    "schema": {"const": "sc-error/1"},
+    "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+    "class": {"type": "string"},
+    "severity": {"enum": ["error", "warning", "info"]},
+    "message": {"type": "string"},
+    "details": {"type": "object", "description": "Structured values including null, booleans, JSON numbers, strings, arrays and objects with arbitrary keys."},
+    "hints": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "cause": {"type": "array", "items": {"anyOf": [
+      {"$ref": "#"},
+      {"type": "object", "required": ["message"], "properties": {
+        "message": {"type": "string"}, "kind": {"type": "string"}, "os_error": {"type": ["integer", "null"]}
+      }}
+    ]}}
+  }
+}

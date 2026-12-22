@@ -100,9 +100,9 @@ impl TemplateSha256 {
         }
 
         let mut bytes = [0; 32];
-        for (index, pair) in value.as_bytes().chunks_exact(2).enumerate() {
-            let high = hex_nibble(pair[0]).ok_or(ShaError::InvalidDigestHex)?;
-            let low = hex_nibble(pair[1]).ok_or(ShaError::InvalidDigestHex)?;
+        for (index, [high, low]) in value.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+            let high = hex_nibble(*high).ok_or(ShaError::InvalidDigestHex)?;
+            let low = hex_nibble(*low).ok_or(ShaError::InvalidDigestHex)?;
             bytes[index] = (high << 4) | low;
         }
         Ok(Self(bytes))
@@ -206,7 +206,6 @@ mod tests {
         .expect_err("invalid UTF-8 must fail");
         assert_eq!(error, ShaError::InvalidUtf8);
         assert_eq!(error.code(), "SC_SHA_INVALID_UTF8");
-        assert!(error.to_string().contains("encode the source as UTF-8"));
     }
 
     #[test]

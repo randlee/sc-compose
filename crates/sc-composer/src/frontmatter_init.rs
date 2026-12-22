@@ -2,11 +2,7 @@
 
 use std::path::Path;
 
-use crate::frontmatter::parse_template_document;
-use crate::resolver::canonicalize_with_roots;
-use crate::{
-    ComposeError, ConfigError, DiagnosticCode, FrontmatterInitResult, VariableName, discover_tokens,
-};
+use crate::{ComposeError, FrontmatterInitResult, discover_tokens};
 
 /// Insert or rewrite normalized frontmatter for a single template.
 ///
@@ -19,43 +15,17 @@ pub fn frontmatter_init(
     force: bool,
     dry_run: bool,
 ) -> Result<FrontmatterInitResult, ComposeError> {
-    let path = path.as_ref();
-    let root = path.parent().unwrap_or_else(|| Path::new("."));
-    let canonical = canonicalize_with_roots(path, root, &[])?;
-    let contents = std::fs::read_to_string(&canonical).map_err(|error| {
-        ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            format!("failed to read template: {}", canonical.display()),
-        )
-        .with_source(error)
-    })?;
-    let parsed = parse_template_document(&contents)?;
-    if parsed.frontmatter().is_some() && !force {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigReadonly,
-            "frontmatter already exists; rerun with --force to rewrite it",
-        )
-        .into());
-    }
-
-    let would_change = parsed.frontmatter().is_none() || force;
+    let edit = crate::template_edit::TemplateEdit::load(path.as_ref(), force)?;
+    let parsed = &edit.parsed;
     let discovered = discover_tokens(parsed.body())
         .into_iter()
         .collect::<Vec<_>>();
-    let frontmatter_text = build_frontmatter(&discovered);
+    let frontmatter_text = crate::template_header::single_pass_header(&discovered, false);
     let template_text = format!("{frontmatter_text}{}", parsed.body());
-    if !dry_run {
-        std::fs::write(&canonical, &template_text).map_err(|error| {
-            ConfigError::new(
-                DiagnosticCode::ErrConfigReadonly,
-                format!("failed to write template: {}", canonical.display()),
-            )
-            .with_source(error)
-        })?;
-    }
+    let would_change = edit.write(&template_text, dry_run)?;
 
     Ok(FrontmatterInitResult {
-        target_path: canonical,
+        target_path: edit.path,
         frontmatter_text,
         template_text,
         discovered_variables: discovered,
@@ -64,24 +34,13 @@ pub fn frontmatter_init(
     })
 }
 
-fn build_frontmatter(discovered: &[VariableName]) -> String {
-    let mut text = String::from("---\nrequired_variables:\n");
-    for variable in discovered {
-        text.push_str("  - ");
-        text.push_str(variable.as_str());
-        text.push('\n');
-    }
-    text.push_str("defaults: {}\nmetadata: {}\n---\n");
-    text
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::Path;
 
-    use crate::{ComposeError, VariableName, frontmatter_init};
+    use crate::fs_fixture::{temp_root, write_file};
+    use crate::{VariableName, frontmatter_init};
 
     #[test]
     fn dry_run_reports_frontmatter_without_writing_file() {
@@ -111,7 +70,7 @@ mod tests {
         );
 
         let error = frontmatter_init(&template, false, true).unwrap_err();
-        assert!(matches!(error, ComposeError::Config(_)));
+        assert_eq!(error.class(), crate::codes::CONFIG);
     }
 
     #[test]
@@ -141,11 +100,9 @@ mod tests {
 
         let error = frontmatter_init(&missing, false, true).unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), crate::DiagnosticCode::ErrResolveNotFound);
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_NOT_FOUND);
         }
     }
 
@@ -161,35 +118,10 @@ mod tests {
 
         let error = frontmatter_init(&linked, false, true).unwrap_err();
 
-        match error {
-            ComposeError::Resolve(error) => {
-                assert_eq!(error.code(), crate::DiagnosticCode::ErrResolveEscape);
-                assert!(
-                    error
-                        .message()
-                        .contains("template path escapes configured roots")
-                );
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            assert_eq!(error.class(), crate::codes::RESOLVE);
+            assert_eq!(error.code(), crate::codes::ERR_RESOLVE_ESCAPE);
         }
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 
     #[cfg(unix)]

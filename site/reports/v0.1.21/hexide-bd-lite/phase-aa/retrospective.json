@@ -1,0 +1,119 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "retrospective",
+ "scope": "phase aa, waves 1-4",
+ "frozen_head": "a2814c78d384709fd6de5a7f1425d28420325625",
+ "crates": [
+  {
+   "crate": "python",
+   "production_lines": 2592,
+   "limit": 2615,
+   "lines": 2592
+  },
+  {
+   "crate": "sc-compose",
+   "production_lines": 5065,
+   "limit": 5120,
+   "lines": 5065
+  },
+  {
+   "crate": "sc-compose-config",
+   "production_lines": 659,
+   "limit": 672,
+   "lines": 659
+  },
+  {
+   "crate": "sc-compose-packs",
+   "production_lines": 577,
+   "limit": 632,
+   "lines": 577
+  },
+  {
+   "crate": "sc-compose-reports",
+   "production_lines": 2133,
+   "limit": 2352,
+   "lines": 2133
+  },
+  {
+   "crate": "sc-composer",
+   "production_lines": 11888,
+   "limit": 12440,
+   "lines": 11888
+  },
+  {
+   "crate": "sc-composer-beads",
+   "production_lines": 6537,
+   "limit": 6890,
+   "lines": 6537
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "production_lines": 730,
+   "limit": 733,
+   "lines": 730
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase aa delivered its goal: sc-error 0.1.0 (543 lines) is the one error value, every library declares its codes through error_codes!, the CLI and both wheels map classes from one table, and the docli catalog now has 148/148 descriptions. Every crate is under its plan.toml limit at a2814c78. The cost was one unplanned fix wave. Its main cause was a plan error of mine: W3.4 edited the vendored sc-publish kit, against sc-publish CONTRIBUTING rule 6. That needed a revert, a re-vendor and an upstream PR (#278) that failed merge-readiness until we reverted. Line reduction in wave 3 landed at about half the -619 budget, because triage took reviewer estimates unmeasured. The conservative last-wave reviews worked as intended: they found real bugs (a reports exit-code regression, Windows-only test failures, wrong remedies in catalog text) and no nit churn. Not independently verified: claims were checked against beads, CI results relayed by team-lead and my own git checks; no background explore agents were run for this retrospective.",
+ "retrospective": {
+  "went_sideways": [
+   "W3.4 hand-edited the vendored sc-publish kit (my plan step 8), which needed wave 4 beads w4_3a/w4_3b, a pin fix (.129) and a #278 rule-6 QA fail",
+   "Wave-3 removal budgets came from unmeasured reviewer estimates; most beads landed at about half",
+   "Phase-aa test rewrites hard-coded '/' in path messages; Windows runtime failures reached CI only, because local checks are cargo xwin --no-run",
+   "W3.8 flipped a test to match a regressed exit code (ERR_CONFIG_PARSE for a copy failure); QA caught it",
+   "Catalog descriptions (W4.4) were written from one raise site each; QA found a wrong remedy (BEADS_POUR_AUTH_INVALID)",
+   "Thin bead paths caused 3 of 5 wave-4 dev questions (w4_3a paths, w4_3b file set, consumer pin test)",
+   "A wave-branch edit to a record (W3.9, architecture.md) conflicted with the reviewed record at phase landing"
+  ],
+  "helped": [
+   "The v1.9.0 error_contract fixture as arbiter: it proved runtime output unchanged across conversions and catalog work",
+   "Pre-set bounds with revert-if-grows: simplifications that grew code were kept out without debate",
+   "Conservative review on the last waves: bugs only, no nit churn, phase closed",
+   "Folding same-root-cause findings into the in-flight bead instead of opening a wave 5",
+   "Rand's rule-6 ruling, which made the vendoring fix clean: an upstream PR plus an unmodified re-vendor"
+  ],
+  "real_issues": [
+   "Reports copy failure returned ERR_CONFIG_PARSE instead of ERR_RENDER_WRITE (contract exit code); fixed in w4_1",
+   "Release kit used the workspace version for sc-error 0.1.0; fixed upstream in sc-publish #278",
+   "Windows-only test failures in error_contract and reports; fixed test-side",
+   "Catalog remedy text that reproduced the error; fixed in W4.4"
+  ],
+  "recommendations": [
+   "Never plan edits to vendored kit files; send kit changes upstream and re-vendor unmodified (comp-lymfr)",
+   "Measure removal candidates before budgeting them (comp-5k4tw)",
+   "Write every owned path into a bead, including generated and mirrored files",
+   "Require catalog and doc text to cover every raise site, and name that in the brief",
+   "Treat Windows CI as the only runtime evidence for path or message tests; plan for it before landing",
+   "Keep record edits in the plan worktree only, including stale-text fixes"
+  ],
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "id": "hxd-e8m9",
+    "title": "hexide-wave-end pour: review/QA not blocked by dev beads"
+   },
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "id": "hxd-7pox",
+    "title": "phase-end repour: land_stack lacks new-wave edges; repour needs parent"
+   },
+   {
+    "repo": ".",
+    "id": "comp-lymfr",
+    "title": "Plan rule: no vendored kit edits"
+   },
+   {
+    "repo": ".",
+    "id": "comp-5k4tw",
+    "title": "Budget removals from measurements"
+   },
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "id": "hxd-dw8c",
+    "title": "hexide-phase-collect dolt_history query times out"
+   }
+  ],
+  "cancelled": []
+ }
+}

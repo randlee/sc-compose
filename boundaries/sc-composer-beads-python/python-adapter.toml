@@ -17,7 +17,7 @@ roots = ["execute_bead_request", "execute_bead_request_with_options"]
 
 [dependencies]
 allowed_dependents = []
-allowed_dependencies = ["sc-composer-beads", "pyo3", "serde", "serde_json"]
+allowed_dependencies = ["sc-composer-beads", "sc-compose-config", "pyo3", "serde", "serde_json", "sc-error"]
 forbidden_edges = []
 
 [references]

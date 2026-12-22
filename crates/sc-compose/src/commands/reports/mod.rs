@@ -2,6 +2,30 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 
+fn print_report_result(
+    (report_id, kind, produced_at, status): (&str, &str, &str, &str),
+    (entrypoint, metadata, artifacts, archived): (
+        &std::path::Path,
+        &std::path::Path,
+        &[PathBuf],
+        &[PathBuf],
+    ),
+) -> Result<(), crate::CommandError> {
+    crate::checked_println!("report_id: {report_id}");
+    crate::checked_println!("kind: {kind}");
+    crate::checked_println!("produced_at: {produced_at}");
+    crate::checked_println!("status: {status}");
+    crate::checked_println!("entrypoint: {}", sc_composer::to_forward_slash(entrypoint));
+    crate::checked_println!("metadata: {}", sc_composer::to_forward_slash(metadata));
+    for artifact in artifacts {
+        crate::checked_println!("artifact: {}", sc_composer::to_forward_slash(artifact));
+    }
+    for artifact in archived {
+        crate::checked_println!("archived: {}", sc_composer::to_forward_slash(artifact));
+    }
+    Ok(())
+}
+
 pub(crate) mod publish;
 pub(crate) mod render;
 pub(crate) mod scaffold;
@@ -21,7 +45,7 @@ pub(crate) struct ReportsArgs {
 #[derive(Debug, Clone, Subcommand)]
 pub(crate) enum ReportsSubcommand {
     #[command(about = "Initialize the shared reports scaffold")]
-    Init(ReportsInitArgs),
+    Init(RootArgs),
     #[command(about = "Run the shared smoke-report fixture harness")]
     Smoke(ReportsSmokeArgs),
     #[command(about = "Write shared report metadata and archive outputs for one producer result")]
@@ -29,19 +53,17 @@ pub(crate) enum ReportsSubcommand {
     #[command(about = "Render one semantic diagram spec to Mermaid output")]
     RenderSpec(ReportsRenderSpecArgs),
     #[command(about = "Summarize latest report entrypoints and sidecars")]
-    Index(ReportsIndexArgs),
+    Index(RootArgs),
     #[command(about = "Verify required report evidence from the catalog")]
-    Verify(ReportsVerifyArgs),
+    Verify(RootArgs),
     #[command(about = "Write one machine-readable publish manifest for current report outputs")]
-    PublishManifest(ReportsPublishManifestArgs),
+    PublishManifest(RootArgs),
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsInitArgs {
+pub(crate) struct RootArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -54,8 +76,6 @@ pub(crate) struct ReportsSmokeArgs {
     pub(crate) vars: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -74,8 +94,6 @@ pub(crate) struct ReportsFinalizeArgs {
     pub(crate) artifacts: Vec<PathBuf>,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -86,40 +104,6 @@ pub(crate) struct ReportsRenderSpecArgs {
     pub(crate) spec_path: PathBuf,
     #[arg(long)]
     pub(crate) archive: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsIndexArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsVerifyArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportsPublishManifestArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ReportCatalogArgs {
-    #[arg(long, default_value = ".")]
-    pub(crate) root: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -136,6 +120,16 @@ pub(crate) struct ReportRenderManyArgs {
     pub(crate) template_family: Option<String>,
     #[arg(long = "output-dir")]
     pub(crate) output_dir: PathBuf,
-    #[arg(long)]
-    pub(crate) json: bool,
+}
+
+/// Map a report failure, then emit the result as JSON or text.
+fn report_cmd<R: serde::Serialize>(
+    context: &crate::config_context::CommandContext,
+    result: Result<R, sc_compose_reports::ReportsError>,
+    text: impl FnOnce(&R) -> Result<(), crate::CommandError>,
+) -> Result<i32, crate::CommandError> {
+    let result = result?;
+    super::emit(context, &result, &[], crate::exit_codes::SUCCESS, || {
+        text(&result)
+    })
 }

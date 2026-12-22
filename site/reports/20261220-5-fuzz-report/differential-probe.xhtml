@@ -1,0 +1,112 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0005 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;DP-01&quot;,
+    &quot;DP-02&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DP-02&quot;,
+      &quot;summary&quot;: &quot;duplicate key plus out-of-range int: VARFILE vs PARSE, both exit 3; doubly invalid input.&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;V-COLON&quot;,
+      &quot;summary&quot;: &quot;&#x27;v: [:]&#x27; -&gt; ERR_VAL_OBJECT_SHAPE (exit 3) vs ERR_CONFIG_PARSE; accepted rule: OBJECT_SHAPE stays CONFIG/exit 3 on var-file paths.&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 70,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-013&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --root . --file t.md --var-file v.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Campaign rule 2: any value difference vs v1.9.0 other than integers above u64 is a finding; skill oracle: a formerly valid input regresses against baseline_ref. v1.9.0 renders [\&quot;-\&quot;] / {\&quot;a\&quot;:\&quot;-\&quot;}, exit 0.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-013&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DP-01&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;v.yaml: &#x27;v: [-]&#x27;  (also &#x27;v: [a, -]&#x27;, &#x27;v: {a: -}&#x27;, &#x27;{\&quot;v\&quot;: -}&#x27;, &#x27;v: [-, a]&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ v | tojson }}&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_PARSE: var-file must be valid JSON or YAML: plain scalar cannot start with &#x27;-&#x27; followed by ,[]{} at byte 4 line 1 column 5; exit 3 (3/3)&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit test: &#x27;v: [a, -]&#x27; decodes to [\&quot;a\&quot;,\&quot;-\&quot;] (or asserts the ruled error)&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Owner ruling (Rand): either accept as an approved exception (spec-correct, documented in CHANGELOG) or restore libyaml-compatible lone &#x27;-&#x27; in flow context.&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG v1.8 parser swap claimed identical parsed values on a 2,056-case corpus; no record approves narrowing accepted YAML. Counterpoint: yaml-test-suite G5U8 (&#x27;- [-, -]&#x27;) marks this input invalid, so head is spec-correct.&quot;,
+      &quot;root_cause&quot;: &quot;saphyr-parser (yaml_events.rs) applies the YAML 1.2 rule that &#x27;-&#x27; must be followed by a plain-safe character; libyaml in yaml_serde accepted a lone &#x27;-&#x27; in flow context as the string \&quot;-\&quot;.&quot;,
+      &quot;seed&quot;: 20261223,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;var-file (YAML decoder)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;7 non-pass: 4 = DP-01, 3 malformed test cases excluded&quot;,
+  &quot;passed&quot;: 63,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism. Ran 70 cases, 63 passed. Confirmed bugs: FUZZ-013. Candidates: DP-02 (intentional_boundary); V-COLON (intentional_boundary). Note: 7 non-pass: 4 = DP-01, 3 malformed test cases excluded.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism</th>
+        <td>70</td>
+        <td>63/70</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-013</th><td><code>template: {{ v | tojson }} | input: v.yaml: &#x27;v: [-]&#x27;  (also &#x27;v: [a, -]&#x27;, &#x27;v: {a: -}&#x27;, &#x27;{&quot;v&quot;: -}&#x27;, &#x27;v: [-, a]&#x27;)</code></td><td>confirmed_bug: ERR_CONFIG_PARSE: var-file must be valid JSON or YAML: plain scalar cannot start with &#x27;-&#x27; followed by ,[]{} at byte 4 line 1 column 5; exit 3 (3/3)</td></tr>
+        <tr><th scope="row">DP-02</th><td><code>duplicate key plus out-of-range int: VARFILE vs PARSE, both exit 3; doubly invalid input.</code></td><td>intentional_boundary: duplicate key plus out-of-range int: VARFILE vs PARSE, both exit 3; doubly invalid input.</td></tr>
+        <tr><th scope="row">V-COLON</th><td><code>&#x27;v: [:]&#x27; -&gt; ERR_VAL_OBJECT_SHAPE (exit 3) vs ERR_CONFIG_PARSE; accepted rule: OBJECT_SHAPE stays CONFIG/exit 3 on var-file paths.</code></td><td>intentional_boundary: &#x27;v: [:]&#x27; -&gt; ERR_VAL_OBJECT_SHAPE (exit 3) vs ERR_CONFIG_PARSE; accepted rule: OBJECT_SHAPE stays CONFIG/exit 3 on var-file paths.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-013</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ v | tojson }}</code></dd>
+        <dt>Input</dt><dd><code>v.yaml: &#x27;v: [-]&#x27;  (also &#x27;v: [a, -]&#x27;, &#x27;v: {a: -}&#x27;, &#x27;{&quot;v&quot;: -}&#x27;, &#x27;v: [-, a]&#x27;)</code></dd>
+        <dt>Expected</dt><dd>Campaign rule 2: any value difference vs v1.9.0 other than integers above u64 is a finding; skill oracle: a formerly valid input regresses against baseline_ref. v1.9.0 renders [&quot;-&quot;] / {&quot;a&quot;:&quot;-&quot;}, exit 0.</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE: var-file must be valid JSON or YAML: plain scalar cannot start with &#x27;-&#x27; followed by ,[]{} at byte 4 line 1 column 5; exit 3 (3/3)</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG v1.8 parser swap claimed identical parsed values on a 2,056-case corpus; no record approves narrowing accepted YAML. Counterpoint: yaml-test-suite G5U8 (&#x27;- [-, -]&#x27;) marks this input invalid, so head is spec-correct.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Owner ruling (Rand): either accept as an approved exception (spec-correct, documented in CHANGELOG) or restore libyaml-compatible lone &#x27;-&#x27; in flow context.</dd>
+        <dt>Root cause</dt><dd>saphyr-parser (yaml_events.rs) applies the YAML 1.2 rule that &#x27;-&#x27; must be followed by a plain-safe character; libyaml in yaml_serde accepted a lone &#x27;-&#x27; in flow context as the string &quot;-&quot;.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

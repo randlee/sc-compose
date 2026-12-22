@@ -9,6 +9,6 @@ mod schema;
 pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1";
 
 pub use envelope::DiagnosticEnvelope;
-pub(crate) use filesystem::{FilesystemErrorClass, classify_filesystem_error};
-pub use record::Diagnostic;
-pub use schema::{DiagnosticCode, DiagnosticSeverity};
+pub(crate) use filesystem::{FilesystemOperation, filesystem_failure};
+pub use record::{Diagnostic, include_chain_text};
+pub use schema::DiagnosticSeverity;

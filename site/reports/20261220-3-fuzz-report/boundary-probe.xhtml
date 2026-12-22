@@ -1,0 +1,207 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0003 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;campaign_id&quot;: &quot;rel-20261220-0003&quot;,
+  &quot;candidates&quot;: [
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;sc-compose render --json --root . --file m.md --var-file v.yaml&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Every YAML out-of-range integer form gives ERR_CONFIG_VARFILE like JSON&quot;,
+      &quot;id&quot;: &quot;boundary-probe-001&quot;,
+      &quot;minimal_input&quot;: &quot;a: !!int 99999999999999999999999 (also a: 0xFFFFFFFFFFFFFFFFFFFFF, a: !!int \&quot;99999999999999999999999\&quot;)&quot;,
+      &quot;minimal_template&quot;: &quot;x&quot;,
+      &quot;observed&quot;: &quot;ERR_CONFIG_PARSE, exit 3, no hints; cause &#x27;invalid type: integer ... as u128&#x27;; wheel same; 3/3&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;medium&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;sc-compose render --json --root . --file m.md --var-file v.yaml (also duplicate frontmatter key, &#x27;--var ab&#x27;, missing --root, two-document YAML)&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_CONFIG_PARSE&quot;,
+      &quot;expected_oracle&quot;: &quot;Every coded error carries a non-empty catalog hint&quot;,
+      &quot;id&quot;: &quot;boundary-probe-002&quot;,
+      &quot;minimal_input&quot;: &quot;v.yaml: &#x27;a: [&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;x&quot;,
+      &quot;observed&quot;: &quot;ERR_CONFIG_PARSE has no hints; codes.rs has empty hint for 8 rows: ERR_VAL_NESTED_ARRAY_UNSUPPORTED, ERR_RENDER_RAISED, ERR_RENDER_WRITE, ERR_CONFIG_READONLY, ERR_CONFIG_MODE, ERR_CONFIG_READ, ERR_CONFIG_PARSE, ERR_EXTRACT_UNSUPPORTED&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;low&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;sc-compose validate --json --root DIR --file \&quot;$(printf &#x27;tab\\tx.md.j2&#x27;)\&quot;&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_CONFIG_READ&quot;,
+      &quot;expected_oracle&quot;: &quot;Catalog hint present; message names the real cause&quot;,
+      &quot;id&quot;: &quot;boundary-probe-003&quot;,
+      &quot;minimal_input&quot;: &quot;template file name containing a tab or newline&quot;,
+      &quot;minimal_template&quot;: &quot;{{ x }}&quot;,
+      &quot;observed&quot;: &quot;ERR_CONFIG_READ, exit 2, no hints; message &#x27;invalid canonical include source: ...&#x27;. Code and exit match v1.9.0.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;low&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;python -I -c \&quot;import sc_compose as sc; sc.compose_file(sc.ComposeRequest(root=&#x27;.&#x27;, mode=sc.ComposeMode.file(&#x27;m.md&#x27;), vars_input={&#x27;a b&#x27;: 1}))\&quot;&quot;,
+      &quot;diagnostic&quot;: &quot;none&quot;,
+      &quot;expected_oracle&quot;: &quot;Stable code, non-empty hints, no repeated text&quot;,
+      &quot;id&quot;: &quot;boundary-probe-004&quot;,
+      &quot;minimal_input&quot;: &quot;vars_input={&#x27;a b&#x27;:1} (also {&#x27;&#x27;:1})&quot;,
+      &quot;minimal_template&quot;: &quot;x&quot;,
+      &quot;observed&quot;: &quot;ScValidationError code=None recovery_hints=[]; message &#x27;invalid variable name `a b`: invalid variable name `a b`&#x27;&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;medium&quot;
+    },
+    {
+      &quot;classification_suggested&quot;: &quot;intentional_boundary&quot;,
+      &quot;command&quot;: &quot;sc-compose render --json --root . --file d (d is a directory)&quot;,
+      &quot;diagnostic&quot;: &quot;ERR_INCLUDE_IS_A_DIRECTORY&quot;,
+      &quot;expected_oracle&quot;: &quot;Stable code and exit, matching v1.9.0&quot;,
+      &quot;id&quot;: &quot;boundary-probe-005&quot;,
+      &quot;minimal_input&quot;: &quot;--file pointing at a directory&quot;,
+      &quot;minimal_template&quot;: &quot;&quot;,
+      &quot;observed&quot;: &quot;ERR_INCLUDE_IS_A_DIRECTORY exit 2, identical to v1.9.0 apart from the added hint&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;severity&quot;: &quot;low&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 72,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 9,
+  &quot;notes&quot;: &quot;Printed fix commands shell-safe: 17 names reaching ERR_VAL_MISSING_FRONTMATTER executed via /bin/sh in DIR/h/cNN, no PWNED, all exit 0, all gained frontmatter. Leading &#x27;-&#x27; safe (printed path absolute). Path confinement holds (include escape, absolute include, symlinked include/root, ../ traversal refused; codes/exits match v1.9.0). No panics/hangs; 0.65 s sweep. Every head --json error except ERR_CONFIG_PARSE and ERR_CONFIG_READ gained a hint vs v1.9.0. No v1.9.0 wheel; extract/json-mode/append codes not triggered.&quot;,
+  &quot;passed&quot;: 63,
+  &quot;probes&quot;: [
+    &quot;hostile file names: frontmatter-init fix command run via /bin/sh in a temp dir (20 names)&quot;,
+    &quot;coded-error sweep head vs v1.9.0 CLI --json, plain text and wheel (45 cases)&quot;,
+    &quot;catalog hint table audit of codes.rs (79 rows)&quot;,
+    &quot;3x repeat runs of each candidate&quot;
+  ],
+  &quot;seed&quot;: 20261221,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;boundary-probe&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261220-0003 (PR #1258, head 427f66f9, baseline v1.9.0). Target: boundary-probe. Ran 72 cases, 63 passed, 9 failed. Confirmed bugs: FUZZ-008, FUZZ-009, FUZZ-010. FUZZ-008 comes from the coordinator&#x27;s prior-reproducer re-run.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">boundary-probe</th>
+        <td>72</td>
+        <td>63/72</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">all</th><td><code>boundary-probe (72 cases)</code></td><td>63/72 passed, 9 failed</td></tr>
+        <tr><th scope="row">boundary-probe-001</th><td><code>sc-compose render --json --root . --file m.md --var-file v.yaml | template: x | input: a: !!int 99999999999999999999999 (also a: 0xFFFFFFFFFFFFFFFFFFFFF, a: !!int &quot;99999999999999999999999&quot;)</code></td><td>confirmed_bug</td></tr>
+        <tr><th scope="row">boundary-probe-002</th><td><code>sc-compose render --json --root . --file m.md --var-file v.yaml (also duplicate frontmatter key, &#x27;--var ab&#x27;, missing --root, two-document YAML) | template: x | input: v.yaml: &#x27;a: [&#x27;</code></td><td>intentional_boundary</td></tr>
+        <tr><th scope="row">boundary-probe-003</th><td><code>sc-compose validate --json --root DIR --file &quot;$(printf &#x27;tab\tx.md.j2&#x27;)&quot; | template: {{ x }} | input: template file name containing a tab or newline</code></td><td>intentional_boundary</td></tr>
+        <tr><th scope="row">boundary-probe-004</th><td><code>python -I -c &quot;import sc_compose as sc; sc.compose_file(sc.ComposeRequest(root=&#x27;.&#x27;, mode=sc.ComposeMode.file(&#x27;m.md&#x27;), vars_input={&#x27;a b&#x27;: 1}))&quot; | template: x | input: vars_input={&#x27;a b&#x27;:1} (also {&#x27;&#x27;:1})</code></td><td>confirmed_bug</td></tr>
+        <tr><th scope="row">boundary-probe-005</th><td><code>sc-compose render --json --root . --file d (d is a directory) | template:  | input: --file pointing at a directory</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-009</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>hex.yaml &#x27;x: 0x10000000000000000&#x27;; oct.yaml &#x27;x: 0o3777777777777777777777&#x27;; tag.yaml &#x27;x: !!int 18446744073709551616&#x27;</code></dd>
+        <dt>Expected</dt><dd>Same as JSON {&quot;x&quot;:18446744073709551616} and plain YAML decimal: ERR_CONFIG_VARFILE with the catalog hint (codes.rs ERR_CONFIG_VARFILE covers an integer outside the JSON range)</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE exit 3, cause &#x27;x: invalid type: integer `18446744073709551616` as u128 ...&#x27;, no hint, CLI and wheel load_var_file, 3/3. Same code on v1.9.0. In-range 0xFFFFFFFFFFFFFFFF renders.</dd>
+        <dt>Requirement / ADR</dt><dd>codes.rs ERR_CONFIG_VARFILE description; FUZZ-004/007 JSON/YAML parity</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc. Accept 0x/0o (signed) literals and skip a &#x27;!!int&#x27; tag, or detect the u128 overflow on the deserialised value instead of re-reading source text.</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs:40-55 out_of_range_literal_at accepts only plain decimal digits (line 51-52) and strips only an &#x27;&amp;anchor&#x27; prefix (line 43), so 0x/0o literals and a &#x27;!!int &#x27; tag are not recognised.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-002 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>x</code></dd>
+        <dt>Input</dt><dd><code>v.yaml: &#x27;a: [&#x27;</code></dd>
+        <dt>Expected</dt><dd>Every coded error carries a non-empty catalog hint</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_PARSE has no hints; codes.rs has empty hint for 8 rows: ERR_VAL_NESTED_ARRAY_UNSUPPORTED, ERR_RENDER_RAISED, ERR_RENDER_WRITE, ERR_CONFIG_READONLY, ERR_CONFIG_MODE, ERR_CONFIG_READ, ERR_CONFIG_PARSE, ERR_EXTRACT_UNSUPPORTED</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>8 catalog rows have an empty hint by design; ruling covers codes with a catalog hint. Same for shape-probe-003 and template-probe-003.</dd>
+        <dt>Recommended fix</dt><dd>None: classified as intentional boundary.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-003 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ x }}</code></dd>
+        <dt>Input</dt><dd><code>template file name containing a tab or newline</code></dd>
+        <dt>Expected</dt><dd>Catalog hint present; message names the real cause</dd>
+        <dt>Observed</dt><dd>ERR_CONFIG_READ, exit 2, no hints; message &#x27;invalid canonical include source: ...&#x27;. Code and exit match v1.9.0.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>control-character root path refused with ERR_CONFIG_READ, code/exit/wording same as v1.9.0, empty catalog hint row</dd>
+        <dt>Recommended fix</dt><dd>None: classified as intentional boundary.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-010</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>x</code></dd>
+        <dt>Input</dt><dd><code>--var &#x27;a b=1&#x27; / vars_input {&#x27;a b&#x27;: 1} (also {&#x27;&#x27;: 1})</code></dd>
+        <dt>Expected</dt><dd>Architect FUZZ-006 ruling: no text may repeat; coded errors keep a stable code</dd>
+        <dt>Observed</dt><dd>CLI: &#x27;ERR_CONFIG_PARSE: invalid `--var` name `a b`: invalid variable name `a b`&#x27;. Wheel: ScValidationError code=None recovery_hints=[] message &#x27;invalid variable name `a b`: invalid variable name `a b`&#x27;, 3/3. Identical on v1.9.0 (CLI checked; wheel source format unchanged since v1.9.0).</dd>
+        <dt>Requirement / ADR</dt><dd>architect FUZZ-006 ruling (no repeated text); no plain-text spec</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc. Print the source error once; give the wheel error the CLI code ERR_CONFIG_PARSE.</dd>
+        <dt>Root cause</dt><dd>bindings/python/src/convert/maps.rs:34 and convert/basic.rs:45 format &#x27;invalid variable name `{key}`: {error}&#x27; where error (types.rs:613) is already &#x27;invalid variable name `{name}`&#x27;; the CLI --var path prefixes the same source. The wheel validation_error has no code.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>boundary-probe-005 (intentional_boundary)</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code></code></dd>
+        <dt>Input</dt><dd><code>--file pointing at a directory</code></dd>
+        <dt>Expected</dt><dd>Stable code and exit, matching v1.9.0</dd>
+        <dt>Observed</dt><dd>ERR_INCLUDE_IS_A_DIRECTORY exit 2, identical to v1.9.0 apart from the added hint</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new document recommended.</dd>
+        <dt>Root cause</dt><dd>identical to v1.9.0 apart from added hint</dd>
+        <dt>Recommended fix</dt><dd>None: classified as intentional boundary.</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-008</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Hi {{ name }} (no frontmatter, so ERR_VAL_MISSING_FRONTMATTER prints the fix command)</code></dd>
+        <dt>Input</dt><dd><code>template file named x’;New-Item PWNED;’.md on Windows (U+2019; U+2018, U+201A, U+201B behave the same)</code></dd>
+        <dt>Expected</dt><dd>Printed fix command is one literal argument in PowerShell (architect FUZZ-003 ruling, requirements FR-1 direct fix command)</dd>
+        <dt>Observed</dt><dd>Printed: sc-compose frontmatter-init --file &#x27;C:\x’;touch P;’.md&#x27;. pwsh parses 3 statements: the string &#x27;C:\x’ then a separate command &#x27;touch P&#x27;. Executed in a temp dir: the argv stand-in received only &#x27;.../x&#x27; and the PWNED sentinel was created, 3/3. POSIX side unaffected.</dd>
+        <dt>Requirement / ADR</dt><dd>docs/requirements.md FR-1; architect FUZZ-003 ruling (PowerShell single quotes)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc. Under powershell, double every char in [&#x27;\&#x27;&#x27;, &#x27;\u{2018}&#x27;, &#x27;\u{2019}&#x27;, &#x27;\u{201A}&#x27;, &#x27;\u{201B}&#x27;] (PowerShell accepts doubling of each).</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/path_utils.rs:35 doubles only ASCII &#x27;\&#x27;&#x27;; PowerShell also treats U+2018, U+2019, U+201A and U+201B as single-quote delimiters inside single-quoted strings.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

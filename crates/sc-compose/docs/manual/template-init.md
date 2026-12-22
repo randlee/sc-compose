@@ -34,14 +34,16 @@ you need to preserve it.
 
 ## Common failures
 
-- `ERR_CONFIG_PARSE` means a pass group is missing, a `--var` value is not
-  `KEY=VALUE`, a variable name is invalid, or the file cannot be converted.
-- Path canonicalization and read failures use `ERR_CONFIG_PARSE` with the
-  affected path; inspect that path before retrying.
+- `ERR_USAGE` identifies a malformed pass group; `ERR_ARGUMENT` identifies
+  invalid variable entries, names, or replacement values. Malformed template
+  frontmatter reports `ERR_CONFIG_PARSE`.
+- A missing template reports `ERR_RESOLVE_NOT_FOUND`; filesystem access failures
+  use `ERR_IO`, and non-UTF-8 contents use `ERR_CONFIG_READ`. Inspect the
+  affected path before retrying.
 - `ERR_CONFIG_READONLY` means the file already contains frontmatter or cannot
   be rewritten; use `--force` only when replacing existing metadata is
   intended.
-- Template parser and validation errors retain their specific `ERR_VAL_*` or
+- Template parser and validation errors retain their specific validation or
   render diagnostic code.
 
 For automation, combine `--json` with `--dry-run` to preview the exact file

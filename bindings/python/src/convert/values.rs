@@ -1,101 +1,128 @@
+use pyo3::PyTypeInfo;
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyList};
-use sc_composer::InputValue;
+use pyo3::types::{PyBool, PyInt, PyList, PyMapping, PyString, PyTuple, PyType};
 
-use crate::errors::validation_error;
+use super::arguments::special;
+use super::{Fail, arg, arg_error};
 
-pub(crate) fn extract_json_context(value: &Bound<'_, PyAny>) -> PyResult<InputValue> {
-    validated_input_value(value)
+pub(crate) fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> PyResult<Py<PyAny>> {
+    let json = serde_json::to_string(value)
+        .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))?;
+    Ok(py.import("json")?.call_method1("loads", (json,))?.unbind())
 }
 
-pub(crate) fn json_to_py(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>> {
-    match value {
-        serde_json::Value::Null => Ok(py.None()),
-        serde_json::Value::Bool(value) => {
-            Ok(PyBool::new(py, *value).to_owned().into_any().unbind())
-        }
-        serde_json::Value::Number(value) => {
-            if let Some(value) = value.as_i64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else if let Some(value) = value.as_u64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else if let Some(value) = value.as_f64() {
-                Ok(value.into_pyobject(py)?.unbind().into_any())
-            } else {
-                Ok(py.None())
-            }
-        }
-        serde_json::Value::String(value) => Ok(value.into_pyobject(py)?.unbind().into_any()),
-        serde_json::Value::Array(values) => {
-            let list = PyList::empty(py);
-            for value in values {
-                list.append(json_to_py(py, value)?)?;
-            }
-            Ok(list.into_any().unbind())
-        }
-        serde_json::Value::Object(values) => {
-            let dict = PyDict::new(py);
-            for (key, value) in values {
-                dict.set_item(key, json_to_py(py, value)?)?;
-            }
-            Ok(dict.into_any().unbind())
-        }
+pub(crate) fn py_to_json_value_for(
+    id: impl Into<Option<&'static str>>,
+    value: &Bound<'_, PyAny>,
+) -> Result<serde_json::Value, Fail> {
+    py_to_json_value_at_depth(value, 0, id.into())
+}
+
+fn py_to_json_value_at_depth(
+    value: &Bound<'_, PyAny>,
+    depth: usize,
+    outer: Option<&'static str>,
+) -> Result<serde_json::Value, Fail> {
+    if depth > sc_composer::render_check::MAX_JSON_NESTING_DEPTH {
+        return Err(arg_error(outer.unwrap_or("value.depth"), value, None));
     }
-}
-
-pub(crate) fn py_to_json_value(value: &Bound<'_, PyAny>) -> PyResult<serde_json::Value> {
     if value.is_none() {
         return Ok(serde_json::Value::Null);
     }
-    if let Ok(value) = value.extract::<bool>() {
-        return Ok(serde_json::Value::Bool(value));
+    if value.is_instance_of::<PyBool>() {
+        return Ok(serde_json::Value::Bool(value.is_truthy()?));
     }
-    if let Ok(value) = value.extract::<i64>() {
-        return Ok(serde_json::Value::Number(value.into()));
-    }
-    if let Ok(value) = value.extract::<u64>() {
-        return Ok(serde_json::Value::Number(value.into()));
-    }
-    if let Ok(value) = value.extract::<f64>() {
-        let number = serde_json::Number::from_f64(value).ok_or_else(|| {
-            validation_error("floating-point values must be finite".to_owned(), None)
-        })?;
-        return Ok(serde_json::Value::Number(number));
-    }
-    if let Ok(value) = value.extract::<String>() {
-        return Ok(serde_json::Value::String(value));
-    }
-    if let Ok(dict) = value.cast::<PyDict>() {
-        let mut object = serde_json::Map::new();
-        for (key, value) in dict.iter() {
-            let key = key.extract::<String>().map_err(|_error| {
-                validation_error("object keys must be strings".to_owned(), None)
-            })?;
-            object.insert(key, py_to_json_value(&value)?);
+    if value.is_instance_of::<PyInt>() {
+        if let Ok(value) = value.extract::<i64>() {
+            return Ok(serde_json::Value::Number(value.into()));
         }
-        return Ok(serde_json::Value::Object(object));
+        let id = outer.unwrap_or("value.integer");
+        return value
+            .extract::<u64>()
+            .map(|number| serde_json::Value::Number(number.into()))
+            .map_err(|cause| arg_error(id, value, cause));
     }
-    if let Ok(sequence) = value.try_iter() {
+    // Try the numeric conversion once, before strings, mappings and sequences.
+    let id = outer.unwrap_or("value.float");
+    match value.extract::<f64>() {
+        Ok(number) => {
+            let number =
+                serde_json::Number::from_f64(number).ok_or_else(|| arg_error(id, value, None))?;
+            return Ok(serde_json::Value::Number(number));
+        }
+        Err(cause) => {
+            if special(value.py(), &cause) {
+                return Err(Fail::Raise(cause));
+            }
+            if has_numeric_protocol(value).map_err(|cause| arg_error(id, value, cause))? {
+                return Err(arg_error(id, value, cause));
+            }
+        }
+    }
+    if value.is_instance_of::<PyString>() {
+        let id = outer.unwrap_or("value.string");
+        return value
+            .extract::<String>()
+            .map(serde_json::Value::String)
+            .map_err(|cause| arg_error(id, value, cause));
+    }
+    let id = outer.unwrap_or("value.mapping");
+    let mapping = value
+        .is_instance(PyMapping::type_object(value.py()).as_any())
+        .map_err(|cause| arg_error(id, value, cause))?;
+    if mapping {
+        return mapping_to_json(value, depth, id);
+    }
+    if value.is_instance_of::<PyList>() || value.is_instance_of::<PyTuple>() {
+        let id = outer.unwrap_or("value.sequence");
+        let fail = |cause| arg_error(id, value, cause);
+        let sequence = value.try_iter().map_err(fail)?;
         let mut items = Vec::new();
         for item in sequence {
-            items.push(py_to_json_value(&item?)?);
+            let item = item.map_err(fail)?;
+            items.push(py_to_json_value_at_depth(&item, depth + 1, None)?);
         }
         return Ok(serde_json::Value::Array(items));
     }
-
-    Err(validation_error(
-        format!(
-            "unsupported Python value type for compose input: {}",
-            value.get_type().name()?
-        ),
-        None,
-    ))
+    Err(arg_error(outer.unwrap_or("value.unsupported"), value, None))
 }
 
-pub(super) fn validated_input_value(value: &Bound<'_, PyAny>) -> PyResult<InputValue> {
-    let json = py_to_json_value(value)?;
-    sc_composer::validate_input_value(&json).map_err(|error| {
-        validation_error(error.message().to_owned(), Some(error.code().as_str()))
-    })?;
-    Ok(json)
+/// Inspect only native MRO/dictionary descriptors after a numeric extraction failed.
+fn has_numeric_protocol(value: &Bound<'_, PyAny>) -> PyResult<bool> {
+    let type_dict = PyType::type_object(value.py()).getattr("__dict__")?;
+    let mro = type_dict
+        .get_item("__mro__")?
+        .call_method1("__get__", (value.get_type(),))?;
+    let dictionary = type_dict.get_item("__dict__")?;
+    for class in mro.try_iter()? {
+        let own = dictionary.call_method1("__get__", (class?,))?;
+        if own.contains("__float__")? || own.contains("__index__")? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn mapping_to_json(
+    value: &Bound<'_, PyAny>,
+    depth: usize,
+    id: &'static str,
+) -> Result<serde_json::Value, Fail> {
+    let fail = |cause| arg_error(id, value, cause);
+    let mut object = serde_json::Map::new();
+    let entries = value
+        .call_method0("items")
+        .and_then(|items| items.try_iter())
+        .map_err(fail)?;
+    for item in entries {
+        let item = item.map_err(fail)?;
+        let key = item.get_item(0).map_err(fail)?;
+        let item_value = item.get_item(1).map_err(fail)?;
+        let key: String = arg("value.mapping.key", &key)?;
+        object.insert(
+            key,
+            py_to_json_value_at_depth(&item_value, depth + 1, None)?,
+        );
+    }
+    Ok(serde_json::Value::Object(object))
 }

@@ -1,0 +1,151 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-su87",
+  "mode": "aggressive",
+  "scope": [
+    "bindings/sc-composer-beads-python"
+  ],
+  "frozen_head": "665f0baa38b81f34aa926e38cda52c3cc424c18b",
+  "crates": [
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 844,
+      "limit": 866
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-mk5i",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:144",
+      "summary": "The core already owns each error's details and recovery (error_json.rs error_envelope, serialized through Serialize). The binding keeps its own table: a five-variant allow list here, plus rust_error_details (lib.rs:173), which rewrites the OutputPathInvalid and GraphIdInvalid details. So Python gets recovery=None and details=None for GraphApplyUnconfirmed (whose recovery warns that beads may alrea",
+      "net_line_delta": -44
+    },
+    {
+      "id": "comp-igx5",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:117",
+      "summary": "The core returns no stage for many Execution-class errors (GraphReadFailed, GraphApplyFailed, GraphApplyUnconfirmed, DirectSnapshotFailed). The binding invents 'request', so a failed or unconfirmed bd write is reported to Python as a request-shape problem.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-j4dn",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:725",
+      "summary": "execute, render, validate, preview_attach and attach are identical 17-line functions that differ only in name and operation. preview_pour and preview_repour repeat the same shape with root.",
+      "net_line_delta": -60
+    },
+    {
+      "id": "comp-egoq",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:272",
+      "summary": "A hand-written dict cast and per-key, per-value string extraction does what the linked pyo3 does with value.extract::<BTreeMap<String, String>>(). No test pins the three hand-written messages.",
+      "net_line_delta": -13
+    },
+    {
+      "id": "comp-1efq",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:298",
+      "summary": "The variant lists of BeadOperation and BeadStage are transcribed by hand. A new non_exhaustive variant compiles and is silently missing from Python; no parity test compares the sets.",
+      "net_line_delta": -24
+    },
+    {
+      "id": "comp-qbbu",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:499",
+      "summary": "Which variant carries a code is a fact of the core enum, restated here and in stage_outcome (line 474, whose two arms build the same struct). The `_` arm would silently drop the code of a new variant.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-su87:F7",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:694",
+      "summary": "Every other wire value (operation, stage, authorization) is defined on the core enum. BeadRenderBy's names are defined again in this binding (and in the CLI's own argument enum).",
+      "net_line_delta": 4
+    },
+    {
+      "id": "comp-1abe",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:240",
+      "summary": "json.dumps serializes the object, validate_json_input walks it again, and serde_json parses the string with the recursion limit disabled. The native walk already enforces depth, key type and integer range and can build the serde_json::Value itself, as bindings/python convert/values.rs input_at_depth does.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-0idp",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:415",
+      "summary": "from_json converts graph and missing_edges to Python and discards both. The getters return the same typed BEADS_OUTPUT_SERIALIZATION_FAILED error when read. The only trigger is a monkeypatched json module.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-su87:F10",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:523",
+      "summary": "This surface raises a second, code-less error type. The precedence rule that follows (append configured roots; a configured bd executable is only a fallback) is also written in crates/sc-compose/src/commands/bead.rs:43-46.",
+      "net_line_delta": 6
+    },
+    {
+      "id": "comp-54mb",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:908",
+      "summary": "The core exports GRAPH_DIRTY_CODE, GRAPH_DIRTY_UNKNOWN_CODE and GRAPH_APPLY_PARTIAL_CODE. A changed code would leave Python comparing against a stale string.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-yiz3",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/python/sc_composer_beads/_native.pyi:101",
+      "summary": "parse_bead_variables accepts only dict (cast::<PyDict>), and compose_variables (line 97) goes through json.dumps, which rejects non-dict mappings. A type-correct call with a Mapping raises.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-su87:F13",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:708",
+      "summary": "The call blocks on bd with no deadline and no cancellation: crates/sc-composer-beads/src/runner.rs waits with capture_receiver.recv() and ChildWrapper::wait, both unbounded. KeyboardInterrupt cannot end a hung bd from Python. This is not a poll loop.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-su87:F14",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:194",
+      "summary": "The depth limit of 128, the i64/u64 range rule and the string-key rule are repeated in bindings/python/src/convert/values.rs (input_at_depth). The include_str! exception loader in exception.py and lib.rs:28 is repeated in bindings/python errors.rs. The boundary rules forbid this binding depending on the other, and the core crates carry no PyO3.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-su87:F15",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/exception.py:27",
+      "summary": "The class is needed because abi3-py39 cannot subclass Exception natively (FR-25.2). Beyond that, about 30 of its 57 Python lines copy the old native class: TypeError wording, __new__ in the messages, a subclassing ban, __module__ = 'builtins' and a patched __signature__. No requirement read asks for this; test_bead_exception_constructor_preserves_native_contract pins part of it.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-toff",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:1030",
+      "summary": "All five files under bindings/sc-composer-beads-python/tests/fixtures are byte-identical (md5) to crates/sc-composer-beads/tests/fixtures/beads. pyproject.toml line 20 also ships them in the sdist without the tests that use them.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-235w",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/tests/test_contract.py:63",
+      "summary": "A wheel test builds the CLI from inside pytest when SC_COMPOSE_TEST_CLI is unset, and three further tests (lines 39, 86, 107) test that scaffolding. CI always supplies the binary (ci.yml, 'Run Beads Python tests').",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-9slw",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/tests/test_input_safety.py:32",
+      "summary": "Three child runs (lines 32, 60, 95) and thread.join() inside one child script (line 91) have no deadline, so a hang in the code under test hangs the suite.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-su87:F19",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/pyproject.toml:7",
+      "summary": "The crate takes version.workspace = true, yet the wheel version is restated and then guarded by sc-lint version_sync and a sync-python-version release step. maturin already derives it from Cargo.toml, and release_manifest.py accepts dynamic = [\"version\"].",
+      "net_line_delta": -1
+    }
+  ],
+  "net_line_delta": -191
+}

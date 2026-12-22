@@ -1,6 +1,6 @@
 //! Bounded normalization of the approved rendered-XML preamble.
 
-use super::ExtractError;
+use super::ComposeError;
 
 pub(super) struct NormalizedXml {
     pub(super) source: String,
@@ -13,7 +13,7 @@ pub(super) struct RemovedPrefix {
     pub(super) column: usize,
 }
 
-pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractError> {
+pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ComposeError> {
     let bytes = source.as_bytes();
     let mut cursor = 0;
     let mut retained_start = None;
@@ -27,7 +27,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
 
         if source[cursor..].starts_with("<!--") {
             let Some(end) = source[cursor + 4..].find("-->") else {
-                return Err(ExtractError::malformed(
+                return Err(crate::extract::error::malformed(
                     "XML preamble contains an unterminated comment".to_owned(),
                 ));
             };
@@ -39,7 +39,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
 
         if source[cursor..].starts_with("<?") {
             let Some(end) = source[cursor + 2..].find("?>") else {
-                return Err(ExtractError::malformed(
+                return Err(crate::extract::error::malformed(
                     "XML preamble contains an unterminated processing instruction".to_owned(),
                 ));
             };
@@ -48,7 +48,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
                     .get(cursor + 5)
                     .is_none_or(|byte| byte.is_ascii_whitespace() || *byte == b'?');
             if declaration && saw_prolog {
-                return Err(ExtractError::malformed(
+                return Err(crate::extract::error::malformed(
                     "XML declaration must be first in the retained prolog".to_owned(),
                 ));
             }
@@ -59,7 +59,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
         }
 
         if source[cursor..].starts_with("<!") {
-            return Err(ExtractError::unsupported(
+            return Err(crate::extract::error::unsupported(
                 "XML DTD or declaration markup is outside the reversible extraction subset",
             ));
         }
@@ -70,7 +70,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
             .get(cursor + 1)
             .is_none_or(|byte| *byte == b'/' || *byte == b' ')
         {
-            return Err(ExtractError::malformed(
+            return Err(crate::extract::error::malformed(
                 "XML preamble contains ambiguous or malformed markup".to_owned(),
             ));
         }
@@ -86,7 +86,7 @@ pub(super) fn normalize_rendered(source: &str) -> Result<NormalizedXml, ExtractE
         });
     }
 
-    Err(ExtractError::malformed(
+    Err(crate::extract::error::malformed(
         "XML input has no root element".to_owned(),
     ))
 }

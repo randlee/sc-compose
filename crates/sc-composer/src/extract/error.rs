@@ -1,301 +1,225 @@
 //! Error types for the known-template extraction contract.
 
 use std::error::Error;
-use std::fmt;
-
-use crate::diagnostics::DiagnosticCode;
-use crate::error::{RecoveryHint, RecoveryHintKind};
 
 use super::{ExtractionDiagnostic, ExtractionDiagnosticKind};
 
-/// Retained display information for a parser or decoder source error.
-///
-/// Extraction errors retain source text rather than the parser's concrete
-/// error type so the public error remains cloneable and comparable while
-/// still implementing the standard [`Error::source`] chain.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExtractErrorSource {
-    message: String,
-}
-
-impl ExtractErrorSource {
-    fn from_error(error: &impl Error) -> Self {
-        Self {
-            message: error.to_string(),
-        }
-    }
-}
-
-impl fmt::Display for ExtractErrorSource {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl Error for ExtractErrorSource {}
-
-/// Contract-level failures returned by the extraction API.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ExtractError {
-    /// The request violates an input or report-construction invariant.
-    InvalidRequest {
-        /// Stable diagnostic code for the invalid request.
-        code: DiagnosticCode,
-        /// Explanation of the invalid request.
-        message: String,
-        /// Structured suggestions for correcting the request.
-        recovery_hints: Vec<RecoveryHint>,
-        /// Retained underlying parser or decoder source, when present.
-        source: Option<ExtractErrorSource>,
-    },
-    /// The rendered input is malformed XML.
-    MalformedXml {
-        /// Structured evidence for the malformed input.
-        diagnostic: ExtractionDiagnostic,
-        /// Structured suggestions for correcting the input.
-        recovery_hints: Vec<RecoveryHint>,
-        /// Retained underlying parser or decoder source, when present.
-        source: Option<ExtractErrorSource>,
-    },
-    /// The template uses syntax outside the reversible contract.
-    UnsupportedSyntax {
-        /// Structured evidence for the unsupported syntax.
-        diagnostic: ExtractionDiagnostic,
-        /// Structured suggestions for selecting supported syntax.
-        recovery_hints: Vec<RecoveryHint>,
-        /// Retained underlying parser or decoder source, when present.
-        source: Option<ExtractErrorSource>,
-    },
-    /// The input cannot be mapped to one unambiguous extraction result.
-    AmbiguousStructure {
-        /// Structured evidence for the ambiguity.
-        diagnostic: ExtractionDiagnostic,
-        /// Structured suggestions for disambiguating the result.
-        recovery_hints: Vec<RecoveryHint>,
-        /// Retained underlying parser or decoder source, when present.
-        source: Option<ExtractErrorSource>,
-    },
-    /// A format-specific policy or structure rule rejected the input.
-    FormatError {
-        /// Stable format-specific diagnostic.
-        diagnostic: ExtractionDiagnostic,
-        /// Structured suggestions for correcting the input.
-        recovery_hints: Vec<RecoveryHint>,
-        /// Retained underlying parser or decoder source, when present.
-        source: Option<ExtractErrorSource>,
-    },
-}
-
-impl ExtractError {
-    pub(crate) fn invalid_request(message: impl Into<String>) -> Self {
-        Self::InvalidRequest {
-            code: DiagnosticCode::ErrExtractInvalidRequest,
-            message: message.into(),
-            recovery_hints: vec![review_configuration(
-                "extraction request sources and filters",
-            )],
-            source: None,
-        }
-    }
-
-    pub(crate) fn unsupported(message: impl Into<String>) -> Self {
-        Self::unsupported_with_boxed(message.into(), None)
-    }
-
-    pub(crate) fn unsupported_with_source(message: impl Into<String>, source: impl Error) -> Self {
-        Self::unsupported_with_boxed(
-            message.into(),
-            Some(ExtractErrorSource::from_error(&source)),
+impl sc_error::Detail for ExtractionDiagnostic {
+    fn field(&self) -> (&'static str, sc_error::Field) {
+        use sc_error::Field;
+        let kind = match self.kind {
+            ExtractionDiagnosticKind::Unsupported => "unsupported",
+            ExtractionDiagnosticKind::Ambiguous => "ambiguous",
+            ExtractionDiagnosticKind::NotObserved => "not_observed",
+            ExtractionDiagnosticKind::Malformed => "malformed",
+        };
+        (
+            "extraction",
+            Field::Object(vec![
+                ("code".into(), self.code.wire().into()),
+                ("kind".into(), kind.into()),
+                ("message".into(), self.message.clone().into()),
+                (
+                    "occurrence".into(),
+                    self.occurrence.map(|index| index.0).into(),
+                ),
+            ]),
         )
     }
+}
 
-    fn unsupported_with_boxed(message: String, source: Option<ExtractErrorSource>) -> Self {
-        Self::UnsupportedSyntax {
-            diagnostic: ExtractionDiagnostic::new(
-                DiagnosticCode::ErrExtractUnsupported,
-                ExtractionDiagnosticKind::Unsupported,
-                message,
-                None,
-            ),
-            recovery_hints: vec![RecoveryHint::new(RecoveryHintKind::UnsupportedConstruct {
-                description:
-                    "replace it with supported XML scalar placeholders and static structure"
-                        .to_owned(),
-            })],
-            source,
-        }
+pub(crate) fn invalid_request(
+    name: &str,
+    expected: impl std::fmt::Display,
+    given: impl std::fmt::Display,
+) -> crate::ComposeError {
+    sc_error::Error::argument(name, expected, given)
+}
+
+pub(crate) fn unsupported(message: impl Into<String>) -> crate::ComposeError {
+    format_error(
+        crate::codes::ERR_EXTRACT_UNSUPPORTED,
+        ExtractionDiagnosticKind::Unsupported,
+        message,
+        None,
+    )
+}
+
+pub(crate) fn malformed(message: impl Into<String>) -> crate::ComposeError {
+    format_error(
+        crate::codes::ERR_EXTRACT_MALFORMED,
+        ExtractionDiagnosticKind::Malformed,
+        message,
+        None,
+    )
+}
+
+fn format_error(
+    code: sc_error::Code,
+    kind: ExtractionDiagnosticKind,
+    message: impl Into<String>,
+    occurrence: Option<super::OccurrenceIndex>,
+) -> crate::ComposeError {
+    let message = message.into();
+    sc_error::Error::from_code(code, &message)
+        .with_message(&message)
+        .with_detail(ExtractionDiagnostic::new(code, kind, &message, occurrence))
+}
+
+pub(crate) fn ambiguous(
+    message: impl Into<String>,
+    occurrence: Option<super::OccurrenceIndex>,
+) -> crate::ComposeError {
+    format_error(
+        crate::codes::ERR_EXTRACT_AMBIGUOUS,
+        ExtractionDiagnosticKind::Ambiguous,
+        message,
+        occurrence,
+    )
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum DecodeFailure {
+    Duplicate,
+}
+
+// Format data stays separate from the constructors so codes do not require a new constructor
+// implementation for every extraction format.
+pub(super) struct ErrorSpec {
+    pub(super) code: sc_error::Code,
+    kind: ExtractionDiagnosticKind,
+}
+
+impl ErrorSpec {
+    pub(super) fn error(&self, message: impl Into<String>) -> crate::ComposeError {
+        format_error(self.code, self.kind, message, None)
     }
 
-    pub(crate) fn malformed(message: impl Into<String>) -> Self {
-        Self::malformed_with_boxed(message.into(), None)
-    }
-
-    pub(crate) fn malformed_with_source(message: impl Into<String>, source: impl Error) -> Self {
-        Self::malformed_with_boxed(
-            message.into(),
-            Some(ExtractErrorSource::from_error(&source)),
-        )
-    }
-
-    fn malformed_with_boxed(message: String, source: Option<ExtractErrorSource>) -> Self {
-        Self::MalformedXml {
-            diagnostic: ExtractionDiagnostic::new(
-                DiagnosticCode::ErrExtractMalformed,
-                ExtractionDiagnosticKind::Malformed,
-                message,
-                None,
-            ),
-            recovery_hints: vec![RecoveryHint::new(RecoveryHintKind::InspectInput {
-                description: "inspect the rendered XML for well-formed elements and entities"
-                    .to_owned(),
-            })],
-            source,
-        }
-    }
-
-    pub(crate) fn ambiguous(
+    pub(super) fn with_source(
+        &self,
         message: impl Into<String>,
-        occurrence: Option<super::OccurrenceIndex>,
-    ) -> Self {
-        Self::ambiguous_with_hint(
-            message,
-            occurrence,
-            "select one XML occurrence path or rename the repeated variable",
-        )
+        source: impl Error + Send + Sync + 'static,
+    ) -> crate::ComposeError {
+        self.error(message).with_source(source)
+    }
+}
+
+pub(super) struct FormatErrors {
+    pub(super) template: ErrorSpec,
+    pub(super) malformed: ErrorSpec,
+    pub(super) duplicate: ErrorSpec,
+    pub(super) value: ErrorSpec,
+    shape: ErrorSpec,
+    missing_path: ErrorSpec,
+    pub(super) ambiguity: ErrorSpec,
+    pub(super) input_limit: ErrorSpec,
+    pub(super) name: &'static str,
+    pub(super) missing_key_kind: &'static str,
+}
+
+impl FormatErrors {
+    pub(super) fn shape(&self, path: &str, message: impl Into<String>) -> crate::ComposeError {
+        self.shape.error(format!("{} at {path}", message.into()))
     }
 
-    pub(crate) fn format_error(
-        code: DiagnosticCode,
-        kind: ExtractionDiagnosticKind,
-        message: impl Into<String>,
-        recovery: RecoveryHintKind,
-    ) -> Self {
-        Self::FormatError {
-            diagnostic: ExtractionDiagnostic::new(code, kind, message, None),
-            recovery_hints: vec![RecoveryHint::new(recovery)],
-            source: None,
+    pub(super) fn missing_path(&self, path: &str, key: &str) -> crate::ComposeError {
+        self.missing_path.error(sc_error::fill(
+            self.missing_path.code.message(),
+            &[&self.name, &path, &self.missing_key_kind, &key],
+        ))
+    }
+
+    pub(super) fn map_raw_text(
+        &self,
+        error: super::raw_text::RawTextMatchError,
+        path: &str,
+    ) -> crate::ComposeError {
+        map_raw_text(error, &self.template, &self.shape, Some(path))
+    }
+}
+
+pub(super) fn map_raw_text(
+    error: super::raw_text::RawTextMatchError,
+    template: &ErrorSpec,
+    shape: &ErrorSpec,
+    path: Option<&str>,
+) -> crate::ComposeError {
+    use super::raw_text::{RawTextMatchError, format_diagnostic_message};
+    match error {
+        RawTextMatchError::InvalidTemplate { span, message } => {
+            template.error(format_diagnostic_message(&message, span))
+        }
+        RawTextMatchError::StaticMismatch { span, message } => {
+            let message = format_diagnostic_message(&message, span);
+            shape.error(match path {
+                Some(path) => format!("{message} at {path}"),
+                None => message,
+            })
+        }
+        RawTextMatchError::AmbiguousDelimiter { span, message } => {
+            let message = format_diagnostic_message(&message, span);
+            ambiguous(message, None)
         }
     }
+}
 
-    pub(crate) fn format_error_with_source(
-        code: DiagnosticCode,
-        kind: ExtractionDiagnosticKind,
-        message: impl Into<String>,
-        recovery: RecoveryHintKind,
-        source: impl Error,
-    ) -> Self {
-        Self::FormatError {
-            diagnostic: ExtractionDiagnostic::new(code, kind, message, None),
-            recovery_hints: vec![RecoveryHint::new(recovery)],
-            source: Some(ExtractErrorSource::from_error(&source)),
-        }
-    }
+pub(super) struct XmlErrors {
+    pub(super) template: ErrorSpec,
+    pub(super) shape: ErrorSpec,
+    pub(super) input_limit: ErrorSpec,
+    pub(super) element: ErrorSpec,
+    pub(super) attribute: ErrorSpec,
+    pub(super) child: ErrorSpec,
+}
 
-    pub(crate) fn ambiguous_delimiter(message: impl Into<String>) -> Self {
-        Self::ambiguous_with_hint(
-            message,
+mod rows;
+pub(in crate::extract) use rows::{
+    JSON, RAW_PARSE, RAW_SHAPE, RAW_TEMPLATE, TOML, XML, XML_CONTROL, XML_DELIMITERS, XML_DYNAMIC,
+    XML_NAMESPACES, YAML, YAML_ALIAS, YAML_STREAM,
+};
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn shared_raw_mapping_preserves_raw_and_xml_contracts() {
+        use super::super::raw_text::RawTextMatchError;
+        let raw = super::map_raw_text(
+            RawTextMatchError::StaticMismatch {
+                span: None,
+                message: "different".into(),
+            },
+            &super::RAW_TEMPLATE,
+            &super::RAW_SHAPE,
             None,
-            "add static text between adjacent variable expressions",
-        )
+        );
+        assert_eq!(raw.message(), "different");
+        assert_eq!(raw.code(), crate::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH);
+        let xml = super::map_raw_text(
+            RawTextMatchError::AmbiguousDelimiter {
+                span: None,
+                message: "ambiguous".into(),
+            },
+            &super::XML.template,
+            &super::XML.shape,
+            Some("$.item[0]"),
+        );
+        assert_eq!(xml.code(), crate::codes::ERR_EXTRACT_AMBIGUOUS);
     }
-
-    fn ambiguous_with_hint(
-        message: impl Into<String>,
-        occurrence: Option<super::OccurrenceIndex>,
-        description: &str,
-    ) -> Self {
-        Self::AmbiguousStructure {
-            diagnostic: ExtractionDiagnostic::new(
-                DiagnosticCode::ErrExtractAmbiguous,
-                ExtractionDiagnosticKind::Ambiguous,
-                message,
-                occurrence,
-            ),
-            recovery_hints: vec![RecoveryHint::new(
-                RecoveryHintKind::DisambiguateOccurrences {
-                    description: description.to_owned(),
-                },
-            )],
-            source: None,
+    #[test]
+    fn adapter_messages_keep_codes_out_of_display() {
+        let errors = [
+            crate::extract::error::invalid_request("request", "valid request", "invalid"),
+            crate::extract::error::unsupported("unsupported"),
+            crate::extract::error::malformed("malformed"),
+            super::ambiguous("ambiguous", None),
+        ];
+        for (error, expected) in errors.iter().zip([
+            "argument `request` must be valid request; got invalid",
+            "unsupported",
+            "malformed",
+            "ambiguous",
+        ]) {
+            assert_eq!(error.message(), expected);
         }
-    }
-
-    fn recovery_hints_for(&self) -> &[RecoveryHint] {
-        match self {
-            Self::InvalidRequest { recovery_hints, .. }
-            | Self::MalformedXml { recovery_hints, .. }
-            | Self::UnsupportedSyntax { recovery_hints, .. }
-            | Self::AmbiguousStructure { recovery_hints, .. }
-            | Self::FormatError { recovery_hints, .. } => recovery_hints,
-        }
-    }
-
-    /// Return the stable diagnostic code associated with this error.
-    #[must_use]
-    pub const fn code(&self) -> DiagnosticCode {
-        match self {
-            Self::InvalidRequest { code, .. } => *code,
-            Self::MalformedXml { diagnostic, .. }
-            | Self::UnsupportedSyntax { diagnostic, .. }
-            | Self::AmbiguousStructure { diagnostic, .. }
-            | Self::FormatError { diagnostic, .. } => diagnostic.code,
-        }
-    }
-
-    /// Return the structured diagnostic carried by this error, when present.
-    #[must_use]
-    pub fn diagnostic(&self) -> Option<&ExtractionDiagnostic> {
-        match self {
-            Self::InvalidRequest { .. } => None,
-            Self::MalformedXml { diagnostic, .. }
-            | Self::UnsupportedSyntax { diagnostic, .. }
-            | Self::AmbiguousStructure { diagnostic, .. }
-            | Self::FormatError { diagnostic, .. } => Some(diagnostic),
-        }
-    }
-
-    /// Return structured recovery hints for this error.
-    #[must_use]
-    pub fn recovery_hints(&self) -> &[RecoveryHint] {
-        self.recovery_hints_for()
-    }
-}
-
-fn review_configuration(key: &str) -> RecoveryHint {
-    RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-        key: key.to_owned(),
-    })
-}
-
-impl fmt::Display for ExtractError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidRequest { message, .. } => {
-                write!(f, "invalid extraction request: {message}")
-            }
-            Self::MalformedXml { diagnostic, .. }
-            | Self::UnsupportedSyntax { diagnostic, .. }
-            | Self::AmbiguousStructure { diagnostic, .. }
-            | Self::FormatError { diagnostic, .. } => {
-                write!(f, "{}: {}", diagnostic.code.as_str(), diagnostic.message)?;
-                if let Some(source) = self.source() {
-                    write!(f, " (caused by: {source})")?;
-                }
-                Ok(())
-            }
-        }
-    }
-}
-
-impl Error for ExtractError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        let source = match self {
-            Self::InvalidRequest { source, .. }
-            | Self::MalformedXml { source, .. }
-            | Self::UnsupportedSyntax { source, .. }
-            | Self::AmbiguousStructure { source, .. }
-            | Self::FormatError { source, .. } => source.as_ref(),
-        }?;
-        Some(source)
     }
 }

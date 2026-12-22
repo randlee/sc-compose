@@ -1,0 +1,889 @@
+Phase z findings audit (re-run after triage)
+Pinned SHA (integrate/phase-z-14): 5a03d84b9bc292d89a824826967a664daf457c78
+Total: 885 {'rejected': 609, 'fixed': 237, 'open': 1, 'nosha': 38}
+
+comp-1j2mn.1 | rejected | triaged: fix in comp-pry1x
+comp-1j2mn.10 | rejected | triaged: fix in comp-dawcr
+comp-1j2mn.100 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.101 | rejected | declined: duplicate of kept comp-u4f6v.120 (prototype +17)
+comp-1j2mn.102 | rejected | declined: duplicate of kept comp-u4f6v.110
+comp-1j2mn.103 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.104 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.105 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.106 | rejected | declined: Z1.16 ruling keeps ErrorEnvelope separate
+comp-1j2mn.107 | rejected | declined: the local cycle check prevents a partial multi-write repour apply; keep it
+comp-1j2mn.108 | rejected | ceremony: comment-only (ceremony screen)
+comp-1j2mn.109 | rejected | declined: no record requires injected search roots; adds input surface without a defect (ADR-0024 fixes the or
+comp-1j2mn.11 | rejected | triaged: fix in comp-k9psr
+comp-1j2mn.110 | rejected | declined: duplicate of kept comp-u4f6v.134
+comp-1j2mn.111 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.112 | rejected | declined: duplicate of kept comp-u4f6v.136 (per-layer warnings)
+comp-1j2mn.113 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.114 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.115 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.116 | rejected | declined: duplicate of kept comp-u4f6v.138 (provenance read by CLI and wheels)
+comp-1j2mn.117 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.118 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.119 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.12 | rejected | triaged: fix in comp-bl3wt
+comp-1j2mn.120 | rejected | triaged: fix in comp-mtdb8
+comp-1j2mn.121 | rejected | triaged: fix in comp-nnwa4
+comp-1j2mn.122 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.123 | rejected | declined: docs/architecture.md names AddError::AlreadyExists; recorded API
+comp-1j2mn.124 | rejected | declined: Z1.6 record: TemplateStore is the single public facade
+comp-1j2mn.125 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.126 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.127 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.128 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.129 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.13 | rejected | triaged: fix in comp-k9psr
+comp-1j2mn.130 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.131 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.132 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.133 | rejected | declined: deny_unknown_fields refuses manifests accepted today; no record requires it
+comp-1j2mn.134 | rejected | triaged: fix in comp-nnwa4
+comp-1j2mn.135 | rejected | triaged: fix in comp-pry1x
+comp-1j2mn.136 | rejected | triaged: fix in comp-dawcr
+comp-1j2mn.137 | rejected | triaged: fix in comp-dawcr
+comp-1j2mn.138 | rejected | triaged: fix in comp-dawcr
+comp-1j2mn.139 | rejected | triaged: fix in comp-dawcr
+comp-1j2mn.14 | rejected | triaged: fix in comp-ceg39
+comp-1j2mn.140 | rejected | triaged: fix in comp-rseyh
+comp-1j2mn.141 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.142 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.143 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.144 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.145 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.146 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.147 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.148 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.149 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.15 | rejected | triaged: fix in comp-nnwa4
+comp-1j2mn.150 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.151 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.152 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.153 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.154 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.155 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.156 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.157 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.158 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.159 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.16 | rejected | triaged: fix in comp-k9psr
+comp-1j2mn.160 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.161 | rejected | triaged: fix in comp-8o75x
+comp-1j2mn.162 | rejected | declined: --id stays (wave-1 ruling on comp-u4f6v.178); CLI and wheel surface
+comp-1j2mn.163 | rejected | declined: wave-1 ruling on comp-u4f6v.164: a leading non-mapping block is body
+comp-1j2mn.164 | rejected | declined: records list renderer_targets as optional metadata; no defect
+comp-1j2mn.165 | rejected | ceremony: per-crate budget with no consumer (ceremony screen)
+comp-1j2mn.166 | rejected | triaged: fix in comp-ceg39
+comp-1j2mn.167 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.168 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.169 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.17 | rejected | triaged: fix in comp-a3xrr
+comp-1j2mn.170 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.171 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.172 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.173 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.174 | rejected | obsolete: no longer present at 2f9fcaed (phase-end screen, code verified)
+comp-1j2mn.175 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.176 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.177 | rejected | obsolete: no longer present at 2f9fcaed (phase-end screen, code verified)
+comp-1j2mn.178 | rejected | declined: changes accepted non-UTF-8 path behaviour in the wheel
+comp-1j2mn.179 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.18 | rejected | triaged: fix in comp-k9psr
+comp-1j2mn.180 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.181 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.182 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.183 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.184 | rejected | declined: duplicate of kept comp-u4f6v.208
+comp-1j2mn.185 | rejected | declined: wheel-visible exception class shape; kept as for comp-u4f6v.208
+comp-1j2mn.186 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.187 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.188 | rejected | triaged: fix in comp-ceg39
+comp-1j2mn.189 | rejected | declined: duplicate of declined comp-u4f6v.211 (GIL release is a feature)
+comp-1j2mn.19 | rejected | declined: frontmatter_init is a v1.7.0 public signature (wave-2 ruling on comp-scn67)
+comp-1j2mn.190 | rejected | ceremony: exception record with no code change (ceremony screen)
+comp-1j2mn.191 | rejected | declined: public wheel alias; no defect
+comp-1j2mn.192 | rejected | triaged: fix in comp-w7jva
+comp-1j2mn.193 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.194 | rejected | triaged: fix in comp-w7jva
+comp-1j2mn.195 | rejected | triaged: fix in comp-w7jva
+comp-1j2mn.196 | rejected | triaged: fix in comp-w7jva
+comp-1j2mn.197 | rejected | declined: wave-2 ruling: the public __all__ order is kept and tested
+comp-1j2mn.198 | rejected | declined: duplicate of kept comp-u4f6v.219
+comp-1j2mn.199 | rejected | declined: depends on HXR8-F7, which is kept
+comp-1j2mn.2 | rejected | triaged: fix in comp-pry1x
+comp-1j2mn.20 | f794781a | landed yes
+comp-1j2mn.200 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.201 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.202 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.203 | rejected | declined: a shared binding crate adds a crate and boundary edges; two copies are accepted
+comp-1j2mn.21 | rejected | triaged: fix in comp-bl3wt
+comp-1j2mn.22 | rejected | declined: not fixed by ruling: sc-lint installer refuses because sc-lint.toml is records-maintained; the stale
+comp-1j2mn.23 | rejected | declined: duplicate of comp-1j2mn.10
+comp-1j2mn.24 | rejected | declined: duplicate of comp-1j2mn.10
+comp-1j2mn.25 | rejected | declined: duplicate of comp-1j2mn.6
+comp-1j2mn.26 | rejected | declined: duplicate of comp-1j2mn.1
+comp-1j2mn.27 | rejected | declined: ruled and scheduled in comp-phase-z.12 (Z3.8)
+comp-1j2mn.28 | rejected | declined: duplicate of comp-phase-z.4.3 (Z3.3)
+comp-1j2mn.29 | rejected | declined: comp-u4f6v.32 already ruled no defect
+comp-1j2mn.3 | rejected | triaged: fix in comp-pry1x
+comp-1j2mn.30 | rejected | declined: comp-u4f6v.17 already closed ceremony
+comp-1j2mn.31 | rejected | triaged: fix in comp-ormy3
+comp-1j2mn.32 | rejected | declined: duplicate of kept comp-u4f6v.54: full clap replacement moves failures before dispatch (wave-2 ruling
+comp-1j2mn.33 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.34 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.35 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.36 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.37 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.38 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.39 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.4 | rejected | triaged: fix in comp-pry1x
+comp-1j2mn.40 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.41 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.42 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.43 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.44 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.45 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.46 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.47 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.48 | rejected | declined: Z1.16 ruling keeps the observer label cache
+comp-1j2mn.49 | rejected | declined: Z1.16 ruling keeps observability/json.rs
+comp-1j2mn.5 | rejected | triaged: fix in comp-bl3wt
+comp-1j2mn.50 | rejected | obsolete: no longer present at 2f9fcaed (phase-end screen, code verified)
+comp-1j2mn.51 | rejected | triaged: fix in comp-yeuuc
+comp-1j2mn.52 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.53 | rejected | declined: duplicate of kept comp-u4f6v.69: InitResult is a v1.7.0 public struct
+comp-1j2mn.54 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.55 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.56 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.57 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.58 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.59 | rejected | declined: valid and lint_failed are separate --json fields by design; changing valid changes the contract with
+comp-1j2mn.6 | rejected | triaged: fix in comp-w7jva
+comp-1j2mn.60 | rejected | duplicate of the phase-z owner question on mimalloc (comp-u4f6v.75)
+comp-1j2mn.61 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.62 | rejected | obsolete: no longer present at 2f9fcaed (phase-end screen, code verified)
+comp-1j2mn.63 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.64 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.65 | rejected | declined: wave-1 ruling: the reports/latest/sc-lint artifacts are the existing sweep output (FR-8b) and the wr
+comp-1j2mn.66 | rejected | declined: wave-2 ruling on comp-f7i4n: no TemplateContractsReport rewrite
+comp-1j2mn.67 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.68 | rejected | declined: duplicate of kept comp-u4f6v.88: needs a shipped for_request change
+comp-1j2mn.69 | rejected | declined: duplicate of kept comp-u4f6v.98: needs a shipped request/runtime API change
+comp-1j2mn.7 | rejected | triaged: fix in comp-ormy3
+comp-1j2mn.70 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.71 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.72 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.73 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.74 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.75 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.76 | rejected | declined: frontmatter-init writes file bytes; written output layout is contract
+comp-1j2mn.77 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.78 | rejected | declined: duplicate of kept comp-u4f6v.92/.126: distinct shipped lexical policies; new scanner capability
+comp-1j2mn.79 | rejected | declined: Z1.11 ruling keeps the YAML per-form checks and codes
+comp-1j2mn.8 | rejected | triaged: fix in comp-k9psr
+comp-1j2mn.80 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.81 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.82 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.83 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.84 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.85 | rejected | declined: changes a public enum with no defect
+comp-1j2mn.86 | rejected | declined: public API (wheel-bound); no defect
+comp-1j2mn.87 | rejected | declined: public API removal with no defect
+comp-1j2mn.88 | rejected | declined: making a public module private is a public API change with no defect
+comp-1j2mn.89 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.9 | rejected | triaged: fix in comp-k9psr
+comp-1j2mn.90 | rejected | declined: requirements.md:676 requires the exclusive lock and states no limit
+comp-1j2mn.91 | rejected | ceremony: per-crate budget with no consumer (ceremony screen)
+comp-1j2mn.92 | rejected | declined: duplicate of kept comp-u4f6v.118
+comp-1j2mn.93 | rejected | declined: duplicate of kept comp-u4f6v.123 (duplicate-key and precedence contract)
+comp-1j2mn.94 | rejected | declined: duplicate of kept comp-u4f6v.118
+comp-1j2mn.95 | rejected | declined: duplicate of kept comp-u4f6v.126
+comp-1j2mn.96 | rejected | declined: duplicate of kept comp-u4f6v.125
+comp-1j2mn.97 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.98 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-1j2mn.99 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.10 | rejected | triaged: fix in comp-6ywdx
+comp-hnh2v.100 | rejected | declined: ADR-0021 records that the caller owns cancellation or an outer deadline; a runner deadline/cancel to
+comp-hnh2v.101 | rejected | declined: Prior ruling stands: comp-1j2mn.109 declined injected search roots (no record requires them; ADR-002
+comp-hnh2v.102 | rejected | declined: Kept: the NUL pre-check ships in v1.7.0 (execute.rs:272) with its own sprint (docs/sprints/fix-beads
+comp-hnh2v.103 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.104 | rejected | duplicate: comp-v3dmj (was comp-676wk) Same as comp-1j2mn.98, which comp-v3dmj (was comp-676wk) marks KEPT (th
+comp-hnh2v.105 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 already adds one DEFAULT_BD const
+comp-hnh2v.106 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 already uses excerpt() at pour.rs
+comp-hnh2v.107 | rejected | declined: Nit: 0 lines saved (a const adds one), no defect; the five literals are covered by byte-exact bd arg
+comp-hnh2v.108 | rejected | declined: sc_composer_beads::error::escape_human_text was public at v1.7.0 (v1.7.0 error.rs:909); removing the
+comp-hnh2v.109 | rejected | declined: Prior ruling stands: comp-1j2mn.110 declined as duplicate of kept comp-u4f6v.134.
+comp-hnh2v.110 | rejected | ceremony: The remedy is a governance number in sc-lint.toml, not a code change; the owner already gates the ph
+comp-hnh2v.111 | rejected | duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.111 (delete files.rs/LenientFile).
+comp-hnh2v.112 | rejected | duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.113 (one prefix dispatch).
+comp-hnh2v.113 | rejected | duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.114 (PATH_KEYS table, defaults applied once in 
+comp-hnh2v.114 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.115 | rejected | duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.119 (one built-in roots loop, single examples_d
+comp-hnh2v.116 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.117 | rejected | duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.117 (env_path free fn used for home).
+comp-hnh2v.118 | rejected | declined: Nit (about 3 lines). components().collect() keeps a leading '.', which display_path drops. That chan
+comp-hnh2v.119 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.120 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.121 | rejected | duplicate: comp-8cccu (was comp-wbbg7) Same item as comp-1j2mn.118/.202/.176 (coded_message(), fields() on Con
+comp-hnh2v.122 | rejected | declined: Kept by an earlier ruling: comp-u4f6v.136 ('merged stack loses per-layer warnings'). comp-1j2mn.112 
+comp-hnh2v.123 | rejected | declined: The shortener backs a Windows display fix (f17e3782 'preserve display paths'). Its output is the dis
+comp-hnh2v.124 | rejected | duplicate: comp-fts9d (was comp-arn6g) The CLI ConfigWarning-to-DiagnosticCode mapping and its test are comp-1
+comp-hnh2v.125 | rejected | triaged: fixed by records plan PR: records: amend ADR-0027 D1 to the shipped interface (plan PR by arch-comp)
+comp-hnh2v.126 | rejected | triaged: fix in comp-gpxn8
+comp-hnh2v.127 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.128 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.129 | rejected | declined: Changing VariableName from serde(transparent) to try_from makes deserialization stricter for a v1.7.
+comp-hnh2v.130 | rejected | declined: Kept by an earlier ruling: the Z1.6 record makes TemplateStore the single public facade (comp-1j2mn.
+comp-hnh2v.131 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.132 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.133 | rejected | declined: template_content_extension returns None for a bare '.md.j2' token (a dotfile name), where today the 
+comp-hnh2v.134 | rejected | declined: Shipped behaviour: TEMPLATE_ROOT_README is written by `templates add` at v1.7.0 (crates/sc-compose/s
+comp-hnh2v.135 | rejected | triaged: fix in comp-8wjh4
+comp-hnh2v.136 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.137 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.138 | rejected | triaged: fix in comp-e7ujf
+comp-hnh2v.139 | rejected | triaged: fix in comp-8wjh4
+comp-hnh2v.140 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.141 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.142 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.143 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.144 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.145 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.146 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.147 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.148 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.149 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.150 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.151 | rejected | declined: Addition (a new InvalidSourcePath variant). Every case already returns ERR_CONFIG_PARSE / exit 3 / S
+comp-hnh2v.152 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.153 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.154 | rejected | declined: panel_body_text is a template variable visible to repo-override templates (reporting.templates.<fami
+comp-hnh2v.155 | rejected | duplicate: comp-fts9d (was comp-arn6g) The CLI half (report_state) is comp-fts9d (was comp-arn6g) item comp-1j
+comp-hnh2v.156 | rejected | triaged: fix in comp-59p38
+comp-hnh2v.157 | rejected | declined: Net about -4 (saves 18, adds 14) at the cost of two new public entry points in a v1.7.0-public crate
+comp-hnh2v.158 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) items comp-1j2mn.39/.167 (kind
+comp-hnh2v.159 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same work as comp-fts9d (was comp-arn6g) item comp-1j2mn.168 …
+comp-hnh2v.160 | rejected | declined: Prior ruling stands: comp-lcmeq kept comp-1j2mn.172 (same escape root-report rule) because the CLI f
+comp-hnh2v.161 | rejected | declined: Net positive (saves 9, adds 10 in sc-compose-reports). Exclusivity is already enforced on both surfa
+comp-hnh2v.162 | rejected | declined: Prior ruling stands: comp-lcmeq kept comp-1j2mn.175 (same packs env rewrite) because the change drop
+comp-hnh2v.163 | rejected | declined: Prior ruling stands: comp-wbbg7 marked comp-1j2mn.176 (same warning emission) N/A at +2.
+comp-hnh2v.164 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same root cause as comp-fts9d (was comp-arn6g) item comp-1j2mn.43 (conf
+comp-hnh2v.165 | rejected | duplicate: comp-fts9d (was comp-arn6g) comp-fts9d (was comp-arn6g) items comp-1j2mn.34/.173 make normalize_pas
+comp-hnh2v.166 | rejected | declined: Net about -1 (saves 5, adds 4 in sc-composer) and changes the collect_variables signature. Not worth
+comp-hnh2v.167 | rejected | declined: Saves 0 lines and adds Option plumbing; the .pyi has to state the defaults anyway. There is no defec
+comp-hnh2v.168 | rejected | duplicate: comp-ovz11 (was comp-lcmeq) Same work as comp-ovz11 (was comp-lcmeq) item comp-1j2mn.181 (pub const
+comp-hnh2v.169 | rejected | duplicate: comp-ovz11 (was comp-lcmeq) comp-ovz11 (was comp-lcmeq) item comp-1j2mn.171 moves confine into sc_c
+comp-hnh2v.170 | rejected | declined: confine() is a method of one ConfiningRoot and is single-root by definition. comp-lcmeq moves it to 
+comp-hnh2v.171 | rejected | duplicate: comp-ovz11 (was comp-lcmeq) comp-ovz11 (was comp-lcmeq) item comp-1j2mn.183 already deletes the tra
+comp-hnh2v.172 | rejected | declined: A positional-only def cannot tell how many arguments were passed, so Exception.args, and with it str
+comp-hnh2v.173 | rejected | duplicate: comp-ovz11 (was comp-lcmeq) The converter repetition is the subject of comp-ovz11 (was comp-lcmeq) 
+comp-hnh2v.174 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.175 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.176 | rejected | duplicate: comp-ovz11 (was comp-lcmeq) Same work as comp-ovz11 (was comp-lcmeq) item comp-1j2mn.186 (display_p
+comp-hnh2v.177 | rejected | declined: The wheel has returned Path::display() strings since v1.7.0. Switching to forward slashes changes fi
+comp-hnh2v.178 | rejected | declined: Custom reprs shipped in v1.7.0 and v1.9.0 (git grep __repr__ at both tags); removing them takes away
+comp-hnh2v.179 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.180 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.181 | rejected | duplicate: comp-ovz11 (was comp-lcmeq) Same work as comp-ovz11 (was comp-lcmeq) item comp-1j2mn.170 (delete Py
+comp-hnh2v.182 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.183 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.184 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.185 | rejected | triaged: fix in comp-ua6gz
+comp-hnh2v.186 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.187 | rejected | declined: Prior ruling stands: comp-1j2mn.198 declined as duplicate of kept comp-u4f6v.219 (the exception clas
+comp-hnh2v.188 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.189 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.190 | rejected | duplicate: comp-8cccu (was comp-wbbg7) comp-8cccu (was comp-wbbg7) items .118/.202 add AllowedRoot::fields() a
+comp-hnh2v.191 | rejected | duplicate: comp-8cccu (was comp-wbbg7) comp-8cccu (was comp-wbbg7) (.202) already designs the beads-wheel load
+comp-hnh2v.192 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.193 | rejected | declined: Net positive (+18 core / -18 wheel = about +7 with glue), and the wheel's typed codes are v1.7.0-shi
+comp-hnh2v.194 | rejected | triaged: fix in comp-lcv4k
+comp-hnh2v.195 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.196 | rejected | declined: Prior ruling stands: comp-1j2mn.197 (wave-2) keeps the public __all__ order and its test.
+comp-hnh2v.197 | rejected | declined: Prior ruling stands: comp-1j2mn.203 declined a shared PyO3 support crate (adds a crate and boundary 
+comp-hnh2v.198 | rejected | declined: Keeping the receipt mirrors: CLAUDE.md boundary rule 11 forbids pyo3 in sc-composer-beads; amending 
+comp-hnh2v.199 | rejected | declined: No record requires cancellation; ADR-0021 states the caller owns cancellation/deadlines and FR-23.10
+comp-hnh2v.20 | rejected | declined: The fallback only runs when the command --root cannot be canonicalized. Every such command (render/v
+comp-hnh2v.21 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.22 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.44 (HXR1-F13). comp-fts9d (was comp-arn6g) alre
+comp-hnh2v.23 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.24 | rejected | declined: Kept by an earlier ruling: comp-u4f6v.54 and comp-1j2mn.32 ('full clap replacement moves failures be
+comp-hnh2v.25 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.36 (HXR1-F5): the Option root with BeadId::new 
+comp-hnh2v.26 | rejected | declined: comp-arn6g ruled the same item (comp-1j2mn.37) not applicable, because flattening BeadPourArgs chang
+comp-hnh2v.27 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.46 (HXR1-F15, RootArgs).
+comp-hnh2v.28 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.39 and .167 (HXR1-F8/HXR7-F2). The wave-1 rulin
+comp-hnh2v.29 | rejected | duplicate: comp-fts9d (was comp-arn6g) ExtractFormatArg is named in comp-1j2mn.39 (HXR1-F8), which is in comp-
+comp-hnh2v.30 | rejected | declined: The Z1.16 ruling keeps the observer label cache (comp-1j2mn.48 was declined on the same ground).
+comp-hnh2v.31 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.32 | rejected | declined: The Z1.16 ruling keeps observability/json.rs (comp-1j2mn.49 was declined on the same ground).
+comp-hnh2v.33 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.57 (HXR1-F26).
+comp-hnh2v.34 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.35 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.36 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.37 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.43 (HXR1-F12, confining_roots).
+comp-hnh2v.38 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.39 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.40 (HXR1-F9, report state from core).
+comp-hnh2v.40 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.52 (HXR1-F21, conflicts_with). comp-fts9d (was 
+comp-hnh2v.41 | rejected | declined: Kept by an earlier ruling: InitResult is a v1.7.0 public struct (comp-u4f6v.69, comp-1j2mn.53).
+comp-hnh2v.42 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.43 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.44 | rejected | declined: Net saving is about 2 lines (18 saved, 16 added), and it adds a new public constructor plus a new hi
+comp-hnh2v.45 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.35 (HXR1-F4, print_outcome). The WARN_BEADS_STA
+comp-hnh2v.46 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.47 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.42 (HXR1-F11).
+comp-hnh2v.48 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.45 (HXR1-F14, command name from ArgMatches).
+comp-hnh2v.49 | rejected | duplicate: comp-fts9d (was comp-arn6g) Same item as comp-1j2mn.47 (HXR1-F16), already conditional on the cli_r
+comp-hnh2v.50 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.51 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.52 | rejected | declined: comp-arn6g's wave-3 note keeps json_output_error ('.56 delimiter guard only (keep json_output_error)
+comp-hnh2v.53 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.54 | rejected | declined: Not equivalent: YamlNode keeps f64 via to_string (serde_yaml Number Display differs, for example 1.0
+comp-hnh2v.55 | rejected | declined: Conflicts with standing decisions (Multi-Pass Brace-Count Delimiter Scheme, Exact-Match Delimiter Sc
+comp-hnh2v.56 | rejected | declined: The three copies are not equivalent (quote awareness; find_endraw trims -/+ and restarts at tag_star
+comp-hnh2v.57 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.58 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.59 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.60 | rejected | declined: The three mappings differ in codes and recovery-hint kinds (raw: UnsupportedConstruct/InspectInput a
+comp-hnh2v.61 | rejected | declined: No record sets raw-text input limits, and no defect has been demonstrated. A new size cap would reje
+comp-hnh2v.62 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.63 | rejected | triaged: fix in comp-6ywdx
+comp-hnh2v.64 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.65 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.66 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.67 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.68 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.69 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.70 | rejected | declined: is_recognized_key also decides stacked-header detection (is_recognized_frontmatter) before RawFrontm
+comp-hnh2v.71 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.72 | rejected | declined: ResolveResult.ambiguity_candidates is a public field at v1.7.0, in the .pyi and constructed by atm-c
+comp-hnh2v.73 | rejected | declined: ComposePolicy.ambiguous_without_runtime_is_error is a public field at v1.7.0 and is wheel-visible. T
+comp-hnh2v.74 | rejected | declined: ObservationEvent and ObservationSink are public at v1.7.0 (lib.rs re-export) and must not change. Re
+comp-hnh2v.75 | rejected | declined: OccurrencePathSegment and OccurrenceSource are re-exported from sc_composer at v1.7.0 (git grep lib.
+comp-hnh2v.76 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.77 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.78 | rejected | declined: template_header output is written template content. Written output is byte-exact contract, and tests
+comp-hnh2v.79 | rejected | declined: Blocking OS file lock for --append is the shipped semantics, and no record states a bound. try_lock 
+comp-hnh2v.80 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .97 removes the v1.9.0-only execute fn
+comp-hnh2v.81 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .97 removes execute_graph_revision and
+comp-hnh2v.82 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.83 | rejected | ceremony: Prior ruling stands: comp-1j2mn.108 (same retry_transient sleep) closed as ceremony (comment-only re
+comp-hnh2v.84 | rejected | declined: Not a defect: the filter_map drop ships in v1.7.0 (v1.7.0 render.rs:60-67). A key that fails …
+comp-hnh2v.85 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .103 makes graph.rs use present_snapsh
+comp-hnh2v.86 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .104 makes direct.rs use pour …
+comp-hnh2v.87 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.88 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.89 | rejected | declined: architect: declined for wave 4 (low confidence; parse order keeps ADR-0026 D6 error precedence); may
+comp-hnh2v.90 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.91 | rejected | declined: BeadDiagnostic::graph_id_invalid was public at v1.7.0 (v1.7.0 error_json.rs:113), and the remedy add
+comp-hnh2v.92 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.93 | rejected | declined: The progress-grouping half is a prior ruling (comp-1j2mn.101 declined as duplicate of kept comp-u4f6
+comp-hnh2v.94 | rejected | declined: Low confidence; production saving is about 3 lines, and the cfg(test) marker seam is the regression 
+comp-hnh2v.95 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.96 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-hnh2v.97 | rejected | duplicate: comp-v3dmj (was comp-676wk) comp-v3dmj (was comp-676wk) item .105 deletes GraphEndpoint::encoded an
+comp-hnh2v.98 | rejected | obsolete: no longer present at 2f9fcaed (phase-end screen, code verified)
+comp-hnh2v.99 | rejected | declined: Message and recovery wording are not contract; the CLI is the main consumer and the current text is 
+comp-phase-z.100 | 35d32fcd | landed yes
+comp-phase-z.101 | 35d32fcd | landed yes
+comp-phase-z.102 | 35d32fcd | landed yes
+comp-phase-z.103 | 35d32fcd | landed yes
+comp-phase-z.104 | 35d32fcd | landed yes
+comp-phase-z.105 | 35d32fcd | landed yes
+comp-phase-z.106 | rejected | same guard as .47.31: reachable via public PackError construction, pinned by test
+comp-phase-z.107 | 35d32fcd | landed yes
+comp-phase-z.108 | 35d32fcd | landed yes
+comp-phase-z.109 | 35d32fcd | landed yes
+comp-phase-z.110 | 35d32fcd | landed yes
+comp-phase-z.111 | 35d32fcd | landed yes
+comp-phase-z.112 | 35d32fcd | landed yes
+comp-phase-z.113 | 35d32fcd | landed yes
+comp-phase-z.114 | 35d32fcd | landed yes
+comp-phase-z.115 | rejected | Rand decision: __all__ removal changes the wheel surface; .py lines are outside the budget, so no line gain. R
+comp-phase-z.116 | 35d32fcd | landed yes
+comp-phase-z.117 | OPEN
+comp-phase-z.118 | 35d32fcd | landed yes
+comp-phase-z.119 | rejected | superseded by W5.10 (optional --id with warning), pending Rand confirmation
+comp-phase-z.120 | 35d32fcd | landed yes
+comp-phase-z.121 | rejected | kept: measured non-negative in W6.4
+comp-phase-z.122 | rejected | declined: not a defect (bugs-only endgame)
+comp-phase-z.123 | 35d32fcd | landed yes
+comp-phase-z.124 | rejected | kept: measured non-negative in W6.4
+comp-phase-z.125 | rejected | kept: measured non-negative in W6.4
+comp-phase-z.126 | 35d32fcd | landed yes
+comp-phase-z.127 | 35d32fcd | landed yes
+comp-phase-z.128 | 35d32fcd | landed yes
+comp-phase-z.129 | 35d32fcd | landed yes
+comp-phase-z.130 | 35d32fcd | landed yes
+comp-phase-z.131 | 35d32fcd | landed yes
+comp-phase-z.132 | rejected | ceremony: cosmetic redundant state, no defect cited
+comp-phase-z.133 | rejected | ceremony: under -W error the warn failure is intentionally dropped to keep the outcome; covered by warnings_as
+comp-phase-z.134 | rejected | ceremony: json! of a struct always yields an object; style only
+comp-phase-z.135 | 35d32fcd | landed yes
+comp-phase-z.136 | 35d32fcd | landed yes
+comp-phase-z.137 | 58a20d5a8e3b432eaddb439ca568ce5cd6573375 | landed yes
+comp-phase-z.138 | d593a4ad60c9704ff480be6fa7e586ef3d62e9fb | landed yes
+comp-phase-z.139 | d593a4ad60c9704ff480be6fa7e586ef3d62e9fb | landed yes
+comp-phase-z.140 | d593a4ad60c9704ff480be6fa7e586ef3d62e9fb | landed yes
+comp-phase-z.141 | rejected | declined: proposed consolidation increased production lines
+comp-phase-z.142 | d593a4ad60c9704ff480be6fa7e586ef3d62e9fb | landed yes
+comp-phase-z.143 | d593a4ad60c9704ff480be6fa7e586ef3d62e9fb | landed yes
+comp-phase-z.144 | 978c39c2 | landed yes
+comp-phase-z.145 | rejected | declined: behaviour change
+comp-phase-z.146 | 978c39c2 | landed yes
+comp-phase-z.147 | 978c39c2 | landed yes
+comp-phase-z.148 | no SHA | partial landed in W7.3; remainder kept under the test rule
+comp-phase-z.149 | no SHA | partial landed in W7.3; remainder kept under the test rule
+comp-phase-z.150 | 978c39c2 | landed yes
+comp-phase-z.151 | rejected | kept: test rule
+comp-phase-z.152 | rejected | Declined: candidate produced no net production saving and was reverted.
+comp-phase-z.153 | 4f59faf727a1bda296e530b618b559a5b2680139 | landed yes
+comp-phase-z.154 | 4f59faf727a1bda296e530b618b559a5b2680139 | landed yes
+comp-phase-z.155 | rejected | declined: preserving shared entries helper added 4 production lines. Retain symlink following, dangling-target
+comp-phase-z.156 | rejected | declined: declared_inputs helper added 4 production lines; original implementation retained under per-item neg
+comp-phase-z.157 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.158 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.159 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.16 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.160 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.161 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.162 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.163 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.164 | rejected | declined: parent re-check guards the validate-to-write race
+comp-phase-z.165 | 65cfe929e884e2850142cd76ac18de898bf6ea74 | landed yes
+comp-phase-z.166 | 1c90b31e96eea87add75c8519d623f404c1960e3 | landed yes
+comp-phase-z.167 | 1c90b31e96eea87add75c8519d623f404c1960e3 | landed yes
+comp-phase-z.168 | 1c90b31e96eea87add75c8519d623f404c1960e3 | landed yes
+comp-phase-z.169 | 1c90b31e96eea87add75c8519d623f404c1960e3 | landed yes
+comp-phase-z.17 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.170 | 1c90b31e96eea87add75c8519d623f404c1960e3 | landed yes
+comp-phase-z.171 | b222ea60c435eba46e5e4f7ecc9aa2a24980a16a | landed yes
+comp-phase-z.172 | 4f59faf727a1bda296e530b618b559a5b2680139 | landed yes
+comp-phase-z.173 | 4f59faf727a1bda296e530b618b559a5b2680139 | landed yes
+comp-phase-z.174 | rejected | declined: ComposePolicy constructor signature is public and used by atm (atm-core, install.py)
+comp-phase-z.175 | rejected | declined: changes Windows path output; no record requires it
+comp-phase-z.176 | b222ea60c435eba46e5e4f7ecc9aa2a24980a16a | landed yes
+comp-phase-z.177 | rejected | Declined: shared warning loop added 11 production lines and was reverted per per-item rule.
+comp-phase-z.178 | b222ea60c435eba46e5e4f7ecc9aa2a24980a16a | landed yes
+comp-phase-z.179 | rejected | declined: changes the beads wheel pour_formula accepted types for -5
+comp-phase-z.18 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.180 | d31cc86be77be4fb7242c652dd9090509e2742f5 | landed yes
+comp-phase-z.181 | d31cc86be77be4fb7242c652dd9090509e2742f5 | landed yes
+comp-phase-z.182 | 65cfe929 | landed yes
+comp-phase-z.183 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.184 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.185 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.186 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.187 | rejected | Declined: exact-match vars_os lookup is a deliberate Windows portability fix; preserve existing behavior.
+comp-phase-z.188 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.189 | rejected | declined: public output would change
+comp-phase-z.19 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.190 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.191 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.192 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.193 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.194 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.195 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.196 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.197 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.198 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.199 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.20 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.200 | rejected | Declined: generic state text helper adds 2 production lines after formatting.
+comp-phase-z.201 | 71a26ef5d0f46818f6628890115a9a80eb2cc5d5 | landed yes
+comp-phase-z.202 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.203 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.204 | 71a26ef5d0f46818f6628890115a9a80eb2cc5d5 | landed yes
+comp-phase-z.205 | 71a26ef5d0f46818f6628890115a9a80eb2cc5d5 | landed yes
+comp-phase-z.206 | rejected | declined: architect option c: message keeps the cause for to_string consumers; the chain walker skips the dupl
+comp-phase-z.207 | b5ae3c17e9136fafff12653703c23f0aaf4870ab | landed yes
+comp-phase-z.208 | rejected | Const restored at 56d6e375; owner approval cited in notes; version corrected to v1.4.1 at d9c4cc8b, independen
+comp-phase-z.209 | 71a26ef5d0f46818f6628890115a9a80eb2cc5d5 | landed yes
+comp-phase-z.21 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.210 | no SHA | applied: validate all variable keys before checking values; deterministic mixed-order regression add
+comp-phase-z.211 | rejected | declined: .141 declined in W7.2 with a measured +20 after formatting, under the per-item rule
+comp-phase-z.212 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.213 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.214 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.215 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.216 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.217 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.218 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.219 | rejected | Declined: proposed YAML reuse added 2 production lines after formatting.
+comp-phase-z.22 | rejected | triaged: fix in comp-d04tx
+comp-phase-z.220 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.221 | rejected | declined in W8.3: no behaviour-preserving net-negative change
+comp-phase-z.222 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.223 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.224 | 71a26ef5d0f46818f6628890115a9a80eb2cc5d5 | landed yes
+comp-phase-z.225 | no SHA | applied: normalize allowed-root TemplatePathInvalid paths for both missing and non-directory roots
+comp-phase-z.226 | no SHA | applied: human messages use Display/as_str; JSON details.kind retains the stable Debug spelling per 
+comp-phase-z.227 | no SHA | applied: partial graph create failures name the create-graph fallback when no stage was recorded
+comp-phase-z.228 | no SHA | applied: direct-formula discovery errors use bounded short_cause text
+comp-phase-z.229 | rejected | declined: wording only; no defect
+comp-phase-z.23 | rejected | triaged: fixed by comp-miisv: Architect ruling: Q4 landed on scratch/phase-z-4 (3a2fa3a5, 0593ca07, 263a1038).
+comp-phase-z.230 | no SHA | applied: centralized the scoped shape, output-path, and direct-operation message constants
+comp-phase-z.231 | no SHA | applied: removed redundant private endpoint state and duplicate projection while preserving graph co
+comp-phase-z.232 | no SHA | applied: converted boxed io::Error string wrappers to direct error sources
+comp-phase-z.233 | 56d6e3750655ab0bf33726dc28395106ef086573 | landed yes
+comp-phase-z.234 | rejected | Declined: existing exact frontmatter error wording is pinned; architect directed preserving it.
+comp-phase-z.235 | 56d6e375 | landed yes
+comp-phase-z.236 | rejected | declined: fields() is tested only by its own tests (test rule)
+comp-phase-z.237 | 7c0d4e1652dc8c739ca4a398238789b54b35aced | landed yes
+comp-phase-z.238 | 7c0d4e1652dc8c739ca4a398238789b54b35aced | landed yes
+comp-phase-z.239 | 7c0d4e1652dc8c739ca4a398238789b54b35aced | landed yes
+comp-phase-z.24 | rejected | triaged: fixed by comp-miisv: Architect ruling: Q9 landed on scratch/phase-z-4 (3a2fa3a5, 0593ca07, 263a1038).
+comp-phase-z.240 | 7c0d4e1652dc8c739ca4a398238789b54b35aced | landed yes
+comp-phase-z.241 | rejected | declined: performance only, no measured cost
+comp-phase-z.242 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.243 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.244 | rejected | declined: output_error extraction is neutral after borrow/lint/rustfmt; original closures retained, determinis
+comp-phase-z.245 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.246 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.247 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.248 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.249 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.25 | rejected | triaged: fix in comp-d04tx
+comp-phase-z.250 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.251 | c601fb84223bfa1508d2078cbfacc15c87b94ee7 | landed yes
+comp-phase-z.252 | rejected | declined: no observed defect (bugs-only, ceremony screen)
+comp-phase-z.253 | rejected | declined: no observed defect (bugs-only, ceremony screen)
+comp-phase-z.254 | b062beeecf03b3f4f0c9b59b11a12080d0ef4822 | landed yes
+comp-phase-z.255 | b062beeecf03b3f4f0c9b59b11a12080d0ef4822 | landed yes
+comp-phase-z.256 | rejected | declined: bugs-only, no observed defect (same as .252/.253)
+comp-phase-z.26 | rejected | triaged: fix in comp-8wjh4
+comp-phase-z.27 | rejected | triaged: fix in comp-d2ylp
+comp-phase-z.28 | rejected | declined: Adding an io::Error source to BeadComposeError::BdUnavailable changes a v1.7.0 public enum variant, 
+comp-phase-z.29 | rejected | triaged: fix in comp-lcv4k
+comp-phase-z.30 | rejected | triaged: fix in comp-u8v3z
+comp-phase-z.31 | rejected | triaged: fix in comp-u8v3z
+comp-phase-z.32 | rejected | triaged: fix in comp-hae5q
+comp-phase-z.33 | rejected | triaged: fix in comp-d04tx
+comp-phase-z.34 | rejected | declined: Not a defect. The path is already in the warning message, and adding recovery text to the CLI diagno
+comp-phase-z.35 | rejected | declined: Addition (a new typed variant with #[source] and index). Code and exit status are unchanged and mess
+comp-phase-z.36 | rejected | declined: Addition (path and hint in the message). ERR_CONFIG_PARSE and ScConfigError are correct, wording is 
+comp-phase-z.37 | rejected | triaged: fix in comp-d2ylp
+comp-phase-z.38 | rejected | declined: Architect ruling stands: commit 2543f731 (comp-hnh2v.15 / comp-9mxjh cut4) chose 'one ordered policy
+comp-phase-z.39 | rejected | declined: The RefCell is the one-shot take through the shared &CommandContext that dispatch passes. Returning 
+comp-phase-z.40 | rejected | triaged: fix in comp-lcv4k
+comp-phase-z.41 | rejected | declined: duplicate of comp-phase-z.26
+comp-phase-z.42 | rejected | declined: duplicate of comp-phase-z.29
+comp-phase-z.43 | b6768f2e | landed yes
+comp-phase-z.44 | rejected | declined: comp-1j2mn.86 already ruled public API
+comp-phase-z.45 | rejected | declined: comp-u4f6v.17 already closed ceremony
+comp-phase-z.48 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.49 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.50 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.51 | rejected | Shared raw_block_end matches renderer on overlapping delimiters; duplicate scanner deleted. Recorded at 50d38c
+comp-phase-z.52 | rejected | One XML rejection builder/walker preserves predicates, codes and hints. Recorded at 50d38c3907b8556cce0817d4cd
+comp-phase-z.53 | 56a06c68 | landed yes
+comp-phase-z.54 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-phase-z.55 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-phase-z.56 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.57 | rejected | declined at phase end: bugs-only endgame (Rand 2026-12-15); not a current defect (reduction/duplication/style/
+comp-phase-z.58 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.59 | 56a06c68 | landed yes
+comp-phase-z.60 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.61 | 56a06c68 | landed yes
+comp-phase-z.62 | 50d38c3907b8556cce0817d4cd6171e07eeb2105 | landed yes
+comp-phase-z.63 | 50d38c3907b8556cce0817d4cd6171e07eeb2105 | landed yes
+comp-phase-z.64 | rejected | FAMILIES plus custom catalog kinds, public coverage and changelog. Recorded at 50d38c3907b8556cce0817d4cd6171e
+comp-phase-z.65 | 6e6afb11 | landed yes
+comp-phase-z.66 | 6e6afb11 | landed yes
+comp-phase-z.67 | 6e6afb11 | landed yes
+comp-phase-z.68 | 69401fba2b1afb6ed647aeff47f2929385574225 | landed yes
+comp-phase-z.69 | 69401fba2b1afb6ed647aeff47f2929385574225 | landed yes
+comp-phase-z.70 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.71 | 69401fba2b1afb6ed647aeff47f2929385574225 | landed yes
+comp-phase-z.72 | 69401fba2b1afb6ed647aeff47f2929385574225 | landed yes
+comp-phase-z.73 | rejected | obsolete via comp-fzxqp at 69401fba2b1afb6ed647aeff47f2929385574225: Declined as written and superseded by app
+comp-phase-z.74 | d35369b1ba126007de0118bd58d598036bc363b2 | landed yes
+comp-phase-z.75 | d35369b1ba126007de0118bd58d598036bc363b2 | landed yes
+comp-phase-z.76 | 24f01768 | landed yes
+comp-phase-z.77 | 6e6afb11 | landed yes
+comp-phase-z.78 | 66874e6d | landed yes
+comp-phase-z.79 | 66874e6d | landed yes
+comp-phase-z.80 | 66874e6d | landed yes
+comp-phase-z.81 | 66874e6d | landed yes
+comp-phase-z.82 | 66874e6d | landed yes
+comp-phase-z.83 | 930afa801214c3694badca3ee32c857f446b8998 | landed yes
+comp-phase-z.84 | rejected | kept (no same-behaviour cover)
+comp-phase-z.85 | rejected | kept (no same-behaviour cover)
+comp-phase-z.86 | 66874e6d | landed yes
+comp-phase-z.87 | 66874e6d | landed yes
+comp-phase-z.88 | 6e6afb11 | landed yes
+comp-phase-z.89 | 66874e6d | landed yes
+comp-phase-z.90 | 66874e6d | landed yes
+comp-phase-z.91 | 33e2312fbe917d78ed92bc86ca99cec1ff9f0ad4 | landed yes
+comp-phase-z.92 | 66874e6d | landed yes
+comp-phase-z.93 | 66874e6d | landed yes
+comp-phase-z.94 | no SHA | Closed
+comp-phase-z.95 | 35d32fcd | landed yes
+comp-phase-z.96 | 35d32fcd | landed yes
+comp-phase-z.97 | 35d32fcd | landed yes
+comp-phase-z.98 | rejected | declined: measured +25, reverted
+comp-phase-z.99 | 35d32fcd | landed yes
+comp-u4f6v.10 | rejected | triaged: fix in comp-rqpxc
+comp-u4f6v.100 | e27fb2fa | landed yes
+comp-u4f6v.101 | e27fb2fa | landed yes
+comp-u4f6v.102 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.103 | rejected | declined: public sc-composer API removal; Rand: no unnecessary public API change, and no defect
+comp-u4f6v.104 | rejected | declined: public sc-composer items; removal is an unnecessary public API change with no defect
+comp-u4f6v.105 | no SHA | addressed in comp-18tll; removal not separately measured (0)
+comp-u4f6v.106 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.107 | 2f9a252d | landed yes
+comp-u4f6v.108 | rejected | triaged: fix in comp-gp29s
+comp-u4f6v.109 | rejected | triaged: fix in comp-bmd7u
+comp-u4f6v.11 | rejected | triaged: fix in comp-rqpxc
+comp-u4f6v.110 | rejected | kept: helper adds a line; process-error paths differ (comp-k520d map)
+comp-u4f6v.111 | 2f9a252d | landed yes
+comp-u4f6v.112 | 2f9a252d | landed yes
+comp-u4f6v.113 | 2f9a252d | landed yes
+comp-u4f6v.114 | 2f9a252d | landed yes
+comp-u4f6v.115 | 2f9a252d | landed yes
+comp-u4f6v.116 | rejected | kept: prototype grows 82 lines (comp-k520d map)
+comp-u4f6v.117 | rejected | triaged: fix in comp-bmd7u
+comp-u4f6v.118 | rejected | kept: no net-negative equivalent (architect ruling)
+comp-u4f6v.119 | 2f9a252d | landed yes
+comp-u4f6v.12 | rejected | triaged: fix in comp-f7i4n
+comp-u4f6v.120 | rejected | kept: prototype adds 17 lines (architect ruling)
+comp-u4f6v.121 | 2f9a252d | landed yes
+comp-u4f6v.122 | 2f9a252d | landed yes
+comp-u4f6v.123 | rejected | kept: duplicate-key/precedence contract (architect ruling)
+comp-u4f6v.124 | 2f9a252d | landed yes
+comp-u4f6v.125 | rejected | kept: temp paths differ in collision/error behaviour (architect ruling)
+comp-u4f6v.126 | rejected | kept: new scanner capability, not a removal (architect ruling)
+comp-u4f6v.127 | rejected | kept: UNC behaviour risk (architect ruling)
+comp-u4f6v.128 | 2f9a252d | landed yes
+comp-u4f6v.129 | 2f9a252d | landed yes
+comp-u4f6v.13 | rejected | triaged: fix in comp-f7i4n
+comp-u4f6v.130 | rejected | declined: Z2.4 (comp-of56m) spec test calls execute_graph_revision_with_runner
+comp-u4f6v.131 | 2f9a252d | landed yes
+comp-u4f6v.132 | rejected | triaged: fix in comp-bmd7u
+comp-u4f6v.133 | rejected | duplicate of Z3.3 comp-phase-z.4.3 (typed cleanup warning; GT_ROOT/home read goes with it)
+comp-u4f6v.134 | rejected | triaged: fix in comp-bmd7u
+comp-u4f6v.135 | rejected | declined: v1.7.0 has the same filter; FR-24.24 keeps the behaviour
+comp-u4f6v.136 | rejected | kept: merged stack loses per-layer warnings (architect ruling)
+comp-u4f6v.137 | dffd04c8 | landed yes
+comp-u4f6v.138 | rejected | kept: provenance exposed by CLI/wheels (architect ruling)
+comp-u4f6v.139 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.14 | rejected | decision ruled by Rand (comp-phase-z.11); fix in comp-phase-z.4.7
+comp-u4f6v.140 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.141 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.142 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.143 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.144 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.145 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.146 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.147 | rejected | triaged: fix in comp-2o2fi
+comp-u4f6v.148 | 719eb459 | landed yes
+comp-u4f6v.149 | rejected | kept: changes public VariableName deserialization (comp-ufxh6 map)
+comp-u4f6v.15 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.150 | 719eb459 | landed yes
+comp-u4f6v.151 | no SHA | addressed in comp-2o2fi; removal not separately measured (0)
+comp-u4f6v.152 | 719eb459 | landed yes
+comp-u4f6v.153 | 719eb459 | landed yes
+comp-u4f6v.154 | rejected | kept: helper trial +3 lines (comp-ufxh6 map)
+comp-u4f6v.155 | no SHA | addressed in comp-2o2fi; removal not separately measured (0)
+comp-u4f6v.156 | no SHA | addressed in comp-2o2fi; removal not separately measured (0)
+comp-u4f6v.157 | 719eb459 | landed yes
+comp-u4f6v.158 | no SHA | addressed in comp-2o2fi; removal not separately measured (0)
+comp-u4f6v.159 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.16 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.160 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.161 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.162 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.163 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.164 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.165 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.166 | rejected | decision ruled by Rand (comp-phase-z.12); fix in comp-phase-z.4.8
+comp-u4f6v.167 | rejected | kept: typed source chains kept (comp-quuqf map)
+comp-u4f6v.168 | rejected | kept: operation-specific errors kept (comp-quuqf map)
+comp-u4f6v.169 | rejected | kept: parsing/error behaviour (comp-quuqf map)
+comp-u4f6v.17 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.170 | rejected | kept: parsing/error behaviour (comp-quuqf map)
+comp-u4f6v.171 | 6e4b901f | landed yes
+comp-u4f6v.172 | 6e4b901f | landed yes
+comp-u4f6v.173 | rejected | kept: validation ordering (comp-quuqf map)
+comp-u4f6v.174 | rejected | kept: public Rust fields (comp-quuqf map)
+comp-u4f6v.175 | 6e4b901f | landed yes
+comp-u4f6v.176 | rejected | kept: public options and strict lint (comp-quuqf map)
+comp-u4f6v.177 | rejected | kept: public Rust types (comp-quuqf map)
+comp-u4f6v.178 | 6e4b901f | landed yes
+comp-u4f6v.179 | rejected | kept: parsing/error behaviour (comp-quuqf map)
+comp-u4f6v.18 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.180 | rejected | kept: spec shape (comp-quuqf map)
+comp-u4f6v.181 | 6e4b901f | landed yes
+comp-u4f6v.182 | rejected | kept: moving asset data is not a deletion (comp-quuqf map)
+comp-u4f6v.183 | rejected | kept: counts for mutable public collections (comp-quuqf map)
+comp-u4f6v.184 | 6e4b901f | landed yes
+comp-u4f6v.185 | rejected | kept: table trial added lines (comp-quuqf map)
+comp-u4f6v.186 | 6e4b901f | landed yes
+comp-u4f6v.187 | 6e4b901f | landed yes
+comp-u4f6v.188 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.189 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.19 | rejected | ceremony: the comp-9k7qx notes already record the disposition of the retained Z1.18 items
+comp-u4f6v.190 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.191 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.192 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.193 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.194 | 81ac668f1efd08d09e8bf72513dfe5041d2162c7 | landed yes
+comp-u4f6v.195 | c65ceb29 | landed yes
+comp-u4f6v.196 | no SHA | addressed in comp-f7i4n; removal not separately measured (0)
+comp-u4f6v.197 | no SHA | addressed in comp-f7i4n; removal not separately measured (0)
+comp-u4f6v.198 | 29be80b6 | landed yes
+comp-u4f6v.199 | no SHA | addressed in comp-2o2fi; removal not separately measured (0)
+comp-u4f6v.2 | rejected | triaged: fix in comp-kmj6h
+comp-u4f6v.20 | rejected | triaged: fix in comp-t1t9y
+comp-u4f6v.200 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.201 | c65ceb29 | landed yes
+comp-u4f6v.202 | c65ceb29 | landed yes
+comp-u4f6v.203 | rejected | kept: prototype +2 lines (comp-jcelo map)
+comp-u4f6v.204 | c65ceb29 | landed yes
+comp-u4f6v.205 | rejected | kept: kept: helper prototype measured +2 (comp-fzejf map)
+comp-u4f6v.206 | c65ceb29 | landed yes
+comp-u4f6v.207 | rejected | kept: callable identity observable (architect ruling)
+comp-u4f6v.208 | rejected | kept: exception fallback observable (architect ruling)
+comp-u4f6v.209 | rejected | kept: errors.rs concurrently owned (architect ruling)
+comp-u4f6v.21 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.210 | rejected | kept: constructor signature observable (architect ruling)
+comp-u4f6v.211 | rejected | declined: no record or defect requires GIL release; a feature, not a fix
+comp-u4f6v.212 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.213 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.214 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.215 | rejected | triaged: fix in comp-vyjgq
+comp-u4f6v.216 | rejected | triaged: fix in comp-vyjgq
+comp-u4f6v.217 | rejected | triaged: fix in comp-vyjgq
+comp-u4f6v.218 | rejected | triaged: fix in comp-vyjgq
+comp-u4f6v.219 | rejected | kept: exception constructor/subclass contract (architect ruling)
+comp-u4f6v.22 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.220 | c9be7076 | landed yes
+comp-u4f6v.221 | c9be7076 | landed yes
+comp-u4f6v.222 | c9be7076 | landed yes
+comp-u4f6v.223 | c9be7076 | landed yes
+comp-u4f6v.224 | no SHA | addressed in comp-bmd7u; removal not separately measured (0)
+comp-u4f6v.225 | no SHA | addressed in comp-bmd7u; removal not separately measured (0)
+comp-u4f6v.226 | 66fa133ad9f40e72d6d6c1a9b964ac80f495e412 | landed yes
+comp-u4f6v.227 | no SHA | addressed in comp-a7ro9; removal not separately measured (0)
+comp-u4f6v.228 | c9be7076 | landed yes
+comp-u4f6v.229 | c9be7076 | landed yes
+comp-u4f6v.23 | rejected | ceremony: remedy is a process or doc artifact with no code or defect behind it (ceremony screen)
+comp-u4f6v.230 | no SHA | addressed in comp-bmd7u; removal not separately measured (0)
+comp-u4f6v.231 | no SHA | addressed in comp-bmd7u; removal not separately measured (0)
+comp-u4f6v.232 | rejected | triaged: fix in comp-vyjgq
+comp-u4f6v.233 | rejected | declined: the request stage label is shipped wheel behaviour; changing it is a contract change with no record
+comp-u4f6v.234 | rejected | decision ruled by Rand (comp-phase-z.13); fix in comp-phase-z.4.9
+comp-u4f6v.235 | rejected | declined: no record requires the wheel constructor to defer validation; raising early is shipped wheel …
+comp-u4f6v.236 | rejected | declined: touches release scripts for all bindings; blast radius beyond the defect-free saving
+comp-u4f6v.24 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.25 | rejected | triaged: fix in comp-cin10
+comp-u4f6v.26 | rejected | triaged: fix in comp-6x50g
+comp-u4f6v.27 | rejected | triaged: fix in comp-18tll, comp-cin10, comp-2o2fi
+comp-u4f6v.28 | rejected | decision ruled by Rand (comp-phase-z.12); fix in comp-phase-z.4.8
+comp-u4f6v.29 | rejected | triaged: fix in comp-2o2fi
+comp-u4f6v.3 | rejected | triaged: fix in comp-kmj6h
+comp-u4f6v.30 | rejected | triaged: fix in comp-vyjgq
+comp-u4f6v.31 | rejected | duplicate of Z3.3 comp-phase-z.4.3 (typed cleanup warning for direct pour)
+comp-u4f6v.32 | rejected | declined: no defect: Rc<RefCell> sink is local and correct; a comment-only change
+comp-u4f6v.33 | rejected | triaged: fix in comp-18tll
+comp-u4f6v.34 | rejected | triaged: fix in comp-scn67
+comp-u4f6v.35 | rejected | triaged: fix in comp-bmd7u
+comp-u4f6v.36 | rejected | triaged: fix in comp-18tll
+comp-u4f6v.37 | rejected | triaged: fix in comp-18tll
+comp-u4f6v.38 | rejected | triaged: fix in comp-18tll
+comp-u4f6v.39 | rejected | declined: duplicate of comp-u4f6v.7
+comp-u4f6v.4 | rejected | triaged: fix in comp-kmj6h
+comp-u4f6v.40 | rejected | triaged: fix in comp-kmj6h
+comp-u4f6v.41 | rejected | declined: duplicate of comp-u4f6v.27
+comp-u4f6v.42 | rejected | declined: duplicate of comp-u4f6v.26
+comp-u4f6v.43 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.44 | rejected | declined: duplicate of comp-u4f6v.24
+comp-u4f6v.45 | rejected | triaged: fix in comp-t1t9y
+comp-u4f6v.46 | rejected | triaged: fix in comp-rqpxc
+comp-u4f6v.47 | rejected | triaged: fix in comp-rqpxc
+comp-u4f6v.48 | no SHA | addressed in comp-f7i4n; removal not separately measured (0)
+comp-u4f6v.49 | no SHA | addressed in comp-f7i4n; removal not separately measured (0)
+comp-u4f6v.5 | rejected | triaged: fix in comp-rqpxc
+comp-u4f6v.50 | no SHA | addressed in comp-f7i4n; removal not separately measured (0)
+comp-u4f6v.51 | rejected | declined: Z1.16 ruling: serde tags on core enums would change --json fields; mirror enums add a parallel wire 
+comp-u4f6v.52 | 29be80b6 | landed yes
+comp-u4f6v.53 | no SHA | addressed in comp-t1t9y; removal not separately measured (0)
+comp-u4f6v.54 | 29be80b6 | landed yes
+comp-u4f6v.55 | rejected | triaged: fix in comp-tanym
+comp-u4f6v.56 | rejected | declined: Z1.16 ruling: an unchanged test pins no per-emission revalidation; sprint record b13
+comp-u4f6v.57 | rejected | declined: Z1.16 ruling: the fallback and its normalizations are pinned by unchanged tests
+comp-u4f6v.58 | rejected | duplicate of Z3.3 comp-phase-z.4.3 (json_output null payload)
+comp-u4f6v.59 | no SHA | addressed in comp-t1t9y; removal not separately measured (0)
+comp-u4f6v.6 | rejected | triaged: fix in comp-rqpxc
+comp-u4f6v.60 | rejected | triaged: fix in comp-a7ro9
+comp-u4f6v.61 | 29be80b6 | landed yes
+comp-u4f6v.62 | 29be80b6 | landed yes
+comp-u4f6v.63 | 29be80b6 | landed yes
+comp-u4f6v.64 | 29be80b6 | landed yes
+comp-u4f6v.65 | no SHA | addressed in comp-a7ro9; removal not separately measured (0)
+comp-u4f6v.66 | no SHA | addressed in comp-2o2fi; removal not separately measured (0)
+comp-u4f6v.67 | 29be80b6 | landed yes
+comp-u4f6v.68 | rejected | kept: kept: shared preflight prototype measured +4 (comp-fzejf map)
+comp-u4f6v.69 | rejected | kept: v1.7.0 public InitResult (architect ruling)
+comp-u4f6v.7 | rejected | triaged: fix in comp-f7i4n
+comp-u4f6v.70 | 29be80b6 | landed yes
+comp-u4f6v.71 | 29be80b6 | landed yes
+comp-u4f6v.72 | no SHA | addressed in comp-t1t9y; removal not separately measured (0)
+comp-u4f6v.73 | rejected | triaged: fix in comp-t1t9y
+comp-u4f6v.74 | 29be80b6 | landed yes
+comp-u4f6v.75 | rejected | duplicate of the phase-z plan owner question on mimalloc (unrecorded; stays with the owner question)
+comp-u4f6v.76 | rejected | duplicate of Z3.3 comp-phase-z.4.3 (custom-delimiter TEMPLATE_NAME and include-defaults divergence: merging th
+comp-u4f6v.77 | e27fb2fa | landed yes
+comp-u4f6v.78 | e27fb2fa | landed yes
+comp-u4f6v.79 | e27fb2fa | landed yes
+comp-u4f6v.8 | rejected | triaged: fix in comp-mxzz3
+comp-u4f6v.80 | e27fb2fa | landed yes
+comp-u4f6v.81 | e27fb2fa | landed yes
+comp-u4f6v.82 | e27fb2fa | landed yes
+comp-u4f6v.83 | rejected | declined: changes a published Rust type matched by the CLI and wheel; no defect
+comp-u4f6v.84 | e27fb2fa | landed yes
+comp-u4f6v.85 | no SHA | addressed in comp-18tll; removal not separately measured (0)
+comp-u4f6v.86 | no SHA | addressed in comp-scn67; removal not separately measured (0)
+comp-u4f6v.87 | rejected | declined: no record or defect requires a bounded append lock; adding a busy error is a new feature
+comp-u4f6v.88 | rejected | kept: needs shipped for_request return-type change (architect ruling)
+comp-u4f6v.89 | no SHA | addressed in comp-scn67; removal not separately measured (0)
+comp-u4f6v.9 | rejected | triaged: fix in comp-18tll
+comp-u4f6v.90 | no SHA | addressed in comp-f7i4n; removal not separately measured (0)
+comp-u4f6v.91 | no SHA | addressed in comp-scn67; removal not separately measured (0)
+comp-u4f6v.92 | rejected | kept: distinct shipped lexical policies; preserving them adds code (comp-8ek0k map)
+comp-u4f6v.93 | rejected | triaged: fix in comp-scn67
+comp-u4f6v.94 | e27fb2fa | landed yes
+comp-u4f6v.95 | no SHA | addressed in comp-scn67; removal not separately measured (0)
+comp-u4f6v.96 | e27fb2fa | landed yes
+comp-u4f6v.97 | e27fb2fa | landed yes
+comp-u4f6v.98 | rejected | triaged: fix in comp-8ek0k
+comp-u4f6v.99 | e27fb2fa | landed yes
+comp-wudqm.2 | 978c39c2 | landed yes
+comp-wudqm.3 | 35d32fcd | landed yes
+comp-wudqm.4 | 35d32fcd | landed yes
+comp-wudqm.5 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_2.1 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_2.2 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_2.3 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_2.4 | 978c39c2 | landed yes
+comp-wudqm.wave_end-hexide_wave_review_2.5 | rejected | shared escaper would change the lint HTML entity (&#39; to &#x27;) and the renderer escaper is byte-exact cont
+comp-wudqm.wave_end-hexide_wave_review_2.6 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_2.7 | rejected | declined: refusal contract kept
+comp-wudqm.wave_end-hexide_wave_review_2.8 | rejected | boundary move of about 190 lines, net 0, touches the v1.9.0 lint_repository_report API; no reduction
+comp-wudqm.wave_end-hexide_wave_review_3.1 | rejected | move of about 170 lines, net 0; churn without reduction
+comp-wudqm.wave_end-hexide_wave_review_3.10 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.11 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.12 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.13 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.14 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.2 | rejected | layering move, net 0; churn without reduction
+comp-wudqm.wave_end-hexide_wave_review_3.3 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.4 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.5 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.6 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.7 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.8 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_3.9 | 35d32fcd | landed yes
+comp-wudqm.wave_end-hexide_wave_review_4.1 | rejected | kept in W6.5

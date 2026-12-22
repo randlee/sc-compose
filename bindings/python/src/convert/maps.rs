@@ -1,58 +1,55 @@
 use std::collections::BTreeMap;
 
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use sc_composer::{InputValue, MetadataValue, VariableName};
 
-use crate::convert::helpers::{expect_dict, extract_string_key};
-use crate::convert::values::{py_to_json_value, validated_input_value};
-use crate::errors::{config_error, validation_error};
+use crate::convert::py_to_json_value_for;
+use crate::convert::{Fail, arg};
+
+fn map_entries<K: Ord>(
+    dict: &Bound<'_, PyDict>,
+    key: impl Fn(&Bound<'_, PyAny>) -> Result<K, Fail>,
+) -> Result<BTreeMap<K, InputValue>, Fail> {
+    dict.copy()?
+        .iter()
+        .map(|(name, value)| Ok((key(&name)?, py_to_json_value_for(None, &value)?)))
+        .collect()
+}
 
 pub(crate) fn extract_string_map(
     value: &Bound<'_, PyAny>,
-) -> PyResult<BTreeMap<String, InputValue>> {
-    let dict = expect_dict(value, "context must be a Python dict")?;
-    let mut vars = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key = extract_string_key(&key, "context keys must be strings")?;
-        let value = validated_input_value(&value)?;
-        vars.insert(key, value);
-    }
-    Ok(vars)
+) -> Result<BTreeMap<String, InputValue>, Fail> {
+    map_entries(&arg("convert.context", value)?, |key| {
+        arg("convert.context.key", key)
+    })
 }
 
 pub(crate) fn extract_var_map(
+    id: &'static str,
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<BTreeMap<VariableName, InputValue>> {
+) -> Result<BTreeMap<VariableName, InputValue>, Fail> {
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    let dict = expect_dict(value, "variable maps must be Python dict instances")?;
-    let mut vars = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key = extract_string_key(&key, "variable names must be strings")?;
-        let variable = VariableName::new(key.clone()).map_err(|error| {
-            validation_error(format!("invalid variable name `{key}`: {error}"), None)
-        })?;
-        let input = validated_input_value(&value)?;
-        vars.insert(variable, input);
-    }
-    Ok(vars)
+    map_entries(&arg(id, value)?, |key| {
+        Ok(VariableName::new(arg::<String>(
+            "convert.variables.key",
+            key,
+        )?)?)
+    })
 }
 
 pub(crate) fn extract_metadata_map(
     value: Option<&Bound<'_, PyAny>>,
-) -> PyResult<BTreeMap<String, MetadataValue>> {
+) -> Result<BTreeMap<String, MetadataValue>, Fail> {
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
-    let dict = expect_dict(value, "metadata must be a Python dict instance")?;
-    let mut metadata = BTreeMap::new();
-    for (key, value) in dict.iter() {
-        let key = extract_string_key(&key, "metadata keys must be strings")?;
-        let json = py_to_json_value(&value)?;
-        let metadata_value = serde_json::from_value::<MetadataValue>(json)
-            .map_err(|error| config_error(error.to_string(), Some("ERR_CONFIG_PARSE")))?;
-        metadata.insert(key, metadata_value);
-    }
-    Ok(metadata)
+    Ok(map_entries(&arg("convert.metadata", value)?, |key| {
+        arg::<String>("convert.metadata.key", key)
+    })?
+    .into_iter()
+    .map(|(key, value)| (key, MetadataValue::from(value)))
+    .collect())
 }

@@ -1,0 +1,73 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0001 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;TP-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;TP-1&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;ERR_VAL_UNDECLARED_TOKEN/UNBOUND_VARIABLE: the hint &#x27;inspect path: &lt;file&gt;&#x27; (plain &#x27;recovery: inspect &lt;file&gt;&#x27;) repeats the path already in location/path. Pre-existing in v1.9.0, and visible but not reported in runs 4-6. Owner ruling: whether a site hint that names the path counts as repeated text under RC2.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;TP-obs&quot;,
+      &quot;summary&quot;: &quot;Later-pass errors print &#x27;(in m.md:N of the pass K input)&#x27; once, with --json line/column null, chain empty, and no pass-site cause. That matches the round-4 RenderLocation.pass contract: pass-input lines are not source lines.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 45,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;failed_breakdown&quot;: &quot;TP-1 1 (inconclusive)&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;wheel not exercised here; boundary-probe covered it&quot;,
+  &quot;passed&quot;: 44,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;multi-pass pass locations, cause predicate, RC2, RC4 nested includes, KEEP bytes, DEPRECATE&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261221-0001 (PR 1258, head cd9ca092, baseline v1.9.0). Target: multi-pass pass locations, cause predicate, RC2, RC4 nested includes, KEEP bytes, DEPRECATE. Ran 45 cases, 44 passed. No confirmed bugs. Candidates: TP-1 (inconclusive), TP-obs (intentional_boundary). Note: wheel not exercised here; boundary-probe covered it.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">multi-pass pass locations, cause predicate, RC2, RC4 nested includes, KEEP bytes, DEPRECATE</th>
+        <td>45</td>
+        <td>44/45</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">TP-1</th><td><code>ERR_VAL_UNDECLARED_TOKEN/UNBOUND_VARIABLE: the hint &#x27;inspect path: &lt;file&gt;&#x27; (plain &#x27;recovery: inspect &lt;file&gt;&#x27;) repeats the path already in location/path. Pre-existing in v1.9.0, and visible but not reported in runs 4-6. Owner ruling: whether a site hint that names the path counts as repeated text under RC2.</code></td><td>inconclusive: ERR_VAL_UNDECLARED_TOKEN/UNBOUND_VARIABLE: the hint &#x27;inspect path: &lt;file&gt;&#x27; (plain &#x27;recovery: inspect &lt;file&gt;&#x27;) repeats the path already in location/path. Pre-existing in v1.9.0, and visible but not reported in runs 4-6. Owner ruling: whether a site hint that names the path counts as repeated text under RC2.</td></tr>
+        <tr><th scope="row">TP-obs</th><td><code>Later-pass errors print &#x27;(in m.md:N of the pass K input)&#x27; once, with --json line/column null, chain empty, and no pass-site cause. That matches the round-4 RenderLocation.pass contract: pass-input lines are not source lines.</code></td><td>intentional_boundary: Later-pass errors print &#x27;(in m.md:N of the pass K input)&#x27; once, with --json line/column null, chain empty, and no pass-site cause. That matches the round-4 RenderLocation.pass contract: pass-input lines are not source lines.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

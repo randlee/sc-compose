@@ -6,7 +6,8 @@ use crate::contract::{
 };
 use crate::error::{
     BeadComposeError, GraphFormulaUnsupportedReason as Unsupported, GraphIdField,
-    GraphRelationInvalidReason as Invalid,
+    GraphRelationInvalidReason as Invalid, graph_formula_unsupported, graph_relation_invalid,
+    graph_scope_mismatch,
 };
 use sc_composer::{HashInput, calculate_hash};
 use serde::{Deserialize, Serialize};
@@ -65,7 +66,7 @@ pub(super) struct ValidatedGraph {
     pub relations: Vec<BeadRelation>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 pub(super) struct ProvenanceV2 {
     pub v: u32,
     pub mode: BeadGraphMode,
@@ -98,7 +99,8 @@ impl ValidatedGraph {
             parent: self.parent.clone(),
             reference: self.reference.clone(),
             step: step.map(|item| item.id.clone()),
-            node_definition: json_digest(&bytes),
+            node_definition: digest(&bytes)
+                .expect("serialized JSON is valid UTF-8 and yields a valid digest"),
             revision: self.revision.clone(),
             inputs: self.inputs.clone(),
         }
@@ -118,7 +120,7 @@ impl ValidatedGraph {
 }
 
 pub(super) fn unsupported(reason: Unsupported) -> BeadComposeError {
-    BeadComposeError::GraphFormulaUnsupported { reason }
+    graph_formula_unsupported(reason)
 }
 
 pub(super) fn scope(req: &BeadComposeRequest) -> Result<(), BeadComposeError> {
@@ -133,10 +135,7 @@ pub(super) fn scope(req: &BeadComposeRequest) -> Result<(), BeadComposeError> {
             (expected, req.compose_variables.get(field.as_str()))
             && actual.as_str() != Some(expected)
         {
-            return Err(BeadComposeError::GraphScopeMismatch {
-                field,
-                value: actual.to_string(),
-            });
+            return Err(graph_scope_mismatch(field, &actual.to_string()));
         }
     }
     Ok(())
@@ -150,14 +149,6 @@ fn nonempty(value: &Value) -> bool {
         Value::String(v) => !v.is_empty(),
         _ => true,
     }
-}
-
-fn json_digest(bytes: &[u8]) -> Sha256Digest {
-    let hash = calculate_hash(HashInput::TextFileBytes {
-        utf8_file_bytes: bytes,
-    })
-    .expect("serde_json emits valid UTF-8");
-    Sha256Digest::new(format!("sha256:{}", hash.template())).expect("SHA-256 digest is valid")
 }
 
 pub(super) fn digest(bytes: &[u8]) -> Result<Sha256Digest, BeadComposeError> {
@@ -286,13 +277,13 @@ fn validate_relations(
                 return Err(unsupported(Unsupported::StepGraph));
             }
             pairs.insert((
-                GraphEndpoint::Step(step.id.clone()).encoded(),
-                GraphEndpoint::Step(dep.clone()).encoded(),
+                GraphEndpoint::Step(step.id.clone()).to_string(),
+                GraphEndpoint::Step(dep.clone()).to_string(),
             ));
         }
     }
     for (index, relation) in req.relations.iter().enumerate() {
-        let invalid = |reason| BeadComposeError::GraphRelationInvalid { index, reason };
+        let invalid = |reason| graph_relation_invalid(index, reason);
         for endpoint in [&relation.from, &relation.to] {
             if let BeadEndpoint::Step(step) = endpoint
                 && !ids.contains(step)

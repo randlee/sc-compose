@@ -17,12 +17,12 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dependencies = ["sc-composer"]
+allowed_dependencies = ["sc-composer", "sc-compose-config", "sc-compose-packs", "sc-compose-reports", "sc-error"]
 forbidden_edges = []
 
 [references]
 scope = "outside_owner_crate"
-forbidden = []
+forbidden = ["ATM_HOME", "agent_team_mail", "atm_core", "sc_compose", "sc_observability"]
 
 [testing]
 allowed_test_double_paths = []

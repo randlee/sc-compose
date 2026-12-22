@@ -1,0 +1,72 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "c0b5cb9f6368ddb162d9839561b319c2387ac14c...fc4ffa44a542978a3fc4d2d58e4f56c45628a580"
+ ],
+ "frozen_head": "fc4ffa44a542978a3fc4d2d58e4f56c45628a580",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2690,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5104,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2097,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12565,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6649,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 789,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0
+}

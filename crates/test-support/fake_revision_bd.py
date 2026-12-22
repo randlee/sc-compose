@@ -29,7 +29,8 @@ def main() -> int:
         print("invalid", file=sys.stderr)
         return 1
     if command == "cook":
-        steps = [{"id": "build", "title": "Build"}]
+        step_id = "bad/id" if config.get("bad_step") else "build"
+        steps = [{"id": step_id, "title": "Build"}]
         if graph:
             steps.append({"id": "verify", "title": "Verify", "needs": ["build"]})
         result = {"formula": "sample", "type": "workflow", "steps": steps}

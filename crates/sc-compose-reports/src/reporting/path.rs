@@ -1,0 +1,47 @@
+use std::path::{Path, PathBuf};
+
+use crate::ReportsError;
+
+pub fn canonicalize_root(root: &Path) -> Result<PathBuf, ReportsError> {
+    std::fs::canonicalize(root).map_err(|error| sc_error::Error::io(root, error))
+}
+
+pub fn resolve_relative_path(workspace_root: &Path, path: &Path) -> Result<PathBuf, ReportsError> {
+    let joined = workspace_root.join(path);
+    std::fs::canonicalize(&joined).map_err(|error| sc_error::Error::io(&joined, error))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    use super::resolve_relative_path;
+    use crate::fs_fixture::temp_root;
+
+    #[test]
+    fn resolve_relative_path_handles_relative_inputs() {
+        let root = temp_root("relative");
+        let file = root.join("reports").join("smoke").join("sample.txt");
+        fs::create_dir_all(file.parent().expect("sample parent")).expect("create dirs");
+        fs::write(&file, "ok").expect("write sample");
+
+        let resolved =
+            resolve_relative_path(&root, PathBuf::from("reports/smoke/sample.txt").as_path())
+                .expect("resolve relative path");
+
+        assert_eq!(resolved, fs::canonicalize(file).expect("canonicalize file"));
+    }
+
+    #[test]
+    fn resolve_relative_path_preserves_absolute_inputs() {
+        let root = temp_root("absolute");
+        let file = root.join("sample.txt");
+        fs::write(&file, "ok").expect("write sample");
+        let absolute = fs::canonicalize(&file).expect("canonicalize sample");
+
+        let resolved = resolve_relative_path(&root, &absolute).expect("resolve absolute path");
+
+        assert_eq!(resolved, absolute);
+    }
+}

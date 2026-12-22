@@ -87,7 +87,7 @@ layout = "even-horizontal"
 
 [[rmux.windows.panes]]
 name = "quality-mgr"
-alias = "quality-mgr-comp"
+alias = "comp-qa"
 model = "sonnet"
 color = "red"
 dir = "/Users/randlee/github/sc-compose"
@@ -110,6 +110,17 @@ alias = "comp-publisher"
 model = "sonnet"
 dir = "/Users/randlee/github/sc-compose"
 env = { ATM_IDENTITY = "publisher", ATM_TEAM = "sc-compose", CLAUDE_CODE_TASK_LIST_ID = "sc-compose" }
+
+[[rmux.windows]]
+name = "arch-comp"
+layout = "tiled"
+
+[[rmux.windows.panes]]
+name = "arch-comp"
+model = "opus"
+color = "blue"
+dir = "/Users/randlee/github/sc-compose"
+env = { ATM_IDENTITY = "arch-comp", ATM_TEAM = "sc-compose", CLAUDE_CODE_TASK_LIST_ID = "sc-compose" }
 
 [startup.comp-sanity]
 all = ["Your role is dev-sanity under atm-bd-orchestration: read .claude/agents/dev-sanity.md now (again after every compaction) and run its Startup section",

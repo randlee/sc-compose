@@ -1,0 +1,95 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-0l75",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose-config"
+  ],
+  "frozen_head": "5cb6ad13c951024d3935c3a39513d59b68761308",
+  "crates": [
+    {
+      "crate": "sc-compose-config",
+      "lines": 455,
+      "limit": 455
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-z2vn",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/lib.rs:279",
+      "summary": "The whole stack (directory scan, every file, environment) is resolved twice, so settings and roots can come from two different snapshots, and warnings then need de-duplicating (lib.rs:286-290, layers.rs:29). The second pass exists only to add two default rows whose path values are never read: collect_roots rebuilds the path from the entry name for Default rows (lib.rs:220-227), and root_defaults (",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-zjox",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/lib.rs:137",
+      "summary": "The is_absolute test is redundant, since Path::join with an absolute path returns that path. The canonicalize call is new behaviour that the replaced code (template_store.rs absolute_path at e1a53b7a^) did not have. It silently returns one of two path forms depending on whether the folder exists, and roots are canonicalized separately in paths::directory. Behaviour is also selected by comparing th",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-catj",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/lib.rs:240",
+      "summary": "The sequence 'row value as string, expected-a-path error, paths::resolve, paths::directory' is written twice, in setting() (lib.rs:149-173) and in collect_roots() (lib.rs:233-245), with two near-identical error strings.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-0l75:F4",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/paths.rs:44",
+      "summary": "sc-compose-config already returns canonical, verified directories. Both surfaces canonicalize them again and treat the impossible failure differently: this wheel rebuilds Skipped entries and warnings by hand (about 20 lines), while the CLI drops the root silently with filter_map(|path| sc_composer::ConfiningRoot::new(path).ok()) (crates/sc-compose/src/config.rs:52), which hides a failure.",
+      "net_line_delta": -19
+    },
+    {
+      "id": "comp-zyk9",
+      "severity": "important",
+      "location": "crates/sc-compose-config/src/lib.rs:38",
+      "summary": "The failure is replaced by \".\". The CLI cannot accept that, so it reads current_dir a second time and overwrites the field (crates/sc-compose/src/config.rs:10-18); the two wheels silently take the fallback.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-0l75:F6",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/defaults.rs:35",
+      "summary": "With no home or user-data directory, the template store becomes <cwd>/sc-compose/templates with no warning; `templates add` would write there and it becomes a default read root. data() does the same when the executable path is unknown (defaults.rs:43), giving a trusted root <cwd>/../share/sc-compose/examples. The replaced CLI code returned an error in both cases.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-8hh0",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/layers.rs:97",
+      "summary": "The whole SC_COMPOSE__ prefix is read, so SC_COMPOSE__TEMPLATES_DIR, __DATA_DIR and __LOG_ROOT are a second environment channel beside SC_COMPOSE_TEMPLATE_DIR, SC_COMPOSE_DATA_DIR and SC_LOG_ROOT, while SC_COMPOSE__BD_EXECUTABLE is filtered out by a special case. ADR-0027 D2 names only SC_COMPOSE__ALLOWED_ROOTS__<NAME>; D5 says 'the same files and layers', which can be read either way.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "comp-lg5d",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/defaults.rs:15",
+      "summary": "The hand-written lookup is case-sensitive. Windows environment names are not, and the replaced code read SC_COMPOSE_DATA_DIR, SC_COMPOSE_TEMPLATE_DIR and SC_LOG_ROOT with std::env::var_os / var, so a differently cased variable is now ignored on Windows. The same crate compares SC_COMPOSE__BD_EXECUTABLE case-insensitively (layers.rs:92). Not run on Windows.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-5t25",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/paths.rs:19",
+      "summary": "Path::starts_with compares components, so it already covers value == \"~\". The following strip_prefix then has an error mapping that cannot occur.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "comp-0l75:F10",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/lib.rs:198",
+      "summary": "The set of recognized keys is written here and again in load() (lib.rs:267-272). A key added in one place only would be either read and reported as unknown, or accepted and never read.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-0l75:F11",
+      "severity": "minor",
+      "location": "docs/plans/phase-y/design.md:65",
+      "summary": "The crate measures 455 production lines, about 1.9 times the design estimate (lib.rs 257 against 70, layers.rs 105 against 75, paths.rs 50 against 45, defaults.rs 43 against 45). It has no per-crate budget in sc-lint.toml.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -55
+}

@@ -1,4 +1,4 @@
 interface:
   display_name: "Adversarial Fuzzing"
   short_description: "Break rendering code with focused fuzz agents"
-  default_prompt: "Use $adversarial-fuzzing to generate adversarial rendering cases and promote confirmed bugs into regression tests."
+  default_prompt: "Use $adversarial-fuzzing to generate adversarial rendering cases and promote confirmed bugs into regression tests. Commit the report package on a campaign branch, push it, open a PR to the branch that holds the fuzzed code, and return only the rendered final report."

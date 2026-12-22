@@ -1,0 +1,1031 @@
+{
+  "schema_version": "adversarial-fuzzing/v1",
+  "campaign": {
+    "campaign_id": "rel-20261220-0005",
+    "pr": 1258,
+    "head": "9c606cc8af0a17c9148d8d2fc18800d98fa8c7bc",
+    "worktree_path": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun",
+    "target": "full",
+    "baseline_ref": "v1.9.0",
+    "seed": 20261223,
+    "max_workers": 4,
+    "cases_per_worker": 100,
+    "per_worker_timeout_s": 120,
+    "promote_regressions": false,
+    "campaign_dir": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5",
+    "head_binary": "built once, CARGO_BUILD_JOBS=2, frozen copy /private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose",
+    "wheel": "sc_compose-1.10.0-cp39-abi3-macosx_11_0_arm64.whl built once"
+  },
+  "prior_findings_recheck": [
+    {
+      "finding_id": "FUZZ-001",
+      "status": "fixed",
+      "evidence": "CLI --json hints: ERR_CONFIG_VARFILE 'Correct the var-file as the message describes.', ERR_RENDER_JSON_MALFORMED and ERR_INCLUDE_ESCAPE carry catalog hints; 3/3 via boundary-probe RC5"
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "status": "fixed",
+      "evidence": "'{{ a }' -> 'ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1)' once (plain)"
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "status": "fixed",
+      "evidence": "printed command for \"a b;touch PWN $(touch P2) `x` 'q\\\"\\\\.md\" run in sh: exactly one argv equal to the path, no sentinel; boundary-probe 22 names x 4 = 88 invocations clean"
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "status": "fixed",
+      "evidence": "'v: 18446744073709551616' YAML -> ERR_CONFIG_VARFILE exit 3, same as JSON"
+    },
+    {
+      "finding_id": "FUZZ-005",
+      "status": "fixed",
+      "evidence": "wheel: ScIncludeError/ScResolveError/ScRenderError carry catalog hints (inc.md, ../outside/x.md, x.json.j2)"
+    },
+    {
+      "finding_id": "FUZZ-006",
+      "status": "fixed",
+      "evidence": "plain: 'ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)' once (see FUZZ-015 for the --json cause residual)"
+    },
+    {
+      "finding_id": "FUZZ-007",
+      "status": "fixed",
+      "evidence": "anchor 'a: &x 2^64 / b: *x', key '2^64: x', nested key -> ERR_CONFIG_VARFILE"
+    },
+    {
+      "finding_id": "FUZZ-008",
+      "status": "fixed",
+      "evidence": "quote_shell_arg (path_utils.rs:26) doubles ' and U+2018..201B in PowerShell; static check, pwsh not run"
+    },
+    {
+      "finding_id": "FUZZ-009",
+      "status": "fixed",
+      "evidence": "0x10000000000000000, 0o3777777777777777777777, !!int 2^64 -> ERR_CONFIG_VARFILE"
+    },
+    {
+      "finding_id": "FUZZ-010",
+      "status": "fixed",
+      "evidence": "CLI 'ERR_CONFIG_PARSE: invalid `--var` entry: invalid variable name `a b`' no repeat; wheel ScValidationError ERR_CONFIG_PARSE 'invalid variable name `a b`'"
+    },
+    {
+      "finding_id": "FUZZ-011",
+      "status": "fixed",
+      "evidence": "--strict undeclared in included a.md -> path a.md, line 2, column 4, include_chain [t11.md, a.md]"
+    },
+    {
+      "finding_id": "FUZZ-012",
+      "status": "fixed",
+      "evidence": "JSON/YAML 2^128, -(2^128+1), 39 nines nested -> ERR_CONFIG_VARFILE exit 3"
+    }
+  ],
+  "workers": [
+    {
+      "correlation_id": "boundary-probe",
+      "target": "malformed var-files, RC3 quoting (sh exec + PowerShell static), RC5 wheel errors",
+      "status": "success",
+      "cases_run": 122,
+      "passed": 121,
+      "failed": 1,
+      "finding_ids": [],
+      "candidate_ids": [
+        "BP-1"
+      ],
+      "error": null,
+      "note": "wall 233s, over the 120s budget; not killed, result complete and used"
+    },
+    {
+      "correlation_id": "differential-probe",
+      "target": "JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism",
+      "status": "success",
+      "cases_run": 70,
+      "passed": 63,
+      "failed": 0,
+      "finding_ids": [
+        "FUZZ-013"
+      ],
+      "candidate_ids": [
+        "DP-01",
+        "DP-02"
+      ],
+      "error": null,
+      "note": "7 non-pass: 4 = DP-01, 3 malformed test cases excluded"
+    },
+    {
+      "correlation_id": "shape-probe",
+      "target": "new saphyr YAML decoder vs v1.9.0 yaml_serde",
+      "status": "success",
+      "cases_run": 165,
+      "passed": 159,
+      "failed": 6,
+      "finding_ids": [],
+      "candidate_ids": [
+        "SP-001",
+        "SP-002"
+      ],
+      "error": null,
+      "note": "over 100-case budget (165)"
+    },
+    {
+      "correlation_id": "template-probe",
+      "target": "KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations",
+      "status": "success",
+      "cases_run": 76,
+      "passed": 70,
+      "failed": 6,
+      "finding_ids": [
+        "FUZZ-014",
+        "FUZZ-015"
+      ],
+      "candidate_ids": [
+        "TP-001",
+        "TP-002",
+        "TP-003",
+        "TP-004",
+        "TP-005",
+        "TP-006"
+      ],
+      "error": null,
+      "note": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FUZZ-013",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "DP-01"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "medium",
+      "subsystem": "var-file (YAML decoder)",
+      "seed": 20261223,
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --root . --file t.md --var-file v.yaml",
+      "minimal_template": "{{ v | tojson }}",
+      "minimal_input": "v.yaml: 'v: [-]'  (also 'v: [a, -]', 'v: {a: -}', '{\"v\": -}', 'v: [-, a]')",
+      "expected_oracle": "Campaign rule 2: any value difference vs v1.9.0 other than integers above u64 is a finding; skill oracle: a formerly valid input regresses against baseline_ref. v1.9.0 renders [\"-\"] / {\"a\":\"-\"}, exit 0.",
+      "observed_result": "ERR_CONFIG_PARSE: var-file must be valid JSON or YAML: plain scalar cannot start with '-' followed by ,[]{} at byte 4 line 1 column 5; exit 3 (3/3)",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "reproduction_count": 3,
+      "root_cause": "saphyr-parser (yaml_events.rs) applies the YAML 1.2 rule that '-' must be followed by a plain-safe character; libyaml in yaml_serde accepted a lone '-' in flow context as the string \"-\".",
+      "requirement_trace": "CHANGELOG v1.8 parser swap claimed identical parsed values on a 2,056-case corpus; no record approves narrowing accepted YAML. Counterpoint: yaml-test-suite G5U8 ('- [-, -]') marks this input invalid, so head is spec-correct.",
+      "requirement_follow_up": "Owner ruling (Rand): either accept as an approved exception (spec-correct, documented in CHANGELOG) or restore libyaml-compatible lone '-' in flow context.",
+      "recommended_test": "crates/sc-composer var_file unit test: 'v: [a, -]' decodes to [\"a\",\"-\"] (or asserts the ruled error)"
+    },
+    {
+      "finding_id": "FUZZ-014",
+      "worker_correlation_id": "template-probe",
+      "merged_from": [
+        "TP-005"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "medium",
+      "subsystem": "validation diagnostics",
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file t.md --unknown-var-mode error",
+      "minimal_template": "t.md '@<u.md>\\n'; u.md 'l1\\n{{ u.x }}\\n'",
+      "minimal_input": "none",
+      "expected_oracle": "docs/requirements.md FR-3 (line 439): a validation error raised from included content names the included file, its own line and the include chain (ADR-0026 D10). The same token under frontmatter unbound_variable_policy: error reports path u.md, line 2, include_chain [tp.md, u.md].",
+      "observed_result": "ERR_VAL_UNBOUND_VARIABLE path=<root>/t.md, line null, column null, include_chain []; plain 'location=.../t.md' while the UNDECLARED warning in the same run says u.md:2:4 (3/3, byte-identical). v1.9.0 behaves the same (pre-existing, not a regression).",
+      "diagnostic_code": "ERR_VAL_UNBOUND_VARIABLE",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-composer/src/validation/diagnostics.rs:227 push_unbound_variable_diagnostics builds the diagnostic with at(..., resolved_path) (the root) instead of the token origin the undeclared-token path now uses (commit a1d18657).",
+      "requirement_trace": "FR-3 / ADR-0026 D10",
+      "requirement_follow_up": "none needed; implement against FR-3",
+      "recommended_test": "crates/sc-compose/tests/json_cli.rs: included unbound under --unknown-var-mode error reports u.md, line 2, column 4, include_chain"
+    },
+    {
+      "finding_id": "FUZZ-015",
+      "worker_correlation_id": "template-probe",
+      "merged_from": [
+        "TP-003"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "CLI --json error envelope",
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file s.md",
+      "minimal_template": "s.md 'x\\n{{ 1 + }}\\n'",
+      "minimal_input": "none",
+      "expected_oracle": "RC2: no repeated text; location once, including in includes.",
+      "observed_result": "message 'syntax error: unexpected end of variable block', line 2, column 8, cause ['syntax error: unexpected end of variable block (in s.md:2)']: message text and location repeated in cause. Same for unknown filter, '{% for %}', nested include (b.md), and raise_exception (message 'boom', cause ['invalid operation: boom (in r.md:1)', ...]). Plain text is clean. 3/3. Present unchanged at run-4 head a1d18657 (main.rs not modified since) but not reported then.",
+      "diagnostic_code": "ERR_RENDER_TEMPLATE / ERR_RENDER_RAISED",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-compose/src/main.rs:224 print_json_error copies error.chain().skip(1) into cause; the top message was stripped of its location but the source (MiniJinja) error still displays message + '(in file:line)', and the dedupe only drops exact repeats of the previous cause.",
+      "requirement_trace": "RC2 campaign rule; requirements.md:1728 allows optional cause but not repeated text",
+      "requirement_follow_up": "none needed",
+      "recommended_test": "crates/sc-compose/tests/json_cli.rs: '{{ 1 + }}' --json cause does not contain the message text or '(in s.md:2)'"
+    }
+  ],
+  "other_candidates": [
+    {
+      "id": "SP-001",
+      "classification": "inconclusive",
+      "next_owner": "team-lead",
+      "summary": "YAML nesting depth 129-200 now accepted (v1.9.0 rejected >=129 with ERR_CONFIG_PARSE); depth 1000 still rejected. Input v1.9.0 refused, so no regression; no record sets the limit."
+    },
+    {
+      "id": "FLOW-QMARK",
+      "classification": "inconclusive",
+      "next_owner": "team-lead",
+      "summary": "'v: [?]' -> [\"?\"] and 'v: {a: ?}' -> {\"a\":\"?\"} on head; v1.9.0 ERR_CONFIG_PARSE. YAML 1.2 reads [?] as an empty explicit-key pair, so head's value may be wrong, but v1.9.0 refused the input (no regression)."
+    },
+    {
+      "id": "SP-002",
+      "classification": "intentional_boundary",
+      "summary": "-2^63-1 and 2^64: ERR_CONFIG_PARSE -> ERR_CONFIG_VARFILE (allowed above-u64 change)."
+    },
+    {
+      "id": "DP-02",
+      "classification": "intentional_boundary",
+      "summary": "duplicate key plus out-of-range int: VARFILE vs PARSE, both exit 3; doubly invalid input."
+    },
+    {
+      "id": "V-COLON",
+      "classification": "intentional_boundary",
+      "summary": "'v: [:]' -> ERR_VAL_OBJECT_SHAPE (exit 3) vs ERR_CONFIG_PARSE; accepted rule: OBJECT_SHAPE stays CONFIG/exit 3 on var-file paths."
+    },
+    {
+      "id": "BP-1",
+      "classification": "intentional_boundary",
+      "summary": "wheel VariableName('a b') -> ERR_VAL_OBJECT_SHAPE with its catalog hint; accepted rule: adapter argument errors are ERR_VAL_OBJECT_SHAPE (hint wording is generic)."
+    },
+    {
+      "id": "TP-004",
+      "classification": "intentional_boundary",
+      "summary": "plain include error 'syntax error ... (in b.md:2) | include_chain=...': location once."
+    },
+    {
+      "id": "TP-006",
+      "classification": "intentional_boundary",
+      "summary": "include-not-found inside an include: path/line null, include_chain present; same as v1.9.0 (run-1 no-change class)."
+    }
+  ],
+  "deprecated_v17": [
+    {
+      "case": "{{ a-b }}",
+      "result": "exit 2 on head and v1.9.0 (identical); labeled deprecated-v17, not failed"
+    },
+    {
+      "case": "{# {{ x }} #}ok / {% raw %}{{ x }}{% endraw %}ok / {{ for }}ok / {{ endif }}{{ set }}ok",
+      "result": "bytes and exit equal v1.9.0; labeled deprecated-v17, not failed"
+    }
+  ],
+  "keep_list": {
+    "no_frontmatter_bytes": "PASS",
+    "lenient_undefined": "PASS",
+    "multi_pass": "PASS",
+    "json_escape_mode_legacy_and_warning": "PASS (33 KEEP cases byte-identical; legacy body equals v1.9.0, exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE)"
+  },
+  "release_corpus_gate": {
+    "roots": [
+      {
+        "repo": "atm-core",
+        "pinned_commit": "ea9b1ccd42083754495050bc3e8429f3d82a3de4",
+        "usable": true,
+        "files_at_commit": 10692,
+        "json_templates": 26
+      },
+      {
+        "repo": "hendrix",
+        "pinned_commit": "2bad21071684b89e36e710c02738c9032b993d64",
+        "usable": true,
+        "files_at_commit": 8326,
+        "json_templates": 0
+      },
+      {
+        "repo": "atm-bd",
+        "pinned_commit": "811936c95440815a2c2126bd7c6358856625c498",
+        "usable": true,
+        "files_at_commit": 3442,
+        "json_templates": 8
+      }
+    ],
+    "paths": [
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/arch-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/dev-sanity-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/flaky-test-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/plan-scope-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/qa-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 34,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/req-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/ruthless-boundary-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/sanity-run-record.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 23,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/schema-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/workflow-issue-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 6,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/dev-sanity-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/plan-root.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 14,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/sprint-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 25,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/stack-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 7,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/arch-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/plan-scope-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/req-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/ruthless-boundary-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": "release/scoop/manifest.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/qa-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 34,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/plan-root.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 14,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/sprint-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 25,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/stack-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 7,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "release/scoop/manifest.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      }
+    ],
+    "summary": {
+      "json_templates_scanned": 34,
+      "parser_pass": 25,
+      "refused_no_body": 9,
+      "parser_fail": 0,
+      "baseline_parity_all": true
+    },
+    "oracle2": {
+      "auto_exit": 2,
+      "auto_codes": [
+        "ERR_RENDER_JSON_MALFORMED"
+      ],
+      "legacy_exit": 0,
+      "legacy_warn_count": 1,
+      "legacy_plain_bytes_equal_v190": true,
+      "legacy_body": "{\"value\": \"a\\\"b\"}\n"
+    },
+    "verdict": "GREEN",
+    "enumeration": "git rev-parse --verify + git ls-tree -r at pinned commit, extracted with git archive; working trees not read; var inputs reused from run 3"
+  },
+  "promoted_tests": [],
+  "unresolved_candidates": [
+    {
+      "finding_id": "FUZZ-013",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FUZZ-014",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FUZZ-015",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "SP-001",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FLOW-QMARK",
+      "next_owner": "team-lead"
+    }
+  ],
+  "summary": {
+    "all_successful": true,
+    "confirmed_bugs": 3,
+    "intentional_boundaries": 6,
+    "inconclusive": 2,
+    "failed_workers": 0,
+    "cases_total": 433,
+    "render_byte_regressions_vs_v190": 0,
+    "keep_list": "PASS",
+    "corpus_gate": "GREEN",
+    "fixed": [
+      "FUZZ-001",
+      "FUZZ-002",
+      "FUZZ-003",
+      "FUZZ-004",
+      "FUZZ-005",
+      "FUZZ-006",
+      "FUZZ-007",
+      "FUZZ-008",
+      "FUZZ-009",
+      "FUZZ-010",
+      "FUZZ-011",
+      "FUZZ-012"
+    ],
+    "partially_fixed": [],
+    "alias_bomb": "9-level billion laughs -> ERR_CONFIG_PARSE 'repetition limit exceeded' in 0.04s, 186 MB RSS under ulimit -v 2000000; recursive alias -> ERR_CONFIG_PARSE",
+    "verdict": "NOT RELEASE-READY"
+  },
+  "output_path": "site/reports/20261220-5-fuzz-report.html",
+  "json_output_path": "site/reports/20261220-5-fuzz-report.json",
+  "title": "sc-compose 1.10.0 fuzz acceptance run 5 rel-20261220-0005 (PR #1258)",
+  "status": "FAIL",
+  "summary_html": "<table><thead><tr><th>Fuzz run description</th><th>Iterations</th><th>Pass</th><th>Result</th></tr></thead><tbody><tr><td>boundary-probe: malformed var-files, RC3 quoting (sh exec + PowerShell static), RC5 wheel errors</td><td>122</td><td>121/122</td><td>PASS</td></tr><tr><td>differential-probe: JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism</td><td>70</td><td>63/70</td><td>FAIL</td></tr><tr><td>shape-probe: new saphyr YAML decoder vs v1.9.0 yaml_serde</td><td>165</td><td>159/165</td><td>PASS</td></tr><tr><td>template-probe: KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations</td><td>76</td><td>70/76</td><td>FAIL</td></tr></tbody></table><p>NOT RELEASE-READY: 3 confirmed bugs (FUZZ-013, FUZZ-014, FUZZ-015). Prior FUZZ-001..012 all fixed. KEEP list PASS. Corpus gate GREEN.</p>",
+  "sections": [
+    {
+      "id": "boundary-probe",
+      "title": "boundary-probe",
+      "status": "PASS",
+      "xhtml_path": "20261220-5-fuzz-report/boundary-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "boundary-probe",
+        "target": "malformed var-files, RC3 quoting (sh exec + PowerShell static), RC5 wheel errors",
+        "status": "success",
+        "cases_run": 122,
+        "passed": 121,
+        "failed": 1,
+        "finding_ids": [],
+        "candidate_ids": [
+          "BP-1"
+        ],
+        "error": null,
+        "note": "wall 233s, over the 120s budget; not killed, result complete and used",
+        "findings": [],
+        "candidates": [
+          {
+            "id": "BP-1",
+            "classification": "intentional_boundary",
+            "summary": "wheel VariableName('a b') -> ERR_VAL_OBJECT_SHAPE with its catalog hint; accepted rule: adapter argument errors are ERR_VAL_OBJECT_SHAPE (hint wording is generic)."
+          }
+        ]
+      },
+      "context_text": "Worker boundary-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: malformed var-files, RC3 quoting (sh exec + PowerShell static), RC5 wheel errors. Ran 122 cases, 121 passed. No confirmed bugs. Candidates: BP-1 (intentional_boundary). Note: wall 233s, over the 120s budget; not killed, result complete and used.",
+      "body_html": "<p>Worker boundary-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: malformed var-files, RC3 quoting (sh exec + PowerShell static), RC5 wheel errors. Ran 122 cases, 121 passed. No confirmed bugs. Candidates: BP-1 (intentional_boundary). Note: wall 233s, over the 120s budget; not killed, result complete and used.</p>"
+    },
+    {
+      "id": "differential-probe",
+      "title": "differential-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261220-5-fuzz-report/differential-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "differential-probe",
+        "target": "JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism",
+        "status": "success",
+        "cases_run": 70,
+        "passed": 63,
+        "failed": 0,
+        "finding_ids": [
+          "FUZZ-013"
+        ],
+        "candidate_ids": [
+          "DP-01",
+          "DP-02"
+        ],
+        "error": null,
+        "note": "7 non-pass: 4 = DP-01, 3 malformed test cases excluded",
+        "findings": [
+          {
+            "finding_id": "FUZZ-013",
+            "worker_correlation_id": "differential-probe",
+            "merged_from": [
+              "DP-01"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "medium",
+            "subsystem": "var-file (YAML decoder)",
+            "seed": 20261223,
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --root . --file t.md --var-file v.yaml",
+            "minimal_template": "{{ v | tojson }}",
+            "minimal_input": "v.yaml: 'v: [-]'  (also 'v: [a, -]', 'v: {a: -}', '{\"v\": -}', 'v: [-, a]')",
+            "expected_oracle": "Campaign rule 2: any value difference vs v1.9.0 other than integers above u64 is a finding; skill oracle: a formerly valid input regresses against baseline_ref. v1.9.0 renders [\"-\"] / {\"a\":\"-\"}, exit 0.",
+            "observed_result": "ERR_CONFIG_PARSE: var-file must be valid JSON or YAML: plain scalar cannot start with '-' followed by ,[]{} at byte 4 line 1 column 5; exit 3 (3/3)",
+            "diagnostic_code": "ERR_CONFIG_PARSE",
+            "reproduction_count": 3,
+            "root_cause": "saphyr-parser (yaml_events.rs) applies the YAML 1.2 rule that '-' must be followed by a plain-safe character; libyaml in yaml_serde accepted a lone '-' in flow context as the string \"-\".",
+            "requirement_trace": "CHANGELOG v1.8 parser swap claimed identical parsed values on a 2,056-case corpus; no record approves narrowing accepted YAML. Counterpoint: yaml-test-suite G5U8 ('- [-, -]') marks this input invalid, so head is spec-correct.",
+            "requirement_follow_up": "Owner ruling (Rand): either accept as an approved exception (spec-correct, documented in CHANGELOG) or restore libyaml-compatible lone '-' in flow context.",
+            "recommended_test": "crates/sc-composer var_file unit test: 'v: [a, -]' decodes to [\"a\",\"-\"] (or asserts the ruled error)"
+          }
+        ],
+        "candidates": [
+          {
+            "id": "DP-02",
+            "classification": "intentional_boundary",
+            "summary": "duplicate key plus out-of-range int: VARFILE vs PARSE, both exit 3; doubly invalid input."
+          },
+          {
+            "id": "V-COLON",
+            "classification": "intentional_boundary",
+            "summary": "'v: [:]' -> ERR_VAL_OBJECT_SHAPE (exit 3) vs ERR_CONFIG_PARSE; accepted rule: OBJECT_SHAPE stays CONFIG/exit 3 on var-file paths."
+          }
+        ]
+      },
+      "context_text": "Worker differential-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism. Ran 70 cases, 63 passed. Confirmed bugs: FUZZ-013. Candidates: DP-02 (intentional_boundary); V-COLON (intentional_boundary). Note: 7 non-pass: 4 = DP-01, 3 malformed test cases excluded.",
+      "body_html": "<p>Worker differential-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: JSON big ints, exponents, surrogates, strings, duplicates, metamorphic, determinism. Ran 70 cases, 63 passed. Confirmed bugs: FUZZ-013. Candidates: DP-02 (intentional_boundary); V-COLON (intentional_boundary). Note: 7 non-pass: 4 = DP-01, 3 malformed test cases excluded.</p>"
+    },
+    {
+      "id": "shape-probe",
+      "title": "shape-probe",
+      "status": "PASS",
+      "xhtml_path": "20261220-5-fuzz-report/shape-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "shape-probe",
+        "target": "new saphyr YAML decoder vs v1.9.0 yaml_serde",
+        "status": "success",
+        "cases_run": 165,
+        "passed": 159,
+        "failed": 6,
+        "finding_ids": [],
+        "candidate_ids": [
+          "SP-001",
+          "SP-002"
+        ],
+        "error": null,
+        "note": "over 100-case budget (165)",
+        "findings": [],
+        "candidates": [
+          {
+            "id": "SP-001",
+            "classification": "inconclusive",
+            "next_owner": "team-lead",
+            "summary": "YAML nesting depth 129-200 now accepted (v1.9.0 rejected >=129 with ERR_CONFIG_PARSE); depth 1000 still rejected. Input v1.9.0 refused, so no regression; no record sets the limit."
+          },
+          {
+            "id": "FLOW-QMARK",
+            "classification": "inconclusive",
+            "next_owner": "team-lead",
+            "summary": "'v: [?]' -> [\"?\"] and 'v: {a: ?}' -> {\"a\":\"?\"} on head; v1.9.0 ERR_CONFIG_PARSE. YAML 1.2 reads [?] as an empty explicit-key pair, so head's value may be wrong, but v1.9.0 refused the input (no regression)."
+          },
+          {
+            "id": "SP-002",
+            "classification": "intentional_boundary",
+            "summary": "-2^63-1 and 2^64: ERR_CONFIG_PARSE -> ERR_CONFIG_VARFILE (allowed above-u64 change)."
+          }
+        ]
+      },
+      "context_text": "Worker shape-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: new saphyr YAML decoder vs v1.9.0 yaml_serde. Ran 165 cases, 159 passed. No confirmed bugs. Candidates: SP-001 (inconclusive); FLOW-QMARK (inconclusive); SP-002 (intentional_boundary). Note: over 100-case budget (165).",
+      "body_html": "<p>Worker shape-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: new saphyr YAML decoder vs v1.9.0 yaml_serde. Ran 165 cases, 159 passed. No confirmed bugs. Candidates: SP-001 (inconclusive); FLOW-QMARK (inconclusive); SP-002 (intentional_boundary). Note: over 100-case budget (165).</p>"
+    },
+    {
+      "id": "template-probe",
+      "title": "template-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261220-5-fuzz-report/template-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "template-probe",
+        "target": "KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations",
+        "status": "success",
+        "cases_run": 76,
+        "passed": 70,
+        "failed": 6,
+        "finding_ids": [
+          "FUZZ-014",
+          "FUZZ-015"
+        ],
+        "candidate_ids": [
+          "TP-001",
+          "TP-002",
+          "TP-003",
+          "TP-004",
+          "TP-005",
+          "TP-006"
+        ],
+        "error": null,
+        "note": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-014",
+            "worker_correlation_id": "template-probe",
+            "merged_from": [
+              "TP-005"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "medium",
+            "subsystem": "validation diagnostics",
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file t.md --unknown-var-mode error",
+            "minimal_template": "t.md '@<u.md>\\n'; u.md 'l1\\n{{ u.x }}\\n'",
+            "minimal_input": "none",
+            "expected_oracle": "docs/requirements.md FR-3 (line 439): a validation error raised from included content names the included file, its own line and the include chain (ADR-0026 D10). The same token under frontmatter unbound_variable_policy: error reports path u.md, line 2, include_chain [tp.md, u.md].",
+            "observed_result": "ERR_VAL_UNBOUND_VARIABLE path=<root>/t.md, line null, column null, include_chain []; plain 'location=.../t.md' while the UNDECLARED warning in the same run says u.md:2:4 (3/3, byte-identical). v1.9.0 behaves the same (pre-existing, not a regression).",
+            "diagnostic_code": "ERR_VAL_UNBOUND_VARIABLE",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-composer/src/validation/diagnostics.rs:227 push_unbound_variable_diagnostics builds the diagnostic with at(..., resolved_path) (the root) instead of the token origin the undeclared-token path now uses (commit a1d18657).",
+            "requirement_trace": "FR-3 / ADR-0026 D10",
+            "requirement_follow_up": "none needed; implement against FR-3",
+            "recommended_test": "crates/sc-compose/tests/json_cli.rs: included unbound under --unknown-var-mode error reports u.md, line 2, column 4, include_chain"
+          },
+          {
+            "finding_id": "FUZZ-015",
+            "worker_correlation_id": "template-probe",
+            "merged_from": [
+              "TP-003"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "CLI --json error envelope",
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel5/bin/sc-compose render --json --root . --file s.md",
+            "minimal_template": "s.md 'x\\n{{ 1 + }}\\n'",
+            "minimal_input": "none",
+            "expected_oracle": "RC2: no repeated text; location once, including in includes.",
+            "observed_result": "message 'syntax error: unexpected end of variable block', line 2, column 8, cause ['syntax error: unexpected end of variable block (in s.md:2)']: message text and location repeated in cause. Same for unknown filter, '{% for %}', nested include (b.md), and raise_exception (message 'boom', cause ['invalid operation: boom (in r.md:1)', ...]). Plain text is clean. 3/3. Present unchanged at run-4 head a1d18657 (main.rs not modified since) but not reported then.",
+            "diagnostic_code": "ERR_RENDER_TEMPLATE / ERR_RENDER_RAISED",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-compose/src/main.rs:224 print_json_error copies error.chain().skip(1) into cause; the top message was stripped of its location but the source (MiniJinja) error still displays message + '(in file:line)', and the dedupe only drops exact repeats of the previous cause.",
+            "requirement_trace": "RC2 campaign rule; requirements.md:1728 allows optional cause but not repeated text",
+            "requirement_follow_up": "none needed",
+            "recommended_test": "crates/sc-compose/tests/json_cli.rs: '{{ 1 + }}' --json cause does not contain the message text or '(in s.md:2)'"
+          }
+        ],
+        "candidates": [
+          {
+            "id": "TP-004",
+            "classification": "intentional_boundary",
+            "summary": "plain include error 'syntax error ... (in b.md:2) | include_chain=...': location once."
+          },
+          {
+            "id": "TP-006",
+            "classification": "intentional_boundary",
+            "summary": "include-not-found inside an include: path/line null, include_chain present; same as v1.9.0 (run-1 no-change class)."
+          }
+        ]
+      },
+      "context_text": "Worker template-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations. Ran 76 cases, 70 passed. Confirmed bugs: FUZZ-014, FUZZ-015. Candidates: TP-004 (intentional_boundary); TP-006 (intentional_boundary).",
+      "body_html": "<p>Worker template-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: KEEP bytes, DEPRECATE, RC2 location once, RC4 token locations. Ran 76 cases, 70 passed. Confirmed bugs: FUZZ-014, FUZZ-015. Candidates: TP-004 (intentional_boundary); TP-006 (intentional_boundary).</p>"
+    }
+  ]
+}

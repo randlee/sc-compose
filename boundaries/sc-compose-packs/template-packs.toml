@@ -1,0 +1,32 @@
+boundary_id = "BOUNDARY-ScComposePacks"
+owner_package = "sc-compose-packs"
+owner_crate_path = "sc_compose_packs"
+name = "ScComposePacksLibrary"
+
+[public]
+facade = "TemplateStore"
+
+[implementation]
+type = "template_pack_library"
+module = "sc_compose_packs"
+visibility = "public"
+constructor = "none"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = ["sc-compose", "sc-compose-py"]
+allowed_dependencies = ["sc-compose-config", "sc-composer", "sc-error", "serde", "serde_json", "strsim"]
+forbidden_edges = []
+
+[references]
+scope = "outside_owner_crate"
+forbidden = ["ATM_HOME", "agent_team_mail", "atm_core", "sc_compose", "sc_composer_beads"]
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "active"

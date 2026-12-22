@@ -1,0 +1,10 @@
+{"reviewer":"hexide-bd-reviewer","mode":"aggressive","scope":["crates/sc-compose"],"frozen_head":"35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+"crates":[{"crate":"sc-compose","lines":"not measured at frozen head (no checkout); largest src file observer_impl.rs ~472 production","limit":1000}],
+"findings":[
+{"id":"comp-phase-z.138","severity":"important","location":"crates/sc-compose/src/observability/json.rs:8-55","summary":"14-field fallback health JSON hand-duplicates LoggingHealthReport; return Result, keep test as Err assertion","net_line_delta":-30,"outcome":"open"},
+{"id":"comp-phase-z.139","severity":"minor","location":"crates/sc-compose/src/commands/bead.rs:21-35,150-165,260-300","summary":"json flag threaded through 4 fns that already get context.json; print_bead_error only forwards","net_line_delta":-12,"outcome":"open"},
+{"id":"comp-phase-z.140","severity":"minor","location":"crates/sc-compose/src/commands/compose.rs:35-41","summary":"six-function render chain over two #[path] modules; output target derived 3 times; Ok from emit_render_output discarded","net_line_delta":-12,"outcome":"open"},
+{"id":"comp-phase-z.141","severity":"minor","location":"crates/sc-compose/src/commands/examples.rs:13-22,49-63","summary":"pack-store and pack-not-found errors each built two ways; examples_store literal bypasses messages.rs","net_line_delta":-14,"outcome":"open"},
+{"id":"comp-phase-z.142","severity":"minor","location":"crates/sc-compose/src/main.rs:110-168","summary":"wants_json passed alongside CommandContext.json; dispatch::run clones cli fields","net_line_delta":-6,"outcome":"open"},
+{"id":"comp-phase-z.143","severity":"minor","location":"crates/sc-compose/src/help_topics/mod.rs:8-40","summary":"public lint command has no manual topic; add docs and one TOPICS row","net_line_delta":1,"outcome":"open"}],
+"net_line_delta":-73,"summary":"6 findings (1 important, 5 minor), none blocking; already-tracked items not re-filed; no builds."}

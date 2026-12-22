@@ -1,0 +1,368 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-4b8y",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-compose"
+  ],
+  "frozen_head": "5cb6ad13c951024d3935c3a39513d59b68761308",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 12071,
+      "limit": 11977
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-w5tc",
+      "severity": "important",
+      "location": "crates/sc-compose/src/render_request/request.rs:47",
+      "summary": "Pass inputs are loaded twice: collect_pass_union and build_pass_configs each call load_pass_input_vars, so every var-file is read twice and '--pass N --var-file -' reads stdin twice. Reproduced with target/debug/sc-compose: '--all --pass 2 --var-file - --pass 1 --var b=B' with a valid JSON object on stdin fails ERR_CONFIG_VARFILE 'top-level value must be an object'; the same JSON from a file rende",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-oklb",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/compose_render.rs:329",
+      "summary": "--variable-delimiters / --brace-count run a second composition pipeline in the CLI: own context precedence, built-in variables, username/date formatting, variable-source map and CRLF handling, all of which sc-composer already owns. The copies have diverged: an @<include> frontmatter default is never put into the custom context. Reproduced: an included default 'who' renders 'hi included-default' wi",
+      "net_line_delta": -190
+    },
+    {
+      "id": "comp-gz6r",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:31",
+      "summary": "validate --lint resolves the JSON escape mode differently from render: request.policy.json_escape_mode is used only when the root frontmatter declares a mode. With '--json-escape-mode legacy' and no frontmatter mode, render uses Legacy and lint reports under Auto (errors instead of warnings). The repository walk has a third copy in template_json_escape_mode (line 318).",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-4b8y:F4",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:569",
+      "summary": "Direct pour is required (ADR-0024) but formula resolution, registry search order, GT_ROOT/home lookup, bd subprocess calls, source snapshot, private staging and BeadComposeRequest construction all live in the CLI, although BeadComposeError::Direct* already lives in the library. The Python binding cannot offer it, and the CLI repeats the library's bd-where call.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-4b8y:F5",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:255",
+      "summary": "Windows verbatim/UNC prefix stripping is written a third time; sc-composer-beads/src/paths.rs public_path_display already does it for every path that library displays, and sc-composer to_forward_slash also strips the prefix.",
+      "net_line_delta": -12
+    },
+    {
+      "id": "comp-4b8y:F6",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/bead.rs:552",
+      "summary": "A failing or unparsable 'bd where --json' (and 'bd formula list --json', line 624) becomes None, so resolution silently continues into repo/user/shared directories and can pick a different formula than bd would. sc-composer-beads/src/pour.rs runs the same command and returns ActiveRegistryResolutionFailed.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-4b8y:F7",
+      "severity": "important",
+      "location": "crates/sc-compose/src/main.rs:15",
+      "summary": "The whole reporting engine (catalog decoding, index/verify, output materialization, publish manifest, render-many, semantic specs, Mermaid, scaffold; about 2700 production lines, a quarter of the crate) is business logic inside the CLI surface. No other Rust or Python caller can reach it.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-4b8y:F8",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:56",
+      "summary": "Template-contract lint rules (redundant filter chain, quoted JSON placeholder classification, identifier scanning, line/column) are composer logic held in the CLI; sc-composer exports only the expression scanner and has its own line_column. Python and other callers cannot lint.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "comp-4b8y:F9",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/compose.rs:235",
+      "summary": "Which diagnostic codes mean context_required rather than contract_invalid, and how compose plus output checking become a RenderCheckReport, is domain policy decided in the CLI. sc-composer owns the report type but not the classification.",
+      "net_line_delta": 5
+    },
+    {
+      "id": "comp-4b8y:F10",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:265",
+      "summary": "RenderCheckState plus build_render_check_report mirror RenderCheckReport's variants one-for-one, and report_state (line 386) retypes the type's serde tag names.",
+      "net_line_delta": -22
+    },
+    {
+      "id": "comp-4b8y:F11",
+      "severity": "important",
+      "location": "crates/sc-compose/src/var_file_json.rs:7",
+      "summary": "Var-file decoding and its fail-closed rules (duplicate keys, out-of-range integers, YAML merge keys; ADR-0026 D3) are input-contract logic in the CLI (var_file*.rs). The Python surface cannot apply the same rules.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-1aon",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/var_file_decode.rs:15",
+      "summary": "DecodedVarKey/Value/Entry/Object is an intermediate layer whose only consumer is validate_var_object, which immediately unwraps it into a map.",
+      "net_line_delta": -35
+    },
+    {
+      "id": "comp-ibrt",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/extract.rs:250",
+      "summary": "Occurrence, path-segment, source and diagnostic JSON is hand-serialized although sc-composer's extraction types derive Serialize; each new variant needs a second encoding (and the Python binding keeps its own kind strings).",
+      "net_line_delta": -82
+    },
+    {
+      "id": "comp-vfew",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/catalog.rs:107",
+      "summary": "from_value, string_field, bool_field, Value walking and duplicated messages reimplement serde derive over toml, which the crate already links; load -> load_report_catalog -> load_report_catalog_from_path are three layers for one caller and resolve_catalog_path is Path::join.",
+      "net_line_delta": -75
+    },
+    {
+      "id": "comp-4b8y:F15",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/templates.rs:139",
+      "summary": "reports.toml is read and decoded twice by two owners with two error types: catalog.rs for [[report]] and templates.rs for [reporting.templates]. templates.rs also wraps path_utils::is_normalized_relative_path in a second local normalized_relative_path.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-4b8y:F16",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/templates.rs:171",
+      "summary": "Two branches build the same ResolvedTemplate and differ only in template name and text.",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-4b8y:F17",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/catalog.rs:116",
+      "summary": "Catalog kinds (ALLOWED_REPORT_KINDS) and template family names are separate lists that disagree: public_api, cli and icd are template families but are rejected as catalog kinds.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-sok1",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/init.rs:130",
+      "summary": "ReportsSmokeResult is a field-for-field copy of MaterializedReport, converted by hand here and again in spec.rs:220, and printed by three identical println blocks (commands/reports/publish.rs:30, render.rs:17, scaffold.rs:45).",
+      "net_line_delta": -55
+    },
+    {
+      "id": "comp-a04d",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/render_many.rs:217",
+      "summary": "RenderManyManifestEntry duplicates SourceEntryRecord (same fields and serializers); this function only copies one into the other. RenderJob likewise wraps two values for one use.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-4b8y:F20",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/render_many.rs:317",
+      "summary": "Every resolver sets a non-empty template_name, so the fallback to source_set.id never runs; the required --id argument therefore has no effect on output. The Justfile passes it.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-4b8y:F21",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/cli/schema.rs:61",
+      "summary": "Hidden report-catalog command has no caller in Justfile, .github, scripts or requirements (only dispatch, capability tests and an old phase-B note).",
+      "net_line_delta": -45
+    },
+    {
+      "id": "comp-ash9",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/catalog.rs:143",
+      "summary": "Display/Error impls are hand-written for the reporting error enums and the template_store errors; thiserror is a workspace dependency already used by sc-composer and sc-composer-beads.",
+      "net_line_delta": -130
+    },
+    {
+      "id": "comp-4b8y:F23",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/reports/publish.rs:23",
+      "summary": "Distinct typed reporting errors (read, parse, write, render, path) are all collapsed to ERR_CONFIG_PARSE here and in render.rs, scaffold.rs, reporting/init.rs and spec.rs, so a failed write is reported as a configuration parse error.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-rhlj",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/reporting/init.rs:48",
+      "summary": "The same canonicalize-workspace-root block and message is written in init_report_scaffold, run_smoke_report, spec.rs:156, commands/workspace.rs run_init and (variant) render_request.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-qp1v",
+      "severity": "important",
+      "location": "crates/sc-compose/src/reporting/spec.rs:176",
+      "summary": "The reports/latest/<id> layout is retyped as literals here and at line 205 although output/layout.rs owns LATEST_ROOT_RELATIVE_PATH.",
+      "net_line_delta": -4
+    },
+    {
+      "id": "comp-ncx3",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/cli/pass_input.rs:21",
+      "summary": "A second argv parser (plus filtered_args_for_clap) sits beside clap, which exposes occurrence positions through ArgMatches::indices_of.",
+      "net_line_delta": -90
+    },
+    {
+      "id": "comp-o900",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/verify.rs:18",
+      "summary": "Commands re-read std::env::args_os() and re-parse it deep in the call tree (also compose_request.rs:58 and template_init.rs:74) after main already collected it.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-afcs",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/verify.rs:100",
+      "summary": "pass_inputs_parse_error is identical to the function of the same name in compose_request.rs:88.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-vdv0",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/template_init.rs:97",
+      "summary": "The invalid --var name error with its hint duplicates render_request/vars.rs invalid_var_name_error, and normalize_pass_number (line 173) duplicates build_pass_configs' zero-pass rule.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-3buw",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose_render.rs:62",
+      "summary": "execute_render_with_extra_warnings and execute_render_with_expanded are the same function after the compose call, and compose.rs:41 and 59 call the latter twice with only the warnings differing.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-4b8y:F31",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose_render.rs:138",
+      "summary": "Root-pass extraction by find_map over expanded.frontmatters is written four times (also compose_request.rs:75 and template_lint.rs:22 and 328).",
+      "net_line_delta": -6
+    },
+    {
+      "id": "comp-4b8y:F32",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/workspace.rs:85",
+      "summary": "The CLI re-derives what init_workspace will create (.prompts and .gitignore rules) in planned_init_changes and actual_init_created_files, so the dry-run report can drift from the real operation.",
+      "net_line_delta": -17
+    },
+    {
+      "id": "comp-0hw6",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:875",
+      "summary": "outcome_summary only renames BeadOutcome::as_str; direct_parent re-lists operations already filtered above in a match that reduces to one error case plus root.cloned().",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-4b8y:F34",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/dispatch.rs:51",
+      "summary": "About 26 observe_command arms repeat each command's name and json flag, and cli/capability.rs command_wants_json re-matches every variant and subcommand to find the same flag.",
+      "net_line_delta": -45
+    },
+    {
+      "id": "comp-tedp",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/template_init.rs:156",
+      "summary": "print_json_frontmatter_init reimplements crate::print_json exactly.",
+      "net_line_delta": -4
+    },
+    {
+      "id": "comp-dpzj",
+      "severity": "important",
+      "location": "crates/sc-compose/src/json_output.rs:7",
+      "summary": "A serialization failure (e.g. a non-UTF-8 path in a payload) is replaced by a successful envelope with payload null and no diagnostics.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "comp-kpe9",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observer_impl.rs:561",
+      "summary": "Labels are only crate literals from cached_event_labels!, yet they carry runtime normalization, fallback constants, requested_* fields, per-kind wrapper functions and a test-only counter. A static test already proves the literals valid.",
+      "net_line_delta": -90
+    },
+    {
+      "id": "comp-4b8y:F38",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observability/json.rs:34",
+      "summary": "The fallback retypes every LoggingHealthReport field by hand; its only realistic trigger is a non-UTF-8 active_log_path, which to_forward_slash already handles.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-j7iw",
+      "severity": "important",
+      "location": "crates/sc-compose/src/config.rs:52",
+      "summary": "Roots are already canonicalized and checked by sc-compose-config; a second ConfiningRoot::new(..).ok() silently drops a configured root that fails. sc-composer-beads/src/render.rs:167 repeats it.",
+      "net_line_delta": -1
+    },
+    {
+      "id": "comp-4b8y:F40",
+      "severity": "important",
+      "location": "crates/sc-compose/src/template_store.rs:160",
+      "summary": "One TemplateStore type serves two stores and guards the difference with assert! in get_example, get_template and add.",
+      "net_line_delta": -15
+    },
+    {
+      "id": "comp-14uk",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:386",
+      "summary": "Shipped CLI code hard-codes this repository's own test fixture directories, so every consumer repository gets sc-compose's test layout as lint policy.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "comp-4b8y:F42",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_lint.rs:379",
+      "summary": "Lint scope is read from the environment inside report assembly and traversal, and any unknown value silently means 'all'.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-ouik",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/workspace.rs:69",
+      "summary": "A test-only environment hook that shuts down the logger ships in production observability-health.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "comp-4b8y:F44",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:247",
+      "summary": "The external sc-lint process is awaited with no deadline or cancellation, so 'sc-compose lint' can hang forever. sc-composer-beads already has a contained runner for this problem.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-4b8y:F45",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/compose_output.rs:161",
+      "summary": "--append blocks on an exclusive file lock with no bound; a stuck holder hangs the render.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-4b8y:F46",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:428",
+      "summary": "Matching Python ModuleNotFoundError text is a workaround described for sc-lint 0.8.6, while sc-lint.toml requires 0.8.9 (ADR-0016 still says 0.8.6).",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-4b8y:F47",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:514",
+      "summary": "A second HTML report renderer with inline CSS and its own html_escape sits beside the reporting base template rendered by minijinja. Line 521 also slices by the length of a retyped 'reports/latest/sc-lint/' literal.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-4b8y:F48",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/sc_lint.rs:166",
+      "summary": "command_id and target always hold the same value; on non-Windows find_sc_lint_executable also reimplements the PATH lookup Command already does.",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-4b8y:F49",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/examples/catalog.rs:132",
+      "summary": "Close-name suggestion is required, but the bounded Levenshtein is hand-written while strsim is already in the build through clap.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-4b8y:F50",
+      "severity": "important",
+      "location": "sc-lint.toml:4",
+      "summary": "sc-compose has no per-crate production budget; the only limit is max_production_lines = 1000, which does not bound the crate (11194 production lines by independent count).",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -1312
+}

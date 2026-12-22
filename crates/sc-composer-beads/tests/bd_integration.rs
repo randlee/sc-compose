@@ -5,11 +5,11 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering},
-};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::Mutex;
+
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
+use fs_fixture::{TempRoot, temp_root};
 
 #[path = "../../test-support/bounded_command.rs"]
 mod bounded_command;
@@ -22,12 +22,10 @@ mod fake_exec;
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeRequest, BeadExecutionOptions, BeadOperation, BeadOutcome,
     BeadRenderBy, CommandSpec, PourAuthorization, ProcessOutput, ProcessRunner,
-    execute_bead_request_with_options_and_runner,
 };
 use serde_json::{Map, json};
 
 const FIXTURES: &str = "tests/fixtures/beads";
-static WORKSPACE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 // The pinned `bd` executable is a single mutable external tool installation.
 // Run its real integration scenarios serially so concurrent `bd init` calls
 // cannot contend with the executable or its shared tool state in CI.
@@ -151,16 +149,18 @@ fn pinned_bd_missing_required_release_name_returns_a_failure_receipt() {
 fn execute_bead_request(
     request: &BeadComposeRequest,
 ) -> Result<sc_composer_beads::BeadComposeReceipt, sc_composer_beads::BeadComposeError> {
-    execute_bead_request_with_options_and_runner(
+    let options = BeadExecutionOptions {
+        render_by: BeadRenderBy::Bd,
+        strict: false,
+    };
+    sc_composer_beads::execute(sc_composer_beads::ExecuteInput::new(
         request,
-        &BeadExecutionOptions {
-            render_by: BeadRenderBy::Bd,
-            strict: false,
-        },
+        &options,
         &BoundedRunner {
             root: &request.working_directory,
         },
-    )
+    ))
+    .map(|outcome| outcome.receipt)
 }
 
 struct BoundedRunner<'a> {
@@ -327,7 +327,10 @@ fn unauthorized_pour_does_not_start_the_pinned_beads_binary(root: &Path, bd: &Pa
 
     let error = execute_bead_request(&request)
         .expect_err("persistent pour without authorization must be refused");
-    assert_eq!(error.code(), "BEADS_POUR_AUTH_REQUIRED");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_POUR_AUTH_REQUIRED"
+    );
     assert!(
         !marker.exists(),
         "the process probe delegates to pinned bd only if composition tried to spawn it"
@@ -382,7 +385,10 @@ fn missing_executable_is_reported_before_any_real_beads_stage(root: &Path) {
         Path::new("missing-bd-executable"),
     ))
     .expect_err("a missing executable must not be treated as a process failure receipt");
-    assert_eq!(error.code(), "BEADS_BD_UNAVAILABLE");
+    assert_eq!(
+        sc_composer_beads::error_code(&error),
+        "BEADS_BD_UNAVAILABLE"
+    );
 }
 
 fn invalid_formula_fails_cook(root: &Path, bd: &Path) {
@@ -476,6 +482,7 @@ fn request(
     bd: &Path,
 ) -> BeadComposeRequest {
     BeadComposeRequest {
+        allowed_roots: Vec::new(),
         schema: BEADS_SCHEMA_V1.to_owned(),
         operation: BeadOperation::PreviewPour,
         working_directory: root.into(),
@@ -505,6 +512,7 @@ fn request(
         pour_authorization: None,
         parent: None,
         ref_: None,
+        expand_relation_rules: false,
         relations: Vec::new(),
     }
 }
@@ -581,7 +589,7 @@ fn private_command_configuration_and_spawn_errors_are_preserved() {
         .run(&CommandSpec {
             executable: missing,
             args: Vec::new(),
-            working_directory: root.clone(),
+            working_directory: root.to_path_buf(),
         })
         .unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::NotFound);
@@ -614,18 +622,8 @@ fn copy_fixture(name: &str, destination: &Path) {
     fs::copy(source, destination).expect("copy fixture");
 }
 
-fn temporary_workspace() -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos();
-    let sequence = WORKSPACE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!(
-        "sc-composer-beads-integration-{}-{unique}-{sequence}",
-        std::process::id(),
-    ));
-    fs::create_dir_all(&root).expect("create temporary Beads workspace");
-    root
+fn temporary_workspace() -> TempRoot {
+    temp_root("beads-integration")
 }
 
 #[cfg(unix)]

@@ -1,6 +1,6 @@
 ---
 name: sc-adversarial-fuzz-coordinator
-version: 1.0.0
+version: 1.1.0
 description: Coordinates bounded adversarial fuzz workers against one sc-compose rendering subsystem and returns reproducible findings plus regression-test candidates.
 tools: Glob, Grep, LS, Read, BashOutput, Bash, Agent
 ---
@@ -53,8 +53,19 @@ traversal, missing target, invalid numeric limits, or more than four workers.
    `inconclusive` using the skill's oracle rules. Require three reproductions for
    deterministic promotion.
 8. If promotion is enabled, add only deterministic regression tests for
-   confirmed bugs. Never implement production fixes or commit code changes.
-9. Run targeted checks for promoted tests and return the complete aggregation.
+   confirmed bugs. Never implement production fixes.
+9. Run targeted checks for promoted tests.
+10. Generate and validate the report package and add its index line, following
+    the skill's step 10. The report is required: if the caller asks to skip it,
+    refuse that instruction and produce it.
+11. Write the aggregation to `site/reports/<stem>/campaign.json`, in the shape
+    the skill defines. Commit it with the report package, its index line and the promoted tests on a
+    campaign branch and push the branch. Always do this, even with no findings.
+12. Open one PR to the branch that holds the fuzzed code: `develop` if the code
+    is there, otherwise the `integrate/phase-x` branch that has it.
+13. Render the final report with the PR number, the full SHA of the pushed
+    commit and the report path. Leave the worktree and the campaign directory
+    in place; they are removed only after the PR is merged.
 
 ## Worker prompt contract
 
@@ -87,32 +98,18 @@ adds context beyond the minimized fixture.
 
 ## Output Format
 
-Return fenced JSON only:
+Return only the final report rendered from
+`.claude/skills/adversarial-fuzzing/templates/fuzz-final-report.md.j2`, with
+the command under Completion in the skill. Paste the rendered file unchanged
+and add nothing around it. Never write the report by hand: if `sc-compose`
+refuses the render, do the missing work and render again.
 
-```json
-{
-  "success": true,
-  "data": {
-    "parallel": true,
-    "concurrency": 4,
-    "per_task_timeout_s": 120,
-    "results": [],
-    "summary": {
-      "all_successful": true,
-      "confirmed_bugs": 0,
-      "promoted_tests": 0,
-      "inconclusive": 0,
-      "failed_workers": []
-    }
-  },
-  "error": null
-}
-```
+The complete aggregation goes in `site/reports/<stem>/campaign.json`, not in the
+reply.
 
-Set `success` to `true` when the campaign completed, even if findings exist.
 For invalid input, an unrecoverable coordinator failure, or malformed worker
-output, return `success: false`, `data: null`, and an error object with a
-namespaced code, message, recoverability, and suggested action.
+output, there is no final report. Say in one short paragraph that the campaign
+is not complete, why, and what the caller must do.
 
 ## Error Handling
 
@@ -126,5 +123,6 @@ malformed aggregate output as fatal errors.
 - Keep all writes within the approved worktree or temporary campaign directory.
 - Do not run destructive commands or arbitrary network-facing services.
 - Do not expose secrets or unrelated files in findings.
-- Do not change production code or commit automatically.
+- Do not change production code. Commit only the report package, its index line
+  and promoted tests.
 - Keep result ordering deterministic by correlation ID.

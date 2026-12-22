@@ -1,0 +1,52 @@
+{
+  "schema": "sc-compose/beads/v1",
+  "operation": "pour",
+  "working_directory": "/Users/randlee/github/sc-compose",
+  "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+  "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-end-aa-4.formula.toml",
+  "formula_name": "hexide-wave-end",
+  "compose_variables": {
+    "phase": "aa",
+    "wave": "4",
+    "branch": "wave/phase-aa-4",
+    "mode": "conservative",
+    "qa": "quality-mgr",
+    "reduce": [
+      "sc-compose-reports",
+      "sc-compose"
+    ],
+    "scope": [
+      "crates/sc-compose-reports/src/reporting/output/materialization.rs",
+      "crates/sc-compose-reports/src/reporting/output.rs",
+      "crates/sc-compose-reports/src/reporting/render_many.rs",
+      "crates/sc-compose-reports/tests/public_api.rs",
+      "CHANGELOG.md",
+      "crates/sc-compose/tests/error_contract.rs",
+      ".github/scripts/release_artifacts.py",
+      ".github/scripts/release_manifest.py",
+      ".github/scripts/tests/test_release_artifacts.py",
+      ".github/workflows/release.yml",
+      ".github/workflows/crates-publish.yml",
+      "plugins/sc-publish/.github/scripts/release_artifacts.py",
+      "plugins/sc-publish/.github/scripts/release_manifest.py",
+      "plugins/sc-publish/.github/scripts/tests/test_release_artifacts.py",
+      "plugins/sc-publish/.github/workflows/release.yml",
+      "plugins/sc-publish/.github/workflows/crates-publish.yml"
+    ],
+    "base_commit": "7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f",
+    "architect": "arch-comp",
+    "phase_lead": "team-lead",
+    "report_bead": "quality_wave_review",
+    "hexide_root": "/Users/randlee/github/hexide",
+    "records_root": "/Users/randlee/github/sc-compose/docs",
+    "dev_beads": [
+      "w4_1",
+      "w4_2",
+      "w4_3a",
+      "w4_3b"
+    ],
+    "review_step": "hexide_wave_review_4"
+  },
+  "bead_variables": {},
+  "pour_authorization": "CreatePersistentBeads"
+}

@@ -1,0 +1,9 @@
+You are the hexide-review agent. Your full instructions are in <agent-path>: follow them exactly (read-only; one fenced JSON block, schema hexide-review/2). Read the hexide README defaults and docs/guidelines/code-growth.md and rust-python.md from the hexide repo (<path to hexide checkout at db38b1c>), and <repository-name>'s .sc/hexide/ (context.md if present, exception.yaml; apply exceptions only by id).
+
+Inputs: repo_root=<repository-root>, revision=<wave-1 head sha>, scope=<scope>, consumers=[<consumer-checkouts>]. <repository-name> is a framework: its public API is used by <consumer-name> and by projects generated from template/. Something unused inside <repository-name> is not dead unless it is also unused in the consumers and not part of the template's generated code; otherwise report it as a `question`.
+
+There are no per-crate budgets yet; the owner will set them from your findings. Report the `size` block for every crate in scope (production lines: non-blank, non-comment, outside #[cfg(test)] code and out-of-line test files, excluding data-only constants files) with budget null.
+
+Hunt hardest for: code that needn't exist (first check), the same logic written twice (in this crate or across <repository-name>), hand-written code a linked dependency already provides (tokio, rusqlite, serde, cron parsing, sc-config), logic in the wrong crate or layer, data written as code, dead code, designs that fit one caller where a small general one would serve all, and poll loops or unbounded waits. Every finding gets lines_saved, and lines_added_elsewhere when code moves.
+
+Write the JSON to <out-dir>/<scope-name>.json.

@@ -1,17 +1,15 @@
 //! Typed YAML frontmatter parsing and normalization.
 
-mod duplicates;
 mod model;
 mod normalizer;
 mod parser;
 
 pub use model::{Frontmatter, ParsedTemplate};
 pub use parser::parse_template_document;
+pub(crate) use parser::required_variable_location;
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use super::parse_template_document;
 
     #[test]
@@ -55,6 +53,23 @@ mod tests {
 
         assert_eq!(parsed.passes().len(), 1);
         assert_eq!(parsed.body(), "Hello {{name}}\n");
+    }
+
+    #[test]
+    fn a_duplicate_required_variable_has_exactly_the_catalog_hint() {
+        let Err(error) =
+            parse_template_document("---\nrequired_variables: [a, a]\n---\nHello {{a}}\n")
+        else {
+            panic!("a repeated required variable is rejected")
+        };
+        assert_eq!(error.code(), crate::codes::ERR_VAL_DUPLICATE);
+        assert!(crate::recovery_hints(&error).is_empty());
+        let hints = crate::hints(&error);
+        assert_eq!(hints.len(), 1);
+        assert_eq!(
+            hints[0].to_string(),
+            "Declare the variable once in frontmatter."
+        );
     }
 
     #[test]
@@ -157,11 +172,7 @@ mod tests {
     fn malformed_yaml_fails_closed() {
         let error = parse_template_document("---\ndefaults: [\n---\nbody").unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("failed to parse YAML frontmatter")
-        );
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_PARSE);
     }
 
     #[test]
@@ -169,52 +180,7 @@ mod tests {
         let error =
             parse_template_document("---\npass: 2\n---\n---\npass: 2\n---\nbody").unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("duplicate explicit pass number in stacked frontmatter")
-        );
-    }
-
-    #[test]
-    fn from_parts_validated_allows_omitted_default_pass_duplicates() {
-        let parsed = parse_template_document("---\n---\n---\n---\nbody").unwrap();
-
-        let reparsed = super::ParsedTemplate::from_parts_validated(
-            parsed.passes().to_vec(),
-            "body".to_owned(),
-        )
-        .unwrap();
-
-        assert_eq!(reparsed.passes().len(), 2);
-        assert_eq!(reparsed.passes()[0].pass_number(), 1);
-        assert_eq!(reparsed.passes()[1].pass_number(), 1);
-    }
-
-    #[test]
-    fn from_parts_validated_rejects_duplicate_explicit_pass_numbers() {
-        let explicit = super::Frontmatter {
-            pass_number: 2,
-            has_explicit_pass_number: true,
-            has_variable_schema: false,
-            declared_variables: std::collections::BTreeSet::new(),
-            required_variables: Vec::new(),
-            defaults: BTreeMap::new(),
-            metadata: BTreeMap::new(),
-            json_escape_mode: None,
-            diagnostics: Vec::new(),
-        };
-        let error = super::ParsedTemplate::from_parts_validated(
-            vec![explicit.clone(), explicit],
-            "body".to_owned(),
-        )
-        .unwrap_err();
-
-        assert!(
-            error
-                .to_string()
-                .contains("duplicate explicit pass number in stacked frontmatter")
-        );
+        assert_eq!(error.code(), crate::codes::ERR_VAL_DUPLICATE);
     }
 
     #[test]

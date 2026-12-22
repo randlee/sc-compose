@@ -65,6 +65,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "askama"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -450,12 +456,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "libyaml-rs"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
-
-[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -714,64 +714,114 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
-name = "ryu"
-version = "1.0.23"
+name = "saphyr-parser"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror",
+]
 
 [[package]]
 name = "sc-compose"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
- "anyhow",
  "clap",
- "glob",
+ "clap_lex",
  "mimalloc",
  "quick-xml",
+ "sc-compose-config",
+ "sc-compose-packs",
+ "sc-compose-reports",
  "sc-composer",
  "sc-composer-beads",
+ "sc-error",
  "sc-observability",
  "sc-observability-types",
  "serde",
  "serde_json",
- "time",
- "toml",
+ "tempfile",
  "ulid",
- "yaml_serde",
+]
+
+[[package]]
+name = "sc-compose-config"
+version = "1.10.0"
+dependencies = [
+ "sc-config",
+ "sc-error",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "sc-compose-packs"
+version = "1.10.0"
+dependencies = [
+ "sc-compose-config",
+ "sc-composer",
+ "sc-error",
+ "serde",
+ "serde_json",
+ "strsim",
+ "tempfile",
 ]
 
 [[package]]
 name = "sc-compose-py"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "pyo3",
+ "sc-compose-config",
+ "sc-compose-packs",
+ "sc-compose-reports",
  "sc-composer",
+ "sc-error",
+ "serde",
  "serde_json",
- "yaml_serde",
+ "tempfile",
+]
+
+[[package]]
+name = "sc-compose-reports"
+version = "1.10.0"
+dependencies = [
+ "glob",
+ "sc-composer",
+ "sc-error",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "toml",
 ]
 
 [[package]]
 name = "sc-composer"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "minijinja",
  "quick-xml",
+ "saphyr-parser",
+ "sc-error",
  "sc-sha",
  "serde",
  "serde_json",
  "similar",
+ "tempfile",
  "thiserror",
  "time",
  "toml",
- "yaml_serde",
 ]
 
 [[package]]
 name = "sc-composer-beads"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "process-wrap",
  "sc-composer",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
@@ -781,12 +831,31 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads-python"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "pyo3",
+ "sc-compose-config",
  "sc-composer-beads",
+ "sc-error",
+ "serde",
  "serde_json",
+ "tempfile",
 ]
+
+[[package]]
+name = "sc-config"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5f2bc814ce2d66ac4a8e04219d211f4e46b156f33346c5b338eb3931808b647"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "sc-error"
+version = "0.1.0"
 
 [[package]]
 name = "sc-lint-attributes"
@@ -837,14 +906,14 @@ dependencies = [
 
 [[package]]
 name = "sc-sha"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "sc-sha-go"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "sc-sha",
  "serde",
@@ -855,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "sc-sha-python"
-version = "1.9.0"
+version = "1.10.0"
 dependencies = [
  "pyo3",
  "sc-sha",
@@ -923,9 +992,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -936,11 +1005,11 @@ dependencies = [
 
 [[package]]
 name = "serde_spanned"
-version = "0.6.9"
+version = "1.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
- "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -1046,22 +1115,22 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.18"
+version = "2.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4288b5bcbc7920c07a1149a35cf9590a2aa808e0bc1eafaade0b80947865fbc4"
+checksum = "ec86235f5fcc2a73650310756d2ac5b138a5780bbbdfae3eeccec992c435ba4f"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.18"
+version = "2.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ebc4ee7f67670e9b64d05fa4253e753e016c6c95ff35b89b7941d6b856dec1d5"
+checksum = "bc04cd3e1236dd4a98afca4569f2deb3f120e5422a4023be2cb683f8486292af"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -1096,44 +1165,42 @@ dependencies = [
 
 [[package]]
 name = "toml"
-version = "0.8.23"
+version = "0.9.11+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc1beb996b9d83529a9e75c17a1686767d148d70663143c7854d8b4a09ced362"
-dependencies = [
- "serde",
- "serde_spanned",
- "toml_datetime",
- "toml_edit",
-]
-
-[[package]]
-name = "toml_datetime"
-version = "0.6.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22cddaf88f4fbc13c51aebbf5f8eceb5c7c5a9da2ac40a13519eb5b0a0e8f11c"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "toml_edit"
-version = "0.22.27"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41fe8c660ae4257887cf66394862d21dbca4a6ddd26f04a3560410406a2f819a"
+checksum = "f3afc9a848309fe1aaffaed6e1546a7a14de1f935dc9d89d32afd9a44bab7c46"
 dependencies = [
  "indexmap",
- "serde",
+ "serde_core",
  "serde_spanned",
  "toml_datetime",
- "toml_write",
+ "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 
 [[package]]
-name = "toml_write"
-version = "0.1.2"
+name = "toml_datetime"
+version = "0.7.5+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
+checksum = "92e1cfed4a3038bc5a127e35a2d360f145e1f4b971b551a2ba5fd7aedf7e1347"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "toml_parser"
+version = "1.0.6+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3198b4b0a8e11f09dd03e133c0280504d0801269e9afa46362ffde1cbeebf44"
+dependencies = [
+ "winnow",
+]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "typenum"
@@ -1478,19 +1545,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "yaml_serde"
-version = "0.10.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33b729a08a9a6be689bbad3e2bf8015926db54b6622cc89c3a5f7dc174b9e918"
-dependencies = [
- "indexmap",
- "itoa",
- "libyaml-rs",
- "ryu",
- "serde",
 ]
 
 [[package]]

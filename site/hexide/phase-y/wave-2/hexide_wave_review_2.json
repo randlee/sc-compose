@@ -1,0 +1,242 @@
+{
+  "reviewer": "hexide-bd-reviewer comp-0jq7",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-composer-beads"
+  ],
+  "frozen_head": "5cb6ad13c951024d3935c3a39513d59b68761308",
+  "crates": [
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6725,
+      "limit": 6688
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-0jq7:F1",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/execute.rs:271",
+      "summary": "The library has two execution routes for revisions with different error contracts, so each adapter chooses between them: crates/sc-compose/src/commands/bead.rs:51 and bindings/sc-composer-beads-python/src/lib.rs:761 both branch on revision_options_for_request. Routing is use-case logic and belongs behind one port. The revision route also passes `&mut |_| {}` (execute.rs:178), so the CLI loses its ",
+      "net_line_delta": -45
+    },
+    {
+      "id": "comp-0jq7:F2",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:206",
+      "summary": "The public execute_* functions are one operation multiplied by its optional parameters (options, runner, diagnostics, revision). Each new parameter adds more exports, and every caller sees all the combinations.",
+      "net_line_delta": -70
+    },
+    {
+      "id": "comp-7v3v",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:42",
+      "summary": "No caller was found in the workspace for execute_bead_request_with_diagnostics, not even in tests. render_formula (render.rs:33) with its helper render_formula_in_root (render.rs:46), BeadGraph::new (contract.rs:707), GraphApplyPartial::new (revision.rs) and the plain or runner execute_graph_revision variants have only test callers or none. sc-compose is a framework, so this alone does not make th",
+      "net_line_delta": -60
+    },
+    {
+      "id": "comp-q7z6",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/execute.rs:138",
+      "summary": "The bead_variables merge is written twice (also execute.rs:250). The revision copy merges and clears bead_variables before the request preamble runs, so on that route the bead variable key and value checks see an empty map. The same request is refused on one route and accepted on the other. This was derived from reading the code, not executed.",
+      "net_line_delta": -20
+    },
+    {
+      "id": "comp-13wh",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:212",
+      "summary": "BeadOperation::is_repour (contract.rs:60) already exists, yet the same pattern is re-spelled at about eight sites, and this mode expression is the negation of graph_mode_is_pour (graph.rs:157).",
+      "net_line_delta": -14
+    },
+    {
+      "id": "comp-d029",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:139",
+      "summary": "Its body is present_snapshot_paths (execute.rs:853) again, and the same argv/stderr/stdout substitution also appears in receipt construction. A path presentation rule kept in several copies can leak snapshot paths from whichever copy is missed.",
+      "net_line_delta": -28
+    },
+    {
+      "id": "comp-yb6c",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/graph.rs:579",
+      "summary": "Inside `if let Err(error) = &attempted`, a process that failed to spawn or capture is recorded as a Succeeded stage. The failure is misreported as data in any receipt that retains these stages.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-e6de",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:583",
+      "summary": "The mapping from spawn io::Error to BeadComposeError is written here and again in run_stage_with_output (execute.rs:808). The stderr-or-stdout cause selection is likewise repeated. Error handling for one port has two owners.",
+      "net_line_delta": -22
+    },
+    {
+      "id": "comp-6yqm",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:733",
+      "summary": "The issues, children and dependencies_in_direction readers (graph.rs:685-850) each repeat the exit check, the JSON row decode and the id extraction. This is one adapter decoder written three times.",
+      "net_line_delta": -40
+    },
+    {
+      "id": "comp-0jq7:F10",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/apply.rs:58",
+      "summary": "Which change a bd write accomplishes is recovered after the fact by matching argument strings, through take_changes, partial_error and four apply_* loops that share one write/progress shape. The relation between a write and its changes is data the planner already has.",
+      "net_line_delta": -110
+    },
+    {
+      "id": "comp-ev3w",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/plan.rs:282",
+      "summary": "The removed-node label and its check are re-spelled across plan.rs, repour.rs and apply.rs, although repour.rs has has_removed_label. node_updates and field_changes (repour.rs:282, 349) also build the same root-plus-steps target list twice, and the provenance identity comparison exists in both check_ownership and attach_identity.",
+      "net_line_delta": -30
+    },
+    {
+      "id": "comp-rer0",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/plan.rs:463",
+      "summary": "validate.rs always inserts metadata as an object, so this arm guards a state the validated type already rules out. The `if advanced` provenance selection is also written twice (plan.rs:382 and 454).",
+      "net_line_delta": -12
+    },
+    {
+      "id": "comp-gmvl",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error.rs:523",
+      "summary": "Stable error ids are a table written as code: a constant list, then separate match statements in stage(), class() and code(), plus GRAPH_CODES. Adding one error edits four or five places, and three codes are bare literals with no constant.",
+      "net_line_delta": -110
+    },
+    {
+      "id": "comp-c6yu",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/contract.rs:66",
+      "summary": "Wire names are stated twice, by serde rename attributes and by hand-written as_str or Display tables (contract.rs:66, 90, 309, 341, 391, 559, 858, plus GraphField, GraphIdField and the reason enums). The two can drift.",
+      "net_line_delta": -70
+    },
+    {
+      "id": "comp-fc3i",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error_json.rs:137",
+      "summary": "error_envelope overrides the recovery text for GraphPlanChanged, so this string can never reach output. ErrorEnvelope (error_json.rs:9) also has the shape of BeadDiagnostic, and the conversion between them is written in both refused and graph_id_invalid.",
+      "net_line_delta": -18
+    },
+    {
+      "id": "comp-a58w",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/pour.rs:196",
+      "summary": "BeadStageReceipt is built field by field in pour.rs, execute.rs:908 and request.rs, besides process_receipt. pour.rs also constructs a GraphRelationInvalid with a dummy index only to read its code.",
+      "net_line_delta": -28
+    },
+    {
+      "id": "comp-0jq7:F17",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/snapshot.rs:19",
+      "summary": "snapshot.rs and render.rs:219-304 each hand-build a unique temporary name, create_new, write and sync. The tempfile crate (already a dev dependency) provides this with NamedTempFile, a suffix builder and persist.",
+      "net_line_delta": -45
+    },
+    {
+      "id": "comp-0jq7:F18",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:315",
+      "summary": "This is a sleep in a retry loop, used with 50 attempts of 10 ms for Windows delete-pending. It came from a fuzz case of concurrent pours publishing one output (commit a0ce54da). ADR-0023 says concurrent applies are not serialized by sc-compose, so no record read here requires concurrent writers to one output path. No wake source is named for the OS condition.",
+      "net_line_delta": -40
+    },
+    {
+      "id": "comp-alk8",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/runner.rs:131",
+      "summary": "A 10 ms timer wakes the loop to re-check state, and the Timeout arm does nothing. Both capture threads send events and then drop their senders, so the channel itself is the wake source.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "comp-0jq7:F20",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:163",
+      "summary": "The wait is unbounded. ADR-0021 assigns cancellation or an outer deadline to the caller, but ProcessRunner::run takes no cancellation input, so a library caller cannot end the wait and reap the contained tree.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-s7bp",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:170",
+      "summary": "A private trait with two implementations and a third platform fallback spawn wraps what the process-wrap child already offers on the supported unix and windows targets. CaptureState and CaptureTracker (runner.rs:290) are a state machine for waiting on two reader results.",
+      "net_line_delta": -90
+    },
+    {
+      "id": "comp-4eo8",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:442",
+      "summary": "The typed OutputLimitError is the only constructor of this failure, so the string comparison fallback is unreachable and treats error text as identity.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-cji1",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/Cargo.toml:35",
+      "summary": "A test fixture is declared as a [[bin]] target of the library crate, so it is part of the published package's targets and is built and installable by consumers. Its only user is tests/runner_process_tree.rs.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "comp-upi5",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/render.rs:178",
+      "summary": "A compose variable with an invalid name is dropped silently instead of returned as an error value, so the render proceeds without the caller's input.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-82y9",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:167",
+      "summary": "The allowed roots are canonicalized and filtered here and again in canonical_template_roots (execute.rs:551). The skip itself matches ADR-0027 D4; only the second copy is at issue.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "comp-0jq7:F26",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/render.rs:104",
+      "summary": "The non-advanced branch rebuilds the render context from root frontmatter defaults plus caller variables, while sc_composer::validate_expanded_with_context already merges defaults, including those of includes. It may be deliberate v1.7.0 `--render-by bd` compatibility.",
+      "net_line_delta": -16
+    },
+    {
+      "id": "comp-0jq7:F27",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/plan.rs:707",
+      "summary": "ADR-0023 says bd validates the whole plan, including cycles and blocking paths, before writing. A local cycle preflight repeats that for the planned graph. It may be needed for delta edges that bd applies one command at a time.",
+      "net_line_delta": -75
+    },
+    {
+      "id": "comp-0jq7:F28",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/request.rs:73",
+      "summary": "serde derive already rejects duplicate known fields, so the custom visitor may only duplicate that guarantee unless the stable error shape needs it. The input is parsed several times, and request_shape_as (request.rs:163) re-applies an operation override that request_shape already receives.",
+      "net_line_delta": -40
+    },
+    {
+      "id": "comp-0jq7:F29",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/src/error.rs:173",
+      "summary": "The library declares the direct-formula errors, but direct formula resolution, private staging, source snapshot and `bd where` decoding live in the CLI (crates/sc-compose/src/commands/bead.rs, for example lines 510 and 569), which duplicates pour.rs registry discovery. The Python binding cannot reach that use case through the Rust library.",
+      "net_line_delta": 300
+    },
+    {
+      "id": "comp-eiww",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/validate.rs:155",
+      "summary": "json_digest and digest (validate.rs:163) compute the same sha256 text twice. Similar small copies exist for encode_endpoint/write_endpoint (contract.rs:773-790), graph_id_rule text against the graph_string! docs, and the formula suffix knowledge spread across snapshot.rs, is_formula_path and render.rs.",
+      "net_line_delta": -25
+    },
+    {
+      "id": "comp-0jq7:F31",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/paths.rs:10",
+      "summary": "The helper is crate-private, so the CLI carries its own Windows verbatim-prefix stripping (without_verbatim_prefix, crates/sc-compose/src/commands/bead.rs:255). One presentation rule has two owners.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-0jq7:F32",
+      "severity": "important",
+      "location": "crates/sc-composer-beads/Cargo.toml:1",
+      "summary": "The crate has 6725 production lines and no per-crate budget; sc-lint.toml sets only a 1000-line per-file limit, and execute.rs is at 850. Nothing restricts crate growth.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -731
+}

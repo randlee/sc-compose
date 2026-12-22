@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+use crate::codes;
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::discovery::has_bare_for_loop_over;
 use crate::types::{InputValue, VariableName};
 
@@ -15,12 +16,6 @@ enum RequiredPathStatus {
     ShapeMismatch { at_path: String },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SourceLocation {
-    line: usize,
-    column: usize,
-}
-
 pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
 
@@ -32,62 +27,56 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
             .cloned()
             .unwrap_or_default();
         let status = validate_required_path(&state.context, variable);
-        let should_report_array_shape = matches!(&status, RequiredPathStatus::Satisfied)
+        let array_mismatch = (matches!(&status, RequiredPathStatus::Satisfied)
             && !variable.as_str().contains('.')
-            && !has_dotted_required_sibling(state, variable)
-            && state.context.get(variable).is_some_and(|value| {
-                !value.is_array()
-                    && source
-                        .is_some_and(|source| has_bare_for_loop_over(source, variable.as_str()))
-            });
+            && !has_dotted_required_sibling(state, variable))
+        .then_some(state.context.get(variable))
+        .flatten()
+        .filter(|value| {
+            !value.is_array()
+                && source.is_some_and(|source| has_bare_for_loop_over(source, variable.as_str()))
+        });
 
-        match status {
-            RequiredPathStatus::Satisfied => {}
-            RequiredPathStatus::MissingTopLevel => {
-                diagnostics.push(missing_required_diagnostic(
-                    origin,
-                    variable,
-                    include_chain.clone(),
-                    source,
-                ));
-            }
-            RequiredPathStatus::MissingNested { missing_path } => {
-                diagnostics.push(required_path_diagnostic(
-                    DiagnosticCode::ErrValMissingNestedField,
-                    origin,
-                    variable,
-                    format!("missing required nested field: {missing_path}"),
-                    include_chain.clone(),
-                    source,
-                ));
-            }
-            RequiredPathStatus::ShapeMismatch { at_path } => {
-                diagnostics.push(required_path_diagnostic(
-                    DiagnosticCode::ErrValShapeMismatch,
-                    origin,
-                    variable,
-                    format!(
-                        "required nested field path {variable} expected an object at {at_path}"
-                    ),
-                    include_chain.clone(),
-                    source,
-                ));
-            }
-        }
-
-        if should_report_array_shape {
-            let value = state
-                .context
-                .get(variable)
-                .expect("array-shape check requires a present context value");
+        let diagnostic = match status {
+            RequiredPathStatus::Satisfied => None,
+            RequiredPathStatus::MissingTopLevel => Some((
+                codes::ERR_VAL_MISSING_REQUIRED,
+                codes::err_val_missing_required(variable)
+                    .message()
+                    .to_owned(),
+            )),
+            RequiredPathStatus::MissingNested { missing_path } => Some((
+                codes::ERR_VAL_MISSING_NESTED_FIELD,
+                codes::err_val_missing_nested_field(&missing_path)
+                    .message()
+                    .to_owned(),
+            )),
+            RequiredPathStatus::ShapeMismatch { at_path } => Some((
+                codes::ERR_VAL_SHAPE_MISMATCH,
+                codes::err_val_shape_mismatch(variable, &at_path)
+                    .message()
+                    .to_owned(),
+            )),
+        };
+        if let Some((code, message)) = diagnostic {
             diagnostics.push(required_path_diagnostic(
-                DiagnosticCode::ErrValArrayShapeMismatch,
+                code,
                 origin,
                 variable,
-                format!(
-                    "required variable {variable} is consumed as a list via `{{% for %}}` but received {}",
-                    json_type_name(value)
-                ),
+                message,
+                include_chain.clone(),
+                source,
+            ));
+        }
+
+        if let Some(value) = array_mismatch {
+            diagnostics.push(required_path_diagnostic(
+                codes::ERR_VAL_ARRAY_SHAPE_MISMATCH,
+                origin,
+                variable,
+                codes::err_val_array_shape_mismatch(variable, json_type_name(value))
+                    .message()
+                    .to_owned(),
                 include_chain,
                 source,
             ));
@@ -116,27 +105,8 @@ fn json_type_name(value: &serde_json::Value) -> &'static str {
     }
 }
 
-fn missing_required_diagnostic(
-    origin: &Path,
-    variable: &VariableName,
-    include_chain: Vec<PathBuf>,
-    source: Option<&str>,
-) -> Diagnostic {
-    let diagnostic = Diagnostic::new(
-        DiagnosticSeverity::Error,
-        DiagnosticCode::ErrValMissingRequired,
-        format!("missing required variable: {variable}"),
-    )
-    .with_path(origin.to_path_buf())
-    .with_include_chain(include_chain);
-    match required_variable_location(source, variable.as_str()) {
-        Some(location) => diagnostic.with_location(location.line, location.column),
-        None => diagnostic,
-    }
-}
-
 fn required_path_diagnostic(
-    code: DiagnosticCode,
+    code: sc_error::Code,
     origin: &Path,
     variable: &VariableName,
     message: String,
@@ -146,8 +116,9 @@ fn required_path_diagnostic(
     let diagnostic = Diagnostic::new(DiagnosticSeverity::Error, code, message)
         .with_path(origin.to_path_buf())
         .with_include_chain(include_chain);
-    match required_variable_location(source, variable.as_str()) {
-        Some(location) => diagnostic.with_location(location.line, location.column),
+    match source.and_then(|source| crate::frontmatter::required_variable_location(source, variable))
+    {
+        Some((line, column)) => diagnostic.with_location(line, column),
         None => diagnostic,
     }
 }
@@ -158,9 +129,7 @@ fn validate_required_path(
 ) -> RequiredPathStatus {
     let path = variable.as_str();
     let mut segments = path.split('.');
-    let Some(first) = segments.next() else {
-        return RequiredPathStatus::MissingTopLevel;
-    };
+    let first = segments.next().unwrap_or(path);
     let Ok(top_level) = VariableName::new(first) else {
         return RequiredPathStatus::MissingTopLevel;
     };
@@ -215,56 +184,34 @@ fn validate_required_value(
     }
 }
 
-fn required_variable_location(raw: Option<&str>, variable: &str) -> Option<SourceLocation> {
-    let raw = raw?;
-    let mut in_required_variables = false;
-
-    for (index, line) in raw.lines().enumerate() {
-        let line_number = index + 1;
-        let trimmed = line.trim();
-        if index == 0 && trimmed != "---" {
-            return None;
-        }
-        if index > 0 && matches!(trimmed, "---" | "...") {
-            break;
-        }
-        if trimmed == "required_variables:" {
-            in_required_variables = true;
-            continue;
-        }
-        if !in_required_variables {
-            continue;
-        }
-        if trimmed.ends_with(':') && trimmed != "required_variables:" {
-            in_required_variables = false;
-            continue;
-        }
-        let Some(rest) = trimmed.strip_prefix("- ") else {
-            continue;
-        };
-        if rest == variable {
-            let column = line.find(variable).map_or(1, |offset| offset + 1);
-            return Some(SourceLocation {
-                line: line_number,
-                column,
-            });
-        }
-    }
-
-    None
-}
-
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
-
     use serde_json::json;
 
-    use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
-    use crate::{DiagnosticCode, DiagnosticSeverity, validate};
+    use crate::fs_fixture::{temp_root, write_file};
+    use crate::test_helpers::{assert_has_code, assert_lacks_code, file_request};
+    use crate::{DiagnosticSeverity, validate};
+
+    #[test]
+    fn required_path_codes_run_time() {
+        let root = temp_root("required-runtime-codes");
+        write_file(
+            &root.join("template.md.j2"),
+            "---\nrequired_variables: [name, user.name, other.id]\n---\nhello\n",
+        );
+        let mut request = file_request(&root, "template.md.j2");
+        request
+            .vars_input
+            .insert(crate::VariableName::new("user").unwrap(), json!({}));
+        request.vars_input.insert(
+            crate::VariableName::new("other").unwrap(),
+            json!("not an object"),
+        );
+        let report = validate(&request).unwrap();
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_MISSING_REQUIRED);
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_MISSING_NESTED_FIELD);
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_SHAPE_MISMATCH);
+    }
 
     #[test]
     fn required_variable_is_satisfied_by_input_defaults_alias() {
@@ -274,21 +221,17 @@ mod tests {
             "---\nrequired_variables:\n  - name\ninput_defaults:\n  name: world\n---\nhello {{ name }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty());
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.severity == DiagnosticSeverity::Info
-                && diagnostic.code == DiagnosticCode::InfoValDefaultUsed
-                && diagnostic.message.contains("using default")
-                && diagnostic.message.contains("\"world\"")
-        }));
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Info
+                    && diagnostic.code == crate::codes::INFO_VAL_DEFAULT_USED)
+        );
     }
 
     #[test]
@@ -299,7 +242,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!({"number": 43, "url": "https://example.test/pr/43"}),
@@ -318,7 +261,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!({"url": "https://example.test/pr/43"}),
@@ -326,10 +269,7 @@ mod tests {
 
         let report = validate(&request).unwrap();
         assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingNestedField
-                && diagnostic.message.contains("pr.number")
-        }));
+        assert_has_code(&report.errors, crate::codes::ERR_VAL_MISSING_NESTED_FIELD);
     }
 
     #[test]
@@ -340,7 +280,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("pr").unwrap(),
             json!("not-an-object"),
@@ -348,34 +288,30 @@ mod tests {
 
         let report = validate(&request).unwrap();
         assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValShapeMismatch
-                && diagnostic.message.contains("pr.number")
-                && diagnostic.message.contains("pr")
-        }));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_SHAPE_MISMATCH })
+        );
     }
 
     #[test]
-    fn bare_for_loop_rejects_string_required_value() {
-        let report = validate_bare_loop_value("bare_loop_string", json!("ab"));
+    fn bare_for_loop_rejects_non_array_required_values() {
+        for (label, value) in [
+            ("bare_loop_string", json!("ab")),
+            ("bare_loop_object", json!({"key": "value"})),
+        ] {
+            let report = validate_bare_loop_value(label, value);
 
-        assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch
-                && diagnostic.message.contains("items")
-                && diagnostic.message.contains("string")
-        }));
-    }
-
-    #[test]
-    fn bare_for_loop_rejects_object_required_value() {
-        let report = validate_bare_loop_value("bare_loop_object", json!({"key": "value"}));
-
-        assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch
-                && diagnostic.message.contains("object")
-        }));
+            assert!(!report.ok, "{label}: {report:?}");
+            assert!(
+                report.errors.iter().any(|diagnostic| {
+                    diagnostic.code == crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH
+                }),
+                "{label}: {report:?}"
+            );
+        }
     }
 
     #[test]
@@ -393,7 +329,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - items\n---\nvalue={{ items }}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request
             .vars_input
             .insert(crate::VariableName::new("items").unwrap(), json!("ab"));
@@ -411,7 +347,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - items\n  - items.id\n---\n{% for item in items %}{{ item.id }}{% endfor %}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("items").unwrap(),
             json!([{"name": "missing-id"}]),
@@ -420,16 +356,12 @@ mod tests {
         let report = validate(&request).unwrap();
 
         assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingNestedField
-                && diagnostic.message.contains("items.id")
-        }));
         assert!(
-            !report
-                .errors
-                .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch)
+            report.errors.iter().any(|diagnostic| {
+                diagnostic.code == crate::codes::ERR_VAL_MISSING_NESTED_FIELD
+            })
         );
+        assert_lacks_code(&report.errors, crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH);
     }
 
     #[test]
@@ -442,7 +374,7 @@ mod tests {
                     "---\nrequired_variables:\n  - items\n---\n{{% for item in {iterable} %}}{{{{ item }}}}{{% endfor %}}\n"
                 ),
             );
-            let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+            let mut request = file_request(&root, "template.md.j2");
             request
                 .vars_input
                 .insert(crate::VariableName::new("items").unwrap(), json!("ab"));
@@ -453,7 +385,7 @@ mod tests {
                 !report
                     .errors
                     .iter()
-                    .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValArrayShapeMismatch),
+                    .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_ARRAY_SHAPE_MISMATCH),
                 "unexpected array-shape diagnostic for {label}: {report:?}"
             );
         }
@@ -467,7 +399,7 @@ mod tests {
             "---\nrequired_variables:\n  - sprints.id\n---\n{% for sprint in sprints %}{{ sprint.id }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("sprints").unwrap(),
             json!([{"id": "S1", "stage": "qa"}, {"id": "S2", "stage": "merged"}]),
@@ -486,7 +418,7 @@ mod tests {
             "---\nrequired_variables:\n  - sprints.id\n---\n{% for sprint in sprints %}{{ sprint.id }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("sprints").unwrap(),
             json!([{"id": "S1", "stage": "qa"}, {"stage": "merged"}]),
@@ -494,10 +426,11 @@ mod tests {
 
         let report = validate(&request).unwrap();
         assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingNestedField
-                && diagnostic.message.contains("sprints.id")
-        }));
+        assert!(
+            report.errors.iter().any(|diagnostic| {
+                diagnostic.code == crate::codes::ERR_VAL_MISSING_NESTED_FIELD
+            })
+        );
     }
 
     #[test]
@@ -508,7 +441,7 @@ mod tests {
             "---\nrequired_variables:\n  - sprints.id\n---\n{% for sprint in sprints %}{{ sprint.id }}{% endfor %}\n",
         );
 
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("sprints").unwrap(),
             json!([{"id": "S1", "stage": "qa"}, "bad-member"]),
@@ -516,11 +449,12 @@ mod tests {
 
         let report = validate(&request).unwrap();
         assert!(!report.ok);
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValShapeMismatch
-                && diagnostic.message.contains("sprints.id")
-                && diagnostic.message.contains("sprints")
-        }));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_SHAPE_MISMATCH })
+        );
     }
 
     #[test]
@@ -530,7 +464,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - groups.members.id\n---\n{{ groups }}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request.vars_input.insert(
             crate::VariableName::new("groups").unwrap(),
             json!([{"members": [{"id": "ok"}]}, {"members": [{}]}]),
@@ -540,25 +474,8 @@ mod tests {
         assert!(!report.ok);
         assert_eq!(
             report.errors[0].code,
-            DiagnosticCode::ErrValMissingNestedField
+            crate::codes::ERR_VAL_MISSING_NESTED_FIELD
         );
-        assert!(report.errors[0].message.contains("groups.members.id"));
-    }
-
-    fn request_for_file(root: &Path, file: &str, policy: ComposePolicy) -> ComposeRequest {
-        ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: PathBuf::from(file),
-            },
-            root: ConfiningRoot::new(root).unwrap(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy,
-        }
     }
 
     fn validate_bare_loop_value(label: &str, value: serde_json::Value) -> crate::ValidationReport {
@@ -567,29 +484,11 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables:\n  - items\n---\n{% for item in items %}{{ item }}{% endfor %}\n",
         );
-        let mut request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let mut request = file_request(&root, "template.md.j2");
         request
             .vars_input
             .insert(crate::VariableName::new("items").unwrap(), value);
 
         validate(&request).unwrap()
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

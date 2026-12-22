@@ -1,0 +1,130 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "retrospective",
+ "scope": [
+  "18cddebf86176383fe17f4f7d90868ff4893408a...97f4605058bfc3d209386db7d543ed68cfb6c42f"
+ ],
+ "frozen_head": "97f4605058bfc3d209386db7d543ed68cfb6c42f",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2694,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5112,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12644,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6666,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 794,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase ab delivered the 1.10.0 error contract and one shared YAML decoder, but its main weakness was serious: nobody ran the new build beside 1.9.0 until wave 4 was being planned. The phase has not landed. Two wave 5 fixes were being finished when this was written, and every figure here is for the head before them, 97f46050.\n\n| measure | value |\n|---|---|\n| production lines, phase (sc-lint) | 31,641 to 33,106: +1,465 |\n| by wave | wave 1 +1,911, wave 2 -560, wave 3 -2, wave 4 +116 |\n| findings | 256: 100 fix, 31 declined, 1 duplicate, 94 carried, 30 closed with no recorded call |\n| fix beads | 26, two of them in wave 5 |\n\nThe wave reports give different line figures because they counted changes per commit. The sc-lint figures above compare whole trees and replace them.\n\nThe error contract itself reached its goal: one coded error value across the libraries, the CLI and the wheels. The cost was a first wave that ran loose, then three waves to correct it.\n\nHow this was checked: three background reviews covered git history, findings and tasks. I re-ran or re-read the claims that led to a bead or a fix. Claims taken from those reviews without my own check are marked \"reported\".",
+ "retrospective": {
+  "went_sideways": "1. Wave 1 started before it was ready. Reported: designs were written after the pour and beads were split after dispatch. The wave added 1,911 production lines.\n2. The shared YAML decoder was added without naming the decoders to delete. That caused most of the excess and two regressions against 1.9.0, both fixed in wave 2.\n3. The wave reviews read the code and did not run it. The fuzz campaign after wave 3 ran 400 cases and filed 33 findings, 29 of them fixed in wave 4.\n4. I carried two findings as already released when they were not. I had checked them against the phase base, not the 1.9.0 tag. One lets a file outside the project be included. Both are now in wave 5.\n5. The CLI baseline named v190 was captured 483 commits after 1.9.0, and its messages are blank. It could not show a regression against 1.9.0.\n6. At least three beads were copied by the wave 1 pour, so their history is split.\n7. CI results came after the freeze. Wave 2 had no CI run on its frozen head, because its PR conflicted.\n8. Scripts in atm-bd and sc-publish that use the wheel were missing from the consumer list. 1.10.0 now waits for compatible releases of both.",
+  "helped": "1. Fuzzing frozen code found what reading had missed.\n2. Fix beads with a full design and a line budget mostly landed near their budget: waves 2 to 4 removed 446 lines net.\n3. The phase-end review was worth holding the merge for. It found the wrong write-error hint, and this retrospective found two more defects.\n4. Checking each finding's premise against the running 1.9.0 build settled disputes quickly. Several findings were declined because the premise was wrong.\n5. One worktree per wave with local commits kept waves 2 to 4 free of merge work between beads.",
+  "real_issues": "1. Every write failure told the caller to use append mode (comp-phase-ab.305; wave 5).\n2. A wrong-typed root in a later configuration file left the earlier folder allowed (comp-phase-ab.153; wave 5). Confirmed by running the build.\n3. On Windows, lower-case SC_COMPOSE__ names were ignored (comp-phase-ab.148; wave 5). Found by reading, not run on Windows.\n4. Two wave 1 regressions, both fixed in wave 2: extract matched .nan and .inf with null instead of reporting a mismatch (comp-phase-ab.186), and a wrong type in a template's YAML header lost the message saying what was expected and where (comp-phase-ab.126).\n5. The fuzz campaign found more accept or refuse changes, crashes, lost number precision and wrong error locations (29 findings; fixed in wave 4).",
+  "recommendations": "1. When a change alters which input is accepted, run the last release and the new build on the same inputs in that wave's review (hxd-fzbz).\n2. Check \"already released\" against the release tag (hxd-pu8m).\n3. Let a wave request attach an existing bead instead of copying it (hxd-63b6).\n4. Recapture the CLI baseline from the v1.9.0 tag (comp-a87v8).\n5. Correct the consumer list, and state that accepted input is contract (comp-ori4z).\n6. Name what a replacement deletes in the same bead that adds it, and do not pour a wave until its designs are written. The role already requires this, so there is no new bead.\n\nThese problems already have beads: the figures query that times out (hxd-dw8c) and the findings-audit close that is refused on large phases (hxd-phase-j.5).",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-fzbz",
+     "hxd-pu8m",
+     "hxd-63b6"
+    ]
+   },
+   {
+    "repo": ".",
+    "ids": [
+     "comp-a87v8",
+     "comp-ori4z"
+    ]
+   }
+  ],
+  "cancelled": [
+   {
+    "id": "comp-phase-ab.8.5.1",
+    "reason": "declined: .claude/.codex/.cursor atm-beads/scripts/sc_render.py is installed atm-bd code that runs on the PyPI 1.9.0 wheel in every atm-bd venv; 1.9.0 has no .create or ScError, so this edit would break it, and no CI job or just recipe here runs it on the new wheel. The change belongs in an atm-bd release that must ship before 1.10.0 is published."
+   },
+   {
+    "id": "comp-t4xzm",
+    "reason": "duplicate of comp-1dlcx (closed), the wave-1 pour's copy of this bead; delivered in a968f9a0, an ancestor of the wave-1 freeze d27ff32d"
+   },
+   {
+    "id": "comp-d2rlq",
+    "reason": "duplicate of comp-phase-ab.235"
+   },
+   {
+    "id": "comp-7de1g",
+    "reason": "duplicate of comp-phase-ab.3 (same scope, '3 of 3'); the work is done under .3 by compl"
+   },
+   {
+    "id": "comp-uoqy0",
+    "reason": "superseded by comp-phase-ab.8.1 through comp-phase-ab.8.6 per team-lead; design parent comp-phase-ab.8 remains open"
+   },
+   {
+    "id": "comp-v6dy7",
+    "reason": "superseded: its scope is split into comp-phase-aa.127.1/.2 (closed) and .127.3 (publisher, in progress); comp made no edits under it"
+   },
+   {
+    "id": "comp-phase-ab.1",
+    "reason": "duplicate of comp-o6s8h (closed), the wave-1 pour's copy of this bead; delivered in 55c500fb, an ancestor of the wave-1 freeze d27ff32d"
+   },
+   {
+    "id": "comp-vs26u",
+    "reason": "duplicate of comp-e3hqy (closed), the wave-1 pour's copy of this bead; delivered in 1a866609, an ancestor of the wave-1 freeze d27ff32d"
+   }
+  ]
+ }
+}

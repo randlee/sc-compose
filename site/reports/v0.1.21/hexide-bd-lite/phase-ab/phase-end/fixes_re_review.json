@@ -1,0 +1,89 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "97f4605058bfc3d209386db7d543ed68cfb6c42f...a744e1886888aff228b13e677d0cc118ac870400"
+  ],
+  "frozen_head": "a744e1886888aff228b13e677d0cc118ac870400",
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 2694,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5112,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 689,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 576,
+      "limit": 0
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2100,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 12644,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6666,
+      "limit": 0
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 794,
+      "limit": 0
+    },
+    {
+      "crate": "sc-error",
+      "lines": 912,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha",
+      "lines": 340,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha-go",
+      "lines": 267,
+      "limit": 0
+    },
+    {
+      "crate": "sc-sha-python",
+      "lines": 312,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.306",
+      "severity": "minor",
+      "location": "bindings/python/src/packs.rs:96",
+      "summary": "no test pins explicit data_dir over inherited env",
+      "net_line_delta": 0,
+      "outcome": "filed"
+    },
+    {
+      "id": "comp-phase-ab.307",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/tests/layers.rs",
+      "summary": "no Windows test for plain SC_COMPOSE__ env key case",
+      "net_line_delta": 0,
+      "outcome": "filed"
+    }
+  ],
+  "net_line_delta": 0
+}

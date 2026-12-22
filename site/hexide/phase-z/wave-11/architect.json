@@ -1,0 +1,16 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/test-support"
+  ],
+  "frozen_head": "73a97aee8972a1b755e1fda3e5a833f79f253ba6",
+  "crates": [],
+  "findings": [],
+  "net_line_delta": 0,
+  "triage": [],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 11 fixed the Windows null-stdin test assertion (test only). Review and QA were null. Hosted CI at 73a97aee then exposed a previously hidden Windows product defect (snapshot-path redaction spelling mismatch), which predates this wave and is fixed in wave 12 (comp-pk42k, W12.1 comp-upes9)."
+}

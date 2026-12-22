@@ -1,0 +1,59 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "bindings/python"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "bindings/python",
+   "lines": 3020,
+   "limit": "1000 per file"
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.171",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:56-107",
+   "summary": "wheel and CLI each choose lint path and pair report+diagnostics; one sc_composer::lint",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.172",
+   "severity": "minor",
+   "location": "bindings/python/src/convert/values.rs:54-56",
+   "summary": "collections.abc Mapping imported per container; use PyMapping",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.173",
+   "severity": "minor",
+   "location": "bindings/python/src/errors.rs:64-73",
+   "summary": "error class->exception via literal indices; table rows in data file",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.174",
+   "severity": "minor",
+   "location": "bindings/python/src/types/policy.rs:253",
+   "summary": "ComposePolicy restates library defaults (owner check: signature is public)",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.175",
+   "severity": "minor",
+   "location": "bindings/python/src/wire.rs:61-72",
+   "summary": "three path presentations; Windows output change needs owner",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -12,
+ "summary": "5 minor findings, -12; boundary clean; little left to cut."
+}

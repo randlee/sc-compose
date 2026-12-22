@@ -1,0 +1,294 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "c9be707644a8219fd7df3c7c7fad89d688a123e0...040d2d93a362a73468e9e9e317e15d421350dd89"
+ ],
+ "frozen_head": "040d2d93a362a73468e9e9e317e15d421350dd89",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 3497,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5918,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 13416,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 7292,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 905,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.16",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/adr0026_d2_custom_delimiters.rs:167",
+   "summary": "New test waits on the CLI with .output() and no deadline.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.17",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/json_cli/reports.rs:629",
+   "summary": "New test waits on reports init with .output() and no deadline.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.18",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/help.rs:59",
+   "summary": "run_with_closed_stdout calls wait_with_output() with no deadline.",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.19",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/help.rs:58",
+   "summary": "Closed-stdout tests rely on no sibling test inheriting the pipe read end (race on macOS; from reading code, not reproduced).",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.20",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/tests/test_contract.py:487",
+   "summary": "New cyclic-input test starts a child with no timeout.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.21",
+   "severity": "blocking",
+   "location": "crates/sc-compose-config/tests/layers.rs:56",
+   "summary": "Test fails on Windows (forward slash in expected path); CI on b6768f2e, the direct child of the frozen head with no change to this crate, is red. Later Windows suites did not run.",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.22",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/template_edit.rs:24",
+   "summary": "Regression: template-init with a relative path joins the parent twice: 'template-init sub/file.md' looks for sub/sub/file.md (reproduced by quality-mgr), and would edit that file if it exists. frontmatter_init has the same double join (present in 1.9.0).",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.23",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/extract/pipeline.rs:57",
+   "summary": "comp-miisv is closed as fixed but Q4 is not in the frozen head: its commits (fbaa8e5a, cb237969) are only on origin/dev/compl-miisv-z3 (verified) and the planned test is absent.",
+   "net_line_delta": 40,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.24",
+   "severity": "blocking",
+   "location": "crates/sc-compose/src/main.rs:210",
+   "summary": "Q9 (--json error cause and hints[]) is also not in the head; no test, approved exception or CHANGELOG entry. Same unintegrated branch.",
+   "net_line_delta": 50,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.25",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/store.rs:215",
+   "summary": "templates add and wheel add_template now refuse file symlinks that v1.9.0 accepted (reproduced); no ruling or CHANGELOG; landed in a commit titled fix(beads).",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.26",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/error.rs:54",
+   "summary": "Report errors print their cause twice in CLI, --json and wheel __cause__ (reproduced). comp-1j2mn.10 is only partly fixed; reintroduces comp-u4f6v.27.",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.27",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/extract.rs:86",
+   "summary": "Every extract failure now repeats its message and cause in stderr and --json.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.28",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/runner.rs:487",
+   "summary": "Spawn failures such as permission denied become BdUnavailable with the io::Error discarded.",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.29",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:56",
+   "summary": "Beads wheel still drops outcome diagnostics, including the staging cleanup warning, on success and error; comp-1j2mn.6 (diagnostics) is not fixed and no eprintln remains as notice.",
+   "net_line_delta": 25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.30",
+   "severity": "important",
+   "location": "crates/sc-composer/src/render_check.rs:101",
+   "summary": "Public RenderCheckMeta::for_request (released in 1.8.0 and 1.9.0) now returns Result, with no ruling or CHANGELOG line.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.31",
+   "severity": "minor",
+   "location": "CHANGELOG.md:6",
+   "summary": "Unreleased omits Q1/Q5/Q6 code changes, BEADS_BD_CAPTURE_FAILED, template-init confinement and the for_request signature.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.32",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/templates.rs:28",
+   "summary": "stdout write failure in text 'templates list' exits 3 instead of 2 (reproduced).",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.33",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/variables.rs:35",
+   "summary": "With --env-prefix, any non-UTF-8 environment variable fails the render even if it does not match (reproduced).",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.34",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/bead.rs:329",
+   "summary": "CLI drops the cleanup warning's recovery text and path and matches it by a repeated literal.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.35",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/catalog.rs:129",
+   "summary": "Typed report-id error flattened into CatalogError::Invalid(String); entry not named.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.36",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:74",
+   "summary": "lint_templates root canonicalize failure is a bare io message with no path or hint.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.37",
+   "severity": "minor",
+   "location": "bindings/python/src/packs.rs:123",
+   "summary": "Wheel appends only one level of the pack error source; rollback io cause lost.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.38",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/types.rs:375",
+   "summary": "New public MultiPassPolicy holds the pass number twice and silently overwrites one.",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.39",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/config_context.rs:19",
+   "summary": "New prepared_bead RefCell one-shot hand-off has no stated reason.",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.40",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/exception.py:8",
+   "summary": "Pickle round trip of the beads exception returns details=None and recovery=None (reproduced by the fix check).",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.41",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/error.rs:54",
+   "summary": "Same as RUS-F019.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-phase-z.42",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:60",
+   "summary": "Same as ATM-QA-030.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-phase-z.43",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/resolver.rs:597",
+   "summary": "Test uses a shared fixed temp file name (already fixed by b6768f2e).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.44",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/types.rs:45",
+   "summary": "validate_input_value always Ok (comp-1j2mn.86 declined: public API).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-z.45",
+   "severity": "minor",
+   "location": "docs/project-plan.md:1",
+   "summary": "No Phase Z entry (comp-u4f6v.17 closed ceremony).",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": 202,
+ "summary": "FAIL: 25 open findings (9 blocking, 8 important, 8 minor). Local fmt, clippy, cargo test (1599 passed, 0 failed, 39 ignored), MSVC xwin --no-run, wheel suites and every manifest-validation step passed; Windows CI on b6768f2e (child of the head) is red. 19 of 21 wave-2 findings are fixed or ruled; comp-1j2mn.6 and .10 are partly fixed. comp-miisv (Q4, Q9) is closed but not in the head. net_line_delta values are quality-mgr estimates, not measurements."
+}

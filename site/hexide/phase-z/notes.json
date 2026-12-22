@@ -1,0 +1,5 @@
+{
+  "H1": "delivered: spec-first fixes, no preserved quirks; v1.9.0 regression r52d.25 restored and wrong codes fixed",
+  "H2": "partly: thin CLI and libraries delivered; wheel near parity, validate --lint gap (.117) awaits Rand",
+  "H3": "partly: duplication removed through restructure (-2,931 production lines vs develop), but the dedupe waves 4-8 were churn without documented design rules"
+}

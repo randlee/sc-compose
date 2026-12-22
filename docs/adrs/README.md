@@ -15,8 +15,8 @@
 - [ADR-0013: Phase-I Raw Text and Input-Safety Contract](0013-phase-i-raw-text-and-input-safety.md)
 - [ADR-0014: Phase-J Maintainability Decomposition Boundaries](0014-phase-j-maintainability-decomposition.md)
 - [ADR-0015: Phase-K Maintainability Decomposition Boundaries](0015-phase-k-maintainability-decomposition.md)
-- [ADR-0016: sc-lint Integration Boundary](0016-sc-lint-integration-boundary.md)
-- [ADR-0017: sc-lint Runner Allowlist and Reporting](0017-sc-lint-runner-allowlist-and-reporting.md)
+- [ADR-0016: sc-lint Integration Boundary](0016-sc-lint-integration-boundary.md) (superseded in part 2026-12-13)
+- [ADR-0017: sc-lint Runner Allowlist and Reporting](0017-sc-lint-runner-allowlist-and-reporting.md) (superseded in part 2026-12-13)
 - [ADR-0018: sc-sha Hash Ownership and Boundary](0018-sc-sha-hash-ownership.md)
 - [ADR-0019: JSON Render Contract and Fail-Closed Output Validation](0019-json-render-contract-and-fail-closed-output-validation.md)
 - [ADR-0020: Generated Go Binding Strategy](0020-generated-go-binding-strategy.md)
@@ -28,3 +28,6 @@
 
 - [ADR-0025: Complete Platform Delivery and Python Stable ABI](0025-platform-delivery-and-python-abi.md): Accepted user decisions; implementation pending (2026-11-04)
 - [ADR-0026: Contract Decisions From the Phase V Post-Merge Fuzz Campaign](0026-fuzz-contract-decisions.md): Accepted; D1/D2 implemented on the Phase V candidate at `f3d523e0`, integration and phase acceptance pending (2026-11-07)
+- [ADR-0027: Shared Allowed-Roots Configuration](0027-cli-config-file-allowed-roots.md): Accepted (2026-12-12)
+- [ADR-0028: Error Tables, Shared Macros and Pattern Consolidation](0028-error-tables-and-pattern-consolidation.md) — Superseded by ADR-0029
+- [ADR-0029: sc-error, One Shared Error Value Driven by Declared Code Rows](0029-one-error-value-per-library.md) — Accepted

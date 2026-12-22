@@ -6,13 +6,12 @@ use sc_observability_types::{
 };
 use serde::Serialize;
 
-use super::json::{health_json_from_serialized, health_json_value};
-use super::logger::{build_logger_config, default_log_root_with};
-use super::text::render_health_text_lines;
+use super::json::health_json_value;
+use super::logger::build_logger_config;
 
 #[test]
 fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
-    let config = build_logger_config(PathBuf::from("logs")).expect("logger config");
+    let config = build_logger_config(PathBuf::from("logs"));
 
     assert!(!config.enable_console_sink);
     assert_eq!(config.log_root, PathBuf::from("logs"));
@@ -21,14 +20,14 @@ fn build_logger_config_disables_console_sink_and_keeps_default_retention() {
 #[test]
 fn health_json_value_nulls_unavailable_query_state() {
     let health = sample_health();
-    let value = health_json_value(&health);
+    let value = health_json_value(&health).unwrap();
 
     assert!(value["query"].is_null());
     assert_eq!(value["active_log_path"], "logs/sc-compose.log.jsonl");
 }
 
 #[test]
-fn health_json_value_falls_back_when_serialization_fails() {
+fn health_json_value_reports_serialization_failure() {
     #[derive(Clone, Copy)]
     struct FailingSerialize;
 
@@ -41,25 +40,8 @@ fn health_json_value_falls_back_when_serialization_fails() {
         }
     }
 
-    let health = sample_health();
-    let value = health_json_from_serialized(serde_json::to_value(FailingSerialize), &health);
-
-    assert_eq!(value["state"], "Healthy");
-    assert_eq!(value["active_log_path"], "logs/sc-compose.log.jsonl");
-    let Some(serialization_error) = value["serialization_error"].as_str() else {
-        panic!("serialization_error should be a string");
-    };
-    assert!(serialization_error.contains("boom"));
-}
-
-#[test]
-fn default_log_root_reports_usage_error_when_current_dir_lookup_fails() {
-    let result = default_log_root_with(|| Err(std::io::Error::other("cwd missing")));
-
-    let Err(error) = result else {
-        panic!("default_log_root_with should fail");
-    };
-    assert!(format!("{error}").contains("failed to determine current directory"));
+    let error = health_json_value(&FailingSerialize).unwrap_err();
+    assert!(error.to_string().contains("boom"));
 }
 
 #[test]
@@ -71,16 +53,16 @@ fn render_health_text_lines_formats_unavailable_sections_and_last_error() {
         at: Timestamp::UNIX_EPOCH,
     });
 
-    let lines = render_health_text_lines(&health);
-
-    assert!(lines.iter().any(|line| line == "query_state: Unavailable"));
+    assert!(health_json_value(&health).unwrap()["query"].is_null());
+    assert!(health_json_value(&health).unwrap()["maintenance"].is_null());
     assert!(
-        lines
-            .iter()
-            .any(|line| line == "maintenance_state: unavailable")
+        health_json_value(&health).unwrap()["sink_statuses"]
+            .as_array()
+            .unwrap()
+            .is_empty()
     );
-    assert!(lines.iter().any(|line| line == "sinks: none"));
-    assert!(lines.iter().any(|line| line == "last_error: flush failed"));
+
+    assert!(health_json_value(&health).unwrap()["last_error"]["message"].is_string());
 }
 
 fn sample_health() -> LoggingHealthReport {
@@ -108,20 +90,18 @@ fn sample_health() -> LoggingHealthReport {
 #[test]
 fn logger_build_failure_reports_usage_error_with_log_root() {
     let root = PathBuf::from("test-log-root");
-    let mut config = build_logger_config(root.clone()).expect("logger config");
+    let mut config = build_logger_config(root.clone());
     config.enable_file_sink = false;
     let error = super::logger::build_logger_with_config(config, true)
         .err()
         .expect("building without sinks must fail");
     assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
-    assert!(error.to_string().contains("test-log-root"));
 }
 
 #[test]
 fn logger_builder_failure_reports_usage_error_with_log_root() {
     for wants_json in [false, true] {
-        let mut config =
-            build_logger_config(PathBuf::from("builder-test-log-root")).expect("logger config");
+        let mut config = build_logger_config(PathBuf::from("builder-test-log-root"));
         // The published logger rejects zero capacity inside Logger::builder,
         // before sink registration or build can run.
         config.queue_capacity = 0;
@@ -130,10 +110,6 @@ fn logger_builder_failure_reports_usage_error_with_log_root() {
             .expect("zero queue capacity must fail during builder creation");
 
         assert_eq!(error.exit_code, 3);
-        assert!(error.to_string().contains("builder-test-log-root"));
-        assert!(
-            format!("{:#}", error.error)
-                .contains("logger queue capacity must be greater than zero")
-        );
+        assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
     }
 }

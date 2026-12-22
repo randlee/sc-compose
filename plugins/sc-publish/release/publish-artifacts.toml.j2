@@ -4,6 +4,8 @@ version: 0.1.0
 description: Render a complete repository-specific release-artifact manifest.
 format: toml
 required_variables:
+  - has_archive_verification
+  - archive_verification
   - has_rc_python_compatibility
   - rc_python_compatibility
   - has_go_modules
@@ -37,20 +39,24 @@ required_variables:
   - has_channel_npm
   - channels.npm.workflow
   - channels.npm.dispatch_inputs
+  - channel_rehearsal_npm
   - python_distributions
   - channels.pypi.workflow
   - channels.pypi.dispatch_inputs
+  - channel_rehearsal_pypi
   - channels.pypi.credential_rehearsal_inputs
   - channels.pypi.test_repository
   - channels.pypi.production_repository
   - channels.homebrew.workflow
   - channels.homebrew.dispatch_inputs
+  - channel_rehearsal_homebrew
   - channels.homebrew.tap_repository
   - channels.homebrew.renderer_target
   - channels.homebrew.formulas
   - channels.homebrew.assets
   - channels.scoop.workflow
   - channels.scoop.dispatch_inputs
+  - channel_rehearsal_scoop
   - channels.scoop.bucket_repository
   - channels.scoop.manifest_path
   - channels.scoop.manifest_template
@@ -61,6 +67,7 @@ required_variables:
   - channels.scoop.renderer_target
   - channels.winget.workflow
   - channels.winget.dispatch_inputs
+  - channel_rehearsal_winget
   - channels.winget.identifier
   - channels.winget.installer_target
   - has_readme_dependency_crate
@@ -74,7 +81,7 @@ required_variables:
   - has_channel_winget
   - has_channel_scoop
 ---
-schema_version = {{ schema_version }}
+schema_version = {{ schema_version }}{{ "\narchive_verification = " ~ archive_verification if has_archive_verification else "" }}
 {% if has_rc_python_compatibility %}
 rc_python_compatibility = {{ rc_python_compatibility }}
 {% endif %}
@@ -134,6 +141,9 @@ cargo_toml = {{ crate.cargo_toml }}
 publish = {{ crate.publish }}
 publish_order = {{ crate.publish_order }}
 wait_after_publish_seconds = {{ crate.wait_after_publish_seconds }}
+{% if crate.has_version %}
+version = {{ crate.version }}
+{% endif %}
 {% if crate.has_verify_registry_visibility %}
 verify_registry_visibility = {{ crate.verify_registry_visibility }}
 {% endif %}
@@ -174,7 +184,7 @@ wheels = {{ distribution.wheels }}
 {% if has_channel_pypi %}
 [channels.pypi]
 workflow = {{ channels.pypi.workflow }}
-dispatch_inputs = {{ channels.pypi.dispatch_inputs }}
+dispatch_inputs = {{ channels.pypi.dispatch_inputs }}{{ channel_rehearsal_pypi }}
 credential_rehearsal_inputs = {{ channels.pypi.credential_rehearsal_inputs }}
 test_repository = {{ channels.pypi.test_repository }}
 production_repository = {{ channels.pypi.production_repository }}
@@ -183,7 +193,7 @@ production_repository = {{ channels.pypi.production_repository }}
 {% if has_channel_homebrew %}
 [channels.homebrew]
 workflow = {{ channels.homebrew.workflow }}
-dispatch_inputs = {{ channels.homebrew.dispatch_inputs }}
+dispatch_inputs = {{ channels.homebrew.dispatch_inputs }}{{ channel_rehearsal_homebrew }}
 tap_repository = {{ channels.homebrew.tap_repository }}
 renderer_target = {{ channels.homebrew.renderer_target }}
 
@@ -209,7 +219,7 @@ target = {{ asset.target }}
 {% if has_channel_winget %}
 [channels.winget]
 workflow = {{ channels.winget.workflow }}
-dispatch_inputs = {{ channels.winget.dispatch_inputs }}
+dispatch_inputs = {{ channels.winget.dispatch_inputs }}{{ channel_rehearsal_winget }}
 identifier = {{ channels.winget.identifier }}
 installer_target = {{ channels.winget.installer_target }}
 {% endif %}
@@ -217,7 +227,7 @@ installer_target = {{ channels.winget.installer_target }}
 {% if has_channel_scoop %}
 [channels.scoop]
 workflow = {{ channels.scoop.workflow }}
-dispatch_inputs = {{ channels.scoop.dispatch_inputs }}
+dispatch_inputs = {{ channels.scoop.dispatch_inputs }}{{ channel_rehearsal_scoop }}
 bucket_repository = {{ channels.scoop.bucket_repository }}
 manifest_path = {{ channels.scoop.manifest_path }}
 manifest_template = {{ channels.scoop.manifest_template }}
@@ -238,5 +248,5 @@ source = {{ package.source }}
 {% if has_channel_npm %}
 [channels.npm]
 workflow = {{ channels.npm.workflow }}
-dispatch_inputs = {{ channels.npm.dispatch_inputs }}
+dispatch_inputs = {{ channels.npm.dispatch_inputs }}{{ channel_rehearsal_npm }}
 {% endif %}

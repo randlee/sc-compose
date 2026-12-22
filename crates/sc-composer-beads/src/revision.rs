@@ -1,4 +1,5 @@
 //! Public graph revision options and change descriptions.
+use crate::error::messages;
 use crate::{BeadId, GraphDependencyType, GraphRef};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -88,42 +89,28 @@ pub fn revision_options_for_request(
     Some(GraphRevisionOptions::new(target, policy))
 }
 
-/// A plan-owned bead field, with its stable wire name and bd update flag.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum GraphField {
-    /// Bead title.
-    Title,
-    /// Work description.
-    Description,
-    /// Design notes.
-    Design,
-    /// Acceptance criteria.
-    AcceptanceCriteria,
-    /// Numeric priority.
-    Priority,
-    /// Additional labels.
-    Labels,
-    /// Plan metadata, merged with unrelated keys.
-    Metadata,
+sc_composer::wire_enum! {
+    /// A plan-owned bead field, with its stable wire name and bd update flag.
+    #[non_exhaustive]
+    pub enum GraphField {
+        /// Bead title.
+        Title = "title",
+        /// Work description.
+        Description = "description",
+        /// Design notes.
+        Design = "design",
+        /// Acceptance criteria.
+        AcceptanceCriteria = "acceptance_criteria",
+        /// Numeric priority.
+        Priority = "priority",
+        /// Additional labels.
+        Labels = "labels",
+        /// Plan metadata, merged with unrelated keys.
+        Metadata = "metadata",
+    }
 }
 
 impl GraphField {
-    /// Return the stable serialized field name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Title => "title",
-            Self::Description => "description",
-            Self::Design => "design",
-            Self::AcceptanceCriteria => "acceptance_criteria",
-            Self::Priority => "priority",
-            Self::Labels => "labels",
-            Self::Metadata => "metadata",
-        }
-    }
-
     /// Return the corresponding bd update flag, including its leading dashes.
     #[must_use]
     pub const fn as_flag(self) -> &'static str {
@@ -211,6 +198,15 @@ pub enum GraphChange {
     },
 }
 
+pub(crate) fn actionable_changes(graph: &crate::BeadGraph) -> Vec<GraphChange> {
+    graph
+        .changes
+        .iter()
+        .filter(|change| !matches!(change, GraphChange::RetainExternalEdge { .. }))
+        .cloned()
+        .collect()
+}
+
 /// Details of a revision interrupted after one or more writes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -230,34 +226,17 @@ pub struct GraphApplyPartial {
     pub cause: String,
 }
 
-impl GraphApplyPartial {
-    /// Describe confirmed work, pending work and the failed operation.
-    #[must_use]
-    pub fn new(
-        applied: Vec<GraphChange>,
-        pending: Vec<GraphChange>,
-        failed_operation: String,
-        cause: String,
-        cause_code: String,
-        outcome_uncertain: bool,
-    ) -> Self {
-        Self {
-            applied,
-            pending,
-            outcome_uncertain,
-            cause_code,
-            failed_operation,
-            cause,
-        }
-    }
-}
-
 impl std::fmt::Display for GraphApplyPartial {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{} changes applied before failure ({}), {} pending ({}); {} failed ({}): {}",
+            "{} {}changes applied before failure ({}), {} pending ({}); {} failed ({}): {}",
             self.applied.len(),
+            if self.outcome_uncertain {
+                "confirmed "
+            } else {
+                ""
+            },
             change_summary(&self.applied),
             self.pending.len(),
             change_summary(&self.pending),
@@ -266,7 +245,7 @@ impl std::fmt::Display for GraphApplyPartial {
             self.cause
         )?;
         if self.outcome_uncertain {
-            f.write_str("; write outcome uncertain, reconcile before retry")?;
+            f.write_str(messages::PARTIAL_UNCERTAIN_SUFFIX)?;
         }
         Ok(())
     }
@@ -276,13 +255,13 @@ pub(crate) fn change_summary(changes: &[GraphChange]) -> String {
     let mut counts = std::collections::BTreeMap::new();
     for change in changes {
         let kind = match change {
-            GraphChange::AddNode { .. } => "new nodes",
-            GraphChange::AddEdge { .. } => "new edges",
-            GraphChange::FieldChange { .. } => "field changes",
-            GraphChange::EdgeTypeChange { .. } => "edge type changes",
-            GraphChange::RemoveInternalEdge { .. } => "removed internal edges",
-            GraphChange::RetainExternalEdge { .. } => "retained external edges",
-            GraphChange::MarkRemovedNode { .. } => "removed nodes retained",
+            GraphChange::AddNode { .. } => messages::CHANGE_NEW_NODES,
+            GraphChange::AddEdge { .. } => messages::CHANGE_NEW_EDGES,
+            GraphChange::FieldChange { .. } => messages::CHANGE_FIELDS,
+            GraphChange::EdgeTypeChange { .. } => messages::CHANGE_EDGE_TYPE,
+            GraphChange::RemoveInternalEdge { .. } => messages::CHANGE_REMOVED_EDGES,
+            GraphChange::RetainExternalEdge { .. } => messages::CHANGE_RETAINED_EDGES,
+            GraphChange::MarkRemovedNode { .. } => messages::CHANGE_REMOVED_NODES,
         };
         *counts.entry(kind).or_insert(0) += 1;
     }
@@ -293,28 +272,17 @@ pub(crate) fn change_summary(changes: &[GraphChange]) -> String {
         .join(", ")
 }
 
-/// Closed wire vocabulary for `GraphConflictReason` (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum GraphConflictReason {
-    /// The `not_owned` refusal reason.
-    NotOwned,
-    /// The `provenance_differs` refusal reason.
-    ProvenanceDiffers,
-    /// A v1 node lacks verifiable creation history for migration.
-    MigrationProofMissing,
-    /// The requested plan differs from the existing graph.
-    PlanChanged,
-}
-
-impl std::fmt::Display for GraphConflictReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::NotOwned => "not_owned",
-            Self::ProvenanceDiffers => "provenance_differs",
-            Self::MigrationProofMissing => "migration_proof_missing",
-            Self::PlanChanged => "plan_changed",
-        })
+sc_composer::wire_enum! {
+    /// Closed wire vocabulary for `GraphConflictReason` (ADR-0023).
+    #[non_exhaustive]
+    pub enum GraphConflictReason {
+        /// The `not_owned` refusal reason.
+        NotOwned = "not_owned",
+        /// The `provenance_differs` refusal reason.
+        ProvenanceDiffers = "provenance_differs",
+        /// A v1 node lacks verifiable creation history for migration.
+        MigrationProofMissing = "migration_proof_missing",
+        /// The requested plan differs from the existing graph.
+        PlanChanged = "plan_changed",
     }
 }

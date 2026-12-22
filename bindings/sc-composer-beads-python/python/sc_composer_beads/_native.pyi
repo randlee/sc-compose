@@ -18,12 +18,20 @@ BEADS_GRAPH_APPLY_FAILED: str
 BEADS_GRAPH_APPLY_UNCONFIRMED: str
 
 
-class BeadComposeError(Exception):
+class ScError:
     code: str
-    stage: str | None
+    class_name: str
+    severity: str
     message: str
-    details: dict[str, Any] | None
-    recovery: str | None
+    details: dict[str, Any]
+    hints: list[str]
+    cause: list[dict[str, Any]]
+    def to_json(self) -> str: ...
+
+
+class EffectiveRoots:
+    roots: list[dict[str, str]]
+    warnings: list[dict[str, str]]
 
 
 class BeadOperation:
@@ -42,6 +50,9 @@ class PourAuthorization:
 
 
 class BeadStage:
+    REQUEST: str
+    RECEIPT: str
+    OUTPUT: str
     RENDER: str
     VALIDATE: str
     RESOLVE_ACTIVE_REGISTRY: str
@@ -74,7 +85,7 @@ class BeadStageReceipt:
 
 class BeadComposeReceipt:
     @classmethod
-    def from_json(cls, receipt_json: str) -> BeadComposeReceipt: ...
+    def from_json(cls, receipt_json: str) -> BeadComposeReceipt | ScError: ...
 
     def to_json(self) -> Any: ...
 
@@ -86,15 +97,17 @@ class BeadComposeReceipt:
     pour_mode: str | None
     graph: Any | None
     missing_edges: list[dict[str, str]]
+    error: dict[str, Any] | None
+    ephemeral_paths: list[str]
 
 
 class BeadComposeRequest:
-    def __init__(
-        self,
+    @staticmethod
+    def create(
         working_directory: str | PathLike[str],
         template: str | PathLike[str],
         rendered_formula: str | PathLike[str],
-        compose_variables: Mapping[str, Any],
+        compose_variables: dict[str, Any],
         *,
         operation: str = "render",
         formula_name: str | None = None,
@@ -104,8 +117,9 @@ class BeadComposeRequest:
         parent: str | None = None,
         ref: str | None = None,
         relations: list[Mapping[str, str]] | None = None,
+        expand_relation_rules: bool = False,
         schema: str = BEADS_SCHEMA_V1,
-    ) -> None: ...
+    ) -> BeadComposeRequest | ScError: ...
 
     schema: str
     operation: str
@@ -120,16 +134,20 @@ class BeadComposeRequest:
     parent: str | None
     ref: str | None
     relations: list[dict[str, str]]
+    @property
+    def expand_relation_rules(self) -> bool: ...
 
 
-def execute(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
-def render(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
-def validate(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
-def preview_pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None) -> BeadComposeReceipt: ...
-def pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, dry_run: bool = False) -> BeadComposeReceipt: ...
-def preview_attach(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
-def attach(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt: ...
+def execute(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt | ScError: ...
+def load_allowed_roots(start: str | PathLike[str]) -> EffectiveRoots | ScError: ...
+def render(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt | ScError: ...
+def validate(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt | ScError: ...
+def preview_pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None) -> BeadComposeReceipt | ScError: ...
+def pour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, dry_run: bool = False) -> BeadComposeReceipt | ScError: ...
+def pour_formula(formula: str | PathLike[str], *, variables: Mapping[str, str] | None = None, root: str | PathLike[str] | None = None, dry_run: bool = False, render_by: str | None = None, strict: bool = False, allow_uncommitted: bool = False) -> BeadComposeReceipt | ScError: ...
+def preview_attach(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt | ScError: ...
+def attach(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False) -> BeadComposeReceipt | ScError: ...
 
-def repour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, dry_run: bool = False, allow_uncommitted: bool = False) -> BeadComposeReceipt: ...
+def repour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, dry_run: bool = False, allow_uncommitted: bool = False) -> BeadComposeReceipt | ScError: ...
 
-def preview_repour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, allow_uncommitted: bool = False) -> BeadComposeReceipt: ...
+def preview_repour(request: BeadComposeRequest, *, render_by: str = "sc-compose", strict: bool = False, root: str | None = None, allow_uncommitted: bool = False) -> BeadComposeReceipt | ScError: ...

@@ -1,0 +1,5 @@
+{"reviewer":"hexide-bd-reviewer","mode":"aggressive","scope":"bindings/sc-composer-beads-python","frozen_head":"944ae8399c1a7c601409d9cf9fbc0e5a805e140e","crates":[{"crate":"bindings/sc-composer-beads-python","lines_reviewed":1002}],"findings":[
+{"id":"comp-phase-z.242","severity":"minor","location":"bindings/sc-composer-beads-python/src/lib.rs:217-252","summary":"11 per-field #[pyo3(get)] attributes replaceable by pyclass get_all","net_line_delta":-11,"outcome":"open"},
+{"id":"comp-phase-z.243","severity":"minor","location":"bindings/sc-composer-beads-python/src/lib.rs:28-46,535-542","summary":"PyEffectiveRoots re-projects domain types in an 11-line getter impl; store projected maps once and use get_all","net_line_delta":-9,"outcome":"open"},
+{"id":"comp-phase-z.244","severity":"minor","location":"bindings/sc-composer-beads-python/src/lib.rs:164,170,345","summary":"Output-stage error closure written three times; one output_error helper","net_line_delta":-3,"outcome":"open"}
+],"net_line_delta":-23,"summary":"All Rust production code read (~1,002 lines; _native.pyi lines 61-144 not read); boundary clean, abi3-py39 floor holds; three minor findings, about -23."}

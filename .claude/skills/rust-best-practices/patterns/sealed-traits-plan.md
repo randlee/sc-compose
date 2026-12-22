@@ -168,7 +168,7 @@ For every `pub trait` in a crate's public API, the agent asks:
 ### Agent Output
 
 ```markdown
-## Crate Boundary Review: `sc-compose`
+## Crate Boundary Review: `atm-core`
 
 ### `pub trait MessageRouter`
 - Implementations: InboxRouter, BroadcastRouter, DirectRouter (3, fixed)
@@ -201,7 +201,7 @@ Every sealed trait should carry a doc comment explaining the seal:
 ///
 /// # Sealed
 ///
-/// This trait is sealed and cannot be implemented outside of `sc-compose`.
+/// This trait is sealed and cannot be implemented outside of `atm-core`.
 /// This allows the trait to evolve (new methods, changed signatures)
 /// without breaking downstream crates.
 ///

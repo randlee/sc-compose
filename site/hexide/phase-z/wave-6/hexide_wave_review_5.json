@@ -1,0 +1,35 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-compose-packs"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "sc-compose-packs",
+   "lines": 768,
+   "limit": 1000
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.155",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/store.rs:241-285,408-418,469-491",
+   "summary": "three copies of read_directory+metadata filter loop; one entries() helper; dead NotFound branch",
+   "net_line_delta": -12,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.156",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/catalog.rs:32-49",
+   "summary": "required_variables walks passes() twice in nested closures; declared_inputs helper",
+   "net_line_delta": -3,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -15,
+ "summary": "2 minor findings; boundary clean; .104 looks done and .105 may be stale, both left open for triage."
+}

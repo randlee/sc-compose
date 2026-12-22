@@ -378,6 +378,47 @@ bead to itself, two `bead:` endpoints, a duplicate of another relation or a
 `needs` edge, any relation between a step and the attach `parent`, and a
 `bead:` id that does not exist.
 
+### Formula relation sidecars
+
+Attach and graph-pour operations can load an optional sibling named
+`<formula>.relations.json` for a `.formula.toml.j2` or `.formula.json.j2`
+template only when the request sets `"expand_relation_rules": true`. The default
+is false: the file is not read and requests behave as in 1.9.0. `render` and `validate`
+do not read sidecars. The sidecar may contain `relations`, `options`, and an
+optional `default_option`; selected option relations are expanded before the
+top-level relations. If options are declared, set the Beads variable `option`
+in `compose_variables` or provide a valid `default_option`.
+
+For example, this sidecar uses `compose_variables.steps` as a list of step
+names and then adds the top-level relation after the selected option's rules:
+
+```json
+{
+  "default_option": "A",
+  "options": {
+    "A": {
+      "relations": [
+        {"from": "step:{each}", "to": "bead:{vars.project}", "type": "related", "each": "steps"}
+      ]
+    },
+    "B": {"relations": []}
+  },
+  "relations": [
+    {"from": "step:verify", "to": "bead:{vars[project]}", "type": "blocks"}
+  ]
+}
+```
+
+Each relation has `from`, `to`, `type`, and optional `each`. Endpoints accept
+`{vars[NAME]}` or `{vars.NAME}` scalar substitutions. An `each` variable must
+be a list of strings; `{each}` expands once per item and an empty list emits
+no edges. Doubled braces escape a literal brace. A malformed sidecar, missing
+variable, invalid option, or invalid placeholder returns
+`BEADS_RELATION_RULE_INVALID` as a request error (exit `3`) before `bd` runs.
+Expanded edges follow any relations already in the request, with exact
+duplicates omitted. Registry pours retain their existing refusal for nonempty
+relations.
+
 ## The receipt
 
 Every operation returns a `sc-compose/beads/v1` receipt: `outcome`
@@ -424,7 +465,9 @@ attach operation or present on another, `bead_variables` set for an attach
 operation, `relations` on `render` or `validate`),
 `BEADS_RELATION_ENDPOINT_INVALID` (a relation endpoint lacks its `step:` or
 `bead:` prefix; correct that endpoint), `BEADS_UNKNOWN_SCHEMA`, path
-and authorization errors such as `BEADS_POUR_AUTH_REQUIRED`.
+and authorization errors such as `BEADS_POUR_AUTH_REQUIRED`, and
+`BEADS_RELATION_RULE_INVALID` for an unreadable or invalid formula relation
+sidecar.
 An invalid `rendered_formula` output path uses `BEADS_OUTPUT_PATH_INVALID`;
 its diagnostic identifies the field, supplied path, and parent-directory rule.
 

@@ -1,197 +1,116 @@
 //! Shared adapter serialization for stable errors and graph recovery details.
 
-use serde::{Serialize, Serializer};
-use serde_json::{Value, json};
-
 use crate::BeadComposeError;
+use crate::codes;
+use crate::error::error_recovery;
 
-#[derive(Serialize)]
-struct ErrorEnvelope<'a> {
-    code: &'a str,
-    message: String,
-    details: Option<Value>,
-    recovery: Option<String>,
-}
-
-impl Serialize for BeadComposeError {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        error_envelope(self).serialize(serializer)
-    }
-}
-
-fn error_envelope(error: &BeadComposeError) -> ErrorEnvelope<'static> {
-    let context = match error {
-        BeadComposeError::RequestReadFailed { path, source } => Some((
-            json!({ "path": path.to_string_lossy(), "kind": format!("{:?}", source.kind()) }),
-            "Check that the request path names an existing UTF-8 JSON file and that you have permission to read it.",
-        )),
-        BeadComposeError::DirectStagingFailed { path, source }
-        | BeadComposeError::DirectSourceFailed { path, source }
-        | BeadComposeError::DirectSnapshotFailed { path, source } => Some((
-            json!({ "path": path.to_string_lossy(), "cause": source.to_string() }),
-            "Check the reported path, source includes, and filesystem permissions, then retry.",
-        )),
-        BeadComposeError::OutputPathInvalid { path, rule } => Some((
-            json!({ "field": "rendered_formula", "value": path.to_string_lossy(), "rule": rule }),
-            "Choose a rendered_formula path whose parent directory exists inside working_directory.",
-        )),
-        BeadComposeError::GraphPlanPathInvalid { path, rule } => Some((
-            json!({ "field": "graph_plan", "value": path.to_string_lossy(), "rule": rule }),
-            "Choose a writable graph plan path beside rendered_formula.",
-        )),
-        _ => graph_error_context(error),
-    };
-    let (details, recovery) = match context {
-        Some((details, recovery)) => (Some(details), Some(recovery.to_owned())),
-        None => (None, None),
-    };
-    ErrorEnvelope {
-        code: error.code(),
-        message: error.to_string(),
-        details,
-        recovery: if let BeadComposeError::GraphPlanChanged { reason, changes } = error {
-            Some(format!(
-                "The existing graph conflicts because {reason}: {}. Run sc-compose bead repour FORMULA --root ROOT (or sc-compose bead repour --request REQUEST for an attachment) with the original target to apply the intended revision.",
-                crate::revision::change_summary(changes)
-            ))
-        } else {
-            recovery
-        },
-    }
-}
-
-fn graph_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)> {
-    match error {
-        BeadComposeError::GraphParentNotFound { parent } => Some((
-            json!({ "parent": parent }),
-            "Create the parent or name an existing bead.",
-        )),
-        BeadComposeError::GraphIdInvalid { field, value } => Some((
-            json!({ "field": field, "value": value }),
-            "Correct the identifier according to the named field's grammar.",
-        )),
-        BeadComposeError::GraphScopeMismatch { field, value } => Some((
-            json!({ "field": field, "value": value }),
-            "Make compose_variables agree with the top-level parent and ref.",
-        )),
-        BeadComposeError::GraphFormulaUnsupported { reason } => Some((
-            json!({ "reason": reason }),
-            "Express the unsupported construct in the template or use registry pour.",
-        )),
-        BeadComposeError::GraphRelationInvalid { index, reason } => Some((
-            json!({ "index": index, "reason": reason }),
-            "Correct the relation at the reported zero-based index.",
-        )),
-        BeadComposeError::GraphConflict { id, reason } => Some((
-            json!({ "id": id, "reason": reason }),
-            "Inspect the named bead ownership or use a new ref.",
-        )),
-        BeadComposeError::GraphEdgeConflict {
-            from,
-            to,
-            existing,
-            requested,
-        } => Some((
-            json!({ "from": from, "to": to, "existing": existing, "requested": requested }),
-            "Inspect the existing edge or change the relation.",
-        )),
-        BeadComposeError::GraphEdgeMissing { edges } => Some((
-            json!({ "edges": edges }),
-            "For each missing edge, run bd dep add <from> <to> --type <type>, then retry.",
-        )),
-        BeadComposeError::GraphReadFailed {
-            command,
-            status,
-            cause,
-        } => Some((
-            json!({ "command": command, "status": status, "cause": cause }),
-            "Fix the bd read or preview failure and retry; no graph write was attempted.",
-        )),
-        BeadComposeError::GraphApplyFailed {
-            command,
-            status,
-            cause,
-        } => Some((
-            json!({ "command": command, "status": status, "cause": cause }),
-            crate::error::graph_apply_recovery(command),
-        )),
-        BeadComposeError::GraphApplyUnconfirmed {
-            command,
-            cause,
-            ids,
-        } => Some((
-            json!({ "command": command, "cause": cause, "ids": ids }),
-            "bd exited 0, so beads may have been created. Reconcile before pouring again: run bd show on the listed ids (bd list when none are listed); a retry can create a second molecule.",
-        )),
-        _ => revision_error_context(error),
-    }
-}
-
-fn revision_error_context(error: &BeadComposeError) -> Option<(Value, &'static str)> {
-    match error {
-        BeadComposeError::GraphPlanChanged { reason, changes } => Some((
-            json!({ "reason": reason, "changes": changes }),
-            "Run repour to apply the requested graph changes.",
-        )),
-        BeadComposeError::GraphDirty => Some((
-            json!({"reason": "dirty"}),
-            "Run bd dolt commit or use --allow-uncommitted.",
-        )),
-        BeadComposeError::GraphDirtyUnknown { cause, cause_code } => Some((
-            json!({"reason": "unknown", "cause": cause, "cause_code": cause_code}),
-            "Run bd dolt commit or use --allow-uncommitted.",
-        )),
-        BeadComposeError::GraphApplyPartial { details } => Some((
-            json!(details),
-            if details.outcome_uncertain {
-                "Reconcile the uncertain operation and rerun repour."
-            } else {
-                "Fix bd and rerun repour to complete the remaining changes."
-            },
-        )),
-        _ => None,
-    }
+/// Project staging-cleanup warnings into the shared diagnostic envelope.
+#[must_use]
+pub fn cleanup_diagnostics(warnings: &[crate::BeadDiagnostic]) -> Vec<sc_composer::Diagnostic> {
+    let code = sc_composer::codes::WARN_BEADS_STAGING_CLEANUP;
+    warnings
+        .iter()
+        .filter(|warning| warning.code == code.wire())
+        .map(|warning| {
+            sc_composer::Diagnostic::new(
+                sc_composer::DiagnosticSeverity::Warning,
+                code,
+                warning.message.clone(),
+            )
+        })
+        .collect()
 }
 
 impl crate::BeadDiagnostic {
-    /// Retain a refused receipt's structured diagnostic when available.
+    /// The one human presentation of a diagnostic: CODE: message.
     #[must_use]
-    pub fn refused(error: &BeadComposeError) -> Option<Self> {
-        match error {
-            BeadComposeError::GraphIdInvalid { .. } => Self::graph_id_invalid(error),
-            BeadComposeError::GraphPlanPathInvalid { .. } => {
-                let envelope = error_envelope(error);
-                Some(Self {
-                    code: envelope.code.into(),
-                    message: envelope.message,
-                    details: envelope.details,
-                    recovery: envelope.recovery,
-                })
-            }
-            _ => None,
+    pub fn coded_message(&self) -> String {
+        format!("{}: {}", self.code, self.message)
+    }
+
+    /// Convert a native error to its canonical diagnostic.
+    #[must_use]
+    pub fn from_error(error: &BeadComposeError) -> Self {
+        let document = crate::contract::ErrorDocument::from_error(error);
+        let details = serde_json::from_str::<serde_json::Value>(document.0.get())
+            .ok()
+            .and_then(|value| value.get("details").cloned())
+            .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()));
+        Self {
+            code: error.code().wire().to_owned(),
+            message: error.message().to_owned(),
+            details,
+            recovery: error_recovery(error),
+            error: Some(document),
         }
     }
 
-    /// Retain a canonical identifier diagnostic, including its native rule.
-    /// Returns `None` for errors outside the identifier-refusal contract.
+    /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]
-    pub fn graph_id_invalid(error: &BeadComposeError) -> Option<Self> {
-        let BeadComposeError::GraphIdInvalid { field, .. } = error else {
-            return None;
+    pub fn refused(error: &BeadComposeError) -> Option<Self> {
+        let code = error.code();
+        (code == codes::BEADS_GRAPH_ID_INVALID || code == codes::BEADS_GRAPH_PLAN_PATH_INVALID)
+            .then(|| Self::from_error(error))
+    }
+}
+
+impl From<&sc_composer::Diagnostic> for crate::BeadDiagnostic {
+    fn from(diagnostic: &sc_composer::Diagnostic) -> Self {
+        Self {
+            code: diagnostic.code.wire().to_owned(),
+            message: diagnostic.message.clone(),
+            details: None,
+            recovery: None,
+            error: None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::BeadDiagnostic;
+
+    #[test]
+    fn from_error_keeps_the_document_when_details_exceed_the_parser_depth() {
+        let mut nested = sc_error::Field::Null;
+        for _ in 0..127 {
+            nested = sc_error::Field::List(vec![nested]);
+        }
+        let error = sc_error::Error::internal("deep details").with_field("nested", nested);
+        let expected = crate::contract::ErrorDocument::from_error(&error);
+        let diagnostic = BeadDiagnostic::from_error(&error);
+        assert_eq!(diagnostic.details, None);
+        assert_eq!(diagnostic.error, Some(expected));
+    }
+
+    #[test]
+    fn coded_message_is_wire_code_colon_message() {
+        let warning = BeadDiagnostic {
+            code: "WARN_BEADS_STAGING_CLEANUP".into(),
+            message: "m".into(),
+            details: None,
+            recovery: None,
+            error: None,
         };
-        let mut envelope = error_envelope(error);
-        envelope.details.as_mut()?.as_object_mut()?.insert(
-            "rule".into(),
-            Value::String(crate::error::graph_id_rule(*field).into()),
+        assert_eq!(warning.coded_message(), "WARN_BEADS_STAGING_CLEANUP: m");
+    }
+
+    #[test]
+    fn diagnostic_projection_keeps_code_and_message() {
+        let d = sc_composer::Diagnostic::new(
+            sc_composer::DiagnosticSeverity::Error,
+            sc_composer::codes::ERR_VAL_MISSING_REQUIRED,
+            "missing required variable: title",
         );
-        Some(Self {
-            code: envelope.code.into(),
-            message: envelope.message,
-            details: envelope.details,
-            recovery: envelope.recovery,
-        })
+        assert_eq!(
+            BeadDiagnostic::from(&d),
+            BeadDiagnostic {
+                code: "ERR_VAL_MISSING_REQUIRED".into(),
+                message: "missing required variable: title".into(),
+                details: None,
+                recovery: None,
+                error: None
+            }
+        );
     }
 }

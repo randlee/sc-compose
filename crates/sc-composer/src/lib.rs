@@ -1,12 +1,17 @@
 #![deny(missing_docs)]
 //! Core rendering and composition primitives for the `sc-compose` workspace.
 //!
-//! Sprint 2 establishes the foundational public types, canonical error
-//! families, diagnostics envelope, and typed frontmatter parsing surface used
-//! by later sprints.
+//! Pure template composition: resolve, expand includes, validate and render
+//! templates, reporting failures as `sc_error::Error`.
 
+mod checked_validate;
+pub mod codes;
+#[cfg(test)]
+mod codes_tests;
 /// End-to-end composition orchestration.
 pub mod composer;
+mod custom_render;
+mod details;
 /// Structured diagnostics and the stable `ERR_*` code registry.
 pub mod diagnostics;
 /// Parser-backed inspection of Jinja template-loading directives.
@@ -20,22 +25,41 @@ pub mod extract;
 pub mod frontmatter;
 /// Frontmatter initialization helper.
 pub mod frontmatter_init;
+#[cfg(test)]
+#[path = "../../test-support/fs_fixture.rs"]
+mod fs_fixture;
 /// Recursive include expansion and confinement enforcement.
 pub mod include;
 /// Workspace bootstrap helper.
 pub mod init_workspace;
+mod json_strict;
+mod messages;
+mod messages_tests;
+mod multi_pass;
+mod nesting;
 /// Observer traits and event payloads.
 pub mod observer;
 mod path_containment;
 mod path_utils;
+mod preflight;
 /// Format-aware output validation before emission.
 pub mod render_check;
+mod render_error;
 /// Template renderer wrapper.
 pub mod renderer;
 /// Runtime-aware profile resolution and search tracing.
 pub mod resolver;
 /// Template filename extension helpers.
 pub mod template_ext;
+#[cfg(test)]
+mod test_helpers;
+mod wire_enum;
+mod yaml_events;
+pub use template_ext::is_j2_template;
+pub use yaml_events::parse_yaml_mapping;
+mod template_edit;
+mod template_init;
+mod template_lint;
 /// Shared lexical scanning for Jinja variable expressions.
 pub mod template_scanner;
 /// Foundational request, result, and value-model types.
@@ -44,34 +68,42 @@ pub mod types;
 pub mod validate;
 /// Variable discovery and validation semantics.
 pub mod validation;
+/// Content-detected JSON/YAML variable files.
+pub mod var_file;
+/// Collection and precedence of supplied variable sources.
+pub mod variables;
 /// Drift-verification entrypoints.
 pub mod verify;
+/// File output for completed compositions.
+pub mod write_output;
 
 #[doc(inline)]
 pub use composer::{
-    assemble_output, compose, compose_with_observer, compose_with_observer_and_expanded,
-    protect_higher_braces, render_all,
+    assemble_output, compose, compose_multi_pass, compose_with_observer,
+    compose_with_observer_and_expanded, protect_higher_braces, render_all,
+};
+#[doc(inline)]
+pub use custom_render::compose_with_delimiters;
+#[doc(inline)]
+pub use details::{
+    AttemptedPaths, IncludeChain, RecoveryHints, RenderLocation, ValidationDiagnostics,
+    diagnostics, error_column, error_location, hints, include_chain, recovery_hints,
 };
 #[doc(inline)]
 pub use diagnostics::{
-    DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticCode, DiagnosticEnvelope, DiagnosticSeverity,
+    DIAGNOSTIC_SCHEMA_VERSION, Diagnostic, DiagnosticEnvelope, DiagnosticSeverity,
+    include_chain_text,
 };
 #[doc(inline)]
 pub use directive_inspection::{
     SourceSpan, TemplateDirective, TemplateDirectiveKind, inspect_template_directives,
 };
-pub use discovery::{
-    discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
-    discover_tokens_with_delimiters,
-};
+pub use discovery::{discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count};
 #[doc(inline)]
-pub use error::{
-    ComposeError, ConfigError, IncludeError, RecoveryHint, RecoveryHintKind, RenderError,
-    ResolveError, ValidationError,
-};
+pub use error::{ComposeError, RecoveryHint, RecoveryHintKind};
 #[doc(inline)]
 pub use extract::{
-    ExtractError, ExtractFormat, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
+    ExtractFormat, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
     ExtractionOccurrence, ExtractionPathSegment, ExtractionReport, ExtractionSource,
     JsonExtractionReport, JsonExtractionSource, JsonPathSegment, OccurrenceIndex,
     OccurrencePathSegment, OccurrenceSource, RawExtractionReport, RawExtractionSource,
@@ -89,22 +121,25 @@ pub use include::{CompositionFingerprint, ExpandedTemplate, SourceLocation, expa
 pub use init_workspace::{init_workspace, read_optional_text_file};
 #[doc(inline)]
 pub use observer::{
-    CompositionObserver, IncludeOutcomeEvent, NoopObserver, ObservationEvent, ObservationSink,
-    PassEndEvent, PassStartEvent, RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
-    ValidationOutcomeEvent, VerifyEndEvent, VerifyStartEvent,
+    CompositionObserver, IncludeOutcomeEvent, NoopObserver, PassEndEvent, PassStartEvent,
+    RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+    VerifyEndEvent, VerifyStartEvent,
 };
+pub use path_utils::public_path_display;
 #[doc(inline)]
-pub use path_utils::to_forward_slash;
+pub use path_utils::{display_path, to_forward_slash, to_forward_slash_all};
 #[doc(inline)]
 pub use render_check::{
     CheckedOutput, ContextSummary, OutputCheckError, OutputCheckReason, OutputFormat,
-    RenderCheckMeta, RenderCheckReport, check_rendered_output, check_rendered_output_with_meta,
+    RenderCheckMeta, RenderCheckReport, check_composed_output, check_rendered_output,
+    check_rendered_output_with_meta,
 };
+pub use render_error::render_site;
 #[doc(inline)]
 pub use renderer::{
-    JSON_LEGACY_WARNING, JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset,
-    RenderedArtifact, Renderer, TemplateEscapeMode, render_loaded_template,
-    render_loaded_template_with_json_escape_mode, render_template, resolve_json_escape_mode,
+    JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, RenderedArtifact, Renderer,
+    TemplateEscapeMode, render_loaded_template, render_loaded_template_with_json_escape_mode,
+    render_template, resolve_json_escape_mode,
 };
 #[doc(inline)]
 pub use resolver::{resolve_profile, resolve_profile_with_observer, resolve_template_path};
@@ -120,22 +155,44 @@ pub use template_ext::{
     is_json_template_path, strip_all_template_suffixes, template_content_extension,
 };
 #[doc(inline)]
+pub use template_init::{TemplateInitOptions, TemplateInitPass, template_init};
+#[doc(inline)]
 pub use types::{
     ComposeMode, ComposePolicy, ComposeRequest, ComposeResult, ConfiningRoot,
-    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, InvalidInputValueError,
-    InvalidProfileNameError, InvalidVariableNameError, MetadataValue, PassConfig, ProfileKind,
-    ProfileName, ResolveResult, ResolverPolicy, RuntimeKind, UnknownVariablePolicy,
-    ValidationReport, VariableName, VariableSource, VerifyResult, input_value_from_yaml,
-    validate_input_value,
+    FrontmatterInitResult, IncludeDepth, InitResult, InputValue, MetadataValue, MultiPassPolicy,
+    PassConfig, ProfileKind, ProfileName, ResolveResult, ResolverPolicy, RootLabel, RuntimeKind,
+    SkippedRoot, UnknownVariablePolicy, ValidationReport, VariableName, VariableSource,
+    VerifyResult, normalize_pass_number, parse_enum,
 };
 #[doc(inline)]
 pub use validate::{
-    validate, validate_expanded_with_context, validate_with_observer,
-    validate_with_observer_and_delimiters, validate_with_observer_and_delimiters_with_expansion,
+    validate, validate_expanded_with_context, validate_multi_pass, validate_with_observer,
+    validate_with_observer_and_delimiters_with_expansion,
 };
 pub use validation::BUILTIN_VARIABLE_NAMES;
+pub use var_file::decode::out_of_range_json_integer;
+#[doc(inline)]
+pub use var_file::{load_var_file, parse_var_file_contents};
+#[doc(inline)]
+pub use variables::{collect_variables, environment_entries, parse_variable_entry};
 #[doc(inline)]
 pub use verify::{verify, verify_with_observer};
+
+#[doc(inline)]
+pub use write_output::{WriteOptions, WriteResult, write_composed};
+
+#[doc(inline)]
+pub use checked_validate::{checked_validate, checked_validate_report};
+#[doc(inline)]
+pub use init_workspace::planned_init_changes;
+#[doc(inline)]
+pub use path_utils::derived_output_path;
+#[doc(inline)]
+pub use render_check::context_summary;
+#[doc(inline)]
+pub use template_lint::{TemplateContractsReport, lint_repository_templates, lint_request};
+#[doc(inline)]
+pub use verify::apply_builtin_overrides;
 
 #[cfg(test)]
 mod tests {
@@ -143,7 +200,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{RenderError, parse_template_document, render_template};
+    use super::{parse_template_document, render_template};
 
     #[test]
     fn renders_inline_template() {
@@ -153,9 +210,10 @@ mod tests {
 
     #[test]
     fn render_error_preserves_source_and_backtrace() {
-        let error = render_template("{{ broken", json!({})).unwrap_err();
+        let error = render_template("{{ raise_exception('stop') }}", json!({})).unwrap_err();
         assert!(error.source().is_some());
-        assert!(!format!("{}", error.backtrace()).is_empty());
+        let debug = format!("{error:?}");
+        assert!(debug.contains("ERR_RENDER_RAISED") && debug.contains(error.message()));
     }
 
     #[test]
@@ -261,14 +319,30 @@ mod tests {
             Some(&json!("new"))
         );
         assert!(frontmatter.diagnostics().iter().any(|diagnostic| {
-            diagnostic.code == super::DiagnosticCode::WarnValConflictingDefaultSections
-                && diagnostic.message.contains("input_defaults")
+            diagnostic.code == crate::codes::WARN_VAL_CONFLICTING_DEFAULT_SECTIONS
         }));
     }
 
     #[test]
     fn render_error_constructor_is_documented_and_usable() {
-        let error = RenderError::render(std::io::Error::other("boom"));
+        let error = sc_error::Error::internal("boom")
+            .with_class(crate::codes::RENDER)
+            .with_message("boom")
+            .with_source(std::io::Error::other("boom cause"));
         assert!(error.source().is_some());
     }
 }
+
+mod human_text;
+#[doc(inline)]
+pub use human_text::{escape_human_text, is_format_character};
+
+mod lint_operations;
+#[doc(inline)]
+pub use lint_operations::{
+    LintReport, NamedLintReport, RepositoryLintOutcome, RepositoryLintReport, lint,
+    lint_repository_report, lint_templates,
+};
+
+mod template_header;
+mod template_walk;

@@ -1,6 +1,7 @@
+use crate::template_scanner::is_identifier_char;
 use std::collections::BTreeSet;
 
-use crate::types::VariableName;
+use crate::types::{VariableName, is_variable_name_char};
 
 use super::scope::LoopScope;
 
@@ -62,14 +63,13 @@ pub(super) fn collect_identifiers(
 
     let masked_expression = mask_test_names(&mask_filter_names(&mask_quoted_literals(expression)));
     let masked_expression = join_indexed_attributes(&masked_expression);
-    for candidate in masked_expression.split(|character: char| {
-        !(character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.'))
-    }) {
+    for candidate in masked_expression.split(|character: char| !is_variable_name_char(character)) {
         if candidate.is_empty()
             || KEYWORDS.contains(&candidate)
             || !candidate
                 .chars()
                 .any(|character| character.is_ascii_alphabetic())
+            || is_builtin_function_call(candidate, &masked_expression)
         {
             continue;
         }
@@ -84,6 +84,18 @@ pub(super) fn collect_identifiers(
     }
 }
 
+fn is_builtin_function_call(candidate: &str, expression: &str) -> bool {
+    candidate == "raise_exception"
+        && expression.match_indices(candidate).all(|(start, _)| {
+            let end = start + candidate.len();
+            let before = expression[..start].chars().next_back();
+            let after = &expression[end..];
+            before.is_some_and(is_variable_name_char)
+                || after.chars().next().is_some_and(is_variable_name_char)
+                || after.trim_start().starts_with('(')
+        })
+}
+
 fn join_indexed_attributes(expression: &str) -> String {
     let chars: Vec<char> = expression.chars().collect();
     let mut result = String::with_capacity(expression.len());
@@ -92,9 +104,7 @@ fn join_indexed_attributes(expression: &str) -> String {
         if chars[cursor] == '[' {
             let prefix_start = (0..cursor)
                 .rev()
-                .find(|&i| {
-                    !(chars[i].is_ascii_alphanumeric() || matches!(chars[i], '_' | '-' | '.'))
-                })
+                .find(|&i| !is_variable_name_char(chars[i]))
                 .map_or(0, |i| i + 1);
             let mut end = cursor + 1;
             while end < chars.len() && chars[end].is_ascii_digit() {
@@ -140,27 +150,17 @@ fn is_loop_context_name(candidate: &str, expression: &str, scopes: &[LoopScope])
 }
 
 fn mask_quoted_literals(expression: &str) -> String {
-    let mut masked = String::with_capacity(expression.len());
-    let mut quote = None;
-    let mut escaped = false;
-    for character in expression.chars() {
-        if let Some(delimiter) = quote {
-            if escaped {
-                escaped = false;
-            } else if character == '\\' {
-                escaped = true;
-            } else if character == delimiter {
-                quote = None;
+    let mut quote = crate::template_scanner::QuoteState::default();
+    expression
+        .chars()
+        .map(|character| {
+            if quote.consume(character) {
+                ' '
+            } else {
+                character
             }
-            masked.push(' ');
-        } else if matches!(character, '\'' | '"') {
-            quote = Some(character);
-            masked.push(' ');
-        } else {
-            masked.push(character);
-        }
-    }
-    masked
+        })
+        .collect()
 }
 
 fn mask_filter_names(expression: &str) -> String {
@@ -230,6 +230,25 @@ fn mask_test_names(expression: &str) -> String {
     masked.into_iter().collect()
 }
 
-fn is_identifier_char(character: char) -> bool {
-    character.is_ascii_alphanumeric() || character == '_'
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn candidate_splitter_uses_the_variable_name_rule() {
+        let found = crate::discovery::discover_tokens("{{ a-b.c_d }} {{ é }} {{ x.y1 | upper }}");
+        let expected = ["a-b.c_d", "x.y1"]
+            .into_iter()
+            .map(|name| crate::VariableName::new(name).unwrap())
+            .collect();
+        assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn quoted_literals_mask_escaped_quotes_and_keep_outer_identifiers() {
+        let expression = r#"outside + 'inner\'quoted' + "also\"quoted" + final"#;
+        let masked = super::mask_quoted_literals(expression);
+        assert_eq!(
+            masked,
+            format!("outside + {} + {} + final", " ".repeat(15), " ".repeat(14))
+        );
+    }
 }

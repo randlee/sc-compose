@@ -8,14 +8,15 @@
 //! and every field the plan does not mention are never read as drift and never
 //! written.
 
-use super::plan::GraphReader;
 use super::validate::ValidatedGraph;
 use crate::GraphField;
 use crate::contract::{BeadGraphMode, BeadId, GraphRef, PROVENANCE_KEY, StepId};
-use crate::error::{BeadComposeError, GraphConflictReason};
+use crate::error::{BeadComposeError, GraphConflictReason, graph_conflict, graph_parent_not_found};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
+
+pub(crate) const REMOVED_LABEL: &str = "repour:removed";
 
 /// The ownership fields shared by provenance v1 and v2.
 #[derive(Deserialize)]
@@ -45,10 +46,7 @@ pub(super) struct Existing {
 }
 
 fn conflict(id: &BeadId, reason: GraphConflictReason) -> BeadComposeError {
-    BeadComposeError::GraphConflict {
-        id: id.clone(),
-        reason,
-    }
+    graph_conflict(id, reason)
 }
 
 /// Read the root and its poured children, refusing a root that is not the
@@ -56,14 +54,12 @@ fn conflict(id: &BeadId, reason: GraphConflictReason) -> BeadComposeError {
 pub(super) fn discover(
     v: &ValidatedGraph,
     root: &BeadId,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
 ) -> Result<Existing, BeadComposeError> {
     let mut rows = reader.issues(std::slice::from_ref(root))?;
     let root_row = rows
         .remove(root)
-        .ok_or_else(|| BeadComposeError::GraphParentNotFound {
-            parent: root.clone(),
-        })?;
+        .ok_or_else(|| graph_parent_not_found(root))?;
     match owner(&root_row) {
         None => return Err(conflict(root, GraphConflictReason::NotOwned)),
         Some(owner)
@@ -115,7 +111,7 @@ pub(super) fn discover_attach(
     v: &ValidatedGraph,
     ids: &BTreeMap<StepId, BeadId>,
     found: &BTreeMap<BeadId, Value>,
-    reader: &mut impl GraphReader,
+    reader: &mut super::Runtime<'_>,
 ) -> Result<Existing, BeadComposeError> {
     let mut existing = Existing {
         ids: BTreeMap::new(),
@@ -166,7 +162,12 @@ pub(super) struct NodeUpdate {
     pub id: BeadId,
     /// `bd update` argument lists: the plan fields first, the refreshed
     /// provenance last. Each flag is in `--flag=value` form.
-    pub calls: Vec<Vec<String>>,
+    pub calls: Vec<UpdateCall>,
+}
+
+pub(super) struct UpdateCall {
+    pub args: Vec<String>,
+    pub changes: Vec<crate::GraphChange>,
 }
 
 /// A plan-owned edit, shared by command construction and change reporting.
@@ -279,7 +280,10 @@ fn merge_metadata(row: &Value, want: Option<&Map<String, Value>>) -> (Map<String
 /// Provenance is written after the plan fields in a call of its own. A bead
 /// whose fields changed but whose provenance did not yet catch up is
 /// recognised as out of date by the next run, which finishes it.
-pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeUpdate> {
+pub(super) fn node_updates(
+    v: &ValidatedGraph,
+    existing: &Existing,
+) -> (Vec<NodeUpdate>, Vec<crate::GraphChange>) {
     let mut targets = Vec::new();
     if let Some(root) = &v.root {
         let mut molecule = Map::new();
@@ -293,32 +297,51 @@ pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeU
         }
     }
     let mut updates = Vec::new();
+    let mut changes = Vec::new();
     for (id, fields, expected) in targets {
         let Some(row) = existing.rows.get(id) else {
             continue;
         };
-        let (mut calls, stored) = {
-            let (edits, merged) = field_edits(&fields, row);
-            let args: Vec<_> = edits.iter().map(FieldEdit::arg).collect();
-            let calls = if args.is_empty() { vec![] } else { vec![args] };
-            (calls, merged)
+        let (edits, stored) = field_edits(&fields, row);
+        let first_change = changes.len();
+        append_field_changes(&mut changes, id, row, &fields, &edits, &stored);
+        let args: Vec<_> = edits.iter().map(FieldEdit::arg).collect();
+        let mut calls = if args.is_empty() {
+            vec![]
+        } else {
+            vec![UpdateCall {
+                args,
+                changes: Vec::new(),
+            }]
         };
         let active_step = v
             .steps
             .iter()
             .any(|step| existing.ids.get(&step.id) == Some(id));
         if active_step && has_removed_label(row) {
+            append_restored_label(&mut changes, id, row);
             if calls.is_empty() {
-                calls.push(Vec::new());
+                calls.push(UpdateCall {
+                    args: Vec::new(),
+                    changes: Vec::new(),
+                });
             }
-            calls[0].push("--remove-label=repour:removed".into());
+            calls[0]
+                .args
+                .push(format!("--remove-label={REMOVED_LABEL}"));
+        }
+        if let Some(call) = calls.first_mut() {
+            call.changes = changes[first_change..].to_vec();
         }
         let mut after = row.clone();
         after["metadata"] = Value::Object(stored);
         let want = provenance(&expected);
         let (merged, stale) = merge_metadata(&after, Some(&want));
         if stale {
-            calls.push(vec![format!("--metadata={}", Value::Object(merged))]);
+            calls.push(UpdateCall {
+                args: vec![format!("--metadata={}", Value::Object(merged))],
+                changes: Vec::new(),
+            });
         }
         if !calls.is_empty() {
             updates.push(NodeUpdate {
@@ -327,13 +350,13 @@ pub(super) fn node_updates(v: &ValidatedGraph, existing: &Existing) -> Vec<NodeU
             });
         }
     }
-    updates
+    (updates, changes)
 }
 
-fn has_removed_label(row: &Value) -> bool {
+pub(super) fn has_removed_label(row: &Value) -> bool {
     row.get("labels")
         .and_then(Value::as_array)
-        .is_some_and(|labels| labels.iter().any(|label| label == "repour:removed"))
+        .is_some_and(|labels| labels.iter().any(|label| label == REMOVED_LABEL))
 }
 
 fn provenance(value: &impl serde::Serialize) -> Map<String, Value> {
@@ -345,45 +368,15 @@ fn provenance(value: &impl serde::Serialize) -> Map<String, Value> {
     object
 }
 
-/// The plan-owned field differences of existing nodes.
-pub(super) fn field_changes(v: &ValidatedGraph, existing: &Existing) -> Vec<crate::GraphChange> {
-    let mut result = Vec::new();
-    let mut targets = Vec::new();
-    if let Some(root) = &v.root {
-        let mut fields = Map::new();
-        fields.insert("title".into(), Value::String(v.formula.to_string()));
-        fields.insert("description".into(), Value::String(v.description.clone()));
-        targets.push((root, fields));
-    }
-    for step in &v.steps {
-        if let Some(id) = existing.ids.get(&step.id) {
-            targets.push((id, step.fields.clone()));
-        }
-    }
-    for (id, fields) in targets {
-        let Some(row) = existing.rows.get(id) else {
-            continue;
-        };
-        append_field_changes(&mut result, id, row, &fields);
-        if v.steps
-            .iter()
-            .any(|step| existing.ids.get(&step.id) == Some(id))
-            && has_removed_label(row)
-        {
-            append_restored_label(&mut result, id, row);
-        }
-    }
-    result
-}
-
 fn append_field_changes(
     result: &mut Vec<crate::GraphChange>,
     id: &BeadId,
     row: &Value,
     fields: &Map<String, Value>,
+    edits: &[FieldEdit],
+    merged_metadata: &Map<String, Value>,
 ) {
     let status = row_status(row);
-    let (edits, merged_metadata) = field_edits(fields, row);
     for edit in edits {
         let field = edit.field;
         let before = row.get(field.as_str()).cloned().unwrap_or(Value::Null);
@@ -407,7 +400,7 @@ fn append_field_changes(
             }
             Value::Array(labels)
         } else if field == GraphField::Priority {
-            edit.value
+            edit.value.clone()
         } else {
             fields.get(field.as_str()).cloned().unwrap_or(Value::Null)
         };
@@ -430,10 +423,10 @@ fn append_restored_label(result: &mut Vec<crate::GraphChange>, id: &BeadId, row:
         .cloned()
         .unwrap_or_else(|| Value::Array(Vec::new()));
     if let Some(crate::GraphChange::FieldChange { after, .. }) = result.iter_mut().find(|change| matches!(change, crate::GraphChange::FieldChange { bead, field: GraphField::Labels, .. } if bead == id)) {
-        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != "repour:removed"); }
+        if let Some(labels) = after.as_array_mut() { labels.retain(|label| label != REMOVED_LABEL); }
     } else {
         let mut after = before.as_array().cloned().unwrap_or_default();
-        after.retain(|label| label != "repour:removed");
+        after.retain(|label| label != REMOVED_LABEL);
         result.push(crate::GraphChange::FieldChange { bead: id.clone(), status: row_status(row), field: GraphField::Labels, before, after: Value::Array(after) });
     }
 }

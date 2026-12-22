@@ -1,0 +1,137 @@
+---
+name: hexide-wave-end
+version: 1.0.0
+description: hexide-wave-end pour
+format: toml
+required_variables: [phase, wave, branch, mode, qa, reduce, base_commit, architect, phase_lead, report_bead]
+defaults:
+  frozen_commit: ""
+  worktree: ""
+metadata:
+  examples:
+    default:
+      mode: "normal"
+      phase: "bo"
+      branch: "wave/1"
+      wave: "1"
+      qa: "qa"
+      reduce: ["a"]
+      base_commit: "abc"
+      frozen_commit: "abc"
+      architect: "arch"
+      phase_lead: "lead"
+      report_bead: "quality_wave_review"
+---
+{% if wave | string != wave | int | string or wave | int < 1 %}{{ "wave must be a positive integer" | int }}{% endif %}
+formula = "hexide-wave-end"
+description = "Review, triage and report a frozen wave; the next wave's devs never wait on it."
+version = 4
+type = "workflow"
+
+{% set targets = [reduce] if reduce is string and reduce else (reduce if reduce else []) %}
+{% set selected %}
+{% if mode not in ["aggressive", "normal", "conservative"] %}{{ "mode must be aggressive, normal or conservative" | int }}{% elif mode == "aggressive" %}
+{% for target in targets %}
+{% set parts = target | split(":") | list %}
+{% set crate = parts[0] if "/" in parts[0] else "crates/" ~ parts[0] %}
+{% set module = parts[1] if parts | length > 1 and (parts[1] | list | reject("in", "0123456789") | list | length > 0) else "" %}
+{% set scope = crate ~ "/" ~ module if module else crate %}
+{{ scope }}
+
+{% endfor %}
+{% endif %}
+{% endset %}
+{% set unique_scopes = selected | split("\n") | reject("equalto", "") | unique | list %}
+{% set scopes = unique_scopes if unique_scopes else [""] %}
+{% for scope in scopes %}
+[[steps]]
+id = "hexide_wave_review_{{ loop.index }}"
+title = "hexide-wave-review{% if scope %} {{ scope }}{% endif %}"
+description = """
+Assignee: {{ phase_lead }} (phase lead). Mode: {{ mode }}.
+{% if scope %}Review the entire listed scope {{ scope }} at frozen commit {{ frozen_commit }}, not the wave diff or an earlier review. Report lines reviewed per crate.{% else %}Inherit scope and reduction targets from the phase; preserve the selected mode.{% endif %}
+Base commit: {{ base_commit }}. Report bead: {{ report_bead }}.
+"""
+assignee = "{{ phase_lead }}"
+labels = ["stage:review", "phase-{{ phase }}"]
+[steps.metadata]
+phase = "{{ phase }}"
+branch = "{{ branch }}"
+template = "references/review-assignment.xml.j2"
+worktree_path = "{{ worktree }}"
+phase_lead = "{{ phase_lead }}"
+report = "wave-{{ wave }}/hexide_wave_review_{{ loop.index }}.json"
+mode = "{{ mode }}"
+{% if scope %}reduce = ["{{ scope }}"]
+scope = ["{{ scope }}"]
+{% else %}reduce = [{% for target in targets %}"{{ target }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+{% endif %}
+base_commit = "{{ base_commit }}"
+frozen_commit = "{{ frozen_commit }}"
+report_bead = "{{ report_bead }}"
+{% endfor %}
+
+[[steps]]
+id = "quality_wave_review"
+title = "quality-wave-review"
+description = """
+Assignee: {{ qa }}. Wave: {{ wave }}. Mode: {{ mode }}.
+Base commit: {{ base_commit }}. Frozen commit: {{ frozen_commit }}. Report bead: {{ report_bead }}.
+"""
+assignee = "{{ qa }}"
+labels = ["stage:qa", "phase-{{ phase }}"]
+[steps.metadata]
+phase = "{{ phase }}"
+branch = "{{ branch }}"
+template = "references/quality-wave-review-assignment.xml.j2"
+worktree_path = "{{ worktree }}"
+phase_lead = "{{ phase_lead }}"
+reviewers = []
+report = "wave-{{ wave }}/quality_wave_review.json"
+wave_end_role = "quality-wave-review"
+wave = "{{ wave }}"
+mode = "{{ mode }}"
+base_commit = "{{ base_commit }}"
+frozen_commit = "{{ frozen_commit }}"
+report_bead = "{{ report_bead }}"
+
+[[steps]]
+id = "hexide_wave_triage"
+title = "hexide-wave-triage"
+description = """
+Assignee: {{ architect }} (hexide-bd-architect).
+Base commit: {{ base_commit }}. Frozen commit: {{ frozen_commit }}. Report bead: {{ report_bead }}.
+"""
+assignee = "{{ architect }}"
+labels = ["stage:triage", "phase-{{ phase }}"]
+needs = [{% for target in scopes %}"hexide_wave_review_{{ loop.index }}", {% endfor %}"quality_wave_review"]
+[steps.metadata]
+phase = "{{ phase }}"
+branch = "{{ branch }}"
+template = "references/architect-triage-assignment.xml.j2"
+worktree_path = "{{ worktree }}"
+phase_lead = "{{ phase_lead }}"
+report = "wave-{{ wave }}/architect.json"
+report_requires = ["triage", "overages", "limit_changes", "summary"]
+wave_end_role = "triage"
+mode = "{{ mode }}"
+base_commit = "{{ base_commit }}"
+frozen_commit = "{{ frozen_commit }}"
+report_bead = "{{ report_bead }}"
+
+[[steps]]
+id = "hexide_wave_report"
+title = "hexide-wave-report"
+description = """
+Assignee: {{ phase_lead }} (phase lead). Render, commit and PR the phase-{{ phase }} wave {{ wave }} hexide-review report per references/land-assignment.xml.j2.
+"""
+assignee = "{{ phase_lead }}"
+labels = ["stage:land", "phase-{{ phase }}"]
+needs = ["hexide_wave_triage"]
+[steps.metadata]
+phase = "{{ phase }}"
+branch = "{{ branch }}"
+template = "references/land-assignment.xml.j2"
+worktree_path = "{{ worktree }}"
+wave = "{{ wave }}"
+report_pr = [{% for target in scopes %}"wave-{{ wave }}/hexide_wave_review_{{ loop.index }}.json", {% endfor %}"wave-{{ wave }}/quality_wave_review.json", "wave-{{ wave }}/architect.json", "hexide-wave-{{ wave }}-report.html"]

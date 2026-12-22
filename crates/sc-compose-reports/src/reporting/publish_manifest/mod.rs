@@ -1,0 +1,8 @@
+mod archive;
+mod files;
+pub(crate) mod model;
+#[cfg(test)]
+mod tests;
+mod write;
+
+pub use write::write_publish_manifest;

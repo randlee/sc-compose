@@ -1,0 +1,107 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;CO-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;wheel-str&quot;,
+      &quot;summary&quot;: &quot;str(exc) on wheel errors is the args-tuple repr; exceptions.py is unchanged since v1.9.0 and .message holds the message once.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 115,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;failed_breakdown&quot;: &quot;CO-1 1 (FUZZ-017)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-017&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel6/bin/sc-compose extract t.md r.txt   (also: extract --json t.md r.txt)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_EXTRACT_MALFORMED&quot;,
+      &quot;expected_oracle&quot;: &quot;RC2: no text repeated in plain text or in the --json cause list; v1.9.0 prints &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27; once.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-017&quot;,
+      &quot;merged_from&quot;: [
+        &quot;CO-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;r.txt: &#x27;&lt;a&gt;x&lt;/b&gt;\\n&#x27;  (also &#x27;&lt;a x=\&quot;1&gt;x&lt;/a&gt;&#x27;, &#x27;&lt;a&gt;&lt;b&gt;x&lt;/a&gt;&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;t.md: &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;plain &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;; --json cause [&#x27;ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;, &#x27;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;] (3/3). Same for XML syntax errors. Also present at the run-5 head 9c606cc8, not reported then.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: extract &#x27;&lt;a&gt;x&lt;/b&gt;&#x27; -&gt; the parser reason appears once in plain text and once in the --json message+cause&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed&quot;,
+      &quot;requirement_trace&quot;: &quot;RC2 campaign rule (no repeated text); requirements.md:1728 optional cause without repeated text&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/extract/xml (XML_PARSER_REJECTED at line 52) wraps quick_xml::Error with malformed_with_source; quick_xml&#x27;s IllFormed/Syntax Display already embeds the inner error and also returns it as source(). crates/sc-compose/src/main.rs:226 print_json_error and the plain chain printer drop only exact repeats, not a cause contained in the previous cause.&quot;,
+      &quot;seed&quot;: 20261224,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;extract diagnostics (plain and --json)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;32 prior reproducers x3, 25 envelope cases, 20 error-parity inputs, 4 alias cases, 34 corpus templates&quot;,
+  &quot;passed&quot;: 114,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate. Ran 115 cases, 114 passed. Confirmed bugs: FUZZ-017. Candidates: wheel-str (intentional_boundary). Note: 32 prior reproducers x3, 25 envelope cases, 20 error-parity inputs, 4 alias cases, 34 corpus templates.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate</th>
+        <td>115</td>
+        <td>114/115</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-017</th><td><code>template: t.md: &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;\n&#x27; | input: r.txt: &#x27;&lt;a&gt;x&lt;/b&gt;\n&#x27;  (also &#x27;&lt;a x=&quot;1&gt;x&lt;/a&gt;&#x27;, &#x27;&lt;a&gt;&lt;b&gt;x&lt;/a&gt;&#x27;)</code></td><td>confirmed_bug: plain &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;; --json cause [&#x27;ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;, &#x27;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;] (3/3). Same for XML syntax errors. Also present at the run-5 head 9c606cc8, not reported then.</td></tr>
+        <tr><th scope="row">wheel-str</th><td><code>str(exc) on wheel errors is the args-tuple repr; exceptions.py is unchanged since v1.9.0 and .message holds the message once.</code></td><td>intentional_boundary: str(exc) on wheel errors is the args-tuple repr; exceptions.py is unchanged since v1.9.0 and .message holds the message once.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-017</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md: &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>r.txt: &#x27;&lt;a&gt;x&lt;/b&gt;\n&#x27;  (also &#x27;&lt;a x=&quot;1&gt;x&lt;/a&gt;&#x27;, &#x27;&lt;a&gt;&lt;b&gt;x&lt;/a&gt;&#x27;)</code></dd>
+        <dt>Expected</dt><dd>RC2: no text repeated in plain text or in the --json cause list; v1.9.0 prints &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27; once.</dd>
+        <dt>Observed</dt><dd>plain &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;; --json cause [&#x27;ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;, &#x27;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;] (3/3). Same for XML syntax errors. Also present at the run-5 head 9c606cc8, not reported then.</dd>
+        <dt>Requirement / ADR</dt><dd>RC2 campaign rule (no repeated text); requirements.md:1728 optional cause without repeated text</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/extract/xml (XML_PARSER_REJECTED at line 52) wraps quick_xml::Error with malformed_with_source; quick_xml&#x27;s IllFormed/Syntax Display already embeds the inner error and also returns it as source(). crates/sc-compose/src/main.rs:226 print_json_error and the plain chain printer drop only exact repeats, not a cause contained in the previous cause.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

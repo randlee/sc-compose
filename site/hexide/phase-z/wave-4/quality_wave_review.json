@@ -1,0 +1,126 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "5279b70472e6ca7e2a6785a08751c07b35326bb3...bc0788f24bc4e66758dc83261d498ce8bfbdb629"
+  ],
+  "frozen_head": "bc0788f24bc4e66758dc83261d498ce8bfbdb629",
+  "crates": [
+    {
+      "crate": "python",
+      "lines": 3009,
+      "limit": 2778
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5626,
+      "limit": 11977
+    },
+    {
+      "crate": "sc-composer",
+      "lines": 12801,
+      "limit": 12076
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 7307,
+      "limit": 6688
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 797,
+      "limit": 866
+    },
+    {
+      "crate": "sc-sha",
+      "lines": 340,
+      "limit": 340
+    },
+    {
+      "crate": "sc-sha-go",
+      "lines": 267,
+      "limit": 267
+    },
+    {
+      "crate": "sc-sha-python",
+      "lines": 312,
+      "limit": 312
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.74",
+      "severity": "blocking",
+      "location": "crates/sc-compose/tests/raise_exception.rs:67",
+      "summary": "All child-process tests in the file (lines 22, 67, 102, 135, 167) use .output() with no deadline.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.75",
+      "severity": "blocking",
+      "location": "crates/sc-compose/tests/cli/extract.rs:185",
+      "summary": "json_error_envelope_carries_cause_and_hints uses .output() with no deadline; its sibling uses bounded_output().",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.76",
+      "severity": "blocking",
+      "location": "bindings/python/tests/test_multi_pass_parity.py:68",
+      "summary": "run_cli_60 uses a 60 s wall-clock timeout on a CLI child and raises a bare TimeoutExpired without output; it bypasses the shared failure-only helper.",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.77",
+      "severity": "important",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:646",
+      "summary": "warn_diagnostics / warn_cleanup_error run after the bd side effect and propagate with ?. Under python -W error the warning exception replaces the successful receipt of an applied mutation, or the original typed error (not reproduced; also reported by best-practices as RBP-F037).",
+      "net_line_delta": 12,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.78",
+      "severity": "important",
+      "location": "crates/sc-compose/src/config_context.rs:69",
+      "summary": "config_warning_code uses a runtime lookup over DiagnosticCode::ALL with expect(); a new ConfigWarning variant compiles and panics in production.",
+      "net_line_delta": 6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.79",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/main.rs:217",
+      "summary": "--json diagnostics for report errors still repeat the cause: message embeds it and cause[] repeats it (reproduced); wheel and CLI disagree. Residue of comp-phase-z.26.",
+      "net_line_delta": 4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.80",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/main.rs:256",
+      "summary": "A symlink escape refused by template-init/frontmatter-init prints an unrelated 'Allowed roots' block (reproduced).",
+      "net_line_delta": 5,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.81",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/extract.rs:1",
+      "summary": "emit_text gets the format name through a serde round trip with two production expects.",
+      "net_line_delta": -4,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-z.82",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/extract.rs:1",
+      "summary": "extract_error stringifies the typed ExtractError, keeping two levels of cause.",
+      "net_line_delta": 3,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": 18,
+  "summary": "FAIL: 9 open findings (3 blocking, 2 important, 4 minor). Local fmt, clippy, cargo test (0 failed), MSVC xwin --no-run, wheel suites (sc_compose 159, sc-sha 14, beads 165 on 3.11 and 3.12) and all manifest-validation steps passed; Windows runtime and real bd not run; hosted CI not read (bead notes claim 20 of 20 green). Wave-3 fix check: 17 of 19 fixed and in the head (all cited commits are ancestors); comp-phase-z.29 (wheel diagnostics only as warnings) and .30 (RenderCheckMeta::for_request still returns Result) remain open. sc-composer is 725 lines over the develop merge-base, sc-composer-beads +619, python +231 (planned moves included). net_line_delta values are quality-mgr estimates, not measurements."
+}

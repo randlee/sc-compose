@@ -1,71 +1,61 @@
-use anyhow::anyhow;
-use sc_composer::DiagnosticCode;
+use crate::config_context::CommandContext;
 
-use crate::commands::reports::{ReportsFinalizeArgs, ReportsPublishManifestArgs};
-use crate::exit_codes;
-use crate::path_utils::to_forward_slash;
-use crate::reporting::output::{FinalizeReportRequest, finalize_report_outputs};
-use crate::reporting::publish_manifest::write_publish_manifest;
-use crate::{CommandError, print_json};
+use super::{print_report_result, report_cmd};
+use crate::CommandError;
+use crate::commands::reports::{ReportsFinalizeArgs, RootArgs};
+use sc_compose_reports::{ReportsFinalizeOptions, reports_finalize, reports_publish_manifest};
+use sc_composer::to_forward_slash;
 
-pub(crate) fn run_reports_finalize(args: &ReportsFinalizeArgs) -> Result<i32, CommandError> {
-    let result = finalize_report_outputs(
-        &args.root,
-        &FinalizeReportRequest {
-            report_id: args.report_id.clone(),
-            kind: args.kind.clone(),
-            status: args.status.clone(),
-            entrypoint: args.entrypoint.clone(),
-            artifacts: args.artifacts.clone(),
-            archive: args.archive,
-        },
-    )
-    .map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
-
-    if args.json {
-        print_json(&result, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.latest_artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
-    }
-    Ok(exit_codes::SUCCESS)
+pub(crate) fn run_reports_finalize(
+    args: &ReportsFinalizeArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    let options = ReportsFinalizeOptions {
+        report_id: args.report_id.clone(),
+        kind: args.kind.clone(),
+        status: args.status.clone(),
+        entrypoint: args.entrypoint.clone(),
+        artifacts: args.artifacts.clone(),
+        archive: args.archive,
+    };
+    report_cmd(context, reports_finalize(&args.root, options), |result| {
+        print_report_result(
+            (
+                &result.report_id,
+                &result.kind,
+                &result.produced_at,
+                &result.status,
+            ),
+            (
+                &result.entrypoint,
+                &result.metadata,
+                &result.latest_artifacts,
+                &result.archived_artifacts,
+            ),
+        )?;
+        Ok(())
+    })
 }
 
 pub(crate) fn run_reports_publish_manifest(
-    args: &ReportsPublishManifestArgs,
+    args: &RootArgs,
+    context: &CommandContext,
 ) -> Result<i32, CommandError> {
-    let result = write_publish_manifest(&args.root).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
-    if args.json {
-        print_json(&result, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!("manifest: {}", to_forward_slash(&result.manifest_path));
-        println!("reports: {}", result.report_count);
+    report_cmd(context, reports_publish_manifest(&args.root), |result| {
+        crate::checked_println!("manifest: {}", to_forward_slash(&result.manifest_path));
+        crate::checked_println!("reports: {}", result.report_count);
         for report in &result.manifest.reports {
-            println!(
+            crate::checked_println!(
                 "{} kind={} entrypoint={}",
                 report.report_id,
                 report.kind,
                 to_forward_slash(&report.entrypoint)
             );
             if let Some(archive_root) = &report.archive_root {
-                println!("archive_root: {}", to_forward_slash(archive_root));
+                crate::checked_println!("archive_root: {}", to_forward_slash(archive_root));
             }
             for file in &report.files {
-                println!(
+                crate::checked_println!(
                     "file role={} path={} publish_to={}",
                     file.role,
                     to_forward_slash(&file.path),
@@ -73,6 +63,6 @@ pub(crate) fn run_reports_publish_manifest(
                 );
             }
         }
-    }
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }

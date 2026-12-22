@@ -1,0 +1,6 @@
+{
+ "1": "delivered: sc-error 0.1.0 and the v1.9.0 error_contract fixture",
+ "2": "delivered: all libraries, CLI and both wheels on error_codes! and sc-error",
+ "3": "delivered: docli catalog, 1.10.0 (no publish), sc-error 0.1.0 entry restored via sc-publish #278 re-vendor",
+ "4": "delivered: unplanned bug-fix wave (Rand OK): reports exit code, Windows tests, kit revert and re-vendor, catalog descriptions 148/148"
+}

@@ -1,0 +1,54 @@
+{
+  "schema": "sc-compose/beads/v1",
+  "operation": "pour",
+  "working_directory": "/Users/randlee/github/sc-compose",
+  "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+  "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-end-aa-2.formula.toml",
+  "formula_name": "hexide-wave-end",
+  "compose_variables": {
+    "phase": "aa",
+    "wave": "2",
+    "branch": "wave/phase-aa-2",
+    "mode": "aggressive",
+    "qa": "quality-mgr",
+    "reduce": [
+      "sc-composer",
+      "sc-composer-beads",
+      "sc-compose-reports",
+      "sc-compose-packs",
+      "sc-compose-config",
+      "sc-compose",
+      "python"
+    ],
+    "scope": [
+      "crates/sc-composer",
+      "crates/sc-composer-beads",
+      "crates/sc-compose-reports",
+      "crates/sc-compose-packs",
+      "crates/sc-compose-config",
+      "crates/sc-compose",
+      "bindings/python"
+    ],
+    "base_commit": "7ab93a75ab81ced88407e38c2f877953f92c25a4",
+    "architect": "arch-comp",
+    "phase_lead": "team-lead",
+    "report_bead": "quality_wave_review",
+    "hexide_root": "/Users/randlee/github/hexide",
+    "records_root": "/Users/randlee/github/sc-compose/docs",
+    "dev_beads": [
+      "w2_4",
+      "w2_5",
+      "w2_7",
+      "w2_8a",
+      "w2_9",
+      "w2_10",
+      "w2_12",
+      "w2_13",
+      "w2_14",
+      "w2_15"
+    ],
+    "review_step": "hexide_wave_review_2"
+  },
+  "bead_variables": {},
+  "pour_authorization": "CreatePersistentBeads"
+}

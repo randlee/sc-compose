@@ -1,0 +1,91 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-composer-beads"
+ ],
+ "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+ "crates": [
+  {
+   "crate": "sc-composer-beads",
+   "lines": 7002,
+   "limit": 6688
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-z.157",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:747-757",
+   "summary": "run_stage wrapper; bead_variables validated twice; repeated preamble+merge",
+   "net_line_delta": -15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.158",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph/apply.rs:229-246",
+   "summary": "create() presents plan path twice; closures removable",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.159",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph.rs:278-307",
+   "summary": "check_dirty builds GraphDirtyUnknown twice",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.160",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/snapshot.rs:39-61",
+   "summary": "snapshot_path repeats sibling_unique logic",
+   "net_line_delta": -7,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.161",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/runner.rs:186-191,320-322",
+   "summary": "two unreachable capture-finish branches",
+   "net_line_delta": -9,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.162",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:237-243",
+   "summary": "four hand-built io::Error; use io::Error::other",
+   "net_line_delta": -14,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.163",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/contract.rs:77-118",
+   "summary": "PourAuthorization hand-writes what wire_enum! generates",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.164",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph.rs:711-732",
+   "summary": "graph_plan_path re-checks already-confined parent (question)",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-phase-z.165",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/plan.rs/repour.rs/contract.rs",
+   "summary": "'_root' and 'repour:removed' literals; make consts",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -76,
+ "summary": "9 minor findings, about -76 against ~314 overage; larger open Dec-13 items (comp-t5b3, jhoi, 4n3d, srd87, pxot, vx6m, ahm2, ftmb, uily) flagged for triage first."
+}

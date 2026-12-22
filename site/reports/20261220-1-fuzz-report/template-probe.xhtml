@@ -1,0 +1,146 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 98,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-002&quot;,
+        &quot;shape-probe-001&quot;,
+        &quot;template-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;top.json = [1]  (also x.json.j2 &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; with --var &#x27;value=a\&quot;b&#x27;; @&lt;../outside/x.md&gt; include)&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.&quot;,
+      &quot;requirement_trace&quot;: &quot;ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9&quot;,
+      &quot;root_cause&quot;: &quot;sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --root . --file s.md&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_TEMPLATE&quot;,
+      &quot;expected_oracle&quot;: &quot;v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-002&quot;,
+      &quot;merged_from&quot;: [
+        &quot;differential-probe-001&quot;,
+        &quot;template-probe-002&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;none&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }&quot;,
+      &quot;observed_result&quot;: &quot;&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.&quot;,
+      &quot;regression_vs_v190&quot;: true,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; fix the formatter or drop the duplicated source text.&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md:66 (Display is the row message); no spec of plain-text format&quot;,
+      &quot;root_cause&quot;: &quot;Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI error formatter / sc-composer render error construction&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::plain_text_render_error_does_not_repeat_its_cause&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;template-probe-003&quot;,
+      &quot;next_owner&quot;: null,
+      &quot;observed_result&quot;: &quot;WARN_JSON_LEGACY_ESCAPE_MODE not printed in human mode (present in --json and wheel); same as v1.9.0&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;template-probe-004&quot;,
+      &quot;next_owner&quot;: null,
+      &quot;observed_result&quot;: &quot;--json envelope key order changed from alphabetical to declaration order; content identical; not in CHANGELOG&quot;
+    }
+  ],
+  &quot;passed&quot;: 96,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe in campaign rel-20261220-0001 exercised: Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys. 98 cases ran, 96 passed, 2 failed. Classification confirmed_bug. Findings: FUZZ-001, FUZZ-002. Other candidates: 2.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys</th>
+        <td>98</td>
+        <td>96/98</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">template-probe-001 (FUZZ-001)</th><td><code>template: v={{ v }}| | input: top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></td><td>confirmed_bug: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+        <tr><th scope="row">template-probe-002 (FUZZ-002)</th><td><code>template: {{ a } | input: none</code></td><td>confirmed_bug: &#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</td></tr>
+        <tr><th scope="row">template-probe-003</th><td><code>WARN_JSON_LEGACY_ESCAPE_MODE not printed in human mode (present in --json and wheel); same as v1.9.0</code></td><td>intentional_boundary</td></tr>
+        <tr><th scope="row">template-probe-004</th><td><code>--json envelope key order changed from alphabetical to declaration order; content identical; not in CHANGELOG</code></td><td>intentional_boundary</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-001</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></dd>
+        <dt>Expected</dt><dd>Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;</dd>
+        <dt>Observed</dt><dd>CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</dd>
+        <dt>Requirement / ADR</dt><dd>ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.</dd>
+        <dt>Root cause</dt><dd>sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-002</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }</code></dd>
+        <dt>Input</dt><dd><code>none</code></dd>
+        <dt>Expected</dt><dd>v1.9.0 printed the engine message once (&#x27;ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...&#x27;). CHANGELOG.md:66 documents removing the prefix, not a repeat.</dd>
+        <dt>Observed</dt><dd>&#x27;ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)&#x27;. raise_exception shows &#x27;boom: invalid operation: boom ...&#x27;. --json message is printed once.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md:66 (Display is the row message); no spec of plain-text format</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; fix the formatter or drop the duplicated source text.</dd>
+        <dt>Root cause</dt><dd>Row message is &#x27;{detail}&#x27; holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow &#x27;{:#}&#x27;). Regression vs v1.9.0 in plain text only.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

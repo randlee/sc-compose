@@ -1,0 +1,2883 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "triage",
+ "scope": [
+  "add2cdbf2d20f35f68aa1eb64adc531888750546...d27ff32df2299d1036c818b5574936f69c9b51b3"
+ ],
+ "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2891,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5115,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 689,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 609,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2122,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12844,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6663,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 739,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 961,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-ab.40",
+   "severity": "important",
+   "location": "sc-composer/yaml_events.rs:644-676",
+   "summary": "B-1 important sc-composer/yaml_events.rs:644-676: YamlMappingError enum (3 variants) exists only to carry two static messages and a raw/None signal that reports re-maps",
+   "net_line_delta": -7,
+   "outcome": "fix bead comp-phase-ab.237"
+  },
+  {
+   "id": "comp-phase-ab.41",
+   "severity": "important",
+   "location": "sc-compose-reports/reporting/source_entry.rs:101-112",
+   "summary": "B-2 important sc-compose-reports/reporting/source_entry.rs:101-112: metadata_mapping wrapper re-maps a 3-variant enum to Option/ReportsError; call sites can map_err directly",
+   "net_line_delta": -11,
+   "outcome": "fix bead comp-phase-ab.237"
+  },
+  {
+   "id": "comp-phase-ab.42",
+   "severity": "important",
+   "location": "bindings/python/src/convert/arguments.rs:56-62",
+   "summary": "B-1 important bindings/python/src/convert/arguments.rs:56-62: PyCause newtype duplicates a conversion sc_error::Error::with_source already has",
+   "net_line_delta": -9,
+   "outcome": "fix bead comp-phase-ab.244"
+  },
+  {
+   "id": "comp-phase-ab.43",
+   "severity": "important",
+   "location": "bindings/python/src/convert/maps.rs:10-55",
+   "summary": "B-2 important bindings/python/src/convert/maps.rs:10-55: three copies of the dict-to-map loop",
+   "net_line_delta": -10,
+   "outcome": "fix bead comp-phase-ab.244"
+  },
+  {
+   "id": "comp-phase-ab.44",
+   "severity": "minor",
+   "location": "bindings/python/src/enums.rs:60-72",
+   "summary": "B-3 minor bindings/python/src/enums.rs:60-72: three one-line enum wrappers that only add .map_err(Fail::from)",
+   "net_line_delta": -9,
+   "outcome": "fix bead comp-phase-ab.244"
+  },
+  {
+   "id": "comp-phase-ab.45",
+   "severity": "minor",
+   "location": "bindings/python/src/convert/arguments.rs:150-165",
+   "summary": "B-4 minor bindings/python/src/convert/arguments.rs:150-165: arg_or is arg_opt plus unwrap_or",
+   "net_line_delta": -4,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.46",
+   "severity": "minor",
+   "location": "(functions.rs:87",
+   "summary": "B-5 minor bindings/python/src/convert: thin layers around arg (collect_optional closures, py_to_json_value_for wrapper)",
+   "net_line_delta": -10,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.47",
+   "severity": "important",
+   "location": "bindings/python/src/config.rs:19-42",
+   "summary": "B-6 important bindings/python/src/config.rs:19-42 and crates/sc-compose/src/config_context.rs:56-77: the settings-to-resolver-policy adaptation is written twice",
+   "net_line_delta": -20,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.48",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/command_error.rs:122-165",
+   "summary": "B-7 minor crates/sc-compose/src/command_error.rs:122-165: roots block uses two navigation helpers and three nested write! (+46 planned as +6)",
+   "net_line_delta": -8,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.49",
+   "severity": "important",
+   "location": "bindings/python/src/convert/arguments.rs:127-146,",
+   "summary": "B-8 important bindings/python/src/convert/arguments.rs:127-146, values.rs:58-60,91-105: hostile-metaclass hardening has no record or owner decision",
+   "net_line_delta": -35,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.50",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:177",
+   "summary": "B-9 minor crates/sc-compose-config/src/lib.rs:177 and crates/sc-composer/src/types.rs:297: SkippedRoot declared twice with identical fields, copied field by field at three sites",
+   "net_line_delta": -20,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.52",
+   "severity": "important",
+   "location": "sc-composer/var_file/decode.rs:39-52,77-82",
+   "summary": "A-1 important sc-composer/var_file/decode.rs:39-52,77-82 + frontmatter/normalizer.rs:122-132: shape-error text and construction exist twice (three literals) and bypass the catalog constructor err_val_object_shape",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.240"
+  },
+  {
+   "id": "comp-phase-ab.53",
+   "severity": "important",
+   "location": "sc-composer/frontmatter/parser.rs:166-198",
+   "summary": "A-2 important sc-composer/frontmatter/parser.rs:166-198 + model.rs:172-182: frontmatter root keys are listed twice and walked twice (is_recognized_key/root_unknown_keys beside RawFrontmatter::from_yaml)",
+   "net_line_delta": -16,
+   "outcome": "fix bead comp-phase-ab.239"
+  },
+  {
+   "id": "comp-phase-ab.54",
+   "severity": "important",
+   "location": "sc-composer/yaml_events.rs:186-192,342-351",
+   "summary": "A-3 important sc-composer/yaml_events.rs:186-192,342-351: the path key-quoting rule is implemented twice, and into_input builds a path String for every node of a successful decode",
+   "net_line_delta": -8,
+   "outcome": "fix bead comp-phase-ab.237"
+  },
+  {
+   "id": "comp-phase-ab.55",
+   "severity": "important",
+   "location": "sc-composer/frontmatter/parser.rs:64-79,200-266",
+   "summary": "B-1 important sc-composer/frontmatter/parser.rs:64-79,200-266: a second YAML event walk outside the one decoder locates a list item the carrier already holds a span for",
+   "net_line_delta": -50,
+   "outcome": "fix bead comp-phase-ab.239"
+  },
+  {
+   "id": "comp-phase-ab.56",
+   "severity": "important",
+   "location": "sc-composer/yaml_events.rs:529-540,690-700,708-713",
+   "summary": "B-2 important sc-composer/yaml_events.rs:529-540,690-700,708-713: integer resolution and the plain-scalar resolution chain are written twice",
+   "net_line_delta": -15,
+   "outcome": "fix bead comp-phase-ab.237"
+  },
+  {
+   "id": "comp-phase-ab.57",
+   "severity": "important",
+   "location": "sc-composer/var_file/decode.rs:71-83",
+   "summary": "B-3 important sc-composer/var_file/decode.rs:71-83: dead NonStringKey arm and an arm identical in effect to the catch-all remain in map_yaml_error",
+   "net_line_delta": -9,
+   "outcome": "fix bead comp-phase-ab.240"
+  },
+  {
+   "id": "comp-phase-ab.58",
+   "severity": "minor",
+   "location": "sc-composer/json_strict.rs:79-93",
+   "summary": "B-4 minor sc-composer/json_strict.rs:79-93: visitor methods serde_json::deserialize_any never calls",
+   "net_line_delta": -12,
+   "outcome": "fix bead comp-phase-ab.240"
+  },
+  {
+   "id": "comp-phase-ab.59",
+   "severity": "minor",
+   "location": "sc-composer/var_file/json.rs:1-11",
+   "summary": "B-5 minor sc-composer/var_file/json.rs:1-11 + decode.rs:11-20: a one-function module and a repeated object check wrap an already-matched map",
+   "net_line_delta": -8,
+   "outcome": "fix bead comp-phase-ab.240"
+  },
+  {
+   "id": "comp-phase-ab.60",
+   "severity": "important",
+   "location": "sc-composer/var_file/mod.rs:76-79,107-114",
+   "summary": "B-6 important sc-composer/var_file/mod.rs:76-79,107-114 + decode.rs:44-51: VarFileDecodeError::Shape remains although ARCH ruling .20 removed it as designed",
+   "net_line_delta": -8,
+   "outcome": "fix bead comp-phase-ab.240"
+  },
+  {
+   "id": "comp-phase-ab.61",
+   "severity": "minor",
+   "location": "sc-composer/template_header.rs:18-35,48-54",
+   "summary": "B-7 minor sc-composer/template_header.rs:18-35,48-54: header emitter pushes the same lines on both branches and writes json_escape_mode twice",
+   "net_line_delta": -9,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.62",
+   "severity": "minor",
+   "location": "sc-composer/extract/yaml.rs:56-85,117-122",
+   "summary": "B-8 minor sc-composer/extract/yaml.rs:56-85,117-122: a hand-built YamlError at 1:1 formats a message beside map_yaml_error, for a NonStringKey that Policy::EXTRACT already rejected at placement",
+   "net_line_delta": -4,
+   "outcome": "fix bead comp-phase-ab.238"
+  },
+  {
+   "id": "comp-phase-ab.63",
+   "severity": "minor",
+   "location": "sc-composer/frontmatter/parser.rs:36-45",
+   "summary": "B-9 minor sc-composer/frontmatter/parser.rs:36-45 + model.rs:288-294: the generic frontmatter ERR_CONFIG_PARSE plus ReviewConfiguration hint is built twice",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.239"
+  },
+  {
+   "id": "comp-phase-ab.64",
+   "severity": "important",
+   "location": "docs/plans/phase-v/anchor-runs:1",
+   "summary": "138,704 lines of plan-gate output for an obsolete phase (first pass)",
+   "net_line_delta": -138704,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.65",
+   "severity": "important",
+   "location": "sc-composer/details.rs:236-248",
+   "summary": "B-2 important sc-composer/details.rs:236-248 + sc-compose-packs/lib.rs:34-43: one hint-to-text mapping written in two crates and three hand-built copies, and Display disagrees with it",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.66",
+   "severity": "important",
+   "location": "docs/error-code-registry.md:39",
+   "summary": "registry lists removed codes, omits standard codes (first pass)",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.67",
+   "severity": "important",
+   "location": "docs/architecture.md:830",
+   "summary": "normative docs name removed codes and ScConfigError (first pass)",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.68",
+   "severity": "minor",
+   "location": "docs/adrs/0029-one-error-value-per-library.md:328",
+   "summary": "ADR names deleted APIs, no amendment note (first pass)",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.69",
+   "severity": "important",
+   "location": "CHANGELOG.md:88",
+   "summary": "unreleased 1.10.0 rows record ERR_VAL_ARGUMENT, ScConfigError and ErrorJson that never shipped",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.71",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/store.rs:399",
+   "summary": "three typed-only ReviewConfiguration hints never reach any output",
+   "net_line_delta": -30,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.72",
+   "severity": "minor",
+   "location": "CHANGELOG.md:25",
+   "summary": "test and bead-id notes in the user-facing changelog",
+   "net_line_delta": -3,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.73",
+   "severity": "important",
+   "location": ".github/scripts/check_rc_python_compat.py:1",
+   "summary": "dead duplicate of rc_python_compatibility.check",
+   "net_line_delta": -42,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.74",
+   "severity": "important",
+   "location": ".github/scripts/release_artifacts.py:763",
+   "summary": "readme-version subcommands have no caller",
+   "net_line_delta": -79,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.75",
+   "severity": "important",
+   "location": ".github/scripts/go_release.py:234",
+   "summary": "git-ref manifest reader and argv guard written four times",
+   "net_line_delta": -30,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.76",
+   "severity": "important",
+   "location": ".github/scripts/worker_result.py:76",
+   "summary": "schemas as imperative isinstance chains (estimate)",
+   "net_line_delta": -50,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.77",
+   "severity": "important",
+   "location": ".github/scripts/publication_inventory.py:109",
+   "summary": "registry URLs duplicate channel contracts",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.78",
+   "severity": "important",
+   "location": ".github/scripts/release_artifacts.py:348",
+   "summary": "cargo version resolution thrice; verify-version repeats lockstep",
+   "net_line_delta": -18,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.79",
+   "severity": "minor",
+   "location": ".github/scripts/release_manifest.py:283",
+   "summary": "dead guard and repeated condition",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.80",
+   "severity": "minor",
+   "location": ".github/scripts/release_manifest.py:643",
+   "summary": "network lookup in manifest module; npm repeats status handling",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.81",
+   "severity": "minor",
+   "location": ".github/scripts/check_publish_plan.py:16",
+   "summary": "unreachable tomli fallback",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.82",
+   "severity": "minor",
+   "location": ".github/scripts/install_uniffi_bindgen_go.py:57",
+   "summary": "retry sleep not injectable",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.83",
+   "severity": "minor",
+   "location": ".github/scripts/check_publish_plan.py:1",
+   "summary": "kit scripts not run by this repo (owner decision)",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.84",
+   "severity": "important",
+   "location": "docs/error-code-registry.md:39",
+   "summary": "registry/CHANGELOG still name deleted ERR_VAL_ARGUMENT",
+   "net_line_delta": -2,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.85",
+   "severity": "important",
+   "location": "crates/sc-compose/tests/fuzz_pnz27_fixes.rs:333",
+   "summary": "merge inverted #1258 no-repeat-cause assertion",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.150"
+  },
+  {
+   "id": "comp-phase-ab.86",
+   "severity": "minor",
+   "location": "CHANGELOG.md:659",
+   "summary": "release 1.4.0 has two Changed sections",
+   "net_line_delta": -2,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.87",
+   "severity": "important",
+   "location": "plugins/sc-publish/.github/scripts/bootstrap_sc_compose.py:126",
+   "summary": "Generated renderer wrapper calls ComposeRequest(...)/ComposePolicy(...) and compose_file(...).rendered_text; phase-ab wheel has only .create constructors and returns ScError, and the floor accepts any newer wheel.",
+   "net_line_delta": 6,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-phase-ab.88",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/publication_inventory.py:64",
+   "summary": "release_manifest raises SystemExit from library functions, so a caller has to catch process exit to get an error value. Other failures (crate['publish_order'] at line 59 of release_manifest, ValueErro",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.89",
+   "severity": "important",
+   "location": "plugins/sc-publish/.github/scripts/go_release.py:234",
+   "summary": "'Read the manifest committed at a ref' is written four times (here, rc_python_compatibility.committed_manifest, publication_continuity.main lines 210-224, npm_release.check_release_source), each with ",
+   "net_line_delta": -22,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.90",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:391",
+   "summary": "_python_matrix_entry duplicates release_python.matrix_entry (line 72): the same six keys with the same empty-string default for cargo_manifest.",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.91",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:839-977",
+   "summary": "B-3 minor plugins/sc-publish/.github/scripts/release_artifacts.py:839-977: 24 argparse subcommands written as code instead of a table",
+   "net_line_delta": -45,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.92",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_python.py:31-46",
+   "summary": "B-4 minor plugins/sc-publish/.github/scripts/release_python.py:31-46: continuity and non-continuity Linux wheel branches are the same rule with a different allowed set",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.93",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/npm_release.py:210",
+   "summary": "The same redacted stdout/stderr diagnostic expression is built twice within one dict literal (lines 201-203 and 210-212).",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.94",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release-preflight-docli.sh:36",
+   "summary": "The manifest path is quoted with Python repr, which is not shell quoting: a path containing a single quote or backslash is passed to bash wrongly.",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.95",
+   "severity": "minor",
+   "location": "CHANGELOG.md:88",
+   "summary": "ERR_VAL_ARGUMENT rows still documented though replaced by ERR_ARGUMENT (RH-1 item 4: every case has a code).",
+   "net_line_delta": -4,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.100",
+   "severity": "important",
+   "location": "CHANGELOG.md:75",
+   "summary": "code table names ERR_CONFIG_READ where ERR_IO ships",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.101",
+   "severity": "important",
+   "location": "CHANGELOG.md:28",
+   "summary": "migration note omits atm-bd wheel consumer",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.102",
+   "severity": "important",
+   "location": "CHANGELOG.md:42",
+   "summary": "repeated entries and items no release contained",
+   "net_line_delta": -11,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.103",
+   "severity": "minor",
+   "location": "CHANGELOG.md:16",
+   "summary": "internal structure notes",
+   "net_line_delta": -4,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.104",
+   "severity": "minor",
+   "location": "CHANGELOG.md:64",
+   "summary": "lone-dash scope note probably stale",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.247"
+  },
+  {
+   "id": "comp-phase-ab.105",
+   "severity": "important",
+   "location": ".github/scripts/go_native_module.py:229",
+   "summary": "Go target matrix derived twice",
+   "net_line_delta": -60,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.106",
+   "severity": "minor",
+   "location": ".github/scripts/setup_sc_lint_managed.py:13",
+   "summary": "bootstrap subprocess without timeout",
+   "net_line_delta": 2,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.107",
+   "severity": "minor",
+   "location": ".github/scripts/test_install_uniffi_bindgen_go.py:9",
+   "summary": "test outside tests/",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.110",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/lib.rs:49",
+   "summary": "config_parse/parse_file single-call wrappers",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.241"
+  },
+  {
+   "id": "comp-phase-ab.111",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/catalog.rs:83",
+   "summary": "suggest parses every example and discards required_variables",
+   "net_line_delta": 3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.112",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/tests/import_safety.rs:60",
+   "summary": "repeated asserts; shared_msg.rs tests sc_error::fill (test lines, outside budget)",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.241"
+  },
+  {
+   "id": "comp-phase-ab.113",
+   "severity": "important",
+   "location": "crates/sc-compose-config/src/load.rs:25-69",
+   "summary": "Windows verbatim-prefix shortening rule written twice (also sc-composer path_utils.rs:114-157); ADR-0029 D4 says one",
+   "net_line_delta": -34,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.114",
+   "severity": "minor",
+   "location": "boundaries/sc-compose-packs/template-packs.toml:17",
+   "summary": "allowed_dependencies lists unused thiserror",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.241"
+  },
+  {
+   "id": "comp-phase-ab.115",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/load.rs:165-172",
+   "summary": "FileUnreadable message embeds the whole sc_config error: path and a second code appear twice; path rewritten by mutation",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.116",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:137",
+   "summary": "wrong-typed arguments raise TypeError, not a returned ScError",
+   "net_line_delta": 15,
+   "outcome": "fix bead comp-phase-ab.248"
+  },
+  {
+   "id": "comp-phase-ab.117",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:27",
+   "summary": "ScError/Fail/Reply duplicate bindings/python (needs owner-approved shared crate)",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.119",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:33",
+   "summary": "eager JSON parse, string round-trip getters, expect outside guard",
+   "net_line_delta": -4,
+   "outcome": "fix bead comp-phase-ab.245"
+  },
+  {
+   "id": "comp-phase-ab.121",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:538",
+   "summary": "warning delivery drops or raises PyErr inconsistently",
+   "net_line_delta": -3,
+   "outcome": "fix bead comp-phase-ab.248"
+  },
+  {
+   "id": "comp-phase-ab.122",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:137",
+   "summary": "unused coerce_path parameter; stale cargo-shear ignore",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.248"
+  },
+  {
+   "id": "comp-phase-ab.123",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/dispatch.rs:94",
+   "summary": "observe_command logs success from Result::is_ok; failed lint/validate/bead (Ok(exit 2)) recorded as completed",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.124",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/template_init.rs:32",
+   "summary": "TemplateInitPass::try_new error is discarded (|_error|) and the offending name is re-derived by re-running VariableName::new, falling back to an empty string; error carries no source",
+   "net_line_delta": -3,
+   "outcome": "fix bead comp-phase-ab.249"
+  },
+  {
+   "id": "comp-phase-ab.125",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:225",
+   "summary": "three hand-built serialize errors override exit to 3 against CLASS_EXIT",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.126",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/model.rs:242",
+   "summary": "Frontmatter YAML failures all map to a generic parse_error() with no key or cause (map_err(|_error| parse_error()) and many Err(parse_error()) sites)",
+   "net_line_delta": 8,
+   "outcome": "fix bead comp-phase-ab.239"
+  },
+  {
+   "id": "comp-phase-ab.127",
+   "severity": "important",
+   "location": "crates/sc-compose/src/render_request/mode.rs:26",
+   "summary": "ReviewConfiguration hints as plain strings with no typed RecoveryHints detail",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.128",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/lib.rs:34",
+   "summary": "with_recovery/review single-caller; RecoveryHints built three ways",
+   "net_line_delta": -23,
+   "outcome": "fix bead comp-phase-ab.241"
+  },
+  {
+   "id": "comp-phase-ab.129",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/workspace.rs:15",
+   "summary": "expect() on prompts_dir.parent() in production",
+   "net_line_delta": -2,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.130",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/store.rs:470",
+   "summary": "dead inspect_path None branch in copy_import",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.241"
+  },
+  {
+   "id": "comp-phase-ab.131",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/reports/mod.rs:5",
+   "summary": "print_report_result takes unpacked tuples three times from one MaterializedReport",
+   "net_line_delta": -34,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.132",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/store.rs:506",
+   "summary": "finish_import with_message on clone can debug_assert-panic",
+   "net_line_delta": -1,
+   "outcome": "fix bead comp-phase-ab.241"
+  },
+  {
+   "id": "comp-phase-ab.133",
+   "severity": "important",
+   "location": "crates/sc-compose/src/observer_impl.rs:15",
+   "summary": "runtime fallback machinery for twelve literal log labels",
+   "net_line_delta": -45,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.134",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/catalog.rs:58",
+   "summary": "is_file hides permission/loop failure",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.135",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observer_impl.rs:75",
+   "summary": "command start/end event structs and returned observer only for tests",
+   "net_line_delta": -20,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.136",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/messages_tests.rs:1",
+   "summary": "message table repeats templates; mod line not cfg(test)",
+   "net_line_delta": -2,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.137",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/extract.rs:74",
+   "summary": "forwarding wrappers and duplicated append guard",
+   "net_line_delta": -16,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.138",
+   "severity": "minor",
+   "location": "crates/sc-compose-packs/src/lib.rs:13",
+   "summary": "StoreKind public vs architecture Z1.6",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.139",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/command_error.rs:10",
+   "summary": "show_allowed_roots flag for one caller that cannot carry roots",
+   "net_line_delta": -9,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.140",
+   "severity": "minor",
+   "location": "docs/architecture.md:1580",
+   "summary": "ERR_CONFIG_READ named, crate returns ERR_IO",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.141",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/output/layout.rs:10",
+   "summary": "report-output-path Error::argument built four times",
+   "net_line_delta": -12,
+   "outcome": "fix bead comp-phase-ab.242"
+  },
+  {
+   "id": "comp-phase-ab.142",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/template_init.rs:23",
+   "summary": "typed ERR_ARGUMENT from try_new discarded and rebuilt by hand",
+   "net_line_delta": -10,
+   "outcome": "fix bead comp-phase-ab.249"
+  },
+  {
+   "id": "comp-phase-ab.143",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/error.rs:29",
+   "summary": "write() re-implements render_write; second create-failure message",
+   "net_line_delta": -9,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.144",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/output/metadata.rs:26",
+   "summary": "clock read inside library; RFC3339 formatting written twice",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.145",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/source_entry.rs:73",
+   "summary": "same invalid-metadata context built three times",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.242"
+  },
+  {
+   "id": "comp-phase-ab.146",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/lib.rs:345",
+   "summary": "log-root precedence written in Settings::builtin and Loader::finish",
+   "net_line_delta": -2,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.147",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/templates.rs:31",
+   "summary": "selector dispatch match repeated",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.148",
+   "severity": "important",
+   "location": "crates/sc-compose-config/src/load.rs:341",
+   "summary": "SC_COMPOSE__ names matched case-sensitively while env_path is case-insensitive on Windows; inherited variable overrides explicit wheel argument",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.149",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/catalog.rs:46",
+   "summary": "catalog parsed twice via CatalogDocument<T: Default>",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.151",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/scaffold.rs:28",
+   "summary": "exists()-then-create scaffold not hardened",
+   "net_line_delta": 2,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.152",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/init.rs:111",
+   "summary": "message literals outside messages.rs",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.153",
+   "severity": "important",
+   "location": "crates/sc-compose-config/src/load.rs:294",
+   "summary": "wrong-typed higher-layer root preserves the lower root while a missing root removes it; owner decision",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.154",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/index.rs:86",
+   "summary": "verified_count always equals required_count (owner decision)",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.155",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/reporting/render_many.rs:220",
+   "summary": "per-entry clone of template set (sc-composer API cause)",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.156",
+   "severity": "important",
+   "location": "crates/sc-error/src/conformance.rs:38",
+   "summary": "MARKERS is a public const nothing reads",
+   "net_line_delta": -20,
+   "outcome": "fix bead comp-phase-ab.243"
+  },
+  {
+   "id": "comp-phase-ab.158",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:576",
+   "summary": "default render_by literal restated",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.159",
+   "severity": "minor",
+   "location": "crates/sc-error/src/conformance.rs:92",
+   "summary": "assert_complete and assert_equal restate assert_eq!",
+   "net_line_delta": -19,
+   "outcome": "fix bead comp-phase-ab.243"
+  },
+  {
+   "id": "comp-phase-ab.160",
+   "severity": "minor",
+   "location": "crates/sc-error/src/error.rs:118",
+   "summary": "from_code, internal, usage are one-line wrappers over generated constructors",
+   "net_line_delta": -17,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.161",
+   "severity": "important",
+   "location": "crates/sc-error/src/fill.rs:48",
+   "summary": "placeholder grammar implemented twice (runtime and const), no parity test",
+   "net_line_delta": -8,
+   "outcome": "fix bead comp-phase-ab.243"
+  },
+  {
+   "id": "comp-phase-ab.162",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/graph/repour.rs:371",
+   "summary": "append_field_changes recomputes after-values field_edits already has",
+   "net_line_delta": -25,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.163",
+   "severity": "minor",
+   "location": "crates/sc-error/src/error.rs:370",
+   "summary": "Io/Other causes hand-formatted JSON beside Field::Object",
+   "net_line_delta": -5,
+   "outcome": "fix bead comp-phase-ab.243"
+  },
+  {
+   "id": "comp-phase-ab.164",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph/repour.rs:48",
+   "summary": "conflict() pass-through of graph_conflict",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.165",
+   "severity": "minor",
+   "location": "crates/sc-error/src/field.rs:114",
+   "summary": "From<usize> clamps to i64::MAX in a lossless type",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.243"
+  },
+  {
+   "id": "comp-phase-ab.166",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/request.rs:229",
+   "summary": "lexical path normalisation duplicates sc-composer normalize_path",
+   "net_line_delta": -9,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.167",
+   "severity": "minor",
+   "location": "crates/sc-error/src/error.rs:328",
+   "summary": "empty row hint emitted as hints [\"\"] against schema minItems 1",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.168",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/direct.rs:102",
+   "summary": "cleanup warning built by hand then filtered back by wire-code string",
+   "net_line_delta": -22,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.169",
+   "severity": "minor",
+   "location": "crates/sc-error/examples/surfaces.rs:1",
+   "summary": "example prints one document under invented Python/HTTP labels (uncounted)",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.243"
+  },
+  {
+   "id": "comp-phase-ab.170",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/execute.rs:154",
+   "summary": "pour authorization required in three places",
+   "net_line_delta": -7,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.171",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/request.rs:108",
+   "summary": "successful request parsed five times, cloned four",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.172",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/tests/test_smoke.py:32",
+   "summary": "sdist test asserts deleted src/exception.py",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.202"
+  },
+  {
+   "id": "comp-phase-ab.173",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/runner.rs:388",
+   "summary": "output-limit error matched by Display text",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.174",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:428",
+   "summary": "redundant request_preflight wrappers",
+   "net_line_delta": -9,
+   "outcome": "fix bead comp-phase-ab.245"
+  },
+  {
+   "id": "comp-phase-ab.175",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/render.rs:221",
+   "summary": "real-clock retry loop with no record",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.176",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/render.rs:119",
+   "summary": "invalid compose_variables key silently dropped",
+   "net_line_delta": 3,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.177",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/error_json.rs:24",
+   "summary": "error envelope serialises, re-parses, stores five projections (comp-phase-ab.11 overrun)",
+   "net_line_delta": -12,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.178",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/relation_rules.rs:183",
+   "summary": "second hand-written placeholder language, no ADR",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.179",
+   "severity": "important",
+   "location": "bindings/python/src/convert/values.rs:8",
+   "summary": "json_to_py serialization failure is the last live user of the legacy exception builder; .8.4.2 needs a named replacement",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.8.4.2"
+  },
+  {
+   "id": "comp-phase-ab.180",
+   "severity": "minor",
+   "location": "bindings/python/src/errors.rs:17",
+   "summary": "PyScError parses its own to_json into a cached Value, re-serializes and json.loads again",
+   "net_line_delta": -6,
+   "outcome": "fix bead comp-phase-ab.244"
+  },
+  {
+   "id": "comp-phase-ab.181",
+   "severity": "minor",
+   "location": "bindings/python/src/packs.rs:82",
+   "summary": "store() rebuilds load_from and injects the directory through env instead of the Settings field",
+   "net_line_delta": -10,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.182",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/yaml.rs:111",
+   "summary": "A hand-written YAML lexer (contains_yaml_features and its two boundary helpers, yaml.rs:150-216) guesses anchors, aliases and tags from the characters around '&', '*' and '!'",
+   "net_line_delta": -55,
+   "outcome": "fix bead comp-phase-ab.238"
+  },
+  {
+   "id": "comp-phase-ab.183",
+   "severity": "minor",
+   "location": "bindings/python/src/functions.rs:183",
+   "summary": "map/map_err tails inside guard closures where ? already converts",
+   "net_line_delta": -8,
+   "outcome": "fix bead comp-phase-ab.244"
+  },
+  {
+   "id": "comp-phase-ab.184",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/yaml_limits.rs:9",
+   "summary": "This is a second, indentation-based depth check in front of a decoder that already enforces Policy::EXTRACT (max_open 65, max_leaf 64) and reports TooDeep, which map_yaml_error turns into the same inp",
+   "net_line_delta": -40,
+   "outcome": "fix bead comp-phase-ab.238"
+  },
+  {
+   "id": "comp-phase-ab.185",
+   "severity": "minor",
+   "location": "bindings/python/python/sc_compose/_native.pyi:526",
+   "summary": "stub comment says compose raises ScRenderError",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.8.4.2"
+  },
+  {
+   "id": "comp-phase-ab.186",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/yaml.rs:42",
+   "summary": "YamlNode and YamlScalar are a second YAML tree between the shared Yaml value and structural::Node, each with its own conversion",
+   "net_line_delta": -30,
+   "outcome": "fix bead comp-phase-ab.238"
+  },
+  {
+   "id": "comp-phase-ab.187",
+   "severity": "important",
+   "location": "crates/sc-composer/src/lint_operations.rs:202",
+   "summary": "The core library writes a JSON artifact and an HTML page under reports/latest/sc-lint/",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.188",
+   "severity": "important",
+   "location": "crates/sc-composer/src/lint_operations.rs:180",
+   "summary": "Typed findings and diagnostics are serialized to JSON and then read back by pointer and key, with unwrap_or_default turning a shape mistake into an empty list",
+   "net_line_delta": -25,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.189",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/lint_operations.rs:115",
+   "summary": "RepositoryLintOutcome spells 'pass', 'failed' and 'config_error' once through serde renames and again in as_str",
+   "net_line_delta": -10,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.190",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/frontmatter/model.rs:140",
+   "summary": "Declared<T> with its present flag, Default impl and new() is Option<T>",
+   "net_line_delta": -18,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.191",
+   "severity": "important",
+   "location": "crates/sc-composer/src/template_header.rs:58",
+   "summary": "Hand-written YAML scalar quoting (scalar and safe_plain) with its own reserved-character list, which also needs yaml_events::plain_scalar_is_string, its only production caller",
+   "net_line_delta": -50,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.192",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/details.rs:165",
+   "summary": "error_location and error_column are exported (lib.rs:90) but called only by tests in details.rs",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.193",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/include.rs:115",
+   "summary": "A public wrapper over source_location_at that only tests call",
+   "net_line_delta": -10,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.194",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/renderer.rs:510",
+   "summary": "template_render_error (line 485) repeats the same classify_render_error then coded_engine_error sequence and differs only in where the template name and source come from.",
+   "net_line_delta": -5,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.195",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_init.rs:162",
+   "summary": "The 'missing' and 'unavailable' branches build the same argument error with a different message template.",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.196",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/verify.rs:132",
+   "summary": "The name has just been checked to be one of BUILTIN_VARIABLE_NAMES, so this error path cannot run.",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.197",
+   "severity": "important",
+   "location": "crates/sc-composer/src/validation/state.rs:214",
+   "summary": "The core library reads process environment variables and the clock (now_utc, line 169) during validation",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.198",
+   "severity": "important",
+   "location": "crates/sc-composer/src/path_utils.rs:86",
+   "summary": "template_ext::is_j2_template treats the suffix case-insensitively, this copy does not",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.199",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/json_strict.rs:33",
+   "summary": "The duplicate key is encoded into a serde error message with a private prefix and length, then recovered by parsing the Display text",
+   "net_line_delta": -6,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.200",
+   "severity": "important",
+   "location": "crates/sc-composer/src/extract/raw.rs:37",
+   "summary": "XML, JSON, YAML and TOML extraction cap input at 1 MiB and captures at 10,000; raw extraction applies neither, and its matcher rescans the remainder for each variable",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.201",
+   "severity": "minor",
+   "location": "sc-lint.toml:4",
+   "summary": "The only limit is per file",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.203",
+   "severity": "minor",
+   "location": "schemas/catalog-1.json:1",
+   "summary": "catalog schema outside the crate that owns the catalog",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.205",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/path_utils.rs:60",
+   "summary": "normalize_relative_path String errors reduce to is_ok()",
+   "net_line_delta": -30,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.206",
+   "severity": "minor",
+   "location": "crates/sc-error/src/error.rs:307",
+   "summary": "Cause::Error duplicates code/class/message held by its document",
+   "net_line_delta": -6,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-phase-ab.207",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/output/layout.rs:10",
+   "summary": "validated_report_root repeats validate_artifact",
+   "net_line_delta": -20,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.208",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/publish_manifest/files.rs:39",
+   "summary": "artifact validation already done by index_entry",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.209",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/render_many.rs:196",
+   "summary": "serialize+write JSON written three times",
+   "net_line_delta": -12,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.210",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/path.rs:6",
+   "summary": "canonicalize helper written four times",
+   "net_line_delta": -10,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.211",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/catalog.rs:20",
+   "summary": "three hand-written Serialize impls",
+   "net_line_delta": -22,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.212",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/templates.rs:201",
+   "summary": "panel_body_text duplicate of panels[0].body (owner decision)",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.213",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/revision.rs:58",
+   "summary": "GraphRevisionOptions round-trip and unreachable guard",
+   "net_line_delta": -50,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.214",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/spec.rs:244",
+   "summary": "infallible Vec<String> to Value error path",
+   "net_line_delta": -2,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.215",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/error_json.rs:51",
+   "summary": "from_error equals error_envelope",
+   "net_line_delta": -12,
+   "outcome": "fix bead comp-phase-ab.245"
+  },
+  {
+   "id": "comp-phase-ab.216",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/lib.rs:33",
+   "summary": "ReportsSmokeOptions splits ComposePolicy",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.217",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph.rs:432",
+   "summary": "changed() duplicates Progress.applied",
+   "net_line_delta": -15,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.218",
+   "severity": "minor",
+   "location": "crates/sc-compose-reports/src/lib.rs:49",
+   "summary": "pass-through public wrappers",
+   "net_line_delta": -12,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.219",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/paths.rs:60",
+   "summary": "path substitution written three ways",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.220",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/graph.rs:724",
+   "summary": "output-path error rebuilt through detail",
+   "net_line_delta": -18,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.221",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/src/snapshot.rs:17",
+   "summary": "hand-written temp files beside tempfile",
+   "net_line_delta": -35,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.222",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:497",
+   "summary": "bd where run twice",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.223",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:440",
+   "summary": "formula suffix stripped three times",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.224",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/relation_rules.rs:59",
+   "summary": "containment test written twice",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.225",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/contract.rs:189",
+   "summary": "three public parse entry points",
+   "net_line_delta": -6,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.226",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:112",
+   "summary": "cleanup_warning repeats error_recovery",
+   "net_line_delta": 0,
+   "outcome": "fix bead comp-phase-ab.245"
+  },
+  {
+   "id": "comp-phase-ab.227",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/render.rs:49",
+   "summary": "second render-context builder",
+   "net_line_delta": -17,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.228",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/runner.rs:187",
+   "summary": "no bd deadline, no record",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.229",
+   "severity": "important",
+   "location": "docs/requirements.md:1",
+   "summary": "no record for the wheel T | ScError contract or ERR_ARGUMENT/ERR_IO",
+   "net_line_delta": 8,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.230",
+   "severity": "important",
+   "location": "docs/adrs:1",
+   "summary": "one YAML decoder (saphyr) has no record",
+   "net_line_delta": 15,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.231",
+   "severity": "minor",
+   "location": "docs/project-plan.md:2257",
+   "summary": "phase aa text says Python exception types stay; no phase ab section",
+   "net_line_delta": 4,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "comp-phase-ab.232",
+   "severity": "minor",
+   "location": "docs/plans/phase-aa:1",
+   "summary": "962 lines of pour requests, DAG and bead export for a closed phase",
+   "net_line_delta": -962,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-phase-ab.233",
+   "severity": "minor",
+   "location": "docs/requirements.md:1598",
+   "summary": "BeadComposeError wildcard-arm sentence is stale",
+   "net_line_delta": -1,
+   "outcome": "fix bead comp-phase-ab.250"
+  },
+  {
+   "id": "review_13/F1",
+   "severity": "important",
+   "location": ".github/workflows/ci.yml:167",
+   "summary": "The repository tracks the whole kit twice, as plugins/sc-publish and as its installed copy at the root (102 of 109 vendored files are byte-identical to the root file). A CI step exists only to keep th",
+   "net_line_delta": -3400,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F2",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/check_publish_plan.py:16",
+   "summary": "The fallback can never run: line 14 imports release_manifest, which imports tomllib unconditionally, so an interpreter without tomllib has already failed.",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F3",
+   "severity": "important",
+   "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:790",
+   "summary": "verify-readme-version and sync-readme-version have no caller in the kit's workflows, actions, skills or docs, in this repository, or in the atm-core, atm-bd, wyvern, sc-lint, sc-observability and sc-p",
+   "net_line_delta": -68,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F4",
+   "severity": "important",
+   "location": "plugins/sc-publish/.github/scripts/bootstrap_sc_compose.py:42",
+   "summary": "installed_version, meets_floor, require_pinned_version and provision_pinned_wheel reimplement the version comparison pip applies to `sc-compose>=1.9.0`: pip leaves a satisfying install alone, upgrades",
+   "net_line_delta": -45,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F5",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:440",
+   "summary": "Release asset names are encoded twice: release_artifacts, release_python and go_release build the required-asset patterns, and publication_continuity.planned_asset_patterns rebuilds the npm (line 114)",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F7",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/publication_continuity.py:70",
+   "summary": "This is release_manifest._normalize_pypi_name (PEP 503) written again.",
+   "net_line_delta": -2,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F9",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/publication_inventory.py:127",
+   "summary": "Registry lookup URLs are declared in publish-channel-contracts.toml (version_lookup_url for crates_io, pypi, npm), but the previous-publication inventory hardcodes its own copies (lines 115, 121, 127)",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F10",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_immutability.py:53",
+   "summary": "Paginating repos/{repo}/releases with per_page=100 and a 100-page bound is written here and again in publication_inventory.Inventory.pages (line 38), which already imports this module's api().",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F11",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/go_release.py:190",
+   "summary": "The go.mod `module` regex and its exactly-one rule are written three times (go_release.module_name line 107, here, publication_inventory line 154).",
+   "net_line_delta": -2,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F12",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_manifest.py:643",
+   "summary": "The manifest-and-contract parser also performs registry HTTP requests (registry_version_state, check_version_publication), while release_registry is a 21-line module that only forwards to them.",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F14",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/npm_release.py:191",
+   "summary": "npm publish, npm ci/build/pack (lines 127-129) and the git show calls have no timeout; other kit scripts bound subprocesses at 30 to 900 s. A hung registry stalls the credentialed job until the CI lim",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F15",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_gate.sh:34",
+   "summary": "git's stdout and stderr are discarded, so a failed fetch in the release gate reports only 'git fetch failed' with the cause lost.",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F17",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_manifest.py:728",
+   "summary": "The only caller, release-preflight.yml, always puts repository_secret_channels and credential_liveness_channels in the outcomes object (defaulted to {}), so the scalar fallback is never reached. The w",
+   "net_line_delta": -9,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F18",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_manifest.py:287",
+   "summary": "Line 283 already returned for a dict with workspace = true, so this condition is always true here. Line 304 likewise repeats the expression just stored in dynamic_version at line 303.",
+   "net_line_delta": -1,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F19",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_artifacts.py:665",
+   "summary": "verify-version re-reads every crate Cargo.toml and re-decides inherited versus explicit version, which verify-version-lockstep does next in release.yml (lines 119 and 126). The two apply different rul",
+   "net_line_delta": -12,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F20",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/go_release.py:226",
+   "summary": "ensure_tag, called for every row just below, already rejects a commit that is not 40 hex characters, and rows is known non-empty.",
+   "net_line_delta": -2,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F22",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/publication_continuity.py:117",
+   "summary": "go_release.configuration requires every target to be an object with a 'target' key, so the string branch serves no valid manifest.",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F23",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/release_python.py:119",
+   "summary": "main() repeats the platform-tag expression from verify_platforms (line 102).",
+   "net_line_delta": -1,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F24",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/rc_python_compatibility.py:86",
+   "summary": "A whole workflow job (and GATE_STEP, and archive_verification.CALL) is YAML or Python assembled as Python string literals and spliced into workflows by text markers, so editing the job means editing c",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_13/F25",
+   "severity": "minor",
+   "location": "plugins/sc-publish/.github/scripts/worker_result.py:156",
+   "summary": "main(), the only production caller, passes only dicts built by parse_fenced_result or _contract_failure, so the None and non-dict branches are reached only by tests.",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F2",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/compose.rs:189",
+   "summary": "The CLI composes the `validate --lint` verdict itself, and holds two versions of it: the payload on line 187 uses `report.ok` while the exit uses `report.ok && !lint_failed`. A static `validate --lint --json` with a lint error therefore reports `valid: true` and exits 2. The wheel's `validate` has n",
+   "net_line_delta": -4,
+   "outcome": "fix bead comp-phase-ab.251"
+  },
+  {
+   "id": "review_1/F3",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose.rs:77",
+   "summary": "The rule that turns a brace count into an open/close delimiter pair is a domain rule that sc-composer already writes (composer.rs:429-431, discovery.rs:76-77). The surface writes it again. `compose_with_delimiters` also has no wheel counterpart (only `Renderer.with_delimiters`), so `--brace-count` a",
+   "net_line_delta": -8,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F7",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/cli/pass_input.rs:204",
+   "summary": "clap already requires a subcommand: `Cli.command` and `ReportsArgs.command` are non-Option `#[command(subcommand)]` fields, and `from_arg_matches` has succeeded before `command_name` runs. The two missing-subcommand errors in `command_name` and the one at line 61 cannot happen.",
+   "net_line_delta": -14,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F9",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/compose_output.rs:143",
+   "summary": "This is the final `else` after `else if output_path.is_none()`, so `output_path` is always Some and the \"stdout\" fallback is unreachable.",
+   "net_line_delta": -1,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F10",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/extract.rs:78",
+   "summary": "Only `extract` rewrites an output failure's message and adds a hint in the surface; `print_json` already returns ERR_RENDER_WRITE with the same message, and every other command uses it unchanged. `extract_error` (line 74) is `CommandError::new` under another name. No requirement found for the extra ",
+   "net_line_delta": -17,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F12",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/examples.rs:62",
+   "summary": "The render-a-named-pack sequence (build request, apply roots, execute render) is written identically in examples.rs and templates.rs:39.",
+   "net_line_delta": -6,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F13",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/commands/bead.rs:354",
+   "summary": "The surface gets a node action's name by serializing it and reading the string back, turns any failure into \"unknown\", and on line 370 drops a change that fails to serialize. Both hide a failure in the human receipt instead of returning it. `BeadOutcome` already offers `as_str`; `BeadNodeAction` doe",
+   "net_line_delta": -3,
+   "outcome": "decision"
+  },
+  {
+   "id": "review_1/F16",
+   "severity": "minor",
+   "location": "sc-lint.toml:4",
+   "summary": "sc-lint applies this as a per-file size limit (\"source file size limits satisfied\"), so sc-compose has no crate budget although the tool counts 5115 production lines for it. That count includes about 765 lines of test modules declared behind `#[cfg(test)]` in a parent (main_tests.rs, render_request/",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  }
+ ],
+ "net_line_delta": -145063,
+ "triage": [
+  {
+   "finding": "comp-phase-ab.40",
+   "call": "fix",
+   "reason": "Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs.",
+   "fix_bead": "comp-phase-ab.237"
+  },
+  {
+   "finding": "comp-phase-ab.41",
+   "call": "fix",
+   "reason": "Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs.",
+   "fix_bead": "comp-phase-ab.237"
+  },
+  {
+   "finding": "comp-phase-ab.42",
+   "call": "fix",
+   "reason": "Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun).",
+   "fix_bead": "comp-phase-ab.244"
+  },
+  {
+   "finding": "comp-phase-ab.43",
+   "call": "fix",
+   "reason": "Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun).",
+   "fix_bead": "comp-phase-ab.244"
+  },
+  {
+   "finding": "comp-phase-ab.44",
+   "call": "fix",
+   "reason": "Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun).",
+   "fix_bead": "comp-phase-ab.244"
+  },
+  {
+   "finding": "comp-phase-ab.45",
+   "call": "declined",
+   "reason": "Removing arg_or saves 4 lines and edits 21 call sites; the helper states one rule once (arguments.rs:150)."
+  },
+  {
+   "finding": "comp-phase-ab.46",
+   "call": "declined",
+   "reason": "The closures carry distinct per-item argument ids (basic.rs:16,36,49), so folding them loses the item name in ERR_ARGUMENT."
+  },
+  {
+   "finding": "comp-phase-ab.47",
+   "call": "decision",
+   "reason": "Real duplicate (config.rs:19, config_context.rs:56), but one home needs a new library function across the .5 C9 split; design it with .50 next phase."
+  },
+  {
+   "finding": "comp-phase-ab.48",
+   "call": "declined",
+   "reason": "comp-8hhfm.2 rewrites this block of command_error.rs from Error::fields(); a second edit would conflict and save 8 lines at most."
+  },
+  {
+   "finding": "comp-phase-ab.49",
+   "call": "declined",
+   "reason": "Earlier architect ruling: hostile-metaclass handling keeps a caller's code out of the error path; its tests at convert/tests.rs:760-891 are the contract."
+  },
+  {
+   "finding": "comp-phase-ab.50",
+   "call": "decision",
+   "reason": "Goes with .47: SkippedRoot is a pair by the .5 C9 ruling until the settings mapping has one home."
+  },
+  {
+   "finding": "comp-phase-ab.52",
+   "call": "fix",
+   "reason": "comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it.",
+   "fix_bead": "comp-phase-ab.240"
+  },
+  {
+   "finding": "comp-phase-ab.53",
+   "call": "fix",
+   "reason": "Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions.",
+   "fix_bead": "comp-phase-ab.239"
+  },
+  {
+   "finding": "comp-phase-ab.54",
+   "call": "fix",
+   "reason": "Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs.",
+   "fix_bead": "comp-phase-ab.237"
+  },
+  {
+   "finding": "comp-phase-ab.55",
+   "call": "fix",
+   "reason": "Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions.",
+   "fix_bead": "comp-phase-ab.239"
+  },
+  {
+   "finding": "comp-phase-ab.56",
+   "call": "fix",
+   "reason": "Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs.",
+   "fix_bead": "comp-phase-ab.237"
+  },
+  {
+   "finding": "comp-phase-ab.57",
+   "call": "fix",
+   "reason": "comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it.",
+   "fix_bead": "comp-phase-ab.240"
+  },
+  {
+   "finding": "comp-phase-ab.58",
+   "call": "fix",
+   "reason": "comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it.",
+   "fix_bead": "comp-phase-ab.240"
+  },
+  {
+   "finding": "comp-phase-ab.59",
+   "call": "fix",
+   "reason": "comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it.",
+   "fix_bead": "comp-phase-ab.240"
+  },
+  {
+   "finding": "comp-phase-ab.60",
+   "call": "fix",
+   "reason": "comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it.",
+   "fix_bead": "comp-phase-ab.240"
+  },
+  {
+   "finding": "comp-phase-ab.61",
+   "call": "declined",
+   "reason": "Saves at most 6 lines in a frozen byte-output emitter (template_header.rs:18-54); not worth the risk to output."
+  },
+  {
+   "finding": "comp-phase-ab.62",
+   "call": "fix",
+   "reason": "Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0.",
+   "fix_bead": "comp-phase-ab.238"
+  },
+  {
+   "finding": "comp-phase-ab.63",
+   "call": "fix",
+   "reason": "Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions.",
+   "fix_bead": "comp-phase-ab.239"
+  },
+  {
+   "finding": "comp-phase-ab.64",
+   "call": "decision",
+   "reason": "Deleting 138,704 lines of phase-v judge output needs the owner's OK; no phase-ab code reads it."
+  },
+  {
+   "finding": "comp-phase-ab.65",
+   "call": "decision",
+   "reason": ".241 removes the packs copy; the remaining composer mapping (details.rs:243, extract.rs:52) is a small follow-up outside this phase's defects."
+  },
+  {
+   "finding": "comp-phase-ab.66",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.67",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.68",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.69",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.71",
+   "call": "declined",
+   "reason": "Premise is wrong: typed hints reach the output as details.hint_kinds (sc-compose-packs/tests/detail_fields.rs:8-24)."
+  },
+  {
+   "finding": "comp-phase-ab.72",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.73",
+   "call": "decision",
+   "reason": "Release tooling: dead copy of the RC check. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.74",
+   "call": "decision",
+   "reason": "Release tooling: README version commands without callers. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.75",
+   "call": "decision",
+   "reason": "Release tooling: read-at-ref routine written four times. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.76",
+   "call": "decision",
+   "reason": "Release tooling: schemas as isinstance chains. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.77",
+   "call": "decision",
+   "reason": "Release tooling: registry URLs hardcoded. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.78",
+   "call": "decision",
+   "reason": "Release tooling: Cargo version read three ways. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.79",
+   "call": "decision",
+   "reason": "Release tooling: dead guard in version checks. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.80",
+   "call": "decision",
+   "reason": "Release tooling: network lookups in the manifest parser. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.81",
+   "call": "decision",
+   "reason": "Release tooling: unreachable tomli fallback. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.82",
+   "call": "decision",
+   "reason": "Release tooling: retry loop on the real clock. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.83",
+   "call": "decision",
+   "reason": "Release tooling: two scripts this repository does not run. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.84",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.85",
+   "call": "fix",
+   "reason": "Fixed by comp-phase-ab.150 (3ff92f88): cause no longer repeats the message.",
+   "fix_bead": "comp-phase-ab.150"
+  },
+  {
+   "finding": "comp-phase-ab.86",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.87",
+   "call": "duplicate",
+   "reason": "Duplicate of comp-phase-ab.8.5.2 (88c31002): kit scripts now render on both wheels."
+  },
+  {
+   "finding": "comp-phase-ab.88",
+   "call": "decision",
+   "reason": "Release tooling: library raises SystemExit. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.89",
+   "call": "decision",
+   "reason": "Release tooling: five copies of read-manifest. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.90",
+   "call": "decision",
+   "reason": "Release tooling: matrix entry duplicated. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.91",
+   "call": "decision",
+   "reason": "Release tooling: subcommands as code. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.92",
+   "call": "decision",
+   "reason": "Release tooling: wheel branches repeat one rule. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.93",
+   "call": "decision",
+   "reason": "Release tooling: failure envelope built by hand. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.94",
+   "call": "decision",
+   "reason": "Release tooling: Python repr quoting in a shell command. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.95",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.100",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.101",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.102",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.103",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.104",
+   "call": "fix",
+   "reason": "CHANGELOG 1.10.0 text disagrees with the codes and items the head ships.",
+   "fix_bead": "comp-phase-ab.247"
+  },
+  {
+   "finding": "comp-phase-ab.105",
+   "call": "decision",
+   "reason": "Release tooling: Go target matrix derived twice. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.106",
+   "call": "decision",
+   "reason": "Release tooling: bootstrap subprocess without a timeout. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.107",
+   "call": "decision",
+   "reason": "Release tooling: test outside tests/. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there."
+  },
+  {
+   "finding": "comp-phase-ab.110",
+   "call": "fix",
+   "reason": "Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507.",
+   "fix_bead": "comp-phase-ab.241"
+  },
+  {
+   "finding": "comp-phase-ab.111",
+   "call": "decision",
+   "reason": "Extra parse in catalog.rs:25-48 is an efficiency point in code this phase did not change."
+  },
+  {
+   "finding": "comp-phase-ab.112",
+   "call": "fix",
+   "reason": "Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507.",
+   "fix_bead": "comp-phase-ab.241"
+  },
+  {
+   "finding": "comp-phase-ab.113",
+   "call": "decision",
+   "reason": "ADR-0029 D4 wants one verbatim-prefix rule; load.rs:25-69 predates the phase and sc-compose-config may not depend on sc-composer, so it needs a home first."
+  },
+  {
+   "finding": "comp-phase-ab.114",
+   "call": "fix",
+   "reason": "Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507.",
+   "fix_bead": "comp-phase-ab.241"
+  },
+  {
+   "finding": "comp-phase-ab.115",
+   "call": "decision",
+   "reason": "load.rs:152-175 predates the phase; the text repeats a path but no field is wrong."
+  },
+  {
+   "finding": "comp-phase-ab.116",
+   "call": "fix",
+   "reason": "The .5 rule (every error carries a code) covers the beads wheel; create() still raises TypeError.",
+   "fix_bead": "comp-phase-ab.248"
+  },
+  {
+   "finding": "comp-phase-ab.117",
+   "call": "decision",
+   "reason": "Boundary Rule 13 forbids one wheel depending on another; sharing the guard needs an owner-approved crate."
+  },
+  {
+   "finding": "comp-phase-ab.119",
+   "call": "fix",
+   "reason": "Projection branch or wrapper changes nothing, or parses outside the panic guard.",
+   "fix_bead": "comp-phase-ab.245"
+  },
+  {
+   "finding": "comp-phase-ab.121",
+   "call": "fix",
+   "reason": "The .5 rule (every error carries a code) covers the beads wheel; create() still raises TypeError.",
+   "fix_bead": "comp-phase-ab.248"
+  },
+  {
+   "finding": "comp-phase-ab.122",
+   "call": "fix",
+   "reason": "The .5 rule (every error carries a code) covers the beads wheel; create() still raises TypeError.",
+   "fix_bead": "comp-phase-ab.248"
+  },
+  {
+   "finding": "comp-phase-ab.123",
+   "call": "decision",
+   "reason": "dispatch.rs:94 logs exit 2 as completed since before this phase; log meaning needs a requirement first."
+  },
+  {
+   "finding": "comp-phase-ab.124",
+   "call": "fix",
+   "reason": "CLI rebuilds the library's typed argument error at template_init.rs:23-39.",
+   "fix_bead": "comp-phase-ab.249"
+  },
+  {
+   "finding": "comp-phase-ab.125",
+   "call": "decision",
+   "reason": "Three internal errors exit 3 against CLASS_EXIT 2; exit status is contract, so changing it needs a recorded decision."
+  },
+  {
+   "finding": "comp-phase-ab.126",
+   "call": "fix",
+   "reason": "Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions.",
+   "fix_bead": "comp-phase-ab.239"
+  },
+  {
+   "finding": "comp-phase-ab.127",
+   "call": "decision",
+   "reason": "Plain-string hints in the CLI lack hint_kinds; the output still shows the hint. Belongs with .65."
+  },
+  {
+   "finding": "comp-phase-ab.128",
+   "call": "fix",
+   "reason": "Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507.",
+   "fix_bead": "comp-phase-ab.241"
+  },
+  {
+   "finding": "comp-phase-ab.129",
+   "call": "decision",
+   "reason": "expect() on a path built two lines earlier (workspace.rs:15) cannot fail; the fix adds a public field to InitResult."
+  },
+  {
+   "finding": "comp-phase-ab.130",
+   "call": "fix",
+   "reason": "Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507.",
+   "fix_bead": "comp-phase-ab.241"
+  },
+  {
+   "finding": "comp-phase-ab.131",
+   "call": "decision",
+   "reason": "Tidy-up of print_report_result, about 15 lines, in code this phase only touched for error types."
+  },
+  {
+   "finding": "comp-phase-ab.132",
+   "call": "fix",
+   "reason": "Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507.",
+   "fix_bead": "comp-phase-ab.241"
+  },
+  {
+   "finding": "comp-phase-ab.133",
+   "call": "decision",
+   "reason": "Label fallback machinery (observer_impl.rs:15-440) predates the phase and departs from a B13 record; remove it with a record change."
+  },
+  {
+   "finding": "comp-phase-ab.134",
+   "call": "decision",
+   "reason": "catalog.rs:58 is_file() hides a permission failure; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.135",
+   "call": "decision",
+   "reason": "Event structs in observer_impl.rs:75 predate the phase; removal goes with .133."
+  },
+  {
+   "finding": "comp-phase-ab.136",
+   "call": "declined",
+   "reason": "A test may go only with a covering test; no other test checks each pack template for unfilled placeholders."
+  },
+  {
+   "finding": "comp-phase-ab.137",
+   "call": "decision",
+   "reason": "Forwarding wrappers across five CLI files, few lines each; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.138",
+   "call": "decision",
+   "reason": "architecture.md and the public StoreKind disagree; making it private changes the crate API, so decide with the next API pass."
+  },
+  {
+   "finding": "comp-phase-ab.139",
+   "call": "declined",
+   "reason": "comp-8hhfm.2's designed human_text takes show_allowed_roots, so the flag stays in use."
+  },
+  {
+   "finding": "comp-phase-ab.140",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.141",
+   "call": "fix",
+   "reason": "Same error context built several times in the wave-1 report conversion.",
+   "fix_bead": "comp-phase-ab.242"
+  },
+  {
+   "finding": "comp-phase-ab.142",
+   "call": "fix",
+   "reason": "CLI rebuilds the library's typed argument error at template_init.rs:23-39.",
+   "fix_bead": "comp-phase-ab.249"
+  },
+  {
+   "finding": "comp-phase-ab.143",
+   "call": "decision",
+   "reason": "Two write-failure texts for ERR_RENDER_WRITE (reports error.rs:29); same code and exit, wording only."
+  },
+  {
+   "finding": "comp-phase-ab.144",
+   "call": "decision",
+   "reason": "The clock is read in the library (metadata.rs:26); injecting it changes public report functions. Predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.145",
+   "call": "fix",
+   "reason": "Same error context built several times in the wave-1 report conversion.",
+   "fix_bead": "comp-phase-ab.242"
+  },
+  {
+   "finding": "comp-phase-ab.146",
+   "call": "decision",
+   "reason": "Log-root precedence is written twice (config lib.rs:345, load.rs:375) and held equal by a test; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.147",
+   "call": "decision",
+   "reason": "Four-line duplicate match in templates.rs:31-60; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.148",
+   "call": "decision",
+   "reason": "Windows environment-name case rule needs a Windows test; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.149",
+   "call": "decision",
+   "reason": "Catalog parsed twice through a generic (catalog.rs:46); efficiency only, predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.151",
+   "call": "decision",
+   "reason": "scaffold.rs:28 checks exists() then creates; predates the phase, no reported failure."
+  },
+  {
+   "finding": "comp-phase-ab.152",
+   "call": "decision",
+   "reason": "Report message literals outside messages.rs; no behaviour, about eight sites."
+  },
+  {
+   "finding": "comp-phase-ab.153",
+   "call": "decision",
+   "reason": "ADR-0027 D4 does not say whether a wrong-typed higher-layer root removes the lower one (load.rs:288-327); it needs a record rule. Behaviour is as in v1.9.0."
+  },
+  {
+   "finding": "comp-phase-ab.154",
+   "call": "decision",
+   "reason": "verified_count is a JSON and wheel field; removing it is an API change."
+  },
+  {
+   "finding": "comp-phase-ab.155",
+   "call": "decision",
+   "reason": "Clone per source entry in render_many.rs:220; no measured cost, predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.156",
+   "call": "fix",
+   "reason": "sc-error added in the phases ab/aa carries a second scanner or code nothing reads.",
+   "fix_bead": "comp-phase-ab.243"
+  },
+  {
+   "finding": "comp-phase-ab.158",
+   "call": "decision",
+   "reason": "Default render_by literal in the wheel; one source adds lines and changes nothing a caller sees."
+  },
+  {
+   "finding": "comp-phase-ab.159",
+   "call": "fix",
+   "reason": "sc-error added in the phases ab/aa carries a second scanner or code nothing reads.",
+   "fix_bead": "comp-phase-ab.243"
+  },
+  {
+   "finding": "comp-phase-ab.160",
+   "call": "declined",
+   "reason": "from_code, internal and usage are the constructors callers across the workspace use; renaming them saves no logic."
+  },
+  {
+   "finding": "comp-phase-ab.161",
+   "call": "fix",
+   "reason": "sc-error added in the phases ab/aa carries a second scanner or code nothing reads.",
+   "fix_bead": "comp-phase-ab.243"
+  },
+  {
+   "finding": "comp-phase-ab.162",
+   "call": "decision",
+   "reason": "repour.rs:371-418 re-derives values; predates the phase. Take it with the beads crate reduction (.171,.217,.219)."
+  },
+  {
+   "finding": "comp-phase-ab.163",
+   "call": "fix",
+   "reason": "sc-error added in the phases ab/aa carries a second scanner or code nothing reads.",
+   "fix_bead": "comp-phase-ab.243"
+  },
+  {
+   "finding": "comp-phase-ab.164",
+   "call": "decision",
+   "reason": "One-line pass-through in repour.rs:48; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.165",
+   "call": "fix",
+   "reason": "sc-error added in the phases ab/aa carries a second scanner or code nothing reads.",
+   "fix_bead": "comp-phase-ab.243"
+  },
+  {
+   "finding": "comp-phase-ab.166",
+   "call": "decision",
+   "reason": "Second lexical path normaliser at request.rs:229; needs sc-composer to export its own first."
+  },
+  {
+   "finding": "comp-phase-ab.167",
+   "call": "declined",
+   "reason": "Cannot occur in shipped code: every catalog's empty_hints test fails on an empty row hint (sc-error/tests/document.rs:35 and three crates)."
+  },
+  {
+   "finding": "comp-phase-ab.168",
+   "call": "declined",
+   "reason": "The beads warning carries details and recovery that the plain diagnostic drops (error_json.rs:76-86), and the outcome list also holds errors, so the filter is needed."
+  },
+  {
+   "finding": "comp-phase-ab.169",
+   "call": "fix",
+   "reason": "sc-error added in the phases ab/aa carries a second scanner or code nothing reads.",
+   "fix_bead": "comp-phase-ab.243"
+  },
+  {
+   "finding": "comp-phase-ab.170",
+   "call": "declined",
+   "reason": "Unsafe: execute_graph_revision rewrites Pour to PreviewRepour (execute.rs:168) before the shared check, so deleting this check skips the pour authorization."
+  },
+  {
+   "finding": "comp-phase-ab.171",
+   "call": "declined",
+   "reason": "No lines saved and no measured cost; five small parses of one request happen once per command."
+  },
+  {
+   "finding": "comp-phase-ab.172",
+   "call": "fix",
+   "reason": "Fixed by comp-phase-ab.202 (b0eb431e): sdist test asserts src/lib.rs.",
+   "fix_bead": "comp-phase-ab.202"
+  },
+  {
+   "finding": "comp-phase-ab.173",
+   "call": "decision",
+   "reason": "Text comparison fallback at runner.rs:388 fires only for a rewrapping runner; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.174",
+   "call": "fix",
+   "reason": "Projection branch or wrapper changes nothing, or parses outside the panic guard.",
+   "fix_bead": "comp-phase-ab.245"
+  },
+  {
+   "finding": "comp-phase-ab.175",
+   "call": "decision",
+   "reason": "The Windows retry at render.rs:221 injects its delay, so tests do not sleep; it lacks a record, not a fix."
+  },
+  {
+   "finding": "comp-phase-ab.176",
+   "call": "decision",
+   "reason": "An invalid compose_variables key is dropped at render.rs:119 since before this phase; refusing it changes accepted input, so it needs a requirement."
+  },
+  {
+   "finding": "comp-phase-ab.177",
+   "call": "declined",
+   "reason": "v1.9.0 wire fields and the complete document are both contract (.11); there is no Field-to-Value path without the parse. The from_error half is fixed by .245."
+  },
+  {
+   "finding": "comp-phase-ab.178",
+   "call": "decision",
+   "reason": "Relation placeholders are a recorded sidecar feature; replacing their language changes user files."
+  },
+  {
+   "finding": "comp-phase-ab.179",
+   "call": "fix",
+   "reason": "Fixed by comp-phase-ab.8.4.2 (cc8e1a5d): legacy exception code and its stub text deleted.",
+   "fix_bead": "comp-phase-ab.8.4.2"
+  },
+  {
+   "finding": "comp-phase-ab.180",
+   "call": "fix",
+   "reason": "Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun).",
+   "fix_bead": "comp-phase-ab.244"
+  },
+  {
+   "finding": "comp-phase-ab.181",
+   "call": "decision",
+   "reason": "packs.rs:82-104 needs a load_from entry point with a directory override in sc-compose-config; library API work."
+  },
+  {
+   "finding": "comp-phase-ab.182",
+   "call": "fix",
+   "reason": "Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0.",
+   "fix_bead": "comp-phase-ab.238"
+  },
+  {
+   "finding": "comp-phase-ab.183",
+   "call": "fix",
+   "reason": "Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun).",
+   "fix_bead": "comp-phase-ab.244"
+  },
+  {
+   "finding": "comp-phase-ab.184",
+   "call": "fix",
+   "reason": "Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0.",
+   "fix_bead": "comp-phase-ab.238"
+  },
+  {
+   "finding": "comp-phase-ab.185",
+   "call": "fix",
+   "reason": "Fixed by comp-phase-ab.8.4.2 (cc8e1a5d): legacy exception code and its stub text deleted.",
+   "fix_bead": "comp-phase-ab.8.4.2"
+  },
+  {
+   "finding": "comp-phase-ab.186",
+   "call": "fix",
+   "reason": "Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0.",
+   "fix_bead": "comp-phase-ab.238"
+  },
+  {
+   "finding": "comp-phase-ab.187",
+   "call": "decision",
+   "reason": "Library writes lint report files (lint_operations.rs:202); predates the phase, moves with a layering decision."
+  },
+  {
+   "finding": "comp-phase-ab.188",
+   "call": "decision",
+   "reason": "Lint findings read back from JSON (lint_operations.rs:180); predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.189",
+   "call": "decision",
+   "reason": "Outcome names spelled twice (lint_operations.rs:115); predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.190",
+   "call": "decision",
+   "reason": "Declared<T> in model.rs:140 is an Option in other words; .239 edits this file for regressions only."
+  },
+  {
+   "finding": "comp-phase-ab.191",
+   "call": "decision",
+   "reason": "Replacing the scalar emitter changes template-init output bytes; output is pinned, so it needs a decision."
+  },
+  {
+   "finding": "comp-phase-ab.192",
+   "call": "decision",
+   "reason": "Test-only exports in details.rs:165; removing public names waits for the next API pass."
+  },
+  {
+   "finding": "comp-phase-ab.193",
+   "call": "decision",
+   "reason": "Test-only public wrapper at include.rs:115; same API pass as .192."
+  },
+  {
+   "finding": "comp-phase-ab.194",
+   "call": "decision",
+   "reason": "Two render error builders at renderer.rs:485-510 differ in the template name; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.195",
+   "call": "decision",
+   "reason": "Two branches at template_init.rs:162 differ in text only; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.196",
+   "call": "decision",
+   "reason": "Unreachable error at verify.rs:132; harmless and predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.197",
+   "call": "decision",
+   "reason": "Environment and clock reads in validation (state.rs:169,214) are the documented builtins; injecting them is API work."
+  },
+  {
+   "finding": "comp-phase-ab.198",
+   "call": "decision",
+   "reason": "Case-sensitive .j2 check at path_utils.rs:86 predates the phase; accepted input would change."
+  },
+  {
+   "finding": "comp-phase-ab.199",
+   "call": "decision",
+   "reason": "Duplicate-key text encoding at json_strict.rs:33 works and is tested; .240 edits this file for deletions only."
+  },
+  {
+   "finding": "comp-phase-ab.200",
+   "call": "decision",
+   "reason": "raw.rs has no size or capture limit; adding one refuses input accepted today, so it needs a requirement."
+  },
+  {
+   "finding": "comp-phase-ab.201",
+   "call": "decision",
+   "reason": "A crate budget for sc-composer is an owner limit; this phase uses per-bead budgets."
+  },
+  {
+   "finding": "comp-phase-ab.203",
+   "call": "declined",
+   "reason": "Schema location only; the docs tooling reads schemas/catalog-1.json at the root path the 1.10.0 CHANGELOG names."
+  },
+  {
+   "finding": "comp-phase-ab.205",
+   "call": "decision",
+   "reason": "Error text discarded by callers of normalize_relative_path; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.206",
+   "call": "declined",
+   "reason": "Cause's fields are the typed view of the same nested error, built together at error.rs:307, so they cannot disagree."
+  },
+  {
+   "finding": "comp-phase-ab.207",
+   "call": "decision",
+   "reason": "Repeated entrypoint check at layout.rs:10; predates the phase, .242 edits only the error text."
+  },
+  {
+   "finding": "comp-phase-ab.208",
+   "call": "decision",
+   "reason": "Repeated artifact validation at files.rs:39; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.209",
+   "call": "decision",
+   "reason": "Serialize-and-write repeated three times in render_many.rs:196; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.210",
+   "call": "decision",
+   "reason": "canonicalize mapping repeated four times in reports path.rs:6; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.211",
+   "call": "decision",
+   "reason": "Serialize impls exist to keep the JSON count field; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.212",
+   "call": "decision",
+   "reason": "panel_body_text is a template variable authors may use; removing it needs the owner."
+  },
+  {
+   "finding": "comp-phase-ab.213",
+   "call": "decision",
+   "reason": "GraphRevisionOptions round trip at revision.rs:58 predates the phase and is a public type."
+  },
+  {
+   "finding": "comp-phase-ab.214",
+   "call": "decision",
+   "reason": "Unreachable conversion error at spec.rs:244; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.215",
+   "call": "fix",
+   "reason": "Projection branch or wrapper changes nothing, or parses outside the panic guard.",
+   "fix_bead": "comp-phase-ab.245"
+  },
+  {
+   "finding": "comp-phase-ab.216",
+   "call": "decision",
+   "reason": "ReportsSmokeOptions fields are public API of the crate; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.217",
+   "call": "decision",
+   "reason": "changed() recount at graph.rs:432; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.218",
+   "call": "decision",
+   "reason": "Pass-through functions are the crate's public entry points; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.219",
+   "call": "decision",
+   "reason": "Path substitution written three ways (paths.rs:60, runner.rs:75); predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.220",
+   "call": "decision",
+   "reason": "Output-path error rebuilt at graph.rs:724; predates the phase, code is right."
+  },
+  {
+   "finding": "comp-phase-ab.221",
+   "call": "decision",
+   "reason": "tempfile would become a production dependency of the beads crate; boundary rule 11 needs a change first."
+  },
+  {
+   "finding": "comp-phase-ab.222",
+   "call": "decision",
+   "reason": "bd where runs twice per direct pour; predates the phase, no wrong result."
+  },
+  {
+   "finding": "comp-phase-ab.223",
+   "call": "decision",
+   "reason": "Formula suffix stripped three times in direct.rs; predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.224",
+   "call": "decision",
+   "reason": "Allowed-root test written twice (relation_rules.rs:59, execute.rs:497); predates the phase."
+  },
+  {
+   "finding": "comp-phase-ab.225",
+   "call": "decision",
+   "reason": "Test-only public parse entry point; next API pass."
+  },
+  {
+   "finding": "comp-phase-ab.226",
+   "call": "fix",
+   "reason": "Projection branch or wrapper changes nothing, or parses outside the panic guard.",
+   "fix_bead": "comp-phase-ab.245"
+  },
+  {
+   "finding": "comp-phase-ab.227",
+   "call": "decision",
+   "reason": "bd-render context difference has no record; behaviour is unchanged by this phase."
+  },
+  {
+   "finding": "comp-phase-ab.228",
+   "call": "decision",
+   "reason": "bd runs have no deadline; a limit changes behaviour and needs a requirement."
+  },
+  {
+   "finding": "comp-phase-ab.229",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.230",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.231",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "comp-phase-ab.232",
+   "call": "decision",
+   "reason": "Deleting phase-aa plan exports needs the owner's OK; no code reads them."
+  },
+  {
+   "finding": "comp-phase-ab.233",
+   "call": "fix",
+   "reason": "Record contradicts the shipped phase-ab contract; edited in the plan worktree.",
+   "fix_bead": "comp-phase-ab.250"
+  },
+  {
+   "finding": "review_13/F1",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F2",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F3",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F4",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F5",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F7",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F9",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F10",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F11",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F12",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F14",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F15",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F17",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F18",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F19",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F20",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F22",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F23",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F24",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_13/F25",
+   "call": "decision",
+   "reason": "The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253."
+  },
+  {
+   "finding": "review_1/F2",
+   "call": "fix",
+   "reason": "validate --lint --json says valid:true and exits 2; predates the phase, but the phase does not land with a known wrong answer.",
+   "fix_bead": "comp-phase-ab.251"
+  },
+  {
+   "finding": "review_1/F3",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  },
+  {
+   "finding": "review_1/F7",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  },
+  {
+   "finding": "review_1/F9",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  },
+  {
+   "finding": "review_1/F10",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  },
+  {
+   "finding": "review_1/F12",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  },
+  {
+   "finding": "review_1/F13",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  },
+  {
+   "finding": "review_1/F16",
+   "call": "decision",
+   "reason": "Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252."
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-composer",
+   "plan_followed": "Partly. comp-liqcd was to replace the parsers (budget -50) and landed about +548. It added the decoder but left three older ones in extract, frontmatter and var-file, although its rulings .20 and .22 asked for the deletion.",
+   "over_designed": "Yes, in yaml_events.rs: the key-path rule and the integer rule were each written twice, plus a three-variant enum for two messages.",
+   "wrong_layer": "No.",
+   "missed_in_plan": "The bead gave no per-consumer deletion list, so the consumers kept their own code. Two behaviours regressed against 1.9.0 (.186 and .126/.55).",
+   "action": "new beads comp-phase-ab.237 (landed 1c2d5c91), .238, .239, .240"
+  },
+  {
+   "crate": "sc-composer-beads",
+   "plan_followed": "No. comp-phase-ab.11 had budget -45 and landed about +18; the crate grew with the standard-error migration.",
+   "over_designed": "Yes. Reviewer verdict: not optimal, about 280 counted lines removable, mostly older code the migration went around.",
+   "wrong_layer": "No.",
+   "missed_in_plan": "The wrong-typed-argument rule of .5 was not applied to the beads wheel.",
+   "action": "new beads comp-phase-ab.245 and .248; the older removable code is carried (phase-ac-carry)"
+  },
+  {
+   "crate": "sc-error",
+   "plan_followed": "Yes. comp-phase-ab.9 landed about +667 against +637.",
+   "over_designed": "In part: a second placeholder scanner and code nothing reads.",
+   "wrong_layer": "No.",
+   "missed_in_plan": "Nothing material.",
+   "action": "new bead comp-phase-ab.243"
+  },
+  {
+   "crate": "sc-compose-py",
+   "plan_followed": "Partly. comp-phase-ab.5 landed about +226 against -1; .8.1 about +82 against +40, though .8.1 is net -24 with the code it lets later beads delete.",
+   "over_designed": "In part: conversion helpers written twice.",
+   "wrong_layer": "No.",
+   "missed_in_plan": "The -1 budget for .5 did not price per-argument expected types for every function, which the contract requires.",
+   "action": "new bead comp-phase-ab.244; wave-2 beads .8.4.x delete the exception classes and tables"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave 1 delivered the 1.10.0 error contract and the shared YAML decoder, but it ran without tight control and grew more than planned.\n\nSize: production lines went from about 26,630 to 27,814, net +1,184. Bead results against budgets (approximate, from commit diffs): comp-liqcd +548 / -50; .9 +667 / +637; .5 +226 / -1; .8.1 +82 / +40; comp-t4xzm +40 / +37; .2 +34 / +21; .11 +18 / -45; .10 -239 / -96. The phase plan sets no crate limits, so every limit below is 0 (none).\n\nWhat went wrong: (1) comp-liqcd added a decoder without deleting the ones it replaced, because the bead named no deletions. That caused most of the excess and two regressions against 1.9.0 (.186 and .126/.55). (2) CI was not green at the frozen head: Windows path separators and a Python 3.11 scoping error in tests. The causes are fixed by .234, .236 and .246 in wave 2; the Windows result for .246 is not in yet. (3) Dev design questions reached the architect mid-bead. Their number was not recorded during the wave, so none is given here.\n\nWhat worked: the reviewers found both regressions before release, and most fixes remove code.\n\nTriage: 208 findings: 68 fix, 16 declined, 123 decision (carried under phase-ac-carry), 1 duplicate. 68 fix findings are grouped into 17 fix beads; 3 hold a single finding (comp-phase-ab.150, comp-phase-ab.202, comp-phase-ab.251).\n\nLimits of this review: review 11 (docs) covered only part of its scope. 30 findings were closed before this triage without a triage_reason: comp-phase-ab.12, comp-phase-ab.13, comp-phase-ab.14, comp-phase-ab.15, comp-phase-ab.16, comp-phase-ab.17, comp-phase-ab.18, comp-phase-ab.19, comp-phase-ab.20, comp-phase-ab.21, comp-phase-ab.22, comp-phase-ab.23, comp-phase-ab.24, comp-phase-ab.25, comp-phase-ab.26, comp-phase-ab.27, comp-phase-ab.28, comp-phase-ab.30, comp-phase-ab.31, comp-phase-ab.33, comp-phase-ab.34, comp-phase-ab.35, comp-phase-ab.36, comp-phase-ab.37, comp-phase-ab.70, comp-phase-ab.96, comp-phase-ab.97, comp-phase-ab.98, comp-phase-ab.99, comp-phase-ab.120. 28 findings had no bead (20 from review 13, 8 from review 1); they are now in .251, .252 and .253.\n\nRemoval accounting, lines (nothing landed at the frozen head; docs is mostly .64, the phase-v anchor runs, which need the owner's approval to delete):\n\n| crate | pending | kept |\n|---|---|---|\n| docs | 139709 | 0 |\n| release-tooling | 429 | 0 |\n| sc-compose | 144 | 17 |\n| sc-compose-config | 59 | 0 |\n| sc-compose-packs | 36 | 32 |\n| sc-compose-py | 72 | 49 |\n| sc-compose-reports | 187 | 0 |\n| sc-composer | 438 | 9 |\n| sc-composer-beads | 229 | 41 |\n| sc-composer-beads-python | 16 | 0 |\n| sc-error | 52 | 23 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ab.40 | fix | comp-phase-ab.237 | Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs. |\n| comp-phase-ab.41 | fix | comp-phase-ab.237 | Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs. |\n| comp-phase-ab.42 | fix | comp-phase-ab.244 | Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun). |\n| comp-phase-ab.43 | fix | comp-phase-ab.244 | Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun). |\n| comp-phase-ab.44 | fix | comp-phase-ab.244 | Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun). |\n| comp-phase-ab.45 | declined |  | Removing arg_or saves 4 lines and edits 21 call sites; the helper states one rule once (arguments.rs:150). |\n| comp-phase-ab.46 | declined |  | The closures carry distinct per-item argument ids (basic.rs:16,36,49), so folding them loses the item name in ERR_ARGUMENT. |\n| comp-phase-ab.47 | decision |  | Real duplicate (config.rs:19, config_context.rs:56), but one home needs a new library function across the .5 C9 split; design it with .50 next phase. |\n| comp-phase-ab.48 | declined |  | comp-8hhfm.2 rewrites this block of command_error.rs from Error::fields(); a second edit would conflict and save 8 lines at most. |\n| comp-phase-ab.49 | declined |  | Earlier architect ruling: hostile-metaclass handling keeps a caller's code out of the error path; its tests at convert/tests.rs:760-891 are the contract. |\n| comp-phase-ab.50 | decision |  | Goes with .47: SkippedRoot is a pair by the .5 C9 ruling until the settings mapping has one home. |\n| comp-phase-ab.52 | fix | comp-phase-ab.240 | comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it. |\n| comp-phase-ab.53 | fix | comp-phase-ab.239 | Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions. |\n| comp-phase-ab.54 | fix | comp-phase-ab.237 | Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs. |\n| comp-phase-ab.55 | fix | comp-phase-ab.239 | Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions. |\n| comp-phase-ab.56 | fix | comp-phase-ab.237 | Wave-1 decoder states the same rule twice; one shared rule in yaml_events.rs. |\n| comp-phase-ab.57 | fix | comp-phase-ab.240 | comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it. |\n| comp-phase-ab.58 | fix | comp-phase-ab.240 | comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it. |\n| comp-phase-ab.59 | fix | comp-phase-ab.240 | comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it. |\n| comp-phase-ab.60 | fix | comp-phase-ab.240 | comp-liqcd rulings .20/.22 asked for this deletion and wave 1 left it. |\n| comp-phase-ab.61 | declined |  | Saves at most 6 lines in a frozen byte-output emitter (template_header.rs:18-54); not worth the risk to output. |\n| comp-phase-ab.62 | fix | comp-phase-ab.238 | Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0. |\n| comp-phase-ab.63 | fix | comp-phase-ab.239 | Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions. |\n| comp-phase-ab.64 | decision |  | Deleting 138,704 lines of phase-v judge output needs the owner's OK; no phase-ab code reads it. |\n| comp-phase-ab.65 | decision |  | .241 removes the packs copy; the remaining composer mapping (details.rs:243, extract.rs:52) is a small follow-up outside this phase's defects. |\n| comp-phase-ab.66 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.67 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.68 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.69 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.71 | declined |  | Premise is wrong: typed hints reach the output as details.hint_kinds (sc-compose-packs/tests/detail_fields.rs:8-24). |\n| comp-phase-ab.72 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.73 | decision |  | Release tooling: dead copy of the RC check. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.74 | decision |  | Release tooling: README version commands without callers. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.75 | decision |  | Release tooling: read-at-ref routine written four times. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.76 | decision |  | Release tooling: schemas as isinstance chains. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.77 | decision |  | Release tooling: registry URLs hardcoded. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.78 | decision |  | Release tooling: Cargo version read three ways. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.79 | decision |  | Release tooling: dead guard in version checks. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.80 | decision |  | Release tooling: network lookups in the manifest parser. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.81 | decision |  | Release tooling: unreachable tomli fallback. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.82 | decision |  | Release tooling: retry loop on the real clock. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.83 | decision |  | Release tooling: two scripts this repository does not run. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.84 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.85 | fix | comp-phase-ab.150 | Fixed by comp-phase-ab.150 (3ff92f88): cause no longer repeats the message. |\n| comp-phase-ab.86 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.87 | duplicate |  | Duplicate of comp-phase-ab.8.5.2 (88c31002): kit scripts now render on both wheels. |\n| comp-phase-ab.88 | decision |  | Release tooling: library raises SystemExit. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.89 | decision |  | Release tooling: five copies of read-manifest. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.90 | decision |  | Release tooling: matrix entry duplicated. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.91 | decision |  | Release tooling: subcommands as code. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.92 | decision |  | Release tooling: wheel branches repeat one rule. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.93 | decision |  | Release tooling: failure envelope built by hand. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.94 | decision |  | Release tooling: Python repr quoting in a shell command. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.95 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.100 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.101 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.102 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.103 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.104 | fix | comp-phase-ab.247 | CHANGELOG 1.10.0 text disagrees with the codes and items the head ships. |\n| comp-phase-ab.105 | decision |  | Release tooling: Go target matrix derived twice. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.106 | decision |  | Release tooling: bootstrap subprocess without a timeout. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.107 | decision |  | Release tooling: test outside tests/. No phase-ab line touches it; the scripts come from the sc-publish kit, so the change starts there. |\n| comp-phase-ab.110 | fix | comp-phase-ab.241 | Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507. |\n| comp-phase-ab.111 | decision |  | Extra parse in catalog.rs:25-48 is an efficiency point in code this phase did not change. |\n| comp-phase-ab.112 | fix | comp-phase-ab.241 | Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507. |\n| comp-phase-ab.113 | decision |  | ADR-0029 D4 wants one verbatim-prefix rule; load.rs:25-69 predates the phase and sc-compose-config may not depend on sc-composer, so it needs a home first. |\n| comp-phase-ab.114 | fix | comp-phase-ab.241 | Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507. |\n| comp-phase-ab.115 | decision |  | load.rs:152-175 predates the phase; the text repeats a path but no field is wrong. |\n| comp-phase-ab.116 | fix | comp-phase-ab.248 | The .5 rule (every error carries a code) covers the beads wheel; create() still raises TypeError. |\n| comp-phase-ab.117 | decision |  | Boundary Rule 13 forbids one wheel depending on another; sharing the guard needs an owner-approved crate. |\n| comp-phase-ab.119 | fix | comp-phase-ab.245 | Projection branch or wrapper changes nothing, or parses outside the panic guard. |\n| comp-phase-ab.121 | fix | comp-phase-ab.248 | The .5 rule (every error carries a code) covers the beads wheel; create() still raises TypeError. |\n| comp-phase-ab.122 | fix | comp-phase-ab.248 | The .5 rule (every error carries a code) covers the beads wheel; create() still raises TypeError. |\n| comp-phase-ab.123 | decision |  | dispatch.rs:94 logs exit 2 as completed since before this phase; log meaning needs a requirement first. |\n| comp-phase-ab.124 | fix | comp-phase-ab.249 | CLI rebuilds the library's typed argument error at template_init.rs:23-39. |\n| comp-phase-ab.125 | decision |  | Three internal errors exit 3 against CLASS_EXIT 2; exit status is contract, so changing it needs a recorded decision. |\n| comp-phase-ab.126 | fix | comp-phase-ab.239 | Frontmatter lost its shape-error cause and re-walks events for a location; .126 and .55 are wave-1 regressions. |\n| comp-phase-ab.127 | decision |  | Plain-string hints in the CLI lack hint_kinds; the output still shows the hint. Belongs with .65. |\n| comp-phase-ab.128 | fix | comp-phase-ab.241 | Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507. |\n| comp-phase-ab.129 | decision |  | expect() on a path built two lines earlier (workspace.rs:15) cannot fail; the fix adds a public field to InitResult. |\n| comp-phase-ab.130 | fix | comp-phase-ab.241 | Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507. |\n| comp-phase-ab.131 | decision |  | Tidy-up of print_report_result, about 15 lines, in code this phase only touched for error types. |\n| comp-phase-ab.132 | fix | comp-phase-ab.241 | Pack error helpers rebuilt per site; .132 can panic in debug builds at store.rs:503-507. |\n| comp-phase-ab.133 | decision |  | Label fallback machinery (observer_impl.rs:15-440) predates the phase and departs from a B13 record; remove it with a record change. |\n| comp-phase-ab.134 | decision |  | catalog.rs:58 is_file() hides a permission failure; predates the phase. |\n| comp-phase-ab.135 | decision |  | Event structs in observer_impl.rs:75 predate the phase; removal goes with .133. |\n| comp-phase-ab.136 | declined |  | A test may go only with a covering test; no other test checks each pack template for unfilled placeholders. |\n| comp-phase-ab.137 | decision |  | Forwarding wrappers across five CLI files, few lines each; predates the phase. |\n| comp-phase-ab.138 | decision |  | architecture.md and the public StoreKind disagree; making it private changes the crate API, so decide with the next API pass. |\n| comp-phase-ab.139 | declined |  | comp-8hhfm.2's designed human_text takes show_allowed_roots, so the flag stays in use. |\n| comp-phase-ab.140 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.141 | fix | comp-phase-ab.242 | Same error context built several times in the wave-1 report conversion. |\n| comp-phase-ab.142 | fix | comp-phase-ab.249 | CLI rebuilds the library's typed argument error at template_init.rs:23-39. |\n| comp-phase-ab.143 | decision |  | Two write-failure texts for ERR_RENDER_WRITE (reports error.rs:29); same code and exit, wording only. |\n| comp-phase-ab.144 | decision |  | The clock is read in the library (metadata.rs:26); injecting it changes public report functions. Predates the phase. |\n| comp-phase-ab.145 | fix | comp-phase-ab.242 | Same error context built several times in the wave-1 report conversion. |\n| comp-phase-ab.146 | decision |  | Log-root precedence is written twice (config lib.rs:345, load.rs:375) and held equal by a test; predates the phase. |\n| comp-phase-ab.147 | decision |  | Four-line duplicate match in templates.rs:31-60; predates the phase. |\n| comp-phase-ab.148 | decision |  | Windows environment-name case rule needs a Windows test; predates the phase. |\n| comp-phase-ab.149 | decision |  | Catalog parsed twice through a generic (catalog.rs:46); efficiency only, predates the phase. |\n| comp-phase-ab.151 | decision |  | scaffold.rs:28 checks exists() then creates; predates the phase, no reported failure. |\n| comp-phase-ab.152 | decision |  | Report message literals outside messages.rs; no behaviour, about eight sites. |\n| comp-phase-ab.153 | decision |  | ADR-0027 D4 does not say whether a wrong-typed higher-layer root removes the lower one (load.rs:288-327); it needs a record rule. Behaviour is as in v1.9.0. |\n| comp-phase-ab.154 | decision |  | verified_count is a JSON and wheel field; removing it is an API change. |\n| comp-phase-ab.155 | decision |  | Clone per source entry in render_many.rs:220; no measured cost, predates the phase. |\n| comp-phase-ab.156 | fix | comp-phase-ab.243 | sc-error added in the phases ab/aa carries a second scanner or code nothing reads. |\n| comp-phase-ab.158 | decision |  | Default render_by literal in the wheel; one source adds lines and changes nothing a caller sees. |\n| comp-phase-ab.159 | fix | comp-phase-ab.243 | sc-error added in the phases ab/aa carries a second scanner or code nothing reads. |\n| comp-phase-ab.160 | declined |  | from_code, internal and usage are the constructors callers across the workspace use; renaming them saves no logic. |\n| comp-phase-ab.161 | fix | comp-phase-ab.243 | sc-error added in the phases ab/aa carries a second scanner or code nothing reads. |\n| comp-phase-ab.162 | decision |  | repour.rs:371-418 re-derives values; predates the phase. Take it with the beads crate reduction (.171,.217,.219). |\n| comp-phase-ab.163 | fix | comp-phase-ab.243 | sc-error added in the phases ab/aa carries a second scanner or code nothing reads. |\n| comp-phase-ab.164 | decision |  | One-line pass-through in repour.rs:48; predates the phase. |\n| comp-phase-ab.165 | fix | comp-phase-ab.243 | sc-error added in the phases ab/aa carries a second scanner or code nothing reads. |\n| comp-phase-ab.166 | decision |  | Second lexical path normaliser at request.rs:229; needs sc-composer to export its own first. |\n| comp-phase-ab.167 | declined |  | Cannot occur in shipped code: every catalog's empty_hints test fails on an empty row hint (sc-error/tests/document.rs:35 and three crates). |\n| comp-phase-ab.168 | declined |  | The beads warning carries details and recovery that the plain diagnostic drops (error_json.rs:76-86), and the outcome list also holds errors, so the filter is needed. |\n| comp-phase-ab.169 | fix | comp-phase-ab.243 | sc-error added in the phases ab/aa carries a second scanner or code nothing reads. |\n| comp-phase-ab.170 | declined |  | Unsafe: execute_graph_revision rewrites Pour to PreviewRepour (execute.rs:168) before the shared check, so deleting this check skips the pour authorization. |\n| comp-phase-ab.171 | declined |  | No lines saved and no measured cost; five small parses of one request happen once per command. |\n| comp-phase-ab.172 | fix | comp-phase-ab.202 | Fixed by comp-phase-ab.202 (b0eb431e): sdist test asserts src/lib.rs. |\n| comp-phase-ab.173 | decision |  | Text comparison fallback at runner.rs:388 fires only for a rewrapping runner; predates the phase. |\n| comp-phase-ab.174 | fix | comp-phase-ab.245 | Projection branch or wrapper changes nothing, or parses outside the panic guard. |\n| comp-phase-ab.175 | decision |  | The Windows retry at render.rs:221 injects its delay, so tests do not sleep; it lacks a record, not a fix. |\n| comp-phase-ab.176 | decision |  | An invalid compose_variables key is dropped at render.rs:119 since before this phase; refusing it changes accepted input, so it needs a requirement. |\n| comp-phase-ab.177 | declined |  | v1.9.0 wire fields and the complete document are both contract (.11); there is no Field-to-Value path without the parse. The from_error half is fixed by .245. |\n| comp-phase-ab.178 | decision |  | Relation placeholders are a recorded sidecar feature; replacing their language changes user files. |\n| comp-phase-ab.179 | fix | comp-phase-ab.8.4.2 | Fixed by comp-phase-ab.8.4.2 (cc8e1a5d): legacy exception code and its stub text deleted. |\n| comp-phase-ab.180 | fix | comp-phase-ab.244 | Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun). |\n| comp-phase-ab.181 | decision |  | packs.rs:82-104 needs a load_from entry point with a directory override in sc-compose-config; library API work. |\n| comp-phase-ab.182 | fix | comp-phase-ab.238 | Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0. |\n| comp-phase-ab.183 | fix | comp-phase-ab.244 | Duplicate conversion code added by the wave-1 wheel change (.8.1 overrun). |\n| comp-phase-ab.184 | fix | comp-phase-ab.238 | Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0. |\n| comp-phase-ab.185 | fix | comp-phase-ab.8.4.2 | Fixed by comp-phase-ab.8.4.2 (cc8e1a5d): legacy exception code and its stub text deleted. |\n| comp-phase-ab.186 | fix | comp-phase-ab.238 | Extract keeps its own YAML lexer, depth check and tree beside the shared decoder; .186 is a wave-1 regression reproduced against 1.9.0. |\n| comp-phase-ab.187 | decision |  | Library writes lint report files (lint_operations.rs:202); predates the phase, moves with a layering decision. |\n| comp-phase-ab.188 | decision |  | Lint findings read back from JSON (lint_operations.rs:180); predates the phase. |\n| comp-phase-ab.189 | decision |  | Outcome names spelled twice (lint_operations.rs:115); predates the phase. |\n| comp-phase-ab.190 | decision |  | Declared<T> in model.rs:140 is an Option in other words; .239 edits this file for regressions only. |\n| comp-phase-ab.191 | decision |  | Replacing the scalar emitter changes template-init output bytes; output is pinned, so it needs a decision. |\n| comp-phase-ab.192 | decision |  | Test-only exports in details.rs:165; removing public names waits for the next API pass. |\n| comp-phase-ab.193 | decision |  | Test-only public wrapper at include.rs:115; same API pass as .192. |\n| comp-phase-ab.194 | decision |  | Two render error builders at renderer.rs:485-510 differ in the template name; predates the phase. |\n| comp-phase-ab.195 | decision |  | Two branches at template_init.rs:162 differ in text only; predates the phase. |\n| comp-phase-ab.196 | decision |  | Unreachable error at verify.rs:132; harmless and predates the phase. |\n| comp-phase-ab.197 | decision |  | Environment and clock reads in validation (state.rs:169,214) are the documented builtins; injecting them is API work. |\n| comp-phase-ab.198 | decision |  | Case-sensitive .j2 check at path_utils.rs:86 predates the phase; accepted input would change. |\n| comp-phase-ab.199 | decision |  | Duplicate-key text encoding at json_strict.rs:33 works and is tested; .240 edits this file for deletions only. |\n| comp-phase-ab.200 | decision |  | raw.rs has no size or capture limit; adding one refuses input accepted today, so it needs a requirement. |\n| comp-phase-ab.201 | decision |  | A crate budget for sc-composer is an owner limit; this phase uses per-bead budgets. |\n| comp-phase-ab.203 | declined |  | Schema location only; the docs tooling reads schemas/catalog-1.json at the root path the 1.10.0 CHANGELOG names. |\n| comp-phase-ab.205 | decision |  | Error text discarded by callers of normalize_relative_path; predates the phase. |\n| comp-phase-ab.206 | declined |  | Cause's fields are the typed view of the same nested error, built together at error.rs:307, so they cannot disagree. |\n| comp-phase-ab.207 | decision |  | Repeated entrypoint check at layout.rs:10; predates the phase, .242 edits only the error text. |\n| comp-phase-ab.208 | decision |  | Repeated artifact validation at files.rs:39; predates the phase. |\n| comp-phase-ab.209 | decision |  | Serialize-and-write repeated three times in render_many.rs:196; predates the phase. |\n| comp-phase-ab.210 | decision |  | canonicalize mapping repeated four times in reports path.rs:6; predates the phase. |\n| comp-phase-ab.211 | decision |  | Serialize impls exist to keep the JSON count field; predates the phase. |\n| comp-phase-ab.212 | decision |  | panel_body_text is a template variable authors may use; removing it needs the owner. |\n| comp-phase-ab.213 | decision |  | GraphRevisionOptions round trip at revision.rs:58 predates the phase and is a public type. |\n| comp-phase-ab.214 | decision |  | Unreachable conversion error at spec.rs:244; predates the phase. |\n| comp-phase-ab.215 | fix | comp-phase-ab.245 | Projection branch or wrapper changes nothing, or parses outside the panic guard. |\n| comp-phase-ab.216 | decision |  | ReportsSmokeOptions fields are public API of the crate; predates the phase. |\n| comp-phase-ab.217 | decision |  | changed() recount at graph.rs:432; predates the phase. |\n| comp-phase-ab.218 | decision |  | Pass-through functions are the crate's public entry points; predates the phase. |\n| comp-phase-ab.219 | decision |  | Path substitution written three ways (paths.rs:60, runner.rs:75); predates the phase. |\n| comp-phase-ab.220 | decision |  | Output-path error rebuilt at graph.rs:724; predates the phase, code is right. |\n| comp-phase-ab.221 | decision |  | tempfile would become a production dependency of the beads crate; boundary rule 11 needs a change first. |\n| comp-phase-ab.222 | decision |  | bd where runs twice per direct pour; predates the phase, no wrong result. |\n| comp-phase-ab.223 | decision |  | Formula suffix stripped three times in direct.rs; predates the phase. |\n| comp-phase-ab.224 | decision |  | Allowed-root test written twice (relation_rules.rs:59, execute.rs:497); predates the phase. |\n| comp-phase-ab.225 | decision |  | Test-only public parse entry point; next API pass. |\n| comp-phase-ab.226 | fix | comp-phase-ab.245 | Projection branch or wrapper changes nothing, or parses outside the panic guard. |\n| comp-phase-ab.227 | decision |  | bd-render context difference has no record; behaviour is unchanged by this phase. |\n| comp-phase-ab.228 | decision |  | bd runs have no deadline; a limit changes behaviour and needs a requirement. |\n| comp-phase-ab.229 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.230 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.231 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| comp-phase-ab.232 | decision |  | Deleting phase-aa plan exports needs the owner's OK; no code reads them. |\n| comp-phase-ab.233 | fix | comp-phase-ab.250 | Record contradicts the shipped phase-ab contract; edited in the plan worktree. |\n| review_13/F1 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F2 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F3 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F4 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F5 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F7 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F9 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F10 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F11 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F12 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F14 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F15 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F17 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F18 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F19 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F20 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F22 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F23 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F24 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_13/F25 | decision |  | The file belongs to the vendored sc-publish kit; the change starts in the sc-publish repository. Carried in comp-phase-ab.253. |\n| review_1/F2 | fix | comp-phase-ab.251 | validate --lint --json says valid:true and exits 2; predates the phase, but the phase does not land with a known wrong answer. |\n| review_1/F3 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |\n| review_1/F7 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |\n| review_1/F9 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |\n| review_1/F10 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |\n| review_1/F12 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |\n| review_1/F13 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |\n| review_1/F16 | decision |  | Predates phase ab and no phase-ab line touches it. Carried in comp-phase-ab.252. |"
+}

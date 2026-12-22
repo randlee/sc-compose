@@ -6,13 +6,17 @@ use serde_json::{Value, json};
 use crate::support::*;
 
 const TEMPLATES: &[&str] = &[
-    ".claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2",
-    ".claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2",
-    ".claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2",
-    ".claude/skills/codex-orchestration/arch-qa-assignment.json.j2",
-    ".claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2",
-    ".claude/skills/codex-orchestration/req-qa-assignment.json.j2",
+    "rust-best-practices-assignment.json.j2",
+    "rust-qa-assignment.json.j2",
+    "rust-service-hardening-assignment.json.j2",
+    "arch-qa-assignment.json.j2",
+    "flaky-test-qa-assignment.json.j2",
+    "req-qa-assignment.json.j2",
 ];
+
+fn template_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/o4_templates")
+}
 
 fn hostile_context() -> Value {
     let hostile = "quote \" slash \\\u{000a}line ☃\u{0001}";
@@ -20,6 +24,7 @@ fn hostile_context() -> Value {
         "review_mode": hostile,
         "worktree_path": "/tmp/worktree/\"hostile\"",
         "review_targets": ["src/lib.rs", "docs/☃.md"],
+        "qa_round": 1,
         "practice_mode": hostile,
         "practice_ids": ["RBP-001", "RBP-\"hostile\""],
         "round_limit": true,
@@ -47,20 +52,11 @@ fn hostile_context() -> Value {
 }
 
 fn render_template(path: &str, vars: &Path) -> Value {
-    let output = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            repo_root().to_str().unwrap(),
-            "--file",
-            path,
-            "--var-file",
-            vars.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let output =
+        crate::support::ScComposeCommand::render_file(template_root().to_str().unwrap(), path)
+            .arg("--var-file")
+            .arg(vars.to_str().unwrap())
+            .run();
     assert!(
         output.status.success(),
         "{path} failed: stdout={} stderr={}",
@@ -117,22 +113,15 @@ fn six_known_templates_validate_with_lint_in_auto_mode() {
     write_file(&vars, &hostile_context().to_string());
 
     for path in TEMPLATES {
-        let output = sc_compose()
-            .args([
-                "validate",
-                "--lint",
-                "--mode",
-                "file",
-                "--root",
-                repo_root().to_str().unwrap(),
-                "--file",
-                path,
-                "--var-file",
-                vars.to_str().unwrap(),
-                "--json",
-            ])
-            .output()
-            .unwrap();
+        let output = crate::support::ScComposeCommand::validate_file(
+            template_root().to_str().unwrap(),
+            path,
+        )
+        .arg("--lint")
+        .arg("--var-file")
+        .arg(vars.to_str().unwrap())
+        .arg("--json")
+        .run();
         assert!(
             output.status.success(),
             "{path} failed validation: {}",
@@ -204,46 +193,6 @@ fn optional_and_empty_template_values_keep_json_types() {
 }
 
 #[test]
-fn template_contract_lint_passes_for_a_clean_o4_corpus() {
-    let root = temp_root("o4-template-contract-lint");
-    for path in TEMPLATES {
-        let destination = root.join(path);
-        fs::create_dir_all(destination.parent().unwrap()).unwrap();
-        fs::copy(repo_root().join(path), destination).unwrap();
-    }
-    let target = root.join(".sc/sc-lint/targets/template-contracts.toml");
-    fs::create_dir_all(target.parent().unwrap()).unwrap();
-    fs::copy(
-        repo_root().join(".sc/sc-lint/targets/template-contracts.toml"),
-        target,
-    )
-    .unwrap();
-
-    let output = sc_compose()
-        .args([
-            "lint",
-            "--target",
-            "template-contracts",
-            "--root",
-            root.to_str().unwrap(),
-            "--json",
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "clean O.4 corpus failed lint: {}",
-        String::from_utf8_lossy(&output.stdout)
-    );
-    let payload = parse_stdout(&output);
-    assert_eq!(payload["payload"]["raw_payload"]["data"]["status"], "pass");
-    assert_eq!(
-        payload["payload"]["raw_payload"]["data"]["templates_scanned"],
-        6
-    );
-}
-
-#[test]
 fn legacy_compatibility_fixture_is_valid_and_warns_once() {
     let root = temp_root("o4-legacy-compatibility");
     let template = root.join("legacy.json.j2");
@@ -257,39 +206,21 @@ fn legacy_compatibility_fixture_is_valid_and_warns_once() {
         &json!({"value": "quote \" slash \\\nline"}).to_string(),
     );
 
-    let rendered = sc_compose()
-        .args([
-            "render",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "legacy.json.j2",
-            "--var-file",
-            vars.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
+    let rendered =
+        crate::support::ScComposeCommand::render_file(root.to_str().unwrap(), "legacy.json.j2")
+            .arg("--var-file")
+            .arg(vars.to_str().unwrap())
+            .run();
     assert!(rendered.status.success(), "{rendered:?}");
     let value: Value = serde_json::from_slice(&rendered.stdout).unwrap();
     assert_eq!(value["value"], "quote \" slash \\\u{000a}line");
 
-    let validation = sc_compose()
-        .args([
-            "validate",
-            "--mode",
-            "file",
-            "--root",
-            root.to_str().unwrap(),
-            "--file",
-            "legacy.json.j2",
-            "--var-file",
-            vars.to_str().unwrap(),
-            "--json",
-        ])
-        .output()
-        .unwrap();
+    let validation =
+        crate::support::ScComposeCommand::validate_file(root.to_str().unwrap(), "legacy.json.j2")
+            .arg("--var-file")
+            .arg(vars.to_str().unwrap())
+            .arg("--json")
+            .run();
     assert!(validation.status.success(), "{validation:?}");
     let payload = parse_stdout(&validation);
     assert_eq!(
@@ -301,4 +232,24 @@ fn legacy_compatibility_fixture_is_valid_and_warns_once() {
             .count(),
         1
     );
+}
+
+#[test]
+fn template_contract_lint_passes_for_a_clean_o4_corpus() {
+    let fixture = TempFixture::new("o4-template-contract-lint");
+    for path in TEMPLATES {
+        let destination = fixture.path.join(path);
+        fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        fs::copy(template_root().join(path), destination).unwrap();
+    }
+    let output = sc_compose()
+        .args(["lint", "--root"])
+        .arg(&fixture.path)
+        .arg("--json")
+        .run();
+    assert!(output.status.success(), "{output:?}");
+    let envelope = parse_stdout(&output);
+    let data = &envelope["payload"]["raw_payload"]["data"];
+    assert_eq!(data["status"], "pass");
+    assert_eq!(data["templates_scanned"], 6);
 }

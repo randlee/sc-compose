@@ -1,0 +1,57 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "phase-end review of integrate/phase-aa vs base 7ab93a75: boundaries, versions, line caps, post-wave-4 integrate changes, merged docs"
+  ],
+  "frozen_head": "a2814c78d384709fd6de5a7f1425d28420325625",
+  "crates": [
+    {
+      "crate": "sc-composer",
+      "lines": 11888,
+      "limit": 12440
+    },
+    {
+      "crate": "sc-composer-beads",
+      "lines": 6537,
+      "limit": 6890
+    },
+    {
+      "crate": "sc-compose",
+      "lines": 5065,
+      "limit": 5120
+    },
+    {
+      "crate": "sc-compose-reports",
+      "lines": 2133,
+      "limit": 2352
+    },
+    {
+      "crate": "sc-compose-packs",
+      "lines": 577,
+      "limit": 632
+    },
+    {
+      "crate": "sc-compose-config",
+      "lines": 659,
+      "limit": 672
+    },
+    {
+      "crate": "python",
+      "lines": 2592,
+      "limit": 2615
+    },
+    {
+      "crate": "sc-composer-beads-python",
+      "lines": 730,
+      "limit": 733
+    },
+    {
+      "crate": "sc-error",
+      "lines": 543,
+      "limit": 603
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0
+}

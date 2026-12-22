@@ -1,0 +1,121 @@
+{
+  "reviewer": "hexide-bd-reviewer team-lead",
+  "mode": "aggressive",
+  "scope": [
+    "sc-compose"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "sc-compose",
+      "lines": 4344,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.123",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/dispatch.rs:94",
+      "summary": "observe_command logs success from Result::is_ok; failed lint/validate/bead (Ok(exit 2)) recorded as completed",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.125",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:225",
+      "summary": "three hand-built serialize errors override exit to 3 against CLASS_EXIT",
+      "net_line_delta": -14,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.127",
+      "severity": "important",
+      "location": "crates/sc-compose/src/render_request/mode.rs:26",
+      "summary": "ReviewConfiguration hints as plain strings with no typed RecoveryHints detail",
+      "net_line_delta": -3,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.129",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/workspace.rs:15",
+      "summary": "expect() on prompts_dir.parent() in production",
+      "net_line_delta": -2,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.131",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/reports/mod.rs:5",
+      "summary": "print_report_result takes unpacked tuples three times from one MaterializedReport",
+      "net_line_delta": -34,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.133",
+      "severity": "important",
+      "location": "crates/sc-compose/src/observer_impl.rs:15",
+      "summary": "runtime fallback machinery for twelve literal log labels",
+      "net_line_delta": -45,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.135",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/observer_impl.rs:75",
+      "summary": "command start/end event structs and returned observer only for tests",
+      "net_line_delta": -20,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.137",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/extract.rs:74",
+      "summary": "forwarding wrappers and duplicated append guard",
+      "net_line_delta": -16,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.139",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/command_error.rs:10",
+      "summary": "show_allowed_roots flag for one caller that cannot carry roots",
+      "net_line_delta": -9,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.142",
+      "severity": "important",
+      "location": "crates/sc-compose/src/commands/template_init.rs:23",
+      "summary": "typed ERR_ARGUMENT from try_new discarded and rebuilt by hand",
+      "net_line_delta": -10,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -153,
+  "lines_removable_by_crate": {
+    "sc-compose": 153
+  },
+  "area_verdicts": {
+    "1_wheel_error_path": "not optimal: existing findings comp-phase-ab.42-.50 total 125 removable counted lines; sc-compose side is .47 (20) and .48 (8); not re-filed",
+    "2_one_yaml_decoder": "not optimal: existing findings comp-phase-ab.52-.63 total 151 removable counted lines; sc-compose callers (render_request/vars.rs load_var_source) are thin delegation, clean",
+    "3_parse_yaml_mapping_source_entry": "not optimal: comp-phase-ab.40 and .41 total 18 removable counted lines"
+  },
+  "rh1_gate_edit_audit": "items 1-3 checked by earlier review (comp-phase-ab.85 notes: not weakened); item 4 and the inverted cause assertion are open as comp-phase-ab.84 and .85; sc-compose files in the diff (command_error.rs, compose_output.rs, examples.rs, help.rs, mod.rs, templates.rs, workspace.rs, main.rs) show no gate edit beyond those",
+  "not_reviewed": [
+    {
+      "what": "tests (inline cfg(test) modules, main_tests.rs, tests/, test-support/), docs/manual markdown",
+      "why": "not production; counts exclude them"
+    },
+    {
+      "what": "exact sc-lint line counts and crate limit",
+      "why": "sc-lint python module missing here; 4344 is a local non-blank non-comment approximation excluding messages.rs and exit_codes.rs; limit unknown (0)"
+    },
+    {
+      "what": "cross-crate verdict details for areas 1-3",
+      "why": "cited from existing findings, not re-verified in this crate scope"
+    }
+  ]
+}

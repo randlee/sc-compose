@@ -4,17 +4,13 @@ mod logger;
 mod tests;
 mod text;
 
-use sc_observability_types::ValueValidationError;
-
 pub(crate) const SERVICE_NAME: &str = "sc-compose";
 
-pub(crate) fn validated_service_name() -> Result<sc_observability::ServiceName, ValueValidationError>
-{
+pub(crate) fn service_name() -> sc_observability::ServiceName {
     sc_observability::ServiceName::new(SERVICE_NAME)
+        .unwrap_or_else(|error| panic!("invalid observability service name: {error}"))
 }
 
 pub(crate) use json::health_json_value;
-pub(crate) use logger::build_logger;
-#[cfg(test)]
 pub(crate) use logger::build_logger_for_root;
 pub(crate) use text::print_observability_health;

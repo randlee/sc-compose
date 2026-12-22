@@ -10,10 +10,10 @@ pub(crate) use policy::{
 };
 pub(crate) use request::{PyComposeRequest, PyLoadedTemplateRequest, PyNamedTemplateAsset};
 pub(crate) use results::{
-    PyComposeResult, PyDiagnostic, PyExpandedTemplate, PyExtractionDiagnostic,
+    PyComposeResult, PyDiagnostic, PyEffectiveRoots, PyExpandedTemplate, PyExtractionDiagnostic,
     PyExtractionOccurrence, PyExtractionPathSegment, PyExtractionReport, PyExtractionSource,
     PyFrontmatter, PyFrontmatterInitResult, PyInitResult, PyParsedTemplate, PyRenderedArtifact,
-    PyRenderer, PyResolveResult, PyValidationReport, PyVerifyResult,
+    PyRenderer, PyResolveResult, PyValidationReport, PyVerifyResult, PyWriteResult,
 };
 
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -26,6 +26,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyPassConfig>()?;
     module.add_class::<PyComposeRequest>()?;
     module.add_class::<PyDiagnostic>()?;
+    module.add_class::<PyEffectiveRoots>()?;
     module.add_class::<PyExtractionReport>()?;
     module.add_class::<PyExtractionOccurrence>()?;
     module.add_class::<PyExtractionSource>()?;
@@ -42,6 +43,7 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyParsedTemplate>()?;
     module.add_class::<PyExpandedTemplate>()?;
     module.add_class::<PyFrontmatterInitResult>()?;
+    module.add_class::<PyWriteResult>()?;
     module.add_class::<PyInitResult>()?;
     module.add_class::<PyRenderer>()?;
     Ok(())

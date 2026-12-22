@@ -23,7 +23,7 @@ trickle them across multiple rounds unless the plan changed between rounds.
 
 ## Required Reference
 
-Always read `.claude/skills/atm-beads/resources/atm-beads-plan-guidelines.md`.
+Always read `.atm-bd/atm-beads/resources/atm-beads-plan-guidelines.md`.
 The plan is in beads: read "sprint doc" as "sprint bead".
 
 ## Input Contract
@@ -41,8 +41,8 @@ rendered from `plan-scope-reviewer-assignment.json.j2`:
   "phase_root_doc": "/scratch/atm-phase-bd-plan.md",
   "plan_docs": ["/scratch/atm-bd-1-plan.md", "/scratch/atm-bd-2-plan.md"],
   "reference_docs": [
-    ".claude/skills/atm-beads/resources/atm-beads-plan-guidelines.md",
-    ".claude/skills/atm-beads/resources/planning.md",
+    ".atm-bd/atm-beads/resources/atm-beads-plan-guidelines.md",
+    ".atm-bd/atm-beads/resources/planning.md",
     "docs/architecture.md"
   ],
   "worktree_path": "/absolute/path/to/main/checkout",
@@ -68,7 +68,7 @@ entry holds one dev bead, as `bd show <bead> --json` printed it, in a fenced
 `owned_paths`, `relation`, `layer`, `branch`, `pr_target`, `requirements`,
 `adrs`, `vertical_rationale` when present) and `dependencies`. The phase
 root's `design` holds the boundary map and the wave table. A `blocks` edge
-from `<parent>-sanity` into a dev bead is that bead's `must_follow` edge;
+from a predecessor container into dependent work is the `must_follow` edge;
 compute the critical path, width and sprint count from those edges yourself
 and report them, whatever the wave table claims. For a plan in markdown,
 `phase_root_doc` is the phase plan document and `plan_docs` are its sprint

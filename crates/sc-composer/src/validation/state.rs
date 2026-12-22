@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use time::OffsetDateTime;
@@ -6,8 +6,8 @@ use time::format_description::well_known::Rfc3339;
 use time::macros::format_description;
 
 use crate::ExpandedTemplate;
-use crate::discovery::{ScanMode, discover_all_pass_tokens_for, discover_tokens_for};
-use crate::frontmatter::{Frontmatter, ParsedTemplate};
+use crate::discovery::{ScanMode, discover_all_pass_offsets_for, discover_offsets_for};
+use crate::frontmatter::Frontmatter;
 use crate::types::{ComposeRequest, VariableName, VariableSource};
 
 use super::ValidationState;
@@ -85,26 +85,29 @@ fn populate_pass_validation_maps(
     expanded: &ExpandedTemplate,
     mode: ScanMode,
 ) {
-    let root_path = expanded.resolved_files.first();
     let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| {
-            root_path
-                .is_some_and(|root| path == root)
-                .then(|| passes.clone())
-        })
-        .unwrap_or_default();
+        .resolved_files
+        .first()
+        .map_or(&[][..], |root| expanded.root_passes(&[root]));
     if root_passes.is_empty() {
-        state.referenced_variables = discover_tokens_for(&expanded.text, 2, mode);
+        state.reference_offsets = discover_offsets_for(&expanded.text, 2, mode);
+        state.referenced_variables = state.reference_offsets.keys().cloned().collect();
         return;
     }
 
-    let parsed = ParsedTemplate::from_parts(root_passes, expanded.text.clone());
-
-    let referenced_variables_by_pass = discover_all_pass_tokens_for(&parsed, mode);
-    let root_pass_declared = parsed
-        .passes()
+    let offsets_by_pass = discover_all_pass_offsets_for(root_passes, &expanded.text, mode);
+    for (variable, offset) in offsets_by_pass.values().flatten() {
+        let first = state
+            .reference_offsets
+            .entry(variable.clone())
+            .or_insert(*offset);
+        *first = (*first).min(*offset);
+    }
+    let referenced_variables_by_pass = offsets_by_pass
+        .into_iter()
+        .map(|(pass, offsets)| (pass, offsets.into_keys().collect::<BTreeSet<_>>()))
+        .collect::<BTreeMap<_, _>>();
+    let root_pass_declared = root_passes
         .iter()
         .flat_map(|pass| {
             pass.required_variables()
@@ -126,8 +129,7 @@ fn populate_pass_validation_maps(
         .cloned()
         .collect();
     state.referenced_variables_by_pass = referenced_variables_by_pass;
-    state.declared_variables_by_pass = parsed
-        .passes()
+    state.declared_variables_by_pass = root_passes
         .iter()
         .map(|pass| {
             let declared = shared_declared
@@ -141,7 +143,7 @@ fn populate_pass_validation_maps(
         })
         .collect();
 
-    for pass in parsed.passes() {
+    for pass in root_passes {
         let pass_number = usize::from(pass.pass_number());
         for variable in pass.defaults().keys() {
             state
@@ -154,41 +156,38 @@ fn populate_pass_validation_maps(
 }
 
 pub(crate) fn inject_builtin_vars(state: &mut ValidationState, template_path: &Path) {
-    let now = OffsetDateTime::now_utc();
-    insert_builtin_var(
+    inject_builtins(
         state,
-        super::BUILTIN_VARIABLE_NAMES[0],
         template_path.file_name().map_or_else(
             || "unknown".to_owned(),
             |name| name.to_string_lossy().into_owned(),
         ),
     );
-    insert_builtin_var(state, super::BUILTIN_VARIABLE_NAMES[1], current_hostname());
-    insert_builtin_var(state, super::BUILTIN_VARIABLE_NAMES[2], current_username());
-    insert_builtin_var(
-        state,
-        super::BUILTIN_VARIABLE_NAMES[3],
-        format_render_date(now),
-    );
-    insert_builtin_var(
-        state,
-        super::BUILTIN_VARIABLE_NAMES[4],
-        format_render_timestamp(now),
-    );
+}
+
+fn inject_builtins(state: &mut ValidationState, template_name: String) {
+    let now = OffsetDateTime::now_utc();
+    let values = [
+        (super::TEMPLATE_NAME, template_name),
+        (super::HOSTNAME, current_hostname()),
+        (super::USERNAME, current_username()),
+        (super::RENDER_DATE, format_render_date(now)),
+        (super::RENDER_TIMESTAMP, format_render_timestamp(now)),
+    ];
+    for (raw, value) in values {
+        insert_builtin_var(state, raw, value);
+    }
 }
 
 fn declare_builtin_variables(state: &mut ValidationState) {
     for raw_name in super::BUILTIN_VARIABLE_NAMES {
-        if let Ok(name) = VariableName::new(raw_name) {
-            state.declared_variables.insert(name);
-        }
+        let name = VariableName::new(raw_name).expect("built-in variable name is valid");
+        state.declared_variables.insert(name);
     }
 }
 
 fn insert_builtin_var(state: &mut ValidationState, raw_name: &'static str, value: String) {
-    let Ok(name) = VariableName::new(raw_name) else {
-        return;
-    };
+    let name = VariableName::new(raw_name).expect("built-in variable name is valid");
     let preserve_caller_value = matches!(
         state.variable_sources.get(&name),
         Some(VariableSource::Environment | VariableSource::ExplicitInput)
@@ -205,34 +204,11 @@ fn insert_builtin_var(state: &mut ValidationState, raw_name: &'static str, value
 }
 
 fn format_render_date(now: OffsetDateTime) -> String {
-    now.format(RENDER_DATE_FORMAT)
-        .unwrap_or_else(|_| render_date_fallback(now))
+    now.format(RENDER_DATE_FORMAT).unwrap_or_default()
 }
 
 fn format_render_timestamp(now: OffsetDateTime) -> String {
-    now.format(&Rfc3339)
-        .unwrap_or_else(|_| render_timestamp_fallback(now))
-}
-
-fn render_date_fallback(now: OffsetDateTime) -> String {
-    format!(
-        "{:04}-{:02}-{:02}",
-        now.year(),
-        u8::from(now.month()),
-        now.day()
-    )
-}
-
-fn render_timestamp_fallback(now: OffsetDateTime) -> String {
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-        now.year(),
-        u8::from(now.month()),
-        now.day(),
-        now.hour(),
-        now.minute(),
-        now.second()
-    )
+    now.format(&Rfc3339).unwrap_or_default()
 }
 
 fn current_hostname() -> String {
@@ -242,14 +218,10 @@ fn current_hostname() -> String {
 }
 
 fn current_username() -> String {
-    environment_value("USER")
-        .or_else(|| environment_value("USERNAME"))
+    std::env::var_os("USER")
+        .or_else(|| std::env::var_os("USERNAME"))
         .and_then(|value| value.into_string().ok())
         .unwrap_or_else(|| "unknown".to_owned())
-}
-
-fn environment_value(name: &str) -> Option<std::ffi::OsString> {
-    std::env::vars_os().find_map(|(key, value)| (key == name).then_some(value))
 }
 
 fn merge_frontmatter(
@@ -314,6 +286,20 @@ mod tests {
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, VariableName, VariableSource,
     };
+
+    #[test]
+    fn controlled_builtin_timestamps_preserve_fractional_bytes() {
+        let modern = time::Date::from_calendar_date(2026, time::Month::January, 2)
+            .unwrap()
+            .with_hms_nano(3, 4, 5, 123_000_000)
+            .unwrap()
+            .assume_utc();
+        assert_eq!(super::format_render_date(modern), "2026-01-02");
+        assert_eq!(
+            super::format_render_timestamp(modern),
+            "2026-01-02T03:04:05.123Z"
+        );
+    }
 
     #[test]
     fn collect_validation_state_characterizes_i5_loop_context_maps() {

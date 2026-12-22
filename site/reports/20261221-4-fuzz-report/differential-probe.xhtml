@@ -1,0 +1,86 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-intentional_boundary">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0004 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DEP-r10&quot;,
+      &quot;summary&quot;: &quot;DEPRECATE list: bodies equal v1.9.0 for {# {{ zz }} #}, {% if for %}, {{ my-name }}; the product emits no deprecation diagnostic for them (none in v1.9.0, and docs/requirements.md defines none). The deprecation label is the report classification deprecated-v17, as in run 9. Note: the token inside a comment is still reported as ERR_VAL_UNDECLARED_TOKEN zz under --json validation (same as v1.9.0).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DP-1r9&quot;,
+      &quot;summary&quot;: &quot;Carried from run 9: &#x27;--pass 1&#x27; without --all -&gt; ERR_CONFIG_PARSE exit 3 (approved exception in requirements.md).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;DP-2r9&quot;,
+      &quot;summary&quot;: &quot;Carried from run 9: YAML complex key -&gt; ERR_VAL_OBJECT_SHAPE exit 3; reconfirmed by shape-probe for alias-as-key.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 93,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;failed_breakdown&quot;: &quot;0 KEEP failures, 0 metamorphic failures, 0 render-byte regressions. The 3 &#x27;failed&#x27; are DEPRECATE cases with no product deprecation diagnostic: classified DEP-r10 intentional_boundary (no such diagnostic is specified; bodies equal v1.9.0; labelled deprecated-v17 in this report).&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;keep_list&quot;: {
+    &quot;json_escape_mode_legacy&quot;: &quot;PASS 10/10 (6 valid JSON with exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE; 4 malformed by generator, both binaries ERR_RENDER_JSON_MALFORMED)&quot;,
+    &quot;lenient_undefined&quot;: &quot;PASS 15/15&quot;,
+    &quot;multi_pass&quot;: &quot;PASS 15/15&quot;,
+    &quot;multi_pass_custom_delimiters&quot;: &quot;PASS 15/15&quot;,
+    &quot;no_frontmatter_bytes&quot;: &quot;PASS 30/30&quot;
+  },
+  &quot;passed&quot;: 90,
+  &quot;render_byte_regressions_vs_v190&quot;: 0,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261221-0004 (PR 1258, head c5f68ec7, baseline v1.9.0). Target: KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism. Ran 93 cases, 90 passed, 3 failed. Worker status: success. No confirmed bugs. Candidates: DEP-r10 (intentional_boundary), DP-1r9 (intentional_boundary), DP-2r9 (intentional_boundary). Breakdown: 0 KEEP failures, 0 metamorphic failures, 0 render-byte regressions. The 3 &#x27;failed&#x27; are DEPRECATE cases with no product deprecation diagnostic: classified DEP-r10 intentional_boundary (no such diagnostic is specified; bodies equal v1.9.0; labelled deprecated-v17 in this report).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">KEEP list head vs v1.9.0: no-frontmatter bytes, lenient undefined, multi-pass, multi-pass + custom delimiters, json_escape_mode legacy; DEPRECATE labels; metamorphic and determinism</th>
+        <td>93</td>
+        <td>90/93</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">DEP-r10</th><td><code>DEPRECATE list: bodies equal v1.9.0 for {# {{ zz }} #}, {% if for %}, {{ my-name }}; the product emits no deprecation diagnostic for them (none in v1.9.0, and docs/requirements.md defines none). The deprecation label is the report classification deprecated-v17, as in run 9. Note: the token inside a comment is still reported as ERR_VAL_UNDECLARED_TOKEN zz under --json validation (same as v1.9.0).</code></td><td>intentional_boundary: DEPRECATE list: bodies equal v1.9.0 for {# {{ zz }} #}, {% if for %}, {{ my-name }}; the product emits no deprecation diagnostic for them (none in v1.9.0, and docs/requirements.md defines none). The deprecation label is the report classification deprecated-v17, as in run 9. Note: the token inside a comment is still reported as ERR_VAL_UNDECLARED_TOKEN zz under --json validation (same as v1.9.0).</td></tr>
+        <tr><th scope="row">DP-1r9</th><td><code>Carried from run 9: &#x27;--pass 1&#x27; without --all -&gt; ERR_CONFIG_PARSE exit 3 (approved exception in requirements.md).</code></td><td>intentional_boundary: Carried from run 9: &#x27;--pass 1&#x27; without --all -&gt; ERR_CONFIG_PARSE exit 3 (approved exception in requirements.md).</td></tr>
+        <tr><th scope="row">DP-2r9</th><td><code>Carried from run 9: YAML complex key -&gt; ERR_VAL_OBJECT_SHAPE exit 3; reconfirmed by shape-probe for alias-as-key.</code></td><td>intentional_boundary: Carried from run 9: YAML complex key -&gt; ERR_VAL_OBJECT_SHAPE exit 3; reconfirmed by shape-probe for alias-as-key.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+  </section>
+</section>

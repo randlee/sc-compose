@@ -1,5 +1,6 @@
 //! Format-neutral matching for known-template scalar values.
 
+use crate::messages::CANDIDATE_BYTES;
 use std::ops::Range;
 
 use crate::types::VariableName;
@@ -31,20 +32,10 @@ pub(crate) struct RawTextCapture {
     pub(crate) rendered_text: String,
 }
 
-/// A candidate ambiguity that can be localized to a byte span.
-pub(crate) struct RawTextAmbiguity {
-    /// Candidate-relative ambiguity span, when known.
-    pub(crate) span: Option<Range<usize>>,
-    /// Human-readable ambiguity explanation.
-    pub(crate) message: String,
-}
-
 /// Result of shared raw-text matching.
 pub(crate) struct RawTextMatch {
     /// Captured variables in template order.
     pub(crate) captures: Vec<RawTextCapture>,
-    /// Non-fatal ambiguity, if an adapter elects to preserve one.
-    pub(crate) ambiguity: Option<RawTextAmbiguity>,
     /// Number of non-empty static segments matched.
     pub(crate) static_matches: usize,
 }
@@ -74,31 +65,11 @@ pub(crate) enum RawTextMatchError {
     },
 }
 
-/// Scope of a raw-text failure for adapter propagation.
-pub(crate) enum RawTextErrorScope {
-    /// The template request itself is invalid.
-    Request,
-    /// One candidate occurrence is invalid while others may continue.
-    Occurrence,
-}
-
-impl RawTextMatchError {
-    /// Return the programmatic request/occurrence scope marker.
-    pub(crate) const fn scope(&self) -> RawTextErrorScope {
-        match self {
-            Self::InvalidTemplate { .. } => RawTextErrorScope::Request,
-            Self::StaticMismatch { .. } | Self::AmbiguousDelimiter { .. } => {
-                RawTextErrorScope::Occurrence
-            }
-        }
-    }
-}
-
 /// Format a raw-text diagnostic with its candidate-relative byte span.
 pub(crate) fn format_diagnostic_message(message: &str, span: Option<Range<usize>>) -> String {
     span.map_or_else(
         || message.to_owned(),
-        |span| format!("{message} (candidate bytes {}..{})", span.start, span.end),
+        |span| sc_error::fill(CANDIDATE_BYTES, &[&message, &span.start, &span.end]),
     )
 }
 
@@ -241,7 +212,6 @@ pub(crate) fn match_raw_text(
     }
     Ok(RawTextMatch {
         captures,
-        ambiguity: None,
         static_matches,
     })
 }
@@ -263,7 +233,6 @@ fn match_static_text(input: &RawTextMatchInput<'_>) -> Result<RawTextMatch, RawT
     }
     Ok(RawTextMatch {
         captures: Vec::new(),
-        ambiguity: None,
         static_matches: usize::from(!expected.is_empty()),
     })
 }

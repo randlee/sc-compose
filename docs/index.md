@@ -195,7 +195,7 @@ sc-compose examples pytest-fixture \
 
   <table>
     <tr><td>Version</td><td><strong>1.9.0</strong> (latest release)</td></tr>
-    <tr><td>MSRV</td><td>Rust 1.94.1</td></tr>
+    <tr><td>MSRV</td><td>Rust 1.98.1</td></tr>
     <tr><td>Edition</td><td>2024</td></tr>
     <tr><td>Platforms</td><td>macOS, Linux, Windows</td></tr>
     <tr><td>Stability</td><td>stable 1.x release line</td></tr>

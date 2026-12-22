@@ -1,0 +1,169 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0001 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 141,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 12,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-001&quot;,
+    &quot;FUZZ-003&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_VARFILE&quot;,
+      &quot;expected_oracle&quot;: &quot;Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-001&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-002&quot;,
+        &quot;shape-probe-001&quot;,
+        &quot;template-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;top.json = [1]  (also x.json.j2 &#x27;{\&quot;value\&quot;: \&quot;{{ value }}\&quot;}&#x27; with --var &#x27;value=a\&quot;b&#x27;; @&lt;../outside/x.md&gt; include)&quot;,
+      &quot;minimal_template&quot;: &quot;v={{ v }}|&quot;,
+      &quot;observed_result&quot;: &quot;CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.&quot;,
+      &quot;requirement_trace&quot;: &quot;ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9&quot;,
+      &quot;root_cause&quot;: &quot;sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;printf &#x27;Hi {{ name }}\\n&#x27; &gt; &#x27;a b.md&#x27;; /Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose validate --json --root . --file &#x27;a b.md&#x27;; then run the printed command in sh&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_VAL_MISSING_FRONTMATTER&quot;,
+      &quot;expected_oracle&quot;: &quot;Campaign focus 4: the printed `sc-compose frontmatter-init --file &lt;path&gt;` must be accepted by the CLI as printed. requirements FR-1: diagnostics include a direct fix command.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-003&quot;,
+      &quot;merged_from&quot;: [
+        &quot;boundary-probe-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;template file named &#x27;a b.md&#x27; (or containing ; &#x27; \&quot; ` $ \\)&quot;,
+      &quot;minimal_template&quot;: &quot;Hi {{ name }}  (no frontmatter)&quot;,
+      &quot;observed_result&quot;: &quot;Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.&quot;,
+      &quot;regression_vs_v190&quot;: false,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;No new doc; quote the path (POSIX single quotes; platform-appropriate on Windows).&quot;,
+      &quot;requirement_trace&quot;: &quot;docs/requirements.md FR-1 (direct fix command)&quot;,
+      &quot;root_cause&quot;: &quot;codes.rs:29 message template interpolates {path} unquoted; validation/diagnostics.rs:287 passes path.display().&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;suggested_owner&quot;: &quot;sc-composer validation (err_val_missing_frontmatter raise site / codes.rs:29)&quot;,
+      &quot;test_path&quot;: &quot;crates/sc-compose/tests/fuzz_regressions.rs::missing_frontmatter_fix_command_is_shell_safe_as_printed (cfg(unix))&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-003&quot;,
+      &quot;next_owner&quot;: &quot;architect (clap usage-error ruling vs CLI/wheel code parity)&quot;,
+      &quot;observed_result&quot;: &quot;extract --format bogus: CLI ERR_CONFIG_PARSE (clap value error) vs wheel ERR_EXTRACT_FORMAT_UNSUPPORTED; same on v1.9.0&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-004&quot;,
+      &quot;next_owner&quot;: &quot;sc-composer extraction owner&quot;,
+      &quot;observed_result&quot;: &quot;extract --include 1bad / a-b accepted with empty result; &#x27;&#x27; and &#x27;a b&#x27; rejected&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-005&quot;,
+      &quot;next_owner&quot;: &quot;architect&quot;,
+      &quot;observed_result&quot;: &quot;ERR_VAL_MISSING_FRONTMATTER and repeated-variable ERR_EXTRACT_AMBIGUOUS emitted as warnings while catalog severity is Error&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-006&quot;,
+      &quot;next_owner&quot;: &quot;sc-compose frontmatter-init owner&quot;,
+      &quot;observed_result&quot;: &quot;frontmatter-init on path with missing parent dir gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root&#x27; instead of a RESOLVE_NOT_FOUND code&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;boundary-probe-007&quot;,
+      &quot;next_owner&quot;: &quot;sc-composer include owner&quot;,
+      &quot;observed_result&quot;: &quot;ERR_INCLUDE_ESCAPE &#x27;Allowed roots&#x27; list omits the enforced --root/cwd&quot;
+    }
+  ],
+  &quot;passed&quot;: 129,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe in campaign rel-20261220-0001 exercised: negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command. 141 cases ran, 129 passed, 12 failed. Classification confirmed_bug. Findings: FUZZ-001, FUZZ-003. Other candidates: 5.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command</th>
+        <td>141</td>
+        <td>129/141</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">boundary-probe-002 (FUZZ-001)</th><td><code>template: v={{ v }}| | input: top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></td><td>confirmed_bug: CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</td></tr>
+        <tr><th scope="row">boundary-probe-001 (FUZZ-003)</th><td><code>template: Hi {{ name }}  (no frontmatter) | input: template file named &#x27;a b.md&#x27; (or containing ; &#x27; &quot; ` $ \)</code></td><td>confirmed_bug: Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.</td></tr>
+        <tr><th scope="row">boundary-probe-003</th><td><code>extract --format bogus: CLI ERR_CONFIG_PARSE (clap value error) vs wheel ERR_EXTRACT_FORMAT_UNSUPPORTED; same on v1.9.0</code></td><td>inconclusive; owner: architect (clap usage-error ruling vs CLI/wheel code parity)</td></tr>
+        <tr><th scope="row">boundary-probe-004</th><td><code>extract --include 1bad / a-b accepted with empty result; &#x27;&#x27; and &#x27;a b&#x27; rejected</code></td><td>inconclusive; owner: sc-composer extraction owner</td></tr>
+        <tr><th scope="row">boundary-probe-005</th><td><code>ERR_VAL_MISSING_FRONTMATTER and repeated-variable ERR_EXTRACT_AMBIGUOUS emitted as warnings while catalog severity is Error</code></td><td>inconclusive; owner: architect</td></tr>
+        <tr><th scope="row">boundary-probe-006</th><td><code>frontmatter-init on path with missing parent dir gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root&#x27; instead of a RESOLVE_NOT_FOUND code</code></td><td>inconclusive; owner: sc-compose frontmatter-init owner</td></tr>
+        <tr><th scope="row">boundary-probe-007</th><td><code>ERR_INCLUDE_ESCAPE &#x27;Allowed roots&#x27; list omits the enforced --root/cwd</code></td><td>inconclusive; owner: sc-composer include owner</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-001</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>v={{ v }}|</code></dd>
+        <dt>Input</dt><dd><code>top.json = [1]  (also x.json.j2 &#x27;{&quot;value&quot;: &quot;{{ value }}&quot;}&#x27; with --var &#x27;value=a&quot;b&#x27;; @&lt;../outside/x.md&gt; include)</code></dd>
+        <dt>Expected</dt><dd>Each coded failure carries its catalog hint: codes.rs:52 &#x27;Correct the var-file as the message describes.&#x27;, codes.rs:48 &#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27; CHANGELOG.md:9 [Unreleased] says &#x27;Error hints added for 107 codes.&#x27;</dd>
+        <dt>Observed</dt><dd>CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.</dd>
+        <dt>Requirement / ADR</dt><dd>ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.</dd>
+        <dt>Root cause</dt><dd>sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-003</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>Hi {{ name }}  (no frontmatter)</code></dd>
+        <dt>Input</dt><dd><code>template file named &#x27;a b.md&#x27; (or containing ; &#x27; &quot; ` $ \)</code></dd>
+        <dt>Expected</dt><dd>Campaign focus 4: the printed `sc-compose frontmatter-init --file &lt;path&gt;` must be accepted by the CLI as printed. requirements FR-1: diagnostics include a direct fix command.</dd>
+        <dt>Observed</dt><dd>Printed: sc-compose frontmatter-init --file /.../a b.md -&gt; clap &#x27;unexpected argument b.md&#x27; rc 3. A file named &#x27;x;touch PWNED;.md&#x27; prints an unquoted &#x27;;&#x27; and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.</dd>
+        <dt>Requirement / ADR</dt><dd>docs/requirements.md FR-1 (direct fix command)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>No new doc; quote the path (POSIX single quotes; platform-appropriate on Windows).</dd>
+        <dt>Root cause</dt><dd>codes.rs:29 message template interpolates {path} unquoted; validation/diagnostics.rs:287 passes path.display().</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

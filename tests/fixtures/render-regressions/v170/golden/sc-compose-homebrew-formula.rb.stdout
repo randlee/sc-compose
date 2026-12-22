@@ -1,0 +1,30 @@
+class formula_class-value < Formula
+  desc "description-value"
+  homepage "homepage-value"
+  version "version-value"
+  license "license-value"
+
+  on_macos do
+    on_arm do
+      url "macos_arm_url-value"
+      sha256 "macos_arm_sha256-value"
+    end
+
+    on_intel do
+      url "macos_intel_url-value"
+      sha256 "macos_intel_sha256-value"
+    end
+  end
+
+  on_linux do
+    url "linux_url-value"
+    sha256 "linux_sha256-value"
+  end
+
+  def install
+  end
+
+  test do
+    assert_match "test_output-value", shell_output("#{bin}/" + "test_binary-value" + " " + "test_command-value")
+  end
+end

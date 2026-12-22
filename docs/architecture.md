@@ -54,7 +54,7 @@ The goals are:
                   +-----------+-------------------+
 ```
 
-ATM-specific integration attaches above the two-crate boundary. `sc-composer`
+ATM-specific integration attaches above the workspace boundary. `sc-composer`
 never imports ATM types, defines its observer hooks locally, and receives
 concrete logging behavior through trait injection rather than a direct
 dependency on `sc-observability`.
@@ -77,35 +77,25 @@ dependency on `sc-observability`.
 
 ### 3.2 `sc-compose`
 
-`sc-compose` is the CLI binary crate. It owns:
+`sc-compose` is the CLI binary crate. It owns only:
 
 - argument parsing,
 - command dispatch,
 - output formatting,
-- exit codes,
-- file-writing UX,
+- exit-code mapping,
 - CLI-facing observability wiring,
-- bundled example-pack discovery,
-- user template-pack discovery and storage,
-- pack metadata parsing,
-- templates add workflows,
-- bundled CLI feature manuals (`help_topics` module: one ordered
-  `(topic_name, content)` registry, each entry's content embedded from a
-  single `crates/sc-compose/docs/manual/<topic>.md` file via `include_str!`;
-  no per-topic Rust modules or hand-written string constants; manual sources
-  live inside the crate directory, not under top-level `docs/`, because
-  `cargo package`'s isolated verify build cannot see files outside the
-  package root).
-- exclusive ownership of the `help_topics` module and ordered manual-topic
-  registry; `sc-composer` and `bindings/python` do not define, import, or
-  mutate manual-topic metadata.
-- `render --append` (FR-7, FR-7b, FR-8a): validated, compacted JSON Lines
-  append under an exclusive `std::fs::File::lock`. All file I/O stays in the
-  CLI; `sc-composer` only contributes the two additive `DiagnosticCode`
-  variants `ErrRenderAppendNotObject` and `ErrRenderAppendNoFinalNewline`.
-- the `bead preview-attach` / `bead attach` subcommands, which, like the other
-  `bead` subcommands, read one request file and print the
-  `sc-composer-beads` receipt.
+- bundled CLI feature manuals and the `reference` command (`help_topics`
+  module: one ordered `(topic_name, content)` registry, each entry's content
+  embedded from a single `crates/sc-compose/docs/manual/<topic>.md` file via
+  `include_str!`; no per-topic Rust modules or hand-written string constants;
+  manual sources live inside the crate directory, not under top-level
+  `docs/`, because `cargo package`'s isolated verify build cannot see files
+  outside the package root). `sc-composer` and `bindings/python` do not
+  define, import, or mutate manual-topic metadata.
+
+Every other feature (pack discovery, storage and metadata, `templates add`,
+`--var-file`, `render --append` I/O validation, `template-init`, reports) is owned by the library named in
+[CLI feature ownership](#cli-feature-ownership).
 
 ### 3.3 `bindings/python`
 
@@ -117,13 +107,8 @@ dependency on `sc-observability`.
 - Python wheel smoke tests,
 - Python-facing request/result shims over `sc-composer`.
 
-It must remain an adapter layer only. It does not own:
-
-- CLI argument parsing,
-- observability or logger wiring,
-- report runtime helpers,
-- ATM-specific integration,
-- any semantic reimplementation of composition or validation behavior.
+It must remain an adapter layer only; it does not reimplement composition or
+validation behavior.
 
 ### 3.4 `sc-sha`
 
@@ -231,45 +216,11 @@ descendant-tree cleanup guarantee.
 `bindings/sc-composer-beads-python` is a thin Maturin/PyO3 adapter over
 `sc-composer-beads`. It owns only Python conversion, packaging, and the
 versioned request/receipt presentation surface. It must not reimplement Beads
-formula validation or process execution, and must not depend on `sc-compose`,
-`sc-composer`, a Beads source/database library, ATM/runtime code, or another
-adapter.
+formula validation or process execution.
 
 ### 3.8 Dependency Direction
 
-Required dependency direction:
-
-- `sc-compose` -> `sc-composer`
-- `sc-compose` -> `sc-composer-beads`
-- `sc-compose` -> `sc-observability`
-- `sc-composer` -> `sc-sha`
-- `sc-composer-beads` -> `sc-composer`
-- `bindings/python` -> `sc-composer`
-- `bindings/sc-composer-beads-python` -> `sc-composer-beads`
-- `bindings/sc-sha-python` -> `sc-sha`
-- `bindings/sc-sha-go` -> `sc-sha`
-- `sc-observability` -> `sc-observability-types`
-
-Required observability split:
-
-- `sc-observability` is the concrete logging integration target for the CLI.
-- `sc-composer` keeps its observer interfaces local.
-
-Forbidden dependency direction:
-
-- `sc-composer` -> `sc-compose`
-- `sc-composer-beads` -> `sc-compose`
-- `sc-composer-beads` -> foreign-language adapters
-- `sc-composer-beads` -> Beads source/database libraries
-- `sc-composer-beads` -> orchestration-specific runtime crates
-- `sc-composer` -> `bindings/python`
-- `sc-composer` -> `sc-observability`
-- `bindings/python` -> `sc-compose`
-- `bindings/python` -> `sc-observability`
-- `bindings/python` -> orchestration-specific runtime crates
-- `sc-composer` -> orchestration-specific runtime crates
-- `sc-composer` -> mailbox helpers, daemon helpers, team-state helpers, or
-  runtime-specific home-resolution helpers
+See CLAUDE.md Boundary Rules and boundaries/*/*.toml.
 
 ### 3.9 ATM Integration Model
 
@@ -277,6 +228,7 @@ ATM integration is an adapter concern outside this repository.
 
 - An ATM adapter depends on `sc-composer` or `sc-compose`; this repository does
   not depend on ATM crates.
+
 - The adapter constructs `ComposeRequest` values and calls either
   `render_template()` for one-shot usage or the `Renderer` API for
   repeated rendering.
@@ -284,6 +236,16 @@ ATM integration is an adapter concern outside this repository.
   through the library's trait-based observability hooks.
 - `sc-composer` never imports ATM types, mailbox abstractions, spool paths, or
   runtime-management helpers.
+
+### 3.10 sc-error
+
+sc-error is the shared error value crate. It owns Error, Class, Code, Severity,
+fill, the error_codes! macro and the Catalog data the macro emits, plus the
+table-test helpers uncovered_classes and duplicate_wires. It has no
+dependencies and names nothing from sc-compose or ATM; every library and
+adapter in this repository depends on it (CLAUDE.md rule 17). It moves to the
+sc-observability repository when Logger::log_error is built there (ADR-0029
+D1, D6).
 
 ## 4. Module Architecture
 
@@ -344,8 +306,13 @@ ATM integration is an adapter concern outside this repository.
   - returns structured drift-check results for both library callers and the
     CLI wrapper.
 - `error`
-  - defines crate-owned error types and shared recovery-hint structures,
-  - maps lower-level failures into stable public categories.
+  - the library's one `sc_error::error_codes!` call (`codes.rs`: seven classes
+    `Resolve`, `Include`, `Validation`, `Render`, `Config`, `Extract`, `Notice`
+    and every code row), the typed details (`IncludeChain`, `RenderLocation`,
+    `RecoveryHints`, the validation diagnostic list) and the free accessors
+    that read them (`error_location`, `error_column`, `include_chain`,
+    `recovery_hints`, `diagnostics`); maps lower-level failures into stable
+    codes and classes.
 - `diagnostics`
   - defines diagnostic types,
   - defines the JSON diagnostic schema contract.
@@ -591,6 +558,8 @@ Required library surface:
   the runtime-agnostic entry point for callers that already loaded template
   text outside `sc-composer`
 
+ComposeError and RenderError are aliases of sc_error::Error.
+
 Primary render-entrypoint decision:
 
 - `Renderer` is the primary long-lived rendering API because it can retain a
@@ -658,7 +627,8 @@ Semantics:
 `PassConfig`
 
 - `pass_number: u8`
-- `required_variables: Vec<VariableName>`
+- `required_variables: Vec<VariableName>` (carried, not enforced: required
+  variables are enforced from template frontmatter only)
 - `defaults: Map<VariableName, InputValue>`
 - `metadata: Map<String, MetadataValue>`
 
@@ -709,13 +679,8 @@ Compatibility rule:
 - `errors: Vec<Diagnostic>`
 - `resolve_result: ResolveResult`
 
-`ComposeError`
-
-- `Resolve(ResolveError)`
-- `Include(IncludeError)`
-- `Validation(ValidationError)`
-- `Render(RenderError)`
-- `Config(ConfigError)`
+ComposeError is an alias of sc_error::Error; class() is one of Resolve,
+Include, Validation, Render, Config, Extract, Notice.
 
 `FrontmatterInitResult`
 
@@ -729,7 +694,7 @@ Template-init contract:
 
 - `template-init` consumes an input file plus one or more pass-scoped variable
   maps from the CLI wrapper.
-- Replacement planning is CLI-owned in `sc-compose` and sorts all pass-scoped
+- Replacement planning sorts all pass-scoped
   literal values globally longest-first, with higher pass numbers breaking ties,
   so specific strings are reserved before substrings anywhere in the file.
 - Generated headers are emitted in outer-to-inner order and include `pass: N`
@@ -737,8 +702,8 @@ Template-init contract:
 - If the resulting template is effectively single-pass, the emitted header is
   normalized back to the shipped `1.2.x` single-header shape:
   `required_variables`, `defaults: {}`, `metadata: {}`, and no `pass: 1`.
-- `template-init` remains CLI-owned in `sc-compose`; `sc-composer` owns only
-  the reusable workspace/helper types needed to support the conversion.
+- `template-init` is owned by the library named in
+  [CLI feature ownership](#cli-feature-ownership).
 
 `InitResult`
 
@@ -791,13 +756,9 @@ The Python adapter exposes this in-memory report through
 exclude=None)`. XML remains the backward-compatible default, while the
 approved JSON adapter selects the same shared extraction entry point with
 `format="json"`. Its report and provenance objects are wrappers over the
-`sc-composer` values, and fatal extraction conditions use the adapter's
-existing `ScConfigError` family with the canonical extraction code; Python
-does not implement a second extraction algorithm. Here, “reuse the existing
-exception hierarchy” means that all fatal extraction inputs use that
-established `ScConfigError` class and expose the Rust diagnostic code,
-recovery hints, and diagnostic detail; it does not introduce a Python-only
-extraction exception subclass.
+`sc-composer` values. A fatal extraction condition is returned as the wheel's
+`ScError` value with the library's code, details and hints unchanged
+(ADR-0029 D9); Python does not implement a second extraction algorithm.
 
 This capability is implemented from scratch in the production Rust library,
 Python adapter, and CLI. Prior reverse-extraction research informs the
@@ -862,7 +823,7 @@ Raw mode is known-template, in-memory text matching for Markdown and other
 unstructured text. It uses the H shared matcher, applies include/exclude
 filters before report construction while retaining filtered variables for
 neighboring capture matching, and uses only the stable raw diagnostic set
-`ERR_EXTRACT_INVALID_REQUEST`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
+`ERR_ARGUMENT`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
 `ERR_EXTRACT_AMBIGUOUS`, and `WARN_EXTRACT_LOW_CONFIDENCE`.
 
 XML's Phase-I structural extension allows one full element-content placeholder
@@ -960,30 +921,37 @@ Minimal diagnostic record:
 
 ## 11. Error Model (FR-7, FR-8)
 
-`sc-composer` must expose crate-owned canonical public error types.
+`sc-composer` exposes the shared `sc_error::Error` value.
 
-Required error structs:
+Required error classes:
 
-- `ResolveError`
-- `IncludeError`
-- `ValidationError`
-- `RenderError`
-- `ConfigError`
+- Resolve
+- Include
+- Validation
+- Render
+- Config
+- Extract
+- Notice
 
 Error requirements:
 
 - every canonical error carries an underlying `source()` cause chain when one
   exists,
-- include-related errors carry the include chain when applicable,
-- configuration and validation failures may carry structured recovery hints,
+- include-related errors carry the include chain when applicable, available
+  through `include_chain(&Error)`,
+- configuration and validation failures may carry structured recovery hints
+  through `RecoveryHints` and `recovery_hints(&Error)`,
+- validation diagnostics remain available through `diagnostics(&Error)`; source
+  locations are available through `error_location(&Error)` and
+  `error_column(&Error)`,
 - recovery hints must remain structured data rather than prose-only strings.
 
 CLI boundary rule:
 
 - `sc-compose` may wrap library errors with `anyhow` or `eyre` at the command
   boundary,
-- `sc-composer` public APIs must return the canonical error types defined in
-  this document, not `anyhow::Error` or third-party engine error types.
+- `sc-composer` public APIs must return `sc_error::Error`, not
+  `anyhow::Error` or third-party engine error types.
 
 ## 12. Request Lifecycle (FR-2, FR-3, FR-6)
 
@@ -1033,7 +1001,7 @@ Command mapping:
 - `validate` -> `validate`
 - `bead` -> `execute_bead_request`
 - `frontmatter-init` -> `frontmatter_init`
-- `template-init` -> CLI-owned `template_init_file` rewrite path
+- `template-init` -> see [CLI feature ownership](#cli-feature-ownership)
 - `init` -> `init_workspace`
 - `verify` -> `verify`
 - `extract` -> `extract`
@@ -1426,22 +1394,108 @@ Schema notes:
 
 ### 13.2 JSON Template Contract Lint
 
-`validate --lint` and the repository-level `template-contracts` target share
-the source scanner in `crates/sc-composer/src/template_scanner.rs`.
+`validate --lint` and the source scanner lives in `crates/sc-composer/src/template_scanner.rs`.
 The scanner expands includes through `sc-composer`, classifies JSON templates
 using the shared suffix helper, and reports source paths, include chains,
 line/column locations, effective mode, and canonical diagnostics. The
-repository target is an allowlisted local `sc-compose` target registered in
-`.sc/sc-lint/targets/template-contracts.toml`; it does not invoke a second
-Python or shell parser. Its normal sc-lint report materializes both the JSON
-raw artifact and the HTML index, and records whether a context-backed render
-was available. Static source findings never claim that an unrendered dynamic
+`sc-compose lint` command and its repository
+`template-contracts` target are RETIRED (Rand ruling 2026-12-13: "We don't
+add sc-lint to product."). Static source findings never claim that an unrendered dynamic
 branch has been proven safe.
 
-`just lint` keeps the existing external sc-lint profile and runs
-`template-contracts` as the final full-profile step. A missing repository
-root, unreadable template, or include failure is reported as a configuration
-failure rather than a green pass.
+`just lint` runs the installed `sc-lint` tool directly through `.sc-lint/` and
+its target TOMLs; sc-compose has no runner or integration code for it. A
+missing root, unreadable template, or include failure under `validate --lint`
+is reported as a failure rather than a green pass.
+
+## CLI feature ownership
+
+Each CLI feature is owned by one library module and reachable from the wheel
+through the same call (FR-31). Crates:
+
+- `sc-composer`, `sc-composer-beads`, `sc-compose-config` (ADR-0027): existing
+  or ADR-recorded.
+- `sc-compose-packs`: production library for template/example pack discovery,
+  storage, metadata and `templates add`. **Pending Rand** (default choice; the
+  alternative is module `sc-composer::packs`). Edges: packs -> `sc-composer`
+  (`VariableName`, `InputValue` for `TemplatePack::input_defaults`), packs ->
+  `sc-compose-config` (`templates_dir`, `data_dir`). No edge to `sc-compose`.
+- `sc-compose-reports`: production crate (Rand 2026-12-13 15:10: 'reports are part of product they stay.') for reports
+  only; the sc-lint runner and template-contracts target are retired (Rand
+  ruling, 2026-12-13). Edge: reports ->
+  `sc-composer` (analyzer). Edges `sc-compose` -> reports and
+  `bindings/python` -> reports (FR-31).
+
+Boundary files for these crates live in `boundaries/<crate>/`
+(`sc-compose-packs/template-packs.toml`, `sc-compose-reports/reports.toml`,
+`sc-compose-config/config-adapter.toml`, state `planned`). The CLI, wheel and
+beads-wheel boundary files list the allowed edges above. Devs do not edit
+`CLAUDE.md` or `boundaries/`.
+
+All new wheel functions live in `bindings/python/src/functions.rs` (module
+`sc_compose`) except beads functions in `bindings/sc-composer-beads-python/src/lib.rs`
+(module `sc_composer_beads`). Style follows the existing code: `#[pyfunction]`
+with `#[pyo3(signature = (...))]`, keyword-only options after `*`, paths via
+`coerce_path_like`, errors via `compose_error_to_pyerr` / the beads error
+family. Library function names below are targets the library beads define.
+
+| PT | CLI command / flag | Owning crate::module | Wheel module | Python function and signature | Library function called |
+| --- | --- | --- | --- | --- | --- |
+| PT-001 | render (basic) | `sc-composer::composer` | `sc_compose` | existing `compose(request)`, `compose_file(request)` | `sc_composer::compose` |
+| PT-002 | render `--variable-delimiters` | `sc-composer::renderer` | `sc_compose` | existing `discover_tokens_with_brace_count(text, brace_count)`, `render_all` | `sc_composer::render_all` |
+| PT-003 | render `--output` / `--dry-run` | `sc-composer::composer` | `sc_compose` | to add `write_composed(result: ComposeResult, *, output: str \| PathLike \| None = None, dry_run: bool = False, append: bool = False) -> WriteResult` | `sc_composer::write_composed` |
+| PT-004 | render `--append` | `sc-composer::composer` | `sc_compose` | same `write_composed(..., append=True)` | `sc_composer::write_composed` |
+| PT-005 | render `--guidance` / `--prompt` | `sc-composer::composer` | `sc_compose` | existing `compose(request)`; the wheel's `ComposeRequest` exposes `guidance_block` and `user_prompt` | `sc_composer::compose` (request fields) |
+| PT-006 | render `--var` / `--env-prefix` | `sc-composer::variables` | `sc_compose` | to add `collect_variables(*, var: Sequence[str] = (), env_prefix: str \| None = None, env: Mapping[str, str] \| None = None) -> dict[str, InputValue]` | `sc_composer::collect_variables` |
+| PT-007 | render `--var-file` | `sc-composer::var_file` | `sc_compose` | to add `load_var_file(path: str \| PathLike) -> dict[str, InputValue]` | `sc_composer::load_var_file` |
+| PT-008 | render `--pass` / `--all` | `sc-composer::renderer`, `sc-composer::composer` | `sc_compose` | existing `render_all`; to add `compose_multi_pass(request: ComposeRequest, *, passes: Sequence[Mapping[str, InputValue]] = ()) -> ComposeResult` (the CLI `--all` contract: expansion, pass-count refusal, single-pass fallback warning) | `sc_composer::render_all`, `sc_composer::compose_multi_pass` |
+| PT-009 | resolve | `sc-composer::resolver` | `sc_compose` | existing `resolve_profile`, `resolve_template_path` | `sc_composer::resolve_profile` |
+| PT-010 | validate (`--check-render`, `--lint`) | `sc-composer::validate` | `sc_compose` | existing `validate(request)`; to add keyword `check_render: bool = False` (the CLI `--check-render` path) | `sc_composer::validate`, `sc_composer::checked_validate` |
+| PT-031 | lint `[<template>...]` (FR-8b) | `sc-composer` analyzer (Z1.3); repo sweep stays where it is | `sc_compose` | to add `lint_templates(templates: Sequence[str \| PathLike] = (), *, root: str \| PathLike = ".") -> LintReport` | existing analyzer / `lint_repository_templates` (moved to the library with Z1.3) |
+| PT-011 | RETIRED (Rand ruling 2026-12-13): lint `--target template-contracts` | `sc-compose-reports::template_contracts` | `sc_compose` | to add `lint_template_contracts(root: str \| PathLike, *, templates: Sequence[str] = ()) -> LintReport` | `sc_compose_reports::lint_template_contracts` |
+| PT-012 | RETIRED (Rand ruling 2026-12-13): lint (sc-lint runner) | `sc-compose-reports::sc_lint` | `sc_compose` | to add `run_sc_lint(root: str \| PathLike, *, target: str \| None = None, config: str \| PathLike \| None = None) -> LintReport` | `sc_compose_reports::run_sc_lint` |
+| PT-013 | verify (`--against`, `--builtin-var`) | `sc-composer::verify` | `sc_compose` | existing `verify(...)` | `sc_composer::verify` |
+| PT-014 | extract | `sc-composer::extract` | `sc_compose` | existing `extract_variables(template, rendered, *, format="xml", include=None, exclude=None)` | `sc_composer::extract_variables` |
+| PT-015 | template-init | `sc-composer::template_init` | `sc_compose` | to add `template_init(path: str \| PathLike, passes: Sequence[TemplateInitPass], *, force: bool = False, dry_run: bool = False) -> FrontmatterInitResult` | `sc_composer::template_init` |
+| PT-016 | frontmatter-init | `sc-composer::frontmatter_init` | `sc_compose` | existing `frontmatter_init(path, force=False, dry_run=False)` | `sc_composer::frontmatter_init` |
+| PT-017 | init | `sc-composer::init_workspace` | `sc_compose` | existing `init_workspace(root, dry_run=False)` | `sc_composer::init_workspace` |
+| PT-018 | examples | `sc-compose-packs::store` | `sc_compose` | to add `list_examples(*, data_dir: str \| PathLike \| None = None) -> list[Example]` (the fields `load_examples` returns), `get_example(name: str, *, data_dir: str \| PathLike \| None = None) -> TemplatePack \| None`, `suggest_example(name: str, *, data_dir: str \| PathLike \| None = None) -> str \| None` (the CLI not-found suggestion) | `sc_compose_packs::TemplateStore::list`, `get_example`, `sc_compose_packs::suggest` |
+| PT-019 | templates list | `sc-compose-packs::store` | `sc_compose` | to add `list_templates(*, templates_dir: str \| PathLike \| None = None) -> list[TemplateMeta]` | `sc_compose_packs::TemplateStore::list` |
+| PT-020 | templates add | `sc-compose-packs::store` | `sc_compose` | to add `add_template(source: str \| PathLike, *, name: str \| None = None, templates_dir: str \| PathLike \| None = None) -> TemplateAddResult` | `sc_compose_packs::TemplateStore::add` |
+| PT-021 | reports init | `sc-compose-reports::reports` | `sc_compose` | to add `reports_init(root: str \| PathLike) -> ReportsInitResult` | `sc_compose_reports::reports_init` |
+| PT-022 | reports smoke | `sc-compose-reports::reports` | `sc_compose` | to add `reports_smoke(root: str \| PathLike, *, fixture: str \| PathLike, vars: str \| PathLike, archive: bool = False) -> ReportsSmokeResult` | `sc_compose_reports::reports_smoke` |
+| PT-023 | reports index | `sc-compose-reports::reports` | `sc_compose` | to add `reports_index(root: str \| PathLike) -> ReportIndex` | `sc_compose_reports::reports_index` |
+| PT-024 | reports verify | `sc-compose-reports::reports` | `sc_compose` | to add `reports_verify(root: str \| PathLike) -> ReportVerifyResult` | `sc_compose_reports::reports_verify` |
+| PT-025 | report-render-many | `sc-compose-reports::reports` | `sc_compose` | to add `report_render_many(root: str \| PathLike, *, id: str, glob: str, output_dir: str \| PathLike, template: str \| None = None, family: str \| None = None) -> RenderManyResult` | `sc_compose_reports::report_render_many` |
+| PT-026 | report-catalog | `sc-compose-reports::catalog` | `sc_compose` | to add `report_catalog(root: str \| PathLike) -> ReportCatalog` | `sc_compose_reports::report_catalog` |
+| PT-032 | reports finalize | `sc-compose-reports::reports` | `sc_compose` | to add `reports_finalize(root: str \| PathLike, *, report_id: str, kind: str, status: str = "pass", entrypoint: str \| PathLike, artifacts: Sequence[str \| PathLike] = (), archive: bool = False) -> MaterializedReport` | `sc_compose_reports::reports_finalize` |
+| PT-033 | reports render-spec | `sc-compose-reports::reports` | `sc_compose` | to add `reports_render_spec(root: str \| PathLike, *, spec_path: str \| PathLike, archive: bool = False) -> ReportsSmokeResult` | `sc_compose_reports::reports_render_spec` |
+| PT-034 | reports publish-manifest | `sc-compose-reports::reports` | `sc_compose` | to add `reports_publish_manifest(root: str \| PathLike) -> PublishManifestResult` | `sc_compose_reports::reports_publish_manifest` |
+| PT-027 | bead render / validate / preview-pour / pour / preview-attach / attach | `sc-composer-beads` | `sc_composer_beads` | existing `render`, `validate`, `preview_pour`, `pour`, `preview_attach`, `attach` | `sc_composer_beads::execute_bead_request_with_options` |
+| PT-028 | bead repour | `sc-composer-beads` | `sc_composer_beads` | existing `repour`, `preview_repour` | `sc_composer_beads::execute_bead_request_with_options` |
+| PT-029 | bead pour `<formula>` direct form | `sc-composer-beads` | `sc_composer_beads` | to add `pour_formula(formula: str \| PathLike, *, variables: Mapping[str, str] \| None = None, root: str \| PathLike \| None = None, dry_run: bool = False, render_by: str \| None = None, strict: bool = False, allow_uncommitted: bool = False) -> BeadComposeReceipt` (CLI direct-form options) | `sc_composer_beads::run_direct_pour(DirectPourInput) -> DirectPourOutcome` (Python `pour_formula` maps onto it) |
+| PT-030 | config file allowed roots (all commands) | `sc-compose-config` | `sc_compose`, `sc_composer_beads` | to add `load_allowed_roots(start: str \| PathLike) -> EffectiveRoots` in both modules | `sc_compose_config::load` (Python projects `Settings.allowed_roots` and warnings) |
+| none | help / reference | `sc-compose` (CLI-only) | none | CLI-only | none |
+| none | observability-health | `sc-compose` (CLI-only) | none | CLI-only | none |
+
+Each PT id names one parity test that runs the CLI and the wheel function on
+the same input and compares the contract fields (not message wording).
+
+Rows to add, grouped by library bead, with wheel line estimates (about 15-30
+lines per `#[pyfunction]` including signature and error mapping, plus about 15
+lines per new result wrapper class):
+
+| Library | Rows | Functions | Estimate |
+| --- | --- | --- | --- |
+| composer | PT-003, 004, 005, 006, 007, 015 | `write_composed`, `compose_with_guidance`, `collect_variables`, `load_var_file`, `template_init` (5 x 25) + `WriteResult`, `TemplateInitResult` (30) | ~155 |
+| beads | PT-029, PT-030 (beads) | `pour_formula` (30), `load_allowed_roots` (25) | ~55 |
+| packs | PT-018, 019, 020 | `list_examples`, `get_example`, `list_templates`, `add_template` (4 x 25) + `TemplateMeta`, `TemplatePack`, `TemplateAddResult` (45) | ~145 |
+| reports | PT-021-026, PT-032-034 (PT-011, PT-012 retired) | `reports_init`, `reports_smoke`, `reports_index`, `reports_verify`, `report_render_many`, `report_catalog`, `reports_finalize`, `reports_render_spec`, `reports_publish_manifest` + each operation's own result class | ~245 |
+| config | PT-030 (sc_compose) | `load_allowed_roots` (25) + `EffectiveRoots` (15) | ~40 |
+
+Total about 640 wheel lines; the pending-Rand reports edge removes the reports
+group (about 245) if the answer is no, and FR-31 is then met for reports by a
+separate decision.
 
 ## 14. Output Path Policy (FR-7)
 
@@ -1456,7 +1510,7 @@ Policy requirements:
 
 ## 15. Template Pack Architecture (FR-1d, FR-2, FR-7)
 
-Template packs are CLI-owned assets. They do not change the core
+Template packs are owned per [CLI feature ownership](#cli-feature-ownership). They do not change the core
 `sc-composer` composition semantics.
 
 Root resolution:
@@ -1484,14 +1538,15 @@ Layout rules:
 
 `TemplateStore`
 
-- `TemplateStore` is a `sc-compose` CLI-layer abstraction and does not exist in
-  `sc-composer`,
+- `TemplateStore` is owned by `sc-compose-packs` (see
+  [CLI feature ownership](#cli-feature-ownership)) and does not exist in
+  `sc-composer` or the `sc-compose` CLI,
 - it owns discovery, named lookup, and user-template import for one source
   root,
-- concrete store roots are selected by `StoreKind::{Examples, Templates}`,
-- minimum field shape:
-  - `source_dir: PathBuf`
-  - `kind: StoreKind`
+- `TemplateStore` stays the public facade. It is built from explicit resolved
+  `PathBuf`s (examples root and templates root, which callers resolve from
+  `sc-compose-config`), and the example/template split is internal; no public
+  `StoreKind` (Z1.6, architect 2026-12-13),
 - `TemplateMeta` carries:
   - `name: String`
   - `path: PathBuf`
@@ -1509,16 +1564,18 @@ Layout rules:
 - required methods:
   - `list() -> Result<Vec<TemplateMeta>>`
   - `get_example(name: &str) -> Result<Option<TemplatePack>>`
-  - `get_template(name: &str) -> Result<Option<TemplatePack>, GetTemplateError>`
-  - `add(source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult, AddError>`
+  - `get_template(name: &str) -> Result<Option<TemplatePack>, PackError>`
+  - `add(source: &Path, requested_name: Option<&str>) -> Result<TemplateAddResult, PackError>`
 - examples and templates use the same abstraction with different layout rules:
   - examples list and named lookup operate on flat `*.j2` files,
   - templates list and named lookup operate on subdirectories and resolve the
     single root-level `*.j2` entry file when renderable,
-  - `AddError::AlreadyExists` is the structured duplicate-import path,
-  - `GetTemplateError::NotRenderable` is reserved for zero-or-many root-level
+  - `ERR_CONFIG_TEMPLATE_EXISTS` is the structured duplicate-import path,
+  - `ERR_CONFIG_PACK_NOT_RENDERABLE` is raised for zero-or-many root-level
     `*.j2` files,
-  - `GetTemplateError::Parse` covers manifest and filesystem read failures.
+  - manifest parse failures use `ERR_CONFIG_PARSE`, and filesystem read
+    failures use `ERR_IO`,
+  - `PackError` is an alias of `sc_error::Error`.
 
 Command extraction:
 
@@ -1582,9 +1639,9 @@ is now active runtime behavior rather than a planning-only note.
 
 Sprint B1 partial implementation scope:
 
-- `sc-compose` owns the report catalog loader and validator for
-  `reports/catalog/reports.toml`
-- `sc-compose` owns the initial `reports` CLI surface:
+- the report catalog loader and validator for `reports/catalog/reports.toml`
+  and the initial `reports` CLI surface are owned by the library named in
+  [CLI feature ownership](#cli-feature-ownership):
   - `reports init`
   - `reports smoke`
   - `reports index`
@@ -1754,7 +1811,7 @@ the reference `Justfile` producer surface.
 
 Runtime proof direction:
 
-- lint/test/smoke producers remain repo-local commands while using the shared
+- lint/test/smoke producers remain repo-local commands (sc-lint itself is an installed tool, not product code) while using the shared
   artifact, sidecar, archive, verification, and publish-manifest runtime
 - state-machine and SQL-query diagrams render through the same shared model
   without inventing a diagram-only publication contract
@@ -1828,57 +1885,51 @@ Follow-on boundary note:
 The library should expose typed errors with stable categories. Validation
 results should remain structured and not collapse into string-only errors.
 
-Target CLI exit semantics:
-
-- `0` success
-- `2` validation or render failure
-- `3` usage, configuration, or contract error
+Exit codes: FR-7b.
 
 ### 18.1 Failure Mode Matrix
 
-Canonical failures must map to stable error families and stable codes.
+Canonical failures must map to stable error classes and stable codes.
 
-| Failure condition | Error type | Stable code |
+| Failure condition | Class | Stable code |
 | --- | --- | --- |
-| Template not found | `ResolveError` | `ERR_RESOLVE_NOT_FOUND` |
-| Template path outside the allowed roots (ADR-0026 D1; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `ResolveError` | `ERR_RESOLVE_ESCAPE` |
-| Ambiguous template match | `ResolveError` | `ERR_RESOLVE_AMBIGUOUS` |
-| Include target not found | `IncludeError` | `ERR_INCLUDE_NOT_FOUND` |
-| Include path or its resolved target (including a dangling symlink target) escapes confinement root | `IncludeError` | `ERR_INCLUDE_ESCAPE` |
-| Include cycle detected | `IncludeError` | `ERR_INCLUDE_CYCLE` |
-| Include depth exceeds limit | `IncludeError` | `ERR_INCLUDE_DEPTH` |
-| Include target cannot be exhaustively enumerated as a static dependency | `IncludeError` | `ERR_INCLUDE_DYNAMIC_UNRESOLVED` |
-| Duplicate frontmatter variable | `ValidationError` | `ERR_VAL_DUPLICATE` |
-| Empty template body | `ValidationError` | `ERR_VAL_EMPTY` |
-| Root template has no frontmatter block | `ValidationError` | `ERR_VAL_MISSING_FRONTMATTER` |
-| Required variable not satisfied after context merge | `ValidationError` | `ERR_VAL_MISSING_REQUIRED` |
-| Undeclared referenced token in strict validation or render mode | `ValidationError` | `ERR_VAL_UNDECLARED_TOKEN` |
-| Extra provided variable when policy is `error` | `ValidationError` | `ERR_VAL_EXTRA_INPUT` |
-| Referenced variable has no merged runtime binding when the unbound-variable policy is `error` | `ValidationError` | `ERR_VAL_UNBOUND_VARIABLE` |
-| Stdin read attempted twice | `RenderError` | `ERR_RENDER_STDIN_DOUBLE_READ` |
-| Output write failure | `RenderError` | `ERR_RENDER_WRITE` |
-| Template syntax or engine evaluation error (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RenderError` | `ERR_RENDER_TEMPLATE` |
-| JSON Lines append rendered a non-object value | `RenderError` | `ERR_RENDER_APPEND_NOT_OBJECT` |
-| JSON Lines append target has no final newline | `RenderError` | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` |
-| Frontmatter rewrite refused on read-only target | `ConfigError` | `ERR_CONFIG_READONLY` |
-| Command or helper invoked in incompatible mode | `ConfigError` | `ERR_CONFIG_MODE` |
-| Text/config file exists but is not readable as valid text | `ConfigError` | `ERR_CONFIG_READ` |
-| Config file missing or malformed | `ConfigError` | `ERR_CONFIG_PARSE` |
-| Invalid var-file shape or unsupported YAML merge key (with source location and explicit-mapping recovery) | `ConfigError` | `ERR_CONFIG_VARFILE` |
-| Malformed object from structured input source | `ValidationError` | `ERR_VAL_OBJECT_SHAPE` |
-| Legacy H2 nested-array restriction (retained code; not emitted for recursive values) | `ValidationError` | `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` |
-| Nested required path expects an object but receives a scalar, or vice versa | `ValidationError` | `ERR_VAL_SHAPE_MISMATCH` |
-| Nested required field absent inside a present object or array member | `ValidationError` | `ERR_VAL_MISSING_NESTED_FIELD` |
-| Example or template pack name not found | `ConfigError` | `ERR_CONFIG_PACK_NOT_FOUND` |
-| Help topic name is not registered | `ConfigError` | `ERR_CONFIG_HELP_TOPIC_NOT_FOUND` |
-| Named pack is not renderable because a bundled example name is ambiguous or a template pack has zero or multiple root-level `*.j2` files | `ConfigError` | `ERR_CONFIG_PACK_NOT_RENDERABLE` |
-| `templates add` target name already exists | `ConfigError` | `ERR_CONFIG_TEMPLATE_EXISTS` |
-| Python Beads adapter cannot serialize a value it returns to its caller (receipt, graph or relations); stage `output`; an adapter-level code, not a `BeadComposeError` variant | Python adapter error (`BeadComposeError::OUTPUT_SERIALIZATION_FAILED_CODE`) | `BEADS_OUTPUT_SERIALIZATION_FAILED` |
-
-The legacy `ERR_VAL_NESTED_ARRAY_UNSUPPORTED` code is governed by
-[ADR-E1](#61-adr-e1-recursive-structured-input-contract-2026-07-29). It remains
-reserved for compatibility and must not reject values accepted by the
-recursive contract.
+| Template not found | `RESOLVE` | `ERR_RESOLVE_NOT_FOUND` |
+| Template path outside the allowed roots (ADR-0026 D1; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RESOLVE` | `ERR_RESOLVE_ESCAPE` |
+| Ambiguous template match | `RESOLVE` | `ERR_RESOLVE_AMBIGUOUS` |
+| Include target not found | `INCLUDE` | `ERR_INCLUDE_NOT_FOUND` |
+| Include path or its resolved target (including a dangling symlink target) escapes confinement root | `INCLUDE` | `ERR_INCLUDE_ESCAPE` |
+| Include cycle detected | `INCLUDE` | `ERR_INCLUDE_CYCLE` |
+| Include depth exceeds limit | `INCLUDE` | `ERR_INCLUDE_DEPTH` |
+| Include target cannot be exhaustively enumerated as a static dependency | `INCLUDE` | `ERR_INCLUDE_DYNAMIC_UNRESOLVED` |
+| Duplicate frontmatter variable | `VALIDATION` | `ERR_VAL_DUPLICATE` |
+| Empty template body | `VALIDATION` | `ERR_VAL_EMPTY` |
+| Root template has no frontmatter block | `VALIDATION` | `ERR_VAL_MISSING_FRONTMATTER` |
+| Required variable not satisfied after context merge | `VALIDATION` | `ERR_VAL_MISSING_REQUIRED` |
+| Undeclared referenced token in strict validation or render mode | `VALIDATION` | `ERR_VAL_UNDECLARED_TOKEN` |
+| Extra provided variable when policy is `error` | `VALIDATION` | `ERR_VAL_EXTRA_INPUT` |
+| Referenced variable has no merged runtime binding when the unbound-variable policy is `error` | `VALIDATION` | `ERR_VAL_UNBOUND_VARIABLE` |
+| Stdin read attempted twice | `RENDER` | `ERR_RENDER_STDIN_DOUBLE_READ` |
+| Output write failure | `RENDER` | `ERR_RENDER_WRITE` |
+| Template syntax or engine evaluation error (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`, integration pending) | `RENDER` | `ERR_RENDER_TEMPLATE` |
+| Template called `raise_exception(msg)` (message verbatim, calling file and line) | `RENDER` | `ERR_RENDER_RAISED` |
+| JSON Lines append rendered a non-object value | `RENDER` | `ERR_RENDER_APPEND_NOT_OBJECT` |
+| JSON Lines append target has no final newline | `RENDER` | `ERR_RENDER_APPEND_NO_FINAL_NEWLINE` |
+| Frontmatter rewrite refused on read-only target | `CONFIG` | `ERR_CONFIG_READONLY` |
+| Command line is invalid, or a command is invoked in an incompatible mode | `USAGE` | `ERR_USAGE` |
+| Argument has the wrong type or value | `ARGUMENT` | `ERR_ARGUMENT` |
+| I/O operation failed (`details.path` names the path) | `IO` | `ERR_IO` |
+| Bug in the tool, including a panic caught at an adapter boundary | `INTERNAL` | `ERR_INTERNAL` |
+| Text/config file exists but is not readable as valid text | `CONFIG` | `ERR_CONFIG_READ` |
+| Config file missing or malformed | `CONFIG` | `ERR_CONFIG_PARSE` |
+| Invalid var-file shape or unsupported YAML merge key (with source location and explicit-mapping recovery) | `CONFIG` | `ERR_CONFIG_VARFILE` |
+| Malformed object from structured input source | `VALIDATION` | `ERR_VAL_OBJECT_SHAPE` |
+| Nested required path expects an object but receives a scalar, or vice versa | `VALIDATION` | `ERR_VAL_SHAPE_MISMATCH` |
+| Nested required field absent inside a present object or array member | `VALIDATION` | `ERR_VAL_MISSING_NESTED_FIELD` |
+| Example or template pack name not found | `CONFIG` | `ERR_CONFIG_PACK_NOT_FOUND` |
+| Help topic name is not registered | `CONFIG` | `ERR_CONFIG_HELP_TOPIC_NOT_FOUND` |
+| Named pack is not renderable because a bundled example name is ambiguous or a template pack has zero or multiple root-level `*.j2` files | `CONFIG` | `ERR_CONFIG_PACK_NOT_RENDERABLE` |
+| `templates add` target name already exists | `CONFIG` | `ERR_CONFIG_TEMPLATE_EXISTS` |
+| Python Beads adapter cannot serialize a value it returns to its caller (receipt, graph or relations); stage `output`; an adapter-level code | `ADAPTER` (`sc_composer_beads::codes::BEADS_OUTPUT_SERIALIZATION_FAILED`) | `BEADS_OUTPUT_SERIALIZATION_FAILED` |
 
 ## 19. Observability Integration (FR-9, FR-10, FR-11)
 
@@ -1926,8 +1977,8 @@ sc-compose -----> sc-composer
 sc-observability -----> sc-observability-types
 ```
 
-- `sc-composer` defines its own `ObservationEvent`, `ObservationSink`, and
-  `CompositionObserver` hook types locally.
+- `sc-composer` defines its own `CompositionObserver` hook trait and event
+  types locally.
 - `sc-observability` depends on `sc-observability-types` and owns `Logger`,
   `LogSink`, file sinks, console sinks, `LoggingHealthReport`,
   `QueryHealthReport`, and `QueryHealthState` through its public re-export
@@ -1942,29 +1993,11 @@ sc-observability -----> sc-observability-types
 
 ### 19.2 Library Injection Pattern
 
-`sc-composer` exposes a caller-provided observer/sink injection path through
-its local `observer` module:
+`sc-composer` exposes a caller-provided observer injection path through its
+local `observer` module:
 
 ```rust
-use sc_composer::observer::{
-    CompositionObserver, ObservationEvent, ObservationSink,
-};
-
-pub enum ObservationEvent {
-    PassStart(PassStartEvent),
-    PassEnd(PassEndEvent),
-    VerifyStart(VerifyStartEvent),
-    VerifyEnd(VerifyEndEvent),
-    ResolveAttempt(ResolveAttemptEvent),
-    ResolveOutcome(ResolveOutcomeEvent),
-    IncludeExpandOutcome(IncludeOutcomeEvent),
-    ValidationOutcome(ValidationOutcomeEvent),
-    RenderOutcome(RenderOutcomeEvent),
-}
-
-pub trait ObservationSink {
-    fn emit(&mut self, event: &ObservationEvent);
-}
+use sc_composer::observer::CompositionObserver;
 
 pub trait CompositionObserver {
     fn on_pass_start(&mut self, event: &PassStartEvent) {}
@@ -1991,21 +2024,20 @@ Required library behavior:
   no-op observer unless a caller supplies an explicit observer.
 - `compose_with_observer(...)` is the public end-to-end observability
   injection entry point.
-- `ObservationSink` and `CompositionObserver` remain the local extension points
-  for embedded hosts that do not opt into the CLI.
-- `ObservationSink::emit()` is the host-facing single-event adapter surface.
-  Internal composition code emits through the typed `CompositionObserver`
-  callbacks rather than routing through `emit()`.
-- The approved minimum library-owned variant set is:
-  - `PassStart`
-  - `PassEnd`
-  - `VerifyStart`
-  - `VerifyEnd`
-  - `ResolveAttempt`
-  - `ResolveOutcome`
-  - `IncludeExpandOutcome`
-  - `ValidationOutcome`
-  - `RenderOutcome`
+- `CompositionObserver` is the local extension point for embedded hosts that
+  do not opt into the CLI. Composition code emits through its typed callbacks.
+  The library defines no single-event sink trait and no event enum; no host
+  needs one (phase aa, arch-comp ruling 2026-12-19).
+- The approved minimum library-owned callback set is:
+  - `on_pass_start`
+  - `on_pass_end`
+  - `on_verify_start`
+  - `on_verify_end`
+  - `on_resolve_attempt`
+  - `on_resolve_outcome`
+  - `on_include_outcome`
+  - `on_validation_outcome`
+  - `on_render_outcome`
 - The observer surface remains object-safe and callable through
   `&mut dyn CompositionObserver`.
 - Command lifecycle events remain CLI-owned and must not be defined in
@@ -2014,8 +2046,8 @@ Required library behavior:
 ### 19.3 CLI Wiring
 
 `sc-compose` constructs `sc-observability::v2::Logger` during CLI startup, wraps it
-in a CLI-owned adapter that implements `sc_composer::observer::ObservationSink`
-or `sc_composer::observer::CompositionObserver`, then passes that adapter into
+in a CLI-owned adapter that implements `sc_composer::observer::CompositionObserver`,
+then passes that adapter into
 `compose_with_observer(...)`.
 
 CLI wiring rules:
@@ -2057,22 +2089,20 @@ The normative public API paths for this design are:
 - `sc_composer::compose`
 - `sc_composer::compose_with_observer`
 - `sc_composer::Renderer`
-- `sc_composer::observer::ObservationEvent`
 - `sc_composer::observer::CompositionObserver`
-- `sc_composer::observer::ObservationSink`
 
 ### 19.5 Event Shape and Emission Points
 
-The composition pipeline emits `ObservationEvent` values through the local
-observer hook layer. The CLI adapter maps those events into concrete logger
+The composition pipeline calls the local `CompositionObserver` hooks with the
+typed event structs. The CLI adapter maps those events into concrete logger
 records with stable `target`, `action`, and `message` fields that describe:
 
 Message rules:
 
 - `message` is a short human-readable summary of the event outcome.
 - Structured fields, not `message`, carry schema-relevant details.
-- `message` wording must remain stable enough for operator-facing logs and test
-  assertions.
+- `message` is human-readable and not contract; tests assert codes and
+  structured fields, never `message` text.
 
 The CLI also emits command lifecycle events with stable `target`, `action`,
 and `message` fields for:
@@ -2297,7 +2327,7 @@ still selects one branch. Other dynamic targets remain
 
 ## Phase V external documentation adapter contract
 
-FR-26 uses the external `docli` binary from pinned `sc-docli` 0.2.0; the
+FR-26 uses the external `docli` binary from pinned `sc-docli` 0.4.0; the
 workspace takes no docli crate dependency. V4 folds the shared command
 registration and thin live-Clap serializer into its existing CLI repair:
 `sc-compose reference --json` emits the normal diagnostic envelope with
@@ -2317,6 +2347,7 @@ V8 owns registration and current/stale production-path tests of the supported
 consumer preflight_checks entry; V6 consumes it after V8 on final references.
 The supported entry runs the same --check command
 on every publish. No separate documentation engine or competing generator.
+The same generator passes `--error-catalog-dir docs/errors`, so the error reference is generated from `docs/errors` into `site/cli/errors/`, and the same `--check` refuses drift there. After changing a catalog with `SC_ERROR_CATALOG_UPDATE=1` (delete the stale `docs/errors/*.errors.json`, then run the tests), run `python3 scripts/generate_cli_reference.py --write` and commit `site/cli/`.
 Current implementation limitation, separate from this guarantee: individual
 publish workflows are not yet mechanically gated by the Release Preflight
 entry (FR-26).

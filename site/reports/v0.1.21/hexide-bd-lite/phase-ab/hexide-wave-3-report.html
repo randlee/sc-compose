@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ab wave 3</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ab wave 3</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-3 hexide-bd-reviewer</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>-2</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-3 quality-mgr</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-3 hexide-bd-architect arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;sc-composer-beads&quot;,&quot;examples/beads/release-under-epic&quot;,&quot;.claude/skills/reports-init&quot;,&quot;CHANGELOG.md&quot;],&quot;frozen_head&quot;:&quot;fc4ffa44a542978a3fc4d2d58e4f56c45628a580&quot;,&quot;crates&quot;:[],&quot;net_line_delta&quot;:-2,&quot;lines_removable_by_crate&quot;:{&quot;sc-composer-beads&quot;:0},&quot;area_verdicts&quot;:{&quot;1_deep_details_panic_fix&quot;:&quot;clean: BeadDiagnostic::from_error no longer expects the error document to parse; when details exceed the serde_json depth limit the details field is None and the complete ErrorDocument is still retained in `error`. Non-empty-object filter unchanged; the new test is deterministic (127-deep Field list) and asserts both outcomes&quot;,&quot;2_example_release_formula&quot;:&quot;clean: release.formula.toml.j2 now declares pass: 2 and required_variables: version, matching its {{{ version }}} triple-brace delimiters; request.json supplies version; v170 corpus holds its own frozen copy, so the SHA in its .origin file is only checked against the corpus copy and is unaffected&quot;,&quot;3_reports_init_asset_removal&quot;:&quot;clean: assets/reports.toml.j2 deleted; no file in the tree references it (SKILL.md names the generated reports/catalog/reports.toml, which sc-compose reports init produces)&quot;},&quot;rh1_gate_edit_audit&quot;:&quot;gate-bearing files in c0b5cb9f..fc4ffa44: none touched (no sc-lint.toml, boundaries/*.toml, Cargo.toml, CI or test-config edits); no added #[allow], #[ignore], should_panic, skip or xfail. The only test edit is one added unit test in error_json.rs. Not independently verified: the tests were not run.&quot;,&quot;not_reviewed&quot;:[{&quot;what&quot;:&quot;execution of the new from_error test and the release example CLI tests&quot;,&quot;why&quot;:&quot;conservative read-only review; builds not run, so that 127 nested lists exceed the parser depth limit is read from the test, not observed&quot;},{&quot;what&quot;:&quot;exact sc-lint line counts&quot;,&quot;why&quot;:&quot;sc-lint not run; net_line_delta -2 is a local count of non-blank non-comment production lines in error_json.rs (6 removed, 4 added); the other changed files are data or docs&quot;}],&quot;findings&quot;:[],&quot;checked_clean&quot;:[&quot;no remaining .expect/.unwrap on the error document in error_json.rs&quot;,&quot;no references to the deleted reports.toml.j2 asset&quot;,&quot;CHANGELOG Fixed entry matches the behavior (cosmetic blank line before the list not gating)&quot;]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>fc4ffa44a542978a3fc4d2d58e4f56c45628a580</code> · scope sc-composer-beads, examples/beads/release-under-epic, .claude/skills/reports-init, CHANGELOG.md · net line delta -2</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;c0b5cb9f6368ddb162d9839561b319c2387ac14c...fc4ffa44a542978a3fc4d2d58e4f56c45628a580&quot;],&quot;frozen_head&quot;:&quot;fc4ffa44a542978a3fc4d2d58e4f56c45628a580&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2690,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5104,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:689,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2097,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12565,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6649,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:789,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:912,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:0}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>fc4ffa44a542978a3fc4d2d58e4f56c45628a580</code> · scope c0b5cb9f6368ddb162d9839561b319c2387ac14c...fc4ffa44a542978a3fc4d2d58e4f56c45628a580 · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2690</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5104</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>689</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2097</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12565</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6649</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>789</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>912</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;c0b5cb9f6368ddb162d9839561b319c2387ac14c...fc4ffa44a542978a3fc4d2d58e4f56c45628a580&quot;],&quot;frozen_head&quot;:&quot;fc4ffa44a542978a3fc4d2d58e4f56c45628a580&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2690,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5104,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:689,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2097,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12565,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6649,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:789,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:912,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:0}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 3 is clean: no findings from the hexide review or the quality review, both at fc4ffa44a542978a3fc4d2d58e4f56c45628a580. No further wave is needed.\n\nDecider: arch-comp in comp-phase-ab.wave3_end-hexide_wave_triage.\n\n| measure | value |\n|---|---|\n| net production lines, wave 3 | -6 |\n| sum of line budgets | 0 |\n| dev design questions | 0 reached the architect |\n| findings triaged, wave 3 | 0 |\n| fix beads, wave 3 | 0 |\n\nThe wave held one merge of integrate/phase-ab and one fix (comp-phase-ab.wave3-fix_deep_details), which I checked against its design. The wave-3 PR #1269 is the first to give wave 2&#x27;s code a CI run; its result was not in when this was written, and landing waits for it.\n\nDiscrepancies: comp-phase-ab.258 still waits for the owner&#x27;s approval of the wording.\n\nRemoval accounting for the phase. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared by estimate.\n\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 139709 | 0 | 0 | 0 | 139666 |\n| release-tooling | 429 | 0 | 0 | 0 | 429 |\n| sc-compose | 186 | 4 | 42 | 0 | 134 |\n| sc-compose-config | 59 | 0 | 0 | 0 | 59 |\n| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |\n| sc-compose-py | 121 | 28 | 49 | 0 | 30 |\n| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |\n| sc-composer | 450 | 311 | 12 | 0 | 164 |\n| sc-composer-beads | 274 | 14 | 41 | 0 | 217 |\n| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |\n| sc-error | 75 | 89 | 23 | 0 | 0 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| none | | | |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>fc4ffa44a542978a3fc4d2d58e4f56c45628a580</code> · scope c0b5cb9f6368ddb162d9839561b319c2387ac14c...fc4ffa44a542978a3fc4d2d58e4f56c45628a580 · net line delta 0</p>
+  <p class="section-summary">Wave 3 is clean: no findings from the hexide review or the quality review, both at fc4ffa44a542978a3fc4d2d58e4f56c45628a580. No further wave is needed.
+
+Decider: arch-comp in comp-phase-ab.wave3_end-hexide_wave_triage.
+
+| measure | value |
+|---|---|
+| net production lines, wave 3 | -6 |
+| sum of line budgets | 0 |
+| dev design questions | 0 reached the architect |
+| findings triaged, wave 3 | 0 |
+| fix beads, wave 3 | 0 |
+
+The wave held one merge of integrate/phase-ab and one fix (comp-phase-ab.wave3-fix_deep_details), which I checked against its design. The wave-3 PR #1269 is the first to give wave 2&#x27;s code a CI run; its result was not in when this was written, and landing waits for it.
+
+Discrepancies: comp-phase-ab.258 still waits for the owner&#x27;s approval of the wording.
+
+Removal accounting for the phase. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared by estimate.
+
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| docs | 139709 | 0 | 0 | 0 | 139666 |
+| release-tooling | 429 | 0 | 0 | 0 | 429 |
+| sc-compose | 186 | 4 | 42 | 0 | 134 |
+| sc-compose-config | 59 | 0 | 0 | 0 | 59 |
+| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |
+| sc-compose-py | 121 | 28 | 49 | 0 | 30 |
+| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |
+| sc-composer | 450 | 311 | 12 | 0 | 164 |
+| sc-composer-beads | 274 | 14 | 41 | 0 | 217 |
+| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |
+| sc-error | 75 | 89 | 23 | 0 | 0 |
+
+| finding | call | fix bead | reason |
+|---|---|---|---|
+| none | | | |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2690</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5104</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>689</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2097</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12565</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6649</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>789</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>912</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

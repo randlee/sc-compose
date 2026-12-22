@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ab wave 2</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ab wave 2</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-2 hexide-bd-reviewer team-lead</a></th><td>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>3</td><td></td><td>-589</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-2 quality-mgr</a></th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td></td><td>16</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-2 hexide-bd-architect arch-comp</a></th><td>7</td><td>0</td><td>6</td><td>0</td><td>0</td><td>0</td><td>1</td><td>-12</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer team-lead <span class="status status-info">normal</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer team-lead&quot;,&quot;mode&quot;:&quot;normal&quot;,&quot;scope&quot;:[&quot;sc-compose&quot;,&quot;sc-compose-config&quot;,&quot;sc-compose-packs&quot;,&quot;sc-compose-reports&quot;,&quot;sc-composer&quot;,&quot;sc-composer-beads&quot;,&quot;sc-error&quot;,&quot;sc-compose-py&quot;,&quot;sc-composer-beads-python&quot;],&quot;frozen_head&quot;:&quot;c0b5cb9f6368ddb162d9839561b319c2387ac14c&quot;,&quot;crates&quot;:[],&quot;net_line_delta&quot;:-589,&quot;lines_removable_by_crate&quot;:{&quot;sc-compose&quot;:25,&quot;sc-composer&quot;:3,&quot;sc-composer-beads-python&quot;:0},&quot;area_verdicts&quot;:{&quot;1_error_value_adoption&quot;:&quot;clean apart from comp-phase-ab.263 (25 removable lines in sc-compose bead.rs); open .259-.262 not re-filed&quot;,&quot;2_frontmatter_yaml_location&quot;:&quot;comp-phase-ab.264 (3 removable lines); sequence_item_position event scanner removal verified, required_item walks the one parsed tree&quot;,&quot;3_python_bindings&quot;:&quot;comp-phase-ab.265 (0 lines, drift risk); legacy exception table removal (-485 in errors.rs) leaves no stale references&quot;},&quot;rh1_gate_edit_audit&quot;:&quot;gate-bearing files in d27ff32d..c0b5cb9f checked: sc-lint.toml only drops the bindings/python/src/exception_table.rs data-only exemption because the file was deleted (no limit raised); boundaries/*.toml only remove the thiserror allowance (tightening); bindings/sc-composer-beads-python/Cargo.toml cargo-shear ignored list shrinks (sc-error now used); no added #[allow], #[ignore], should_panic, skip or xfail in any .rs/.py. Test edits: allowed_root_details.rs compares canonicalized paths instead of raw string (platform-robust, assertion still checks the same path; not weakened); cli/lint.rs adds a test. Not independently verified: the tests were not run.&quot;,&quot;not_reviewed&quot;:[{&quot;what&quot;:&quot;site/cli/errors (89 generated files), plugins/sc-publish vendored copies&quot;,&quot;why&quot;:&quot;generated or upstream-owned&quot;},{&quot;what&quot;:&quot;tests and extract/yaml.rs internals line by line&quot;,&quot;why&quot;:&quot;normal mode, time-boxed&quot;},{&quot;what&quot;:&quot;exact sc-lint line counts and crate limits&quot;,&quot;why&quot;:&quot;sc-lint module not run; net_line_delta -589 is a local approximation over crates/*/src and bindings/*/src non-blank non-comment lines excluding trailing cfg(test) modules, messages.rs, exit_codes.rs, tests.rs and plugins (per crate: python -223, sc-composer -286, sc-error -49, sc-compose-packs -33, sc-compose-reports -25, sc-composer-beads -12, sc-compose -11, sc-composer-beads-python +50); limits unknown&quot;}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ab.263&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-compose/src/commands/bead.rs:266&quot;,&quot;summary&quot;:&quot;bead_text re-parses a serialized ErrorDocument and duplicates command_error::human_text&quot;,&quot;net_line_delta&quot;:-25,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ab.264&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/frontmatter/parser.rs:65&quot;,&quot;summary&quot;:&quot;required_variable_location reparses the whole template twice per diagnostic&quot;,&quot;net_line_delta&quot;:-3,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ab.265&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;bindings/sc-composer-beads-python/src/lib.rs:513&quot;,&quot;summary&quot;:&quot;hand-written text_signature duplicates Arg defaults with no check&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;}],&quot;checked_clean&quot;:[&quot;python errors.rs removal of legacy exception table (-485) leaves no stale references&quot;,&quot;sc-error conformance MARKERS/assert_* removal has no consumers&quot;,&quot;fill.rs reuses macros::next_placeholder (one scanner)&quot;,&quot;render_error relocate/RenderCause removal&quot;],&quot;already_open_not_refiled&quot;:[&quot;comp-phase-ab.259&quot;,&quot;comp-phase-ab.260&quot;,&quot;comp-phase-ab.261&quot;,&quot;comp-phase-ab.262&quot;,&quot;comp-phase-ab.235&quot;]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>c0b5cb9f6368ddb162d9839561b319c2387ac14c</code> · scope sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-error, sc-compose-py, sc-composer-beads-python · net line delta -589</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ab.263</th><td>important</td><td><code>crates/sc-compose/src/commands/bead.rs:266</code></td><td>bead_text re-parses a serialized ErrorDocument and duplicates command_error::human_text</td><td>-25</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ab.264</th><td>minor</td><td><code>crates/sc-composer/src/frontmatter/parser.rs:65</code></td><td>required_variable_location reparses the whole template twice per diagnostic</td><td>-3</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ab.265</th><td>minor</td><td><code>bindings/sc-composer-beads-python/src/lib.rs:513</code></td><td>hand-written text_signature duplicates Arg defaults with no check</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;d27ff32df2299d1036c818b5574936f69c9b51b3...d93e4702fd4b3909f90b438348caac791d9b767d&quot;],&quot;frozen_head&quot;:&quot;d93e4702fd4b3909f90b438348caac791d9b767d&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2717,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5103,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:689,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2097,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12565,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6651,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:779,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:912,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:0}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ab.259&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/extract/structural.rs:103&quot;,&quot;summary&quot;:&quot;unreachable! on non-string YAML map key; invariant held only by a Policy flag, not by the tree type&quot;,&quot;net_line_delta&quot;:6,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ab.260&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/yaml_events.rs:654&quot;,&quot;summary&quot;:&quot;parse_yaml_mapping returns Result&lt;Option&lt;Map&gt;, &amp;&#x27;static str&gt;; callers distinguish failures by message text and Ok(None) folds several causes&quot;,&quot;net_line_delta&quot;:12,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ab.261&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;bindings/python/src/convert/values.rs:10&quot;,&quot;summary&quot;:&quot;json_to_py serde failure raises a bare PyValueError instead of a coded error&quot;,&quot;net_line_delta&quot;:2,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ab.262&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/error_json.rs:40&quot;,&quot;summary&quot;:&quot;expect(\&quot;error document is JSON\&quot;) on a round trip of a self-produced ErrorDocument; documented public panic (also contract.rs:231)&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:16}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>d93e4702fd4b3909f90b438348caac791d9b767d</code> · scope d27ff32df2299d1036c818b5574936f69c9b51b3...d93e4702fd4b3909f90b438348caac791d9b767d · net line delta 16</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2717</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5103</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>689</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2097</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12565</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6651</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>779</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>912</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ab.259</th><td>important</td><td><code>crates/sc-composer/src/extract/structural.rs:103</code></td><td>unreachable! on non-string YAML map key; invariant held only by a Policy flag, not by the tree type</td><td>6</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ab.260</th><td>important</td><td><code>crates/sc-composer/src/yaml_events.rs:654</code></td><td>parse_yaml_mapping returns Result&lt;Option&lt;Map&gt;, &amp;&#x27;static str&gt;; callers distinguish failures by message text and Ok(None) folds several causes</td><td>12</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ab.261</th><td>minor</td><td><code>bindings/python/src/convert/values.rs:10</code></td><td>json_to_py serde failure raises a bare PyValueError instead of a coded error</td><td>2</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ab.262</th><td>minor</td><td><code>crates/sc-composer-beads/src/error_json.rs:40</code></td><td>expect(&quot;error document is JSON&quot;) on a round trip of a self-produced ErrorDocument; documented public panic (also contract.rs:231)</td><td>-4</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;d27ff32df2299d1036c818b5574936f69c9b51b3...c0b5cb9f6368ddb162d9839561b319c2387ac14c&quot;],&quot;frozen_head&quot;:&quot;c0b5cb9f6368ddb162d9839561b319c2387ac14c&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2689,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5105,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:689,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2097,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12565,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6651,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:789,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:912,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:0}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ab.259&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/extract/structural.rs:103&quot;,&quot;summary&quot;:&quot;unreachable! on non-string YAML map key; invariant held only by a Policy flag, not by the tree type&quot;,&quot;net_line_delta&quot;:6,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ab.260&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/yaml_events.rs:654&quot;,&quot;summary&quot;:&quot;parse_yaml_mapping returns Result&lt;Option&lt;Map&gt;, &amp;&#x27;static str&gt;; callers distinguish failures by message text and Ok(None) folds several causes&quot;,&quot;net_line_delta&quot;:12,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ab.261&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;bindings/python/src/convert/values.rs:10&quot;,&quot;summary&quot;:&quot;json_to_py serde failure raises a bare PyValueError instead of a coded error&quot;,&quot;net_line_delta&quot;:2,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ab.262&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/error_json.rs:40&quot;,&quot;summary&quot;:&quot;expect(\&quot;error document is JSON\&quot;) on a round trip of a self-produced ErrorDocument; documented public panic (also contract.rs:231)&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;fix bead comp-phase-ab.wave3-fix_deep_details&quot;},{&quot;id&quot;:&quot;comp-phase-ab.263&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-compose/src/commands/bead.rs:266&quot;,&quot;summary&quot;:&quot;bead_text re-parses a serialized ErrorDocument and duplicates command_error::human_text&quot;,&quot;net_line_delta&quot;:-25,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ab.264&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/frontmatter/parser.rs:65&quot;,&quot;summary&quot;:&quot;required_variable_location reparses the whole template twice per diagnostic&quot;,&quot;net_line_delta&quot;:-3,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ab.265&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;bindings/sc-composer-beads-python/src/lib.rs:513&quot;,&quot;summary&quot;:&quot;hand-written text_signature duplicates Arg defaults with no check&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:-12,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ab.259&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;No path reaches the branch: yaml_events.rs place() refuses every non-string key under Policy::EXTRACT with a coded error; ten unusual key forms checked.&quot;},{&quot;finding&quot;:&quot;comp-phase-ab.260&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;No caller matches message text: source_entry.rs:85 and :90 pass it to invalid_metadata as the cause.&quot;},{&quot;finding&quot;:&quot;comp-phase-ab.261&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;convert/values.rs:10 json_to_py receives only values already in JSON form, so the serde failure cannot occur.&quot;},{&quot;finding&quot;:&quot;comp-phase-ab.262&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;error_json.rs:40 panics when details nest 126 levels or more; reachable from stored bead metadata in a repour conflict. contract.rs:231 has no such limit and stays.&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ab.wave3-fix_deep_details&quot;},{&quot;finding&quot;:&quot;comp-phase-ab.263&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The renderers read different inputs. Receipt diagnostics carry only the serialised document (bead.rs:340), so bead_text and push_causes must stay; human_text prints no details line and does not escape the message, which the tests at bead.rs:622 and :698 require. Switching saves nothing and drops output.&quot;},{&quot;finding&quot;:&quot;comp-phase-ab.264&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The header check (parser.rs:72) picks the pass that declares the variable, and tests pin the location rules. Error path only: 100 missing variables take 0.06 s in a debug build; saving 3 lines is not worth a changed location.&quot;},{&quot;finding&quot;:&quot;comp-phase-ab.265&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Asks for an added test with no wrong value found: all signature strings in lib.rs and direct.rs match their defaults at c0b5cb9f, and no record requires the check.&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;plan_followed&quot;:&quot;Yes. comp-phase-ab.248 landed +50 against +45 and comp-phase-ab.254 +10 against +25; comp-phase-ab.245 removed less here than planned.&quot;,&quot;over_designed&quot;:&quot;No.&quot;,&quot;wrong_layer&quot;:&quot;No.&quot;,&quot;missed_in_plan&quot;:&quot;comp-phase-ab.248 left out create and pour_formula; comp-phase-ab.254 added them.&quot;,&quot;action&quot;:&quot;none; the growth is the coded-argument contract. No crate limit is set.&quot;}],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 2 finished the ScError wheel, repaired both 1.9.0 regressions from wave 1 and removed code: net -727 production lines against budgets that sum to -500.\n\nEvery finding was decided by arch-comp in comp-phase-ab.wave2_end-hexide_wave_triage.\n\n| measure | value |\n|---|---|\n| net production lines, wave 2 | -727 |\n| sum of dev and fix line budgets | -500 |\n| dev design questions | not counted during the wave; two bead designs (comp-phase-ab.244, comp-8hhfm.3) were corrected mid-task |\n| findings triaged, wave 2 | 7: 1 fix, 6 declined |\n| fix beads, wave 2 | 1, holding 1 finding |\n| phase | 68 fix findings in 17 fix beads; 22 declined, 96 decision, 1 duplicate |\n\nHow it went: the fix beads carried full designs and mostly came in under budget. Misses were small: comp-phase-ab.248 +50 against +45, comp-phase-ab.245 -16 against -28, comp-phase-ab.249 -4 against -8, comp-8hhfm.2 -1 against -6. The beads wheel grew 56 lines because it now returns a coded error for every wrong-typed argument.\n\nDiscrepancies:\n- CI has not run on the frozen head. PR #1266 conflicts with integrate/phase-ab in docs/error-code-registry.md, so GitHub started no checks. The last CI run, on d93e4702, was green. Local gates pass at the frozen head: workspace 2225, bindings/python 744, scripts 768 with 28 skipped, beads wheel 231, lint 13 of 13. Wave 3 starts with the merge that resolves the conflict and gives this code its CI run.\n- The quality review ran at d93e4702; the hexide review covered the frozen head. The crate sizes here are the quality review&#x27;s counts plus the later commits.\n- 30 findings were closed in wave 1 without a triage_reason; they are listed in the wave-1 report.\n- comp-phase-ab.258 (two requirement texts name old error codes) waits for the owner&#x27;s approval of the wording.\n\nRemoval accounting for the phase. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared over that bead&#x27;s findings by estimate. Docs pending is mostly comp-phase-ab.64, which needs the owner&#x27;s approval to delete.\n\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 139709 | 0 | 0 | 0 | 139666 |\n| release-tooling | 429 | 0 | 0 | 0 | 429 |\n| sc-compose | 186 | 4 | 42 | 0 | 134 |\n| sc-compose-config | 59 | 0 | 0 | 0 | 59 |\n| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |\n| sc-compose-py | 121 | 28 | 49 | 0 | 30 |\n| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |\n| sc-composer | 450 | 311 | 12 | 0 | 164 |\n| sc-composer-beads | 274 | 8 | 41 | 0 | 221 |\n| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |\n| sc-error | 75 | 89 | 23 | 0 | 0 |\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ab.259 | declined |  | No path reaches the branch: yaml_events.rs place() refuses every non-string key under Policy::EXTRACT with a coded error; ten unusual key forms checked. |\n| comp-phase-ab.260 | declined |  | No caller matches message text: source_entry.rs:85 and :90 pass it to invalid_metadata as the cause. |\n| comp-phase-ab.261 | declined |  | convert/values.rs:10 json_to_py receives only values already in JSON form, so the serde failure cannot occur. |\n| comp-phase-ab.262 | fix | comp-phase-ab.wave3-fix_deep_details | error_json.rs:40 panics when details nest 126 levels or more; reachable from stored bead metadata in a repour conflict. contract.rs:231 has no such limit and stays. |\n| comp-phase-ab.263 | declined |  | The renderers read different inputs. Receipt diagnostics carry only the serialised document (bead.rs:340), so bead_text and push_causes must stay; human_text prints no details line and does not escape the message, which the tests at bead.rs:622 and :698 require. Switching saves nothing and drops output. |\n| comp-phase-ab.264 | declined |  | The header check (parser.rs:72) picks the pass that declares the variable, and tests pin the location rules. Error path only: 100 missing variables take 0.06 s in a debug build; saving 3 lines is not worth a changed location. |\n| comp-phase-ab.265 | declined |  | Asks for an added test with no wrong value found: all signature strings in lib.rs and direct.rs match their defaults at c0b5cb9f, and no record requires the check. |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>c0b5cb9f6368ddb162d9839561b319c2387ac14c</code> · scope d27ff32df2299d1036c818b5574936f69c9b51b3...c0b5cb9f6368ddb162d9839561b319c2387ac14c · net line delta -12</p>
+  <p class="section-summary">Wave 2 finished the ScError wheel, repaired both 1.9.0 regressions from wave 1 and removed code: net -727 production lines against budgets that sum to -500.
+
+Every finding was decided by arch-comp in comp-phase-ab.wave2_end-hexide_wave_triage.
+
+| measure | value |
+|---|---|
+| net production lines, wave 2 | -727 |
+| sum of dev and fix line budgets | -500 |
+| dev design questions | not counted during the wave; two bead designs (comp-phase-ab.244, comp-8hhfm.3) were corrected mid-task |
+| findings triaged, wave 2 | 7: 1 fix, 6 declined |
+| fix beads, wave 2 | 1, holding 1 finding |
+| phase | 68 fix findings in 17 fix beads; 22 declined, 96 decision, 1 duplicate |
+
+How it went: the fix beads carried full designs and mostly came in under budget. Misses were small: comp-phase-ab.248 +50 against +45, comp-phase-ab.245 -16 against -28, comp-phase-ab.249 -4 against -8, comp-8hhfm.2 -1 against -6. The beads wheel grew 56 lines because it now returns a coded error for every wrong-typed argument.
+
+Discrepancies:
+- CI has not run on the frozen head. PR #1266 conflicts with integrate/phase-ab in docs/error-code-registry.md, so GitHub started no checks. The last CI run, on d93e4702, was green. Local gates pass at the frozen head: workspace 2225, bindings/python 744, scripts 768 with 28 skipped, beads wheel 231, lint 13 of 13. Wave 3 starts with the merge that resolves the conflict and gives this code its CI run.
+- The quality review ran at d93e4702; the hexide review covered the frozen head. The crate sizes here are the quality review&#x27;s counts plus the later commits.
+- 30 findings were closed in wave 1 without a triage_reason; they are listed in the wave-1 report.
+- comp-phase-ab.258 (two requirement texts name old error codes) waits for the owner&#x27;s approval of the wording.
+
+Removal accounting for the phase. Landed lines are counted per fix bead from git without tests, not by sc-lint, and shared over that bead&#x27;s findings by estimate. Docs pending is mostly comp-phase-ab.64, which needs the owner&#x27;s approval to delete.
+
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| docs | 139709 | 0 | 0 | 0 | 139666 |
+| release-tooling | 429 | 0 | 0 | 0 | 429 |
+| sc-compose | 186 | 4 | 42 | 0 | 134 |
+| sc-compose-config | 59 | 0 | 0 | 0 | 59 |
+| sc-compose-packs | 68 | 36 | 32 | 0 | 0 |
+| sc-compose-py | 121 | 28 | 49 | 0 | 30 |
+| sc-compose-reports | 187 | 26 | 0 | 0 | 158 |
+| sc-composer | 450 | 311 | 12 | 0 | 164 |
+| sc-composer-beads | 274 | 8 | 41 | 0 | 221 |
+| sc-composer-beads-python | 16 | -42 | 0 | 0 | 0 |
+| sc-error | 75 | 89 | 23 | 0 | 0 |
+
+| finding | call | fix bead | reason |
+|---|---|---|---|
+| comp-phase-ab.259 | declined |  | No path reaches the branch: yaml_events.rs place() refuses every non-string key under Policy::EXTRACT with a coded error; ten unusual key forms checked. |
+| comp-phase-ab.260 | declined |  | No caller matches message text: source_entry.rs:85 and :90 pass it to invalid_metadata as the cause. |
+| comp-phase-ab.261 | declined |  | convert/values.rs:10 json_to_py receives only values already in JSON form, so the serde failure cannot occur. |
+| comp-phase-ab.262 | fix | comp-phase-ab.wave3-fix_deep_details | error_json.rs:40 panics when details nest 126 levels or more; reachable from stored bead metadata in a repour conflict. contract.rs:231 has no such limit and stays. |
+| comp-phase-ab.263 | declined |  | The renderers read different inputs. Receipt diagnostics carry only the serialised document (bead.rs:340), so bead_text and push_causes must stay; human_text prints no details line and does not escape the message, which the tests at bead.rs:622 and :698 require. Switching saves nothing and drops output. |
+| comp-phase-ab.264 | declined |  | The header check (parser.rs:72) picks the pass that declares the variable, and tests pin the location rules. Error path only: 100 missing variables take 0.06 s in a debug build; saving 3 lines is not worth a changed location. |
+| comp-phase-ab.265 | declined |  | Asks for an added test with no wrong value found: all signature strings in lib.rs and direct.rs match their defaults at c0b5cb9f, and no record requires the check. |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2689</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5105</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>689</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2097</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12565</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6651</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>789</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>912</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ab.259</th><td>important</td><td><code>crates/sc-composer/src/extract/structural.rs:103</code></td><td>unreachable! on non-string YAML map key; invariant held only by a Policy flag, not by the tree type</td><td>6</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ab.260</th><td>important</td><td><code>crates/sc-composer/src/yaml_events.rs:654</code></td><td>parse_yaml_mapping returns Result&lt;Option&lt;Map&gt;, &amp;&#x27;static str&gt;; callers distinguish failures by message text and Ok(None) folds several causes</td><td>12</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ab.261</th><td>minor</td><td><code>bindings/python/src/convert/values.rs:10</code></td><td>json_to_py serde failure raises a bare PyValueError instead of a coded error</td><td>2</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ab.262</th><td>minor</td><td><code>crates/sc-composer-beads/src/error_json.rs:40</code></td><td>expect(&quot;error document is JSON&quot;) on a round trip of a self-produced ErrorDocument; documented public panic (also contract.rs:231)</td><td>-4</td><td>fix bead comp-phase-ab.wave3-fix_deep_details</td></tr>
+      <tr><th scope="row">comp-phase-ab.263</th><td>important</td><td><code>crates/sc-compose/src/commands/bead.rs:266</code></td><td>bead_text re-parses a serialized ErrorDocument and duplicates command_error::human_text</td><td>-25</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ab.264</th><td>minor</td><td><code>crates/sc-composer/src/frontmatter/parser.rs:65</code></td><td>required_variable_location reparses the whole template twice per diagnostic</td><td>-3</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ab.265</th><td>minor</td><td><code>bindings/sc-composer-beads-python/src/lib.rs:513</code></td><td>hand-written text_signature duplicates Arg defaults with no check</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ab.259</th><td>declined</td><td></td><td>No path reaches the branch: yaml_events.rs place() refuses every non-string key under Policy::EXTRACT with a coded error; ten unusual key forms checked.</td></tr>
+      <tr><th scope="row">comp-phase-ab.260</th><td>declined</td><td></td><td>No caller matches message text: source_entry.rs:85 and :90 pass it to invalid_metadata as the cause.</td></tr>
+      <tr><th scope="row">comp-phase-ab.261</th><td>declined</td><td></td><td>convert/values.rs:10 json_to_py receives only values already in JSON form, so the serde failure cannot occur.</td></tr>
+      <tr><th scope="row">comp-phase-ab.262</th><td>fix</td><td>comp-phase-ab.wave3-fix_deep_details</td><td>error_json.rs:40 panics when details nest 126 levels or more; reachable from stored bead metadata in a repour conflict. contract.rs:231 has no such limit and stays.</td></tr>
+      <tr><th scope="row">comp-phase-ab.263</th><td>declined</td><td></td><td>The renderers read different inputs. Receipt diagnostics carry only the serialised document (bead.rs:340), so bead_text and push_causes must stay; human_text prints no details line and does not escape the message, which the tests at bead.rs:622 and :698 require. Switching saves nothing and drops output.</td></tr>
+      <tr><th scope="row">comp-phase-ab.264</th><td>declined</td><td></td><td>The header check (parser.rs:72) picks the pass that declares the variable, and tests pin the location rules. Error path only: 100 missing variables take 0.06 s in a debug build; saving 3 lines is not worth a changed location.</td></tr>
+      <tr><th scope="row">comp-phase-ab.265</th><td>declined</td><td></td><td>Asks for an added test with no wrong value found: all signature strings in lib.rs and direct.rs match their defaults at c0b5cb9f, and no record requires the check.</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: sc-composer-beads-python</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>Yes. comp-phase-ab.248 landed +50 against +45 and comp-phase-ab.254 +10 against +25; comp-phase-ab.245 removed less here than planned.</dd>
+      <dt>Over-designed</dt><dd>No.</dd>
+      <dt>Wrong layer</dt><dd>No.</dd>
+      <dt>Missed in plan</dt><dd>comp-phase-ab.248 left out create and pour_formula; comp-phase-ab.254 added them.</dd>
+      <dt>Action</dt><dd>none; the growth is the coded-argument contract. No crate limit is set.</dd>
+    </dl>
+  </article>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

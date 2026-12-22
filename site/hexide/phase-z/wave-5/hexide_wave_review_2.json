@@ -1,0 +1,115 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "aggressive",
+ "scope": [
+  "crates/sc-composer"
+ ],
+ "frozen_head": "24f017685105b341599cc5ae76dbb862412423c6",
+ "crates": [
+  {
+   "crate": "sc-composer",
+   "lines": 12750,
+   "limit": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-wudqm.2",
+   "severity": "important",
+   "location": "sc-composer/extract/error.rs:381-398",
+   "summary": "B-1 important sc-composer/extract/error.rs:381-398: RawTextMatchError->ExtractError mapped in three places",
+   "net_line_delta": -60,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.3",
+   "severity": "minor",
+   "location": "sc-composer/extract/structural.rs:21-41",
+   "summary": "B-2 minor sc-composer/extract/structural.rs:21-41: Format::label and Format::mapping duplicate FormatErrors fields",
+   "net_line_delta": -12,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.4",
+   "severity": "minor",
+   "location": "sc-composer/discovery.rs:70-92",
+   "summary": "B-3 minor sc-composer/discovery.rs:70-92: Delimiters and discover_tokens_with have no caller outside discovery.rs tests; ExpressionDelimiters duplicates Delimit",
+   "net_line_delta": -25,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.5",
+   "severity": "minor",
+   "location": "sc-composer/error/validation.rs:62-68",
+   "summary": "B-4 minor sc-composer/error/validation.rs:62-68: ValidationError::with_source duplicates the error_accessors macro",
+   "net_line_delta": -11,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.1",
+   "severity": "important",
+   "location": "sc-composer/validation/required_paths.rs:39-71",
+   "summary": "B-1 important sc-composer/validation/required_paths.rs:39-71: three identical push arms in required_path_diagnostics",
+   "net_line_delta": -12,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.2",
+   "severity": "minor",
+   "location": "sc-composer/validation/required_paths.rs:138-140",
+   "summary": "B-2 minor sc-composer/validation/required_paths.rs:138-140: dead None branch after split('.').next()",
+   "net_line_delta": -3,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.3",
+   "severity": "important",
+   "location": "sc-composer/validation/diagnostics.rs:110-144",
+   "summary": "B-3 important sc-composer/validation/diagnostics.rs:110-144: json_mode_diagnostics scans quoted placeholders in non-legacy modes and has two consecutive if lega",
+   "net_line_delta": -6,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.4",
+   "severity": "minor",
+   "location": "sc-composer/render_check.rs:351-353",
+   "summary": "B-4 minor sc-composer/render_check.rs:351-353: OutputCheckReason::ContractViolation and RenderFailure never constructed or matched",
+   "net_line_delta": -4,
+   "outcome": "decision"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.5",
+   "severity": "minor",
+   "location": "sc-composer/lint_operations.rs:218-225",
+   "summary": "B-5 minor sc-composer/lint_operations.rs:218-225: second HTML escaper duplicates renderer.rs escape_markup",
+   "net_line_delta": -8,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.6",
+   "severity": "minor",
+   "location": "sc-composer/messages.rs",
+   "summary": "B-6 minor sc-composer/messages.rs: eight duplicate message consts with identical text",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.7",
+   "severity": "minor",
+   "location": "sc-composer/resolver.rs:57,221",
+   "summary": "A-1 minor sc-composer/resolver.rs:57,221: ResolveResult.ambiguity_candidates is documented but never populated",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "comp-wudqm.wave_end-hexide_wave_review_2.8",
+   "severity": "important",
+   "location": "sc-composer/lint_operations.rs:62-253",
+   "summary": "A-2 important sc-composer/lint_operations.rs:62-253: HTML report rendering and artifact writing live in pure library sc-composer",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": -141,
+ "summary": "Aggressive review of all of crates/sc-composer: 12 findings, net -141 lines."
+}

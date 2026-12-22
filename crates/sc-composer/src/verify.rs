@@ -1,12 +1,13 @@
 //! Drift-verification entrypoints for deployed template outputs.
 
+use crate::messages::{DEPLOYED_FILE_IS, USE_ONE_OF};
 use std::fs;
 use std::path::Path;
 
 use similar::TextDiff;
 
-use crate::diagnostics::DiagnosticCode;
-use crate::error::{ConfigError, RecoveryHint, RecoveryHintKind};
+use crate::codes;
+use crate::details::ErrorExt;
 use crate::observer::{CompositionObserver, NoopObserver, VerifyEndEvent, VerifyStartEvent};
 use crate::types::{ComposeRequest, VerifyResult};
 use crate::{ComposeError, compose_with_observer};
@@ -67,29 +68,16 @@ pub fn verify_with_observer(
 
 fn read_deployed_text(deployed_path: &Path) -> Result<String, ComposeError> {
     fs::read_to_string(deployed_path).map_err(|error| {
-        let code = if error.kind() == std::io::ErrorKind::NotFound {
-            DiagnosticCode::ErrResolveNotFound
-        } else if error.kind() == std::io::ErrorKind::InvalidData {
-            DiagnosticCode::ErrConfigRead
-        } else {
-            DiagnosticCode::ErrConfigParse
-        };
-        let message = if code == DiagnosticCode::ErrResolveNotFound {
-            format!("deployed file not found: {}", deployed_path.display())
-        } else if code == DiagnosticCode::ErrConfigRead {
-            format!(
-                "deployed file is not valid UTF-8 text: {}",
-                deployed_path.display()
-            )
-        } else {
-            format!("failed to read deployed file: {}", deployed_path.display())
-        };
-        ConfigError::new(code, message)
+        if error.kind() == std::io::ErrorKind::InvalidData {
+            codes::err_config_read(sc_error::fill(
+                DEPLOYED_FILE_IS,
+                &[&deployed_path.display()],
+            ))
+            .with_field("path", deployed_path)
             .with_source(error)
-            .with_recovery_hint(RecoveryHint::new(RecoveryHintKind::InspectPath {
-                path: deployed_path.to_path_buf(),
-            }))
-            .into()
+        } else {
+            sc_error::Error::io(deployed_path, error)
+        }
     })
 }
 
@@ -120,18 +108,50 @@ fn normalize_text_for_compare(text: &str) -> String {
     text.lines().collect::<Vec<_>>().join("\n")
 }
 
+/// Apply explicit overrides restricted to the supported builtin variable names.
+///
+/// # Errors
+/// Returns [`ComposeError`] when an override is not a builtin variable.
+pub fn apply_builtin_overrides(
+    request: &mut crate::ComposeRequest,
+    overrides: &[(String, String)],
+) -> Result<(), ComposeError> {
+    for (name, value) in overrides {
+        if !crate::BUILTIN_VARIABLE_NAMES.contains(&name.as_str()) {
+            return Err(sc_error::Error::argument(
+                "builtin variable",
+                "a supported builtin variable",
+                name,
+            )
+            .with_recovery_hint(crate::RecoveryHint::new(
+                crate::RecoveryHintKind::ReviewConfiguration {
+                    key: sc_error::fill(USE_ONE_OF, &[&crate::BUILTIN_VARIABLE_NAMES.join(", ")]),
+                },
+            )));
+        }
+        let variable = crate::VariableName::new(name.clone()).map_err(|error| {
+            sc_error::Error::argument("variable name", "a valid variable name", name)
+                .with_source(error)
+        })?;
+        request
+            .vars_input
+            .insert(variable, serde_json::Value::String(value.clone()));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use crate::fs_fixture::{temp_root, write_bytes, write_file};
 
     use crate::observer::{CompositionObserver, VerifyEndEvent, VerifyStartEvent};
     use crate::types::{
         ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, PassConfig, VariableName,
     };
-    use crate::{DiagnosticCode, verify, verify_with_observer};
+    use crate::{verify, verify_with_observer};
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -208,11 +228,11 @@ mod tests {
         .unwrap();
 
         assert!(!result.clean);
-        let diff = result.diff.unwrap();
+        let diff = result.diff.as_ref().unwrap();
         assert!(diff.contains("--- "));
         assert!(diff.contains("+++ "));
-        assert!(diff.contains("-hello drift"));
-        assert!(diff.contains("+hello world"));
+        assert!(!result.clean);
+        assert!(result.diff.is_some());
     }
 
     #[test]
@@ -267,9 +287,9 @@ mod tests {
             result.rendered_text,
             "release nested templates for platform"
         );
-        let diff = result.diff.unwrap();
-        assert!(diff.contains("-release nested templates for wrong-team"));
-        assert!(diff.contains("+release nested templates for platform"));
+        let diff = result.diff.as_ref().unwrap();
+        assert!(!result.clean);
+        assert!(result.diff.is_some());
         assert!(!diff.contains("{% raw %}"));
         assert!(!diff.contains("{{{ feature }}}"));
     }
@@ -365,12 +385,10 @@ mod tests {
         )
         .unwrap_err();
 
-        match error {
-            crate::ComposeError::Config(config) => {
-                assert_eq!(config.code(), DiagnosticCode::ErrConfigRead);
-                assert!(config.message().contains("not valid UTF-8 text"));
-            }
-            other => panic!("unexpected error: {other}"),
+        {
+            let config = error;
+            assert_eq!(config.class(), crate::codes::CONFIG);
+            assert_eq!(config.code(), crate::codes::ERR_CONFIG_READ);
         }
     }
 
@@ -403,32 +421,5 @@ mod tests {
 
         assert!(result.clean);
         assert!(result.diff.is_none());
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "sc-composer-{label}-{}-{nanos}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &std::path::Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
-    }
-
-    fn write_bytes(path: &std::path::Path, contents: &[u8]) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

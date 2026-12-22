@@ -26,6 +26,10 @@ sc-compose examples sprint-report-html \
   --var-file examples/sprint-report-html.sample-vars.json \
   --output sprint-report.html
 
+# Release checklist; an unsupported channel stops the render via raise_exception
+sc-compose examples release-checklist \
+  --var-file examples/release-checklist.sample-vars.json
+
 # Generate a well-formed XHTML evidence report
 sc-compose examples evidence-report \
   --var-file examples/evidence-report.sample-vars.json \
@@ -38,6 +42,14 @@ markup auto-escaping. The `evidence-report` example uses XML-compatible XHTML.
 The examples directory is located automatically from the binary path
 (`../share/sc-compose/examples/` relative to the binary, following Homebrew
 and FHS conventions). Override with `SC_COMPOSE_DATA_DIR`.
+
+## Benchmark reports
+
+The `benchmark-summary` and `benchmark-run-report` examples produce standalone
+HTML reports with charts. Run `sc-compose examples list` to find each sample
+input path, then render with `sc-compose examples benchmark-summary --var-file
+"<printed path>" --output report.html` (or use `benchmark-run-report`). Rendered
+samples are in [benchmark reports](examples/benchmark-report/benchmark-summary.html).
 
 ## Personal Templates
 

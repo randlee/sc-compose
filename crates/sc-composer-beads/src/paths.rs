@@ -6,46 +6,37 @@
 
 use std::path::{Path, PathBuf};
 
-#[cfg(windows)]
-pub(crate) fn public_path_display(path: &Path) -> String {
-    use std::{
-        ffi::OsString,
-        path::{Component, Prefix},
-    };
-
-    let mut displayed = PathBuf::new();
-    let mut skip_root = false;
-    for component in path.components() {
-        match component {
-            Component::Prefix(prefix) => match prefix.kind() {
-                Prefix::VerbatimDisk(drive) => displayed.push(format!("{}:", drive as char)),
-                Prefix::VerbatimUNC(server, share) => {
-                    let separator = std::path::MAIN_SEPARATOR_STR;
-                    let mut base = OsString::from(separator);
-                    base.push(separator);
-                    base.push(server);
-                    base.push(separator);
-                    base.push(share);
-                    displayed = PathBuf::from(base);
-                    skip_root = true;
-                }
-                _ => displayed.push(prefix.as_os_str()),
-            },
-            Component::RootDir if skip_root => skip_root = false,
-            component => displayed.push(component.as_os_str()),
-        }
-    }
-    displayed.to_string_lossy().into_owned()
-}
+#[cfg(not(all(not(windows), test)))]
+pub(crate) use sc_composer::public_path_display;
 
 /// Owned form of [`public_path_display`] for storing in user-visible errors.
 pub(crate) fn public_path_buf(path: &Path) -> PathBuf {
     PathBuf::from(public_path_display(path))
 }
 
-#[cfg(all(not(windows), not(test)))]
-pub(crate) fn public_path_display(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
+/// Rewrites a private snapshot path to the corresponding user-visible path.
+pub(crate) struct Presented {
+    private: String,
+    public: String,
+}
+
+impl Presented {
+    pub(crate) fn paths(private: &Path, public: &Path) -> Self {
+        Self {
+            // Match the exact public spelling passed in command argv before
+            // replacing the private snapshot with its public source path.
+            private: public_path_display(private),
+            public: public_path_display(public),
+        }
+    }
+
+    pub(crate) fn text(&self, text: &str) -> String {
+        text.replace(&self.private, &self.public)
+    }
+
+    pub(crate) fn output(&self, output: &crate::ProcessOutput) -> crate::ProcessOutput {
+        output.presented(&self.private, &self.public)
+    }
 }
 
 /// Test seam: non-Windows canonical paths never carry a verbatim prefix, so a
@@ -53,7 +44,7 @@ pub(crate) fn public_path_display(path: &Path) -> String {
 /// path that bypasses `public_path_display` then lacks the marker.
 #[cfg(all(not(windows), test))]
 pub(crate) fn public_path_display(path: &Path) -> String {
-    let displayed = path.to_string_lossy().into_owned();
+    let displayed = sc_composer::public_path_display(path);
     PUBLIC_PATH_MARKER.with(|marker| match marker.borrow().as_deref() {
         Some(marker) => format!("{marker}{displayed}"),
         None => displayed,
@@ -66,33 +57,37 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+pub(crate) fn rewrite_stage_paths(
+    stages: &mut [crate::BeadStageReceipt],
+    snapshot: &str,
+    source: &str,
+) {
+    for stage in stages {
+        for argument in &mut stage.argv {
+            if argument == snapshot {
+                source.clone_into(argument);
+            }
+        }
+        stage.stderr_excerpt = stage.stderr_excerpt.replace(snapshot, source);
+        stage.stdout_excerpt = stage.stdout_excerpt.replace(snapshot, source);
+    }
+}
+
+pub(crate) fn present_snapshot_paths(
+    stages: &mut [crate::BeadStageReceipt],
+    snapshot: &Path,
+    source: &Path,
+) {
+    let snapshot = public_path_display(snapshot);
+    let source = public_path_display(source);
+    rewrite_stage_paths(stages, snapshot.as_ref(), source.as_ref());
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use super::public_path_display;
-
-    #[cfg(windows)]
-    #[test]
-    fn public_path_display_strips_windows_verbatim_prefix() {
-        assert_eq!(
-            public_path_display(Path::new(r"\\?\C:\Users\test\sample.formula.toml")),
-            r"C:\Users\test\sample.formula.toml"
-        );
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn public_path_display_converts_verbatim_unc_to_unc() {
-        let separator = std::path::MAIN_SEPARATOR;
-        let path = format!(
-            "{separator}{separator}?{separator}UNC{separator}server{separator}share{separator}f"
-        );
-        assert_eq!(
-            public_path_display(Path::new(&path)),
-            format!("{separator}{separator}server{separator}share{separator}f")
-        );
-    }
+    use super::{Presented, public_path_display};
 
     #[test]
     fn public_path_display_preserves_non_verbatim_paths() {
@@ -100,5 +95,44 @@ mod tests {
             public_path_display(Path::new("plain.formula.toml")),
             "plain.formula.toml"
         );
+    }
+
+    #[test]
+    fn public_path_display_is_the_composer_rule() {
+        let path = Path::new("plain.formula.toml");
+        assert_eq!(
+            public_path_display(path),
+            sc_composer::public_path_display(path)
+        );
+        assert_eq!(public_path_display(Path::new("/tmp/x")), "/tmp/x");
+        #[cfg(windows)]
+        for (input, expected) in [
+            (r"\\?\d:\x", r"D:\x"),
+            (r"C:\Users\a", r"C:\Users\a"),
+            (r"\\server\share\x", r"\\server\share\x"),
+            (r"\\?\Volume{0000}\x", r"\\?\Volume{0000}\x"),
+        ] {
+            assert_eq!(public_path_display(Path::new(input)), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn presented_paths_replace_raw_verbatim_private_spelling() {
+        let private = Path::new(r"\\?\UNC\server\share\snapshot.json");
+        let public = Path::new(r"\\server\share\source.json");
+        let presented = Presented::paths(private, public);
+        let output = crate::ProcessOutput {
+            exit_status: Some(1),
+            stdout: String::new(),
+            stderr: format!("failed to read {}", public_path_display(private)),
+            elapsed: std::time::Duration::ZERO,
+        };
+
+        let result = presented.output(&output);
+        assert_eq!(
+            result.stderr,
+            format!("failed to read {}", public.display())
+        );
+        assert!(!result.stderr.contains(r"\\?\UNC\"));
     }
 }

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::frontmatter::ParsedTemplate;
+use crate::frontmatter::{Frontmatter, ParsedTemplate};
 use crate::types::VariableName;
 
 mod identifiers;
@@ -10,7 +10,7 @@ mod scanner;
 mod scope;
 
 use identifiers::collect_identifiers;
-use scanner::{Delimiter, ExpressionDelimiters, walk_template};
+use scanner::{Delimiter, walk_template};
 use scope::{
     LoopScope, parse_bare_for_loop_over, parse_for_loop_scope, parse_macro_scope, parse_set_scope,
     parse_with_scope,
@@ -56,11 +56,22 @@ pub(crate) fn discover_tokens_for(
     brace_count: usize,
     mode: ScanMode,
 ) -> BTreeSet<VariableName> {
-    if brace_count < 2 {
-        return BTreeSet::new();
+    discover_offsets_for(text, brace_count, mode)
+        .into_keys()
+        .collect()
+}
+
+/// Brace-count discovery that also returns where each token is first referenced.
+pub(crate) fn discover_offsets_for(
+    text: &str,
+    brace_count: usize,
+    mode: ScanMode,
+) -> BTreeMap<VariableName, usize> {
+    if brace_count < 2 || brace_count > text.len() {
+        return BTreeMap::new();
     }
 
-    discover_delimited_tokens(
+    discover_delimited_offsets(
         text,
         &"{".repeat(brace_count),
         &"}".repeat(brace_count),
@@ -68,59 +79,42 @@ pub(crate) fn discover_tokens_for(
     )
 }
 
-/// Discover template variable tokens using caller-provided expression
-/// delimiters.
-#[must_use]
-pub fn discover_tokens_with_delimiters(
-    text: &str,
-    open_delimiter: &str,
-    close_delimiter: &str,
-) -> BTreeSet<VariableName> {
-    discover_delimited_tokens(
-        text,
-        open_delimiter,
-        close_delimiter,
-        ScanMode::WholeStatement,
-    )
-}
-
-/// Delimiter discovery with an explicit compatibility or argument-only scan.
-pub(crate) fn discover_delimited_tokens(
+/// Delimiter discovery returning each token with the byte offset of the expression that first
+/// references it.
+pub(crate) fn discover_delimited_offsets(
     text: &str,
     open_delimiter: &str,
     close_delimiter: &str,
     mode: ScanMode,
-) -> BTreeSet<VariableName> {
+) -> BTreeMap<VariableName, usize> {
     if open_delimiter.is_empty() || close_delimiter.is_empty() {
-        return BTreeSet::new();
+        return BTreeMap::new();
     }
 
-    let mut tokens = BTreeSet::new();
+    let mut offsets = BTreeMap::new();
     let mut scopes = vec![LoopScope::default()];
     let mut scope_kinds = vec![ScopeKind::Root];
-    let expression_delimiters =
-        ExpressionDelimiters::with_delimiters(open_delimiter, close_delimiter);
+    let expression_delimiters = (open_delimiter, close_delimiter);
     walk_template(
         text,
         &expression_delimiters,
         mode == ScanMode::ArgumentsOnly,
         |delimiter, expression| {
+            let at = expression.as_ptr().addr() - text.as_ptr().addr();
+            let mut found = BTreeSet::new();
             match delimiter {
-                Delimiter::Expression => collect_identifiers(expression, &scopes, &mut tokens),
+                Delimiter::Expression => collect_identifiers(expression, &scopes, &mut found),
                 Delimiter::Statement => {
-                    discover_statement(
-                        expression,
-                        mode,
-                        &mut scopes,
-                        &mut scope_kinds,
-                        &mut tokens,
-                    );
+                    discover_statement(expression, mode, &mut scopes, &mut scope_kinds, &mut found);
                 }
+            }
+            for token in found {
+                offsets.entry(token).or_insert(at);
             }
             false
         },
     );
-    tokens
+    offsets
 }
 
 fn discover_statement(
@@ -152,7 +146,7 @@ fn discover_statement(
         scope_kinds.push(ScopeKind::Macro);
     } else if expression.starts_with("endmacro") {
         pop_scope(scopes, scope_kinds, ScopeKind::Macro);
-    } else if matches!(statement_name(expression), Some("call")) {
+    } else if matches!(leading_tag_name(expression), Some("call")) {
         let arguments = statement_arguments(expression);
         collect_identifiers(&mask_leading_identifier(arguments), scopes, tokens);
         scopes.push(LoopScope {
@@ -161,7 +155,7 @@ fn discover_statement(
         scope_kinds.push(ScopeKind::Call);
     } else if expression.starts_with("endcall") {
         pop_scope(scopes, scope_kinds, ScopeKind::Call);
-    } else if matches!(statement_name(expression), Some("block")) {
+    } else if matches!(leading_tag_name(expression), Some("block")) {
         scopes.push(LoopScope::default());
         scope_kinds.push(ScopeKind::Block);
     } else if expression.starts_with("endblock") {
@@ -171,7 +165,7 @@ fn discover_statement(
         collect_identifiers(expression, scopes, tokens);
     } else {
         let arguments = statement_arguments(expression);
-        if matches!(statement_name(expression), Some("filter" | "call")) {
+        if matches!(leading_tag_name(expression), Some("filter" | "call")) {
             collect_identifiers(&mask_leading_identifier(arguments), scopes, tokens);
         } else {
             collect_identifiers(arguments, scopes, tokens);
@@ -189,11 +183,11 @@ fn pop_scope(scopes: &mut Vec<LoopScope>, scope_kinds: &mut Vec<ScopeKind>, expe
 /// Drop the leading tag name of a statement (`if`, `autoescape`,
 /// `endautoescape`, ...): it names the block, never a variable.
 fn statement_arguments(statement: &str) -> &str {
-    let tag_end = statement_name(statement).map_or(statement.len(), str::len);
+    let tag_end = leading_tag_name(statement).map_or(statement.len(), str::len);
     &statement[tag_end..]
 }
 
-fn statement_name(statement: &str) -> Option<&str> {
+fn leading_tag_name(statement: &str) -> Option<&str> {
     statement
         .split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
         .next()
@@ -221,7 +215,7 @@ fn mask_leading_identifier(arguments: &str) -> String {
 
 /// Return whether `text` contains a bare-identifier loop over `variable`.
 pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
-    let expression_delimiters = ExpressionDelimiters::with_delimiters("{{", "}}");
+    let expression_delimiters = ("{{", "}}");
     let mut found = false;
     walk_template(
         text,
@@ -245,23 +239,25 @@ pub(crate) fn has_bare_for_loop_over(text: &str, variable: &str) -> bool {
 pub fn discover_all_pass_tokens(
     parsed: &ParsedTemplate,
 ) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    discover_all_pass_tokens_for(parsed, ScanMode::WholeStatement)
+    discover_all_pass_offsets_for(parsed.passes(), parsed.body(), ScanMode::WholeStatement)
+        .into_iter()
+        .map(|(pass, offsets)| (pass, offsets.into_keys().collect()))
+        .collect()
 }
 
-/// Per-pass discovery with an explicit compatibility or argument-only scan.
-pub(crate) fn discover_all_pass_tokens_for(
-    parsed: &ParsedTemplate,
+/// Per-pass discovery that also returns where each token is first referenced.
+pub(crate) fn discover_all_pass_offsets_for(
+    passes: &[Frontmatter],
+    body: &str,
     mode: ScanMode,
-) -> BTreeMap<usize, BTreeSet<VariableName>> {
-    parsed
-        .passes()
+) -> BTreeMap<usize, BTreeMap<VariableName, usize>> {
+    passes
         .iter()
         .map(|frontmatter| {
             let pass_number = usize::from(frontmatter.pass_number());
-            let brace_count = pass_number + 1;
             (
                 pass_number,
-                discover_tokens_for(parsed.body(), brace_count, mode),
+                discover_offsets_for(body, pass_number + 1, mode),
             )
         })
         .collect()
@@ -271,7 +267,7 @@ pub(crate) fn discover_all_pass_tokens_for(
 mod tests {
     use super::{
         discover_all_pass_tokens, discover_tokens, discover_tokens_with_brace_count,
-        discover_tokens_with_delimiters, has_bare_for_loop_over,
+        has_bare_for_loop_over,
     };
     use crate::parse_template_document;
 
@@ -293,6 +289,12 @@ mod tests {
         let tokens = discover_tokens("{%- if true %}Hi{% endif %}");
 
         assert!(tokens.is_empty(), "unexpected tokens: {tokens:?}");
+    }
+
+    #[test]
+    fn brace_count_larger_than_text_cannot_match_a_delimiter() {
+        assert!(discover_tokens_with_brace_count("{{ a }}", usize::MAX).is_empty());
+        assert!(discover_tokens_with_brace_count("{{ a }}", "{{ a }}".len() + 1).is_empty());
     }
 
     #[test]
@@ -535,17 +537,6 @@ mod tests {
 
         assert!(tokens.contains(&crate::VariableName::new("x").unwrap()));
         assert!(tokens.contains(&crate::VariableName::new("other_var").unwrap()));
-    }
-
-    #[test]
-    fn custom_delimiters_are_scanned_without_matching_standard_expressions() {
-        let tokens =
-            discover_tokens_with_delimiters("{{ standard }} [[ custom.value ]]", "[[", "]]");
-
-        assert_eq!(
-            tokens,
-            [crate::VariableName::new("custom.value").unwrap()].into()
-        );
     }
 
     #[test]

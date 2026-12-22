@@ -1,11 +1,11 @@
-use std::process::Command;
+#[path = "support/mod.rs"]
+mod support;
+
+use support::sc_compose;
 
 #[test]
 fn reference_exports_live_command_tree_in_diagnostic_envelope() {
-    let output = Command::new(env!("CARGO_BIN_EXE_sc-compose"))
-        .args(["reference", "--json"])
-        .output()
-        .expect("run CLI");
+    let output = sc_compose().args(["reference", "--json"]).run();
     assert!(
         output.status.success(),
         "{}",

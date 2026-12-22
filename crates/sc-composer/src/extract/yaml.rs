@@ -1,27 +1,15 @@
 //! Deterministic structural matching for known-template YAML.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fmt;
-
-use serde::Deserialize;
-use serde::de::{self, DeserializeSeed, Deserializer, Error as _, MapAccess, SeqAccess, Visitor};
-
-use crate::diagnostics::DiagnosticCode;
-use crate::error::RecoveryHintKind;
-use crate::frontmatter::parse_template_document;
-use crate::types::VariableName;
-
-use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnosticKind, ExtractionOccurrence, ExtractionReport,
-    raw_text,
+use crate::messages::{
+    DUPLICATE_YAML_MAPPING, YAML_NESTING_DEPTH, YAML_PARSER_REJECTED, YAML_TEMPLATE_IS,
 };
+use crate::yaml_events::{Policy, Yaml};
 
-#[path = "yaml_limits.rs"]
-mod limits;
+use super::error::YAML as ERRORS;
 
-pub(super) const MAX_YAML_INPUT_BYTES: usize = 1_048_576;
-pub(super) const MAX_YAML_NESTING_DEPTH: usize = 64;
-const MAX_YAML_OCCURRENCES: usize = 10_000;
+use super::{ComposeError, ExtractRequest, ExtractionReport, structural};
+
+use super::pipeline::MAXIMUM_NESTING_DEPTH;
 
 /// YAML mapping-key or sequence-index path evidence.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -48,660 +36,63 @@ pub enum YamlExtractionSource {
 /// YAML report alias over the generic extraction report.
 pub type YamlExtractionReport = ExtractionReport<YamlPathSegment, YamlExtractionSource>;
 
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum YamlNode {
-    Mapping(Vec<(String, YamlNode)>),
-    Sequence(Vec<YamlNode>),
-    String(String),
-    Other(YamlScalar),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum YamlScalar {
-    Bool(bool),
-    Number(String),
-    Null,
-}
-
-struct YamlKey(String);
-
-impl<'de> Deserialize<'de> for YamlKey {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct KeyVisitor;
-
-        impl Visitor<'_> for KeyVisitor {
-            type Value = YamlKey;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a YAML string mapping key")
-            }
-
-            fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Ok(YamlKey(v.to_owned()))
-            }
-
-            fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Ok(YamlKey(v))
-            }
-        }
-
-        deserializer.deserialize_any(KeyVisitor)
-    }
-}
-
-impl<'de> Deserialize<'de> for YamlNode {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Self::deserialize_at(deserializer, 0)
-    }
-}
-
-struct YamlNodeSeed {
-    depth: usize,
-}
-
-impl<'de> DeserializeSeed<'de> for YamlNodeSeed {
-    type Value = YamlNode;
-
-    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        YamlNode::deserialize_at(deserializer, self.depth)
-    }
-}
-
-struct NodeVisitor {
-    depth: usize,
-}
-
-impl<'de> Visitor<'de> for NodeVisitor {
-    type Value = YamlNode;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a YAML document value")
-    }
-
-    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-    where
-        A: MapAccess<'de>,
-    {
-        if self.depth > MAX_YAML_NESTING_DEPTH {
-            return Err(de::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-            )));
-        }
-        let mut entries = Vec::new();
-        let mut keys = HashSet::new();
-        while let Some(YamlKey(key)) = map.next_key::<YamlKey>()? {
-            if !keys.insert(key.clone()) {
-                return Err(de::Error::custom(format!(
-                    "duplicate YAML mapping key: {key}"
-                )));
-            }
-            entries.push((
-                key,
-                map.next_value_seed(YamlNodeSeed {
-                    depth: self.depth + 1,
-                })?,
-            ));
-        }
-        Ok(YamlNode::Mapping(entries))
-    }
-
-    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-    where
-        A: SeqAccess<'de>,
-    {
-        if self.depth > MAX_YAML_NESTING_DEPTH {
-            return Err(de::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-            )));
-        }
-        let mut values = Vec::new();
-        while let Some(value) = seq.next_element_seed(YamlNodeSeed {
-            depth: self.depth + 1,
-        })? {
-            values.push(value);
-        }
-        Ok(YamlNode::Sequence(values))
-    }
-
-    fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::String(v.to_owned()))
-    }
-
-    fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::String(v))
-    }
-
-    fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Bool(v)))
-    }
-
-    fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Number(v.to_string())))
-    }
-
-    fn visit_unit<E>(self) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        Ok(YamlNode::Other(YamlScalar::Null))
-    }
-}
-
-impl YamlNode {
-    fn deserialize_at<'de, D>(deserializer: D, depth: usize) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        if depth > MAX_YAML_NESTING_DEPTH {
-            return Err(D::Error::custom(format!(
-                "YAML nesting depth exceeds the maximum of {MAX_YAML_NESTING_DEPTH}"
-            )));
-        }
-        deserializer.deserialize_any(NodeVisitor { depth })
-    }
-}
-
-#[derive(Clone, Debug)]
-struct Capture {
-    variable: VariableName,
-    path: Vec<YamlPathSegment>,
-    rendered_text: String,
-}
-
 pub(crate) fn extract_yaml(
     request: &ExtractRequest<'_>,
-) -> Result<YamlExtractionReport, ExtractError> {
-    limits::validate_input_size(request.template, "template")?;
-    limits::validate_input_size(request.rendered, "rendered YAML")?;
-    let parsed_template = parse_template_document(request.template).map_err(|error| {
-        template_error(format!("YAML template frontmatter is invalid: {error}"))
-    })?;
-    let template_source = parsed_template.body();
-    limits::validate_parse_depth(template_source)?;
-    if template_source.contains("{%") || template_source.contains("{#") {
-        return Err(template_error(
-            "YAML extraction does not support Jinja statements or comments",
-        ));
-    }
-    if contains_yaml_features(template_source) {
-        return Err(alias_error(
-            "YAML anchors, aliases, or tags are unsupported in known templates",
-        ));
-    }
-    let template = parse_document(template_source, true)?;
-    limits::validate_parse_depth(request.rendered)?;
-    let rendered = parse_document(request.rendered, false)?;
-    limits::validate_value_limits(&template, 0)?;
-    limits::validate_value_limits(&rendered, 0)?;
-    let mut captures = Vec::new();
-    match_yaml(&template, &rendered, &[], &mut captures)?;
-
-    let selected = captures
-        .into_iter()
-        .filter(|capture| selected_variable(&capture.variable, request))
-        .collect::<Vec<_>>();
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
-    for capture in selected {
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        occurrences.push(ExtractionOccurrence {
-            variable: capture.variable,
-            path: capture.path,
-            source: YamlExtractionSource::StringScalar,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
-    YamlExtractionReport::new_with_ambiguity_code(
-        values,
-        occurrences,
-        1.0,
-        Vec::new(),
-        DiagnosticCode::ErrExtractYamlAmbiguous,
-    )
-}
-
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
-}
-
-#[allow(
-    clippy::too_many_lines,
-    reason = "format matching keeps all YAML shape cases together"
-)]
-fn match_yaml(
-    template: &YamlNode,
-    rendered: &YamlNode,
-    path: &[YamlPathSegment],
-    captures: &mut Vec<Capture>,
-) -> Result<(), ExtractError> {
-    match (template, rendered) {
-        (YamlNode::Mapping(template), YamlNode::Mapping(rendered)) => {
-            let rendered_by_key = rendered
-                .iter()
-                .map(|(key, value)| (key.as_str(), value))
-                .collect::<HashMap<_, _>>();
-            let template_keys = template
-                .iter()
-                .map(|(key, _)| key.as_str())
-                .collect::<HashSet<_>>();
-            for (key, template_value) in template {
-                reject_dynamic_key(key, path)?;
-                let rendered_value = rendered_by_key
-                    .get(key.as_str())
-                    .copied()
-                    .ok_or_else(|| missing_path_error(path, key))?;
-                let child_path = path
-                    .iter()
-                    .cloned()
-                    .chain([YamlPathSegment::MappingKey { key: key.clone() }])
-                    .collect::<Vec<_>>();
-                match_yaml(template_value, rendered_value, &child_path, captures)?;
-            }
-            if rendered_by_key
-                .keys()
-                .any(|key| !template_keys.contains(key))
-            {
-                return Err(shape_error(
-                    path,
-                    "YAML mapping keys do not match the known template",
-                ));
-            }
-        }
-        (YamlNode::Sequence(template), YamlNode::Sequence(rendered)) => {
-            validate_sequence_length(template.len(), rendered.len(), path)?;
-            for (index, (template_value, rendered_value)) in
-                template.iter().zip(rendered).enumerate()
-            {
-                let child_path = path
-                    .iter()
-                    .cloned()
-                    .chain([YamlPathSegment::SequenceIndex { index }])
-                    .collect::<Vec<_>>();
-                match_yaml(template_value, rendered_value, &child_path, captures)?;
-            }
-        }
-        (YamlNode::String(template), YamlNode::String(rendered)) => {
-            match_yaml_string(template, rendered, path, captures)?;
-        }
-        (YamlNode::String(_), YamlNode::Other(_)) => {
-            return Err(value_error(
-                "YAML placeholders are supported only in string scalar values",
-            ));
-        }
-        (YamlNode::String(_), _) => {
-            return Err(shape_error(path, "YAML string scalar changed type"));
-        }
-        (template, rendered) if template == rendered => {}
-        (YamlNode::Other(YamlScalar::Null), _) => {
-            return Err(shape_error(
-                path,
-                "YAML null value does not match the known template",
-            ));
-        }
-        (_, _) => {
-            return Err(shape_error(
-                path,
-                "YAML value does not match the known template",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_sequence_length(
-    template: usize,
-    rendered: usize,
-    path: &[YamlPathSegment],
-) -> Result<(), ExtractError> {
-    if template != rendered {
-        return Err(shape_error(
-            path,
-            "YAML sequence length does not match the known template",
-        ));
-    }
-    Ok(())
-}
-
-fn match_yaml_string(
-    template: &str,
-    rendered: &str,
-    path: &[YamlPathSegment],
-    captures: &mut Vec<Capture>,
-) -> Result<(), ExtractError> {
-    let segments = raw_text::parse_raw_text_segments(template)
-        .map_err(|error| map_raw_text_error(error, path))?;
-    let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
-        segments: &segments,
-        rendered_candidate: rendered,
-    })
-    .map_err(|error| map_raw_text_error(error, path))?;
-    if let Some(ambiguity) = matched.ambiguity {
-        return Err(ambiguity_error(raw_text::format_diagnostic_message(
-            &ambiguity.message,
-            ambiguity.span,
-        )));
-    }
-    for capture in matched.captures {
-        if captures.len() >= MAX_YAML_OCCURRENCES {
-            return Err(input_limit_error(format!(
-                "YAML extraction exceeded the maximum of {MAX_YAML_OCCURRENCES} occurrences"
-            )));
-        }
-        captures.push(Capture {
-            variable: capture.variable,
-            path: path.to_owned(),
-            rendered_text: capture.rendered_text,
-        });
-    }
-    Ok(())
-}
-
-fn parse_document(source: &str, template: bool) -> Result<YamlNode, ExtractError> {
-    if contains_yaml_features(source) {
-        return Err(alias_error(
-            "YAML anchors, aliases, or tags are unsupported in extraction input",
-        ));
-    }
-    let mut documents = serde_yaml::Deserializer::from_str(source);
-    let Some(document) = documents.next() else {
-        return Err(malformed_error("YAML input must contain one document"));
-    };
-    let node = YamlNode::deserialize(document).map_err(|error| {
-        let message = error.to_string();
-        if message.starts_with("YAML nesting depth exceeds the maximum") {
-            input_limit_error(message)
-        } else if message.starts_with("duplicate YAML mapping key") {
-            duplicate_error(message)
-        } else if template {
-            template_error(format!(
-                "YAML template is not a supported known document: {message}"
-            ))
-        } else {
-            malformed_error(format!("YAML parser rejected rendered input: {message}"))
-        }
-    })?;
-    if documents.next().is_some() {
-        return Err(document_stream_error());
-    }
-    Ok(node)
-}
-
-fn contains_yaml_features(source: &str) -> bool {
-    let bytes = source.as_bytes();
-    let mut quote = None;
-    let mut index = 0;
-    while index < bytes.len() {
-        let byte = bytes[index];
-        match quote {
-            Some(b'"') => {
-                if byte == b'\\' {
-                    index += 2;
-                } else {
-                    if byte == b'"' {
-                        quote = None;
-                    }
-                    index += 1;
-                }
-            }
-            Some(b'\'') => {
-                if byte == b'\'' && bytes.get(index + 1) == Some(&b'\'') {
-                    index += 2;
-                } else {
-                    if byte == b'\'' {
-                        quote = None;
-                    }
-                    index += 1;
-                }
-            }
-            Some(_) => index += 1,
-            None => {
-                match byte {
-                    b'"' | b'\'' => quote = Some(byte),
-                    b'#' if is_yaml_comment_boundary(bytes, index) => {
-                        while index < bytes.len() && bytes[index] != b'\n' {
-                            index += 1;
-                        }
-                        continue;
-                    }
-                    b'&' | b'*' | b'!' if is_yaml_feature_boundary(bytes, index) => {
-                        let is_named_feature = bytes.get(index + 1).is_some_and(|next| {
-                            next.is_ascii_alphanumeric() || *next == b'_' || *next == b'-'
-                        });
-                        let is_tag = byte == b'!';
-                        if is_named_feature || is_tag {
-                            return true;
-                        }
-                    }
-                    _ => {}
-                }
-                index += 1;
-            }
-        }
-    }
-    false
-}
-
-fn is_yaml_feature_boundary(bytes: &[u8], index: usize) -> bool {
-    index == 0
-        || bytes[index - 1].is_ascii_whitespace()
-        || matches!(
-            bytes[index - 1],
-            b'[' | b']' | b'{' | b'}' | b',' | b':' | b'?' | b'-'
-        )
-}
-
-fn is_yaml_comment_boundary(bytes: &[u8], index: usize) -> bool {
-    index == 0 || bytes[index - 1].is_ascii_whitespace()
-}
-
-pub(super) fn input_limit_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractInputLimit,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "reduce YAML input size, nesting depth, or occurrence count".to_owned(),
+) -> Result<YamlExtractionReport, ComposeError> {
+    super::pipeline::extract(
+        request,
+        &super::pipeline::FormatSpec {
+            format: structural::Format::Yaml,
+            validate_values: None,
         },
+        parse_input,
+        |value| structural::Node::yaml(value),
+        |segment| match segment {
+            structural::Segment::Key(key) => YamlPathSegment::MappingKey { key },
+            structural::Segment::Index(index) => YamlPathSegment::SequenceIndex { index },
+        },
+        YamlExtractionSource::StringScalar,
     )
 }
 
-fn reject_dynamic_key(key: &str, path: &[YamlPathSegment]) -> Result<(), ExtractError> {
-    let segments =
-        raw_text::parse_raw_text_segments(key).map_err(|error| map_raw_text_error(error, path))?;
-    if segments
-        .iter()
-        .any(|segment| matches!(segment, raw_text::RawTextSegment::Variable(_)))
-    {
-        return Err(value_error(
-            "YAML mapping keys must be static strings; placeholders in keys are unsupported",
-        ));
+fn parse_input(source: &str, template: bool) -> Result<Yaml, ComposeError> {
+    if template {
+        structural::Format::Yaml.reject_statements(source)?;
     }
-    Ok(())
-}
-
-fn map_raw_text_error(
-    error: raw_text::RawTextMatchError,
-    path: &[YamlPathSegment],
-) -> ExtractError {
-    match error {
-        raw_text::RawTextMatchError::InvalidTemplate { span, message } => {
-            template_error(raw_text::format_diagnostic_message(&message, span))
-        }
-        raw_text::RawTextMatchError::StaticMismatch { span, message } => {
-            shape_error(path, raw_text::format_diagnostic_message(&message, span))
-        }
-        raw_text::RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ambiguity_error(raw_text::format_diagnostic_message(&message, span))
-        }
+    match crate::yaml_events::parse(source, Policy::EXTRACT) {
+        Ok(Some(value)) => Ok(value),
+        Ok(None) => Err(ERRORS
+            .malformed
+            .error("YAML input must contain one document")),
+        Err(error) => Err(map_yaml_error(error, template)),
     }
 }
 
-fn template_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use known-template YAML string scalars with scalar placeholders"
-                .to_owned(),
-        },
-    )
-}
-
-fn malformed_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlMalformed,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "inspect the rendered YAML for one well-formed document".to_owned(),
-        },
-    )
-}
-
-fn duplicate_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlDuplicateKey,
-        ExtractionDiagnosticKind::Malformed,
-        message,
-        RecoveryHintKind::InspectInput {
-            description: "remove duplicate YAML mapping keys".to_owned(),
-        },
-    )
-}
-
-fn alias_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlAliasUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "expand YAML anchors and aliases into explicit content".to_owned(),
-        },
-    )
-}
-
-fn document_stream_error() -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlDocumentStream,
-        ExtractionDiagnosticKind::Unsupported,
-        "YAML document streams are unsupported; provide exactly one document",
-        RecoveryHintKind::InspectInput {
-            description: "remove additional YAML documents from the rendered input".to_owned(),
-        },
-    )
-}
-
-fn value_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlValueUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description:
-                "put placeholders in YAML string scalar values rather than keys or typed values"
-                    .to_owned(),
-        },
-    )
-}
-
-fn shape_error(path: &[YamlPathSegment], message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlShapeMismatch,
-        ExtractionDiagnosticKind::Unsupported,
-        format!("{} at {}", message.into(), format_path(path)),
-        RecoveryHintKind::InspectInput {
-            description: "restore the rendered YAML mapping, sequence, and static-value shape"
-                .to_owned(),
-        },
-    )
-}
-
-fn missing_path_error(path: &[YamlPathSegment], key: &str) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlPathMissing,
-        ExtractionDiagnosticKind::NotObserved,
-        format!(
-            "YAML path {} is missing mapping key {key}",
-            format_path(path)
-        ),
-        RecoveryHintKind::InspectInput {
-            description: "render the mapping key required by the known YAML template".to_owned(),
-        },
-    )
-}
-
-fn ambiguity_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractYamlAmbiguous,
-        ExtractionDiagnosticKind::Ambiguous,
-        message,
-        RecoveryHintKind::DisambiguateOccurrences {
-            description: "add static delimiters or use distinct YAML occurrence paths".to_owned(),
-        },
-    )
-}
-
-fn format_path(path: &[YamlPathSegment]) -> String {
-    let mut result = String::from("$");
-    for segment in path {
-        match segment {
-            YamlPathSegment::MappingKey { key } => {
-                result.push('.');
-                result.push_str(key);
-            }
-            YamlPathSegment::SequenceIndex { index } => {
-                result.push('[');
-                result.push_str(&index.to_string());
-                result.push(']');
-            }
-        }
+fn map_yaml_error(error: crate::yaml_events::YamlError, template: bool) -> ComposeError {
+    let message = error.to_string();
+    match error.kind {
+        crate::yaml_events::YamlErrorKind::TooDeep => ERRORS.input_limit.error(sc_error::fill(
+            YAML_NESTING_DEPTH,
+            &[&MAXIMUM_NESTING_DEPTH],
+        )),
+        crate::yaml_events::YamlErrorKind::DuplicateKey(key) => ERRORS
+            .duplicate
+            .error(sc_error::fill(DUPLICATE_YAML_MAPPING, &[&key])),
+        crate::yaml_events::YamlErrorKind::MultipleDocuments => document_stream_error(),
+        crate::yaml_events::YamlErrorKind::UnresolvedAlias => super::error::YAML_ALIAS
+            .error("YAML anchors, aliases, or tags are unsupported in extraction input"),
+        _ if template => ERRORS
+            .template
+            .error(sc_error::fill(YAML_TEMPLATE_IS, &[&message])),
+        _ => ERRORS
+            .malformed
+            .error(sc_error::fill(YAML_PARSER_REJECTED, &[&message])),
     }
-    result
+}
+
+fn document_stream_error() -> ComposeError {
+    super::error::YAML_STREAM
+        .error("YAML document streams are unsupported; provide exactly one document")
 }
 
 #[cfg(test)]
@@ -730,12 +121,18 @@ mod tests {
                 .all(|occurrence| { occurrence.variable == VariableName::new("value").unwrap() })
         );
         assert_eq!(report.diagnostics.len(), 2);
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == crate::diagnostics::DiagnosticCode::ErrExtractYamlAmbiguous
-        }));
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == crate::diagnostics::DiagnosticCode::WarnExtractLowConfidence
-        }));
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_EXTRACT_YAML_AMBIGUOUS })
+        );
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::WARN_EXTRACT_LOW_CONFIDENCE })
+        );
     }
 
     #[test]
@@ -750,10 +147,7 @@ mod tests {
 
         let error = extract_yaml(&request).unwrap_err();
 
-        assert_eq!(
-            error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAmbiguous
-        );
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_AMBIGUOUS);
     }
 
     #[test]
@@ -762,7 +156,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAliasUnsupported
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 
@@ -778,7 +172,7 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAliasUnsupported
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
     }
 
@@ -794,7 +188,75 @@ mod tests {
         let error = extract_yaml(&request).unwrap_err();
         assert_eq!(
             error.code(),
-            crate::diagnostics::DiagnosticCode::ErrExtractYamlAliasUnsupported
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
         );
+    }
+
+    fn run(template: &str, rendered: &str) -> Result<(), crate::ComposeError> {
+        extract_yaml(&ExtractRequest::new(
+            template,
+            rendered,
+            ExtractFormat::Yaml,
+            &[],
+            &[],
+        ))
+        .map(|_| ())
+    }
+
+    #[test]
+    fn scalar_equality_follows_the_extract_contract() {
+        for (template, rendered, matches) in [
+            ("1", "1.0", true),
+            ("1e3", "1000", true),
+            ("0x10", "16", true),
+            (".nan", ".nan", true),
+            (".nan", "null", false),
+            ("null", ".nan", false),
+            (".inf", "null", false),
+            ("null", ".inf", false),
+            (".inf", ".nan", false),
+            ("0.0", "-0.0", false),
+        ] {
+            let result = run(&format!("v: {template}\n"), &format!("v: {rendered}\n"));
+            match result {
+                Ok(()) => assert!(matches, "{template} vs {rendered} must mismatch"),
+                Err(error) => {
+                    assert!(!matches, "{template} vs {rendered}: {error:?}");
+                    assert_eq!(error.code(), crate::codes::ERR_EXTRACT_YAML_SHAPE_MISMATCH);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn plain_and_block_scalars_with_feature_characters_are_accepted() {
+        for value in ["salt &pepper", "a !b"] {
+            let document = format!("v: {value}\n");
+            run(&document, &document).unwrap();
+        }
+        for document in [
+            "v: |\n  &a *b !c\n  ! & *\n",
+            "v: ['[[[', []]\n",
+            "v: \"text\\\"\n  [[[\"\n",
+        ] {
+            run(document, document).unwrap();
+        }
+    }
+
+    #[test]
+    fn undefined_alias_after_non_ascii_text_is_refused() {
+        let error = run("é: 1\n", "é: *x\n").unwrap_err();
+        assert_eq!(
+            error.code(),
+            crate::codes::ERR_EXTRACT_YAML_ALIAS_UNSUPPORTED
+        );
+    }
+
+    #[test]
+    fn decoder_depth_is_the_only_yaml_depth_limit() {
+        let nested = |depth: usize| format!("{}1{}\n", "[".repeat(depth), "]".repeat(depth));
+        run(&nested(64), &nested(64)).unwrap();
+        let error = run(&nested(65), &nested(65)).unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_EXTRACT_INPUT_LIMIT);
     }
 }

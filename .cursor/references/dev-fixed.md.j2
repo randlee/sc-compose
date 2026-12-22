@@ -1,0 +1,19 @@
+---
+name: hexide-bd-dev-fixed
+version: 0.1.0
+description: Dev/fix close when fixed or declined. The hook checks a fixed commit exists.
+defaults:
+  fixed: ""
+  declined: ""
+metadata:
+  examples:
+    default:
+      fixed: "<full sha>"
+    declined:
+      declined: "<architect ruling>"
+---
+{% if declined %}
+# Declined: {{ declined }}
+{% else %}
+# Fixed at {{ fixed }}
+{% endif %}

@@ -1,0 +1,40 @@
+{
+ "reviewer": "comp-61yka (hexide-bd-reviewer)",
+ "mode": "aggressive",
+ "scope": "sc-compose-reports",
+ "frozen_head": "9d81eb01eb73e62b3f5bf364c3f34a73d9463787",
+ "crates": [
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2307,
+   "limit": 2352
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-phase-aa.84",
+   "severity": "minor",
+   "location": "sc-compose-reports/src/lib.rs:96-137:",
+   "summary": "comp-61yka F1: minor sc-compose-reports/src/lib.rs:96-137: write-vs-config classification written four times and finalize implemented twice,",
+   "net_line_delta": -12,
+   "outcome": "duplicate w3_8"
+  },
+  {
+   "id": "comp-phase-aa.85",
+   "severity": "important",
+   "location": "sc-compose-reports/src/reporting/*:",
+   "summary": "comp-61yka F2: important sc-compose-reports/src/reporting/*: ten crate-private error types (~268 lines) only ever become the source of two c",
+   "net_line_delta": -150,
+   "outcome": "fix w3_8"
+  },
+  {
+   "id": "comp-phase-aa.86",
+   "severity": "minor",
+   "location": "sc-compose-reports/src/reporting/render_many.rs:108-110:",
+   "summary": "comp-61yka F3: minor sc-compose-reports/src/reporting/render_many.rs:108-110: empty-selector error written twice",
+   "net_line_delta": -2,
+   "outcome": "fix w3_8"
+  }
+ ],
+ "net_line_delta": -164
+}

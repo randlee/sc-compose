@@ -1,13 +1,14 @@
 //! Versioned public contract types for Beads composition.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
-use crate::error::{BeadComposeError, GraphIdField};
+use crate::codes;
+use crate::error::{BeadComposeError, GraphIdField, graph_id_invalid, messages};
 
 /// Stable schema identifier for the Beads composition protocol.
 pub const BEADS_SCHEMA_V1: &str = "sc-compose/beads/v1";
@@ -22,6 +23,18 @@ pub enum BeadRenderBy {
     Bd,
 }
 
+impl TryFrom<&str> for BeadRenderBy {
+    type Error = &'static str;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        match value {
+            "sc-compose" => Ok(Self::ScCompose),
+            "bd" => Ok(Self::Bd),
+            _ => Err(messages::RENDER_BY_INVALID),
+        }
+    }
+}
+
 /// Additive execution options; the request wire layout remains unchanged.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct BeadExecutionOptions {
@@ -31,66 +44,62 @@ pub struct BeadExecutionOptions {
     pub strict: bool,
 }
 
-/// Requested Beads composition operation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum BeadOperation {
-    /// Render a template without invoking Beads.
-    Render,
-    /// Render and validate the formula with `bd cook --dry-run`.
-    Validate,
-    /// Render, validate, and preview `bd mol pour --dry-run`.
-    PreviewPour,
-    /// Render, validate, and create persistent Beads state when authorized.
-    Pour,
-    /// Preview graph children under an existing parent.
-    PreviewAttach,
-    /// Atomically attach graph children under an existing parent.
-    Attach,
-    /// Converge the beads of an earlier graph pour onto the updated plan.
-    ///
-    /// The request's `parent` names the pour root; `ref` must be absent.
-    Repour,
-    /// Preview the changes of a graph revision without writing beads.
-    PreviewRepour,
+sc_composer::wire_enum! {
+    /// Requested Beads composition operation.
+    #[non_exhaustive]
+    pub enum BeadOperation {
+        /// Render a template without invoking Beads.
+        Render = "render",
+        /// Render and validate the formula with `bd cook --dry-run`.
+        Validate = "validate",
+        /// Render, validate, and preview `bd mol pour --dry-run`.
+        PreviewPour = "preview_pour",
+        /// Render, validate, and create persistent Beads state when authorized.
+        Pour = "pour",
+        /// Preview graph children under an existing parent.
+        PreviewAttach = "preview_attach",
+        /// Atomically attach graph children under an existing parent.
+        Attach = "attach",
+        /// Converge the beads of an earlier graph pour onto the updated plan.
+        ///
+        /// The request's `parent` names the pour root; `ref` must be absent.
+        Repour = "repour",
+        /// Preview the changes of a graph revision without writing beads.
+        PreviewRepour = "preview_repour",
+    }
 }
 
 impl BeadOperation {
+    /// Select a persistent or preview pour.
+    #[must_use]
+    pub const fn pour(dry_run: bool) -> Self {
+        if dry_run {
+            Self::PreviewPour
+        } else {
+            Self::Pour
+        }
+    }
+
+    /// Select a persistent or preview repour.
+    #[must_use]
+    pub const fn repour(dry_run: bool) -> Self {
+        if dry_run {
+            Self::PreviewRepour
+        } else {
+            Self::Repour
+        }
+    }
+
     pub(crate) const fn is_repour(self) -> bool {
         matches!(self, Self::Repour | Self::PreviewRepour)
     }
-
-    /// Return the operation's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Render => "render",
-            Self::Validate => "validate",
-            Self::PreviewPour => "preview_pour",
-            Self::Pour => "pour",
-            Self::PreviewAttach => "preview_attach",
-            Self::Attach => "attach",
-            Self::Repour => "repour",
-            Self::PreviewRepour => "preview_repour",
-        }
-    }
 }
 
-/// Explicit authorization required for a persistent pour.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-pub enum PourAuthorization {
-    /// Permit exactly one persistent Beads creation operation.
-    CreatePersistentBeads,
-}
-
-impl PourAuthorization {
-    /// Stable wire token for this authorization.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::CreatePersistentBeads => "CreatePersistentBeads",
-        }
+sc_composer::wire_enum! {
+    /// Explicit authorization required for a persistent pour.
+    pub enum PourAuthorization {
+        /// Permit exactly one persistent Beads creation operation.
+        CreatePersistentBeads = "CreatePersistentBeads",
     }
 }
 
@@ -98,25 +107,11 @@ impl TryFrom<&str> for PourAuthorization {
     type Error = BeadComposeError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let authorization = Self::CreatePersistentBeads;
-        if value == authorization.as_str() {
-            Ok(authorization)
+        if value == Self::CreatePersistentBeads.as_str() {
+            Ok(Self::CreatePersistentBeads)
         } else {
-            Err(BeadComposeError::PourAuthorizationInvalid)
+            Err(codes::beads_pour_auth_invalid())
         }
-    }
-}
-
-impl<'de> Deserialize<'de> for PourAuthorization {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let value = Value::deserialize(deserializer)?;
-        value
-            .as_str()
-            .and_then(|value| Self::try_from(value).ok())
-            .ok_or_else(|| D::Error::custom(BeadComposeError::PourAuthorizationInvalid))
     }
 }
 
@@ -129,6 +124,9 @@ pub struct BeadComposeRequest {
     pub operation: BeadOperation,
     /// Root that confines template and ordinary output paths.
     pub working_directory: PathBuf,
+    /// Additional directories allowed for template reads.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_roots: Vec<PathBuf>,
     /// Input `.formula.toml.j2` or `.formula.json.j2` template path.
     pub template: PathBuf,
     /// Explicit destination `.formula.toml` or `.formula.json` path.
@@ -150,6 +148,9 @@ pub struct BeadComposeRequest {
     /// Attachment identity within the parent.
     #[serde(default, rename = "ref")]
     pub ref_: Option<GraphRef>,
+    /// Expand the formula's `<formula>.relations.json` rules into relations.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub expand_relation_rules: bool,
     /// Additional dependencies between steps and existing beads.
     #[serde(default)]
     pub relations: Vec<BeadRelation>,
@@ -163,9 +164,7 @@ where
 {
     let parsed = crate::request::BeadVariables::deserialize(deserializer)?;
     match parsed.duplicate {
-        Some(key) => Err(D::Error::custom(
-            BeadComposeError::BeadVariableKeyDuplicate { key },
-        )),
+        Some(key) => Err(D::Error::custom(codes::beads_variable_key_duplicate(key))),
         None => Ok(parsed.values),
     }
 }
@@ -173,17 +172,17 @@ where
 /// Parse a JSON request into the stable Beads composition contract.
 ///
 /// This boundary preserves duplicate runtime-variable keys as
-/// [`BeadComposeError::BeadVariableKeyDuplicate`] instead of exposing a
+/// `BEADS_VARIABLE_KEY_DUPLICATE` instead of exposing a
 /// serializer-specific error to adapters. Invalid authorization sentinels return
-/// [`BeadComposeError::PourAuthorizationInvalid`]; unrecognized relation endpoint
-/// prefixes return [`BeadComposeError::RelationEndpointInvalid`].
+/// `BEADS_POUR_AUTH_INVALID`; unrecognized relation endpoint
+/// prefixes return `BEADS_RELATION_ENDPOINT_INVALID`.
 ///
 /// # Errors
 ///
 /// Returns a stable [`BeadComposeError`] when the input is malformed or does
 /// not deserialize into the v1 request contract.
 pub fn parse_request(input: &str) -> Result<BeadComposeRequest, BeadComposeError> {
-    crate::request::parse_request(input)
+    crate::request::parse_request_as(input, None)
 }
 
 /// Parse a request, retaining attach identifier refusals as receipts.
@@ -218,6 +217,31 @@ pub enum RequestParseOutcome {
     Refused(RefusedBeadComposeReceipt),
 }
 
+/// A complete `sc-error/1` document, retaining its serialized bytes.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ErrorDocument(pub Box<serde_json::value::RawValue>);
+
+impl ErrorDocument {
+    /// Preserve the complete native error document without reserializing it.
+    ///
+    /// # Panics
+    /// Panics if the native error serializer produces invalid JSON.
+    #[must_use]
+    pub fn from_error(error: &BeadComposeError) -> Self {
+        Self(
+            serde_json::value::RawValue::from_string(error.to_json())
+                .expect("error document is JSON"),
+        )
+    }
+}
+
+impl PartialEq for ErrorDocument {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.get() == other.0.get()
+    }
+}
+
 /// Canonical owned diagnostic retained alongside a refused receipt.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BeadDiagnostic {
@@ -231,6 +255,9 @@ pub struct BeadDiagnostic {
     /// Actionable recovery guidance from the core error contract.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery: Option<String>,
+    /// Complete error document, absent for legacy receipts and non-error warnings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<ErrorDocument>,
 }
 
 /// Existing receipt fields plus an additive canonical refusal diagnostic.
@@ -243,15 +270,27 @@ pub struct RefusedBeadComposeReceipt {
     pub error: BeadDiagnostic,
 }
 
+/// A printed receipt with optional refusal and removed-path details.
+#[derive(Debug, Serialize)]
+pub struct ReceiptOutput<'a> {
+    /// The receipt fields.
+    #[serde(flatten)]
+    pub receipt: &'a BeadComposeReceipt,
+    /// Refusal diagnostic, omitted when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<&'a BeadDiagnostic>,
+    /// Receipt fields whose files were removed, omitted when empty.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub ephemeral_paths: &'a [&'a str],
+}
+
 /// Parse relation JSON using the same stable endpoint errors as requests.
 ///
 /// # Errors
 ///
-/// Returns [`BeadComposeError::RelationEndpointInvalid`] for an unrecognized
+/// Returns `BEADS_RELATION_ENDPOINT_INVALID` for an unrecognized
 /// endpoint prefix, or a request-deserialization error for other malformed data.
-pub fn parse_relations(value: Value) -> Result<Vec<BeadRelation>, BeadComposeError> {
-    crate::request::parse_relations(value)
-}
+pub use crate::request::parse_relations;
 
 /// Completed host-neutral Beads composition operation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -277,43 +316,32 @@ pub struct BeadComposeReceipt {
     pub missing_edges: Vec<MissingEdge>,
 }
 
-/// One discrete execution stage.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum BeadStage {
-    /// Template rendering.
-    Render,
-    /// `bd cook --dry-run` validation.
-    Validate,
-    /// `bd where --json` active-registry resolution.
-    ResolveActiveRegistry,
-    /// `bd mol pour --dry-run` preview.
-    PreviewPour,
-    /// Authorized persistent `bd mol pour`.
-    Pour,
-    /// Preview graph children under an existing parent.
-    PreviewAttach,
-    /// Atomically attach graph children under an existing parent.
-    Attach,
-    /// Converge an earlier graph pour onto its updated plan.
-    Repour,
-}
-
-impl BeadStage {
-    /// Return the stage's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Render => "render",
-            Self::Validate => "validate",
-            Self::ResolveActiveRegistry => "resolve_active_registry",
-            Self::PreviewPour => "preview_pour",
-            Self::Pour => "pour",
-            Self::PreviewAttach => "preview_attach",
-            Self::Attach => "attach",
-            Self::Repour => "repour",
-        }
+sc_composer::wire_enum! {
+    /// One discrete execution stage.
+    #[non_exhaustive]
+    pub enum BeadStage {
+        /// Request decoding and validation.
+        Request = "request",
+        /// Receipt decoding.
+        Receipt = "receipt",
+        /// Output serialization.
+        Output = "output",
+        /// Template rendering.
+        Render = "render",
+        /// `bd cook --dry-run` validation.
+        Validate = "validate",
+        /// `bd where --json` active-registry resolution.
+        ResolveActiveRegistry = "resolve_active_registry",
+        /// `bd mol pour --dry-run` preview.
+        PreviewPour = "preview_pour",
+        /// Authorized persistent `bd mol pour`.
+        Pour = "pour",
+        /// Preview graph children under an existing parent.
+        PreviewAttach = "preview_attach",
+        /// Atomically attach graph children under an existing parent.
+        Attach = "attach",
+        /// Converge an earlier graph pour onto its updated plan.
+        Repour = "repour",
     }
 }
 
@@ -363,6 +391,24 @@ pub struct BeadStageReceipt {
     pub outcome: BeadStageOutcome,
 }
 
+impl BeadStageReceipt {
+    pub(crate) fn no_process(
+        stage: BeadStage,
+        outcome: BeadStageOutcome,
+        stderr_excerpt: String,
+    ) -> Self {
+        Self {
+            stage,
+            argv: Vec::new(),
+            exit_status: None,
+            elapsed_ms: 0,
+            stdout_excerpt: String::new(),
+            stderr_excerpt,
+            outcome,
+        }
+    }
+}
+
 /// Final operation outcome.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -399,8 +445,8 @@ pub const PROVENANCE_KEY: &str = "sc_compose_graph";
 
 // The macro keeps validation identical at the Rust and serde boundaries.
 macro_rules! graph_string {
-    ($name:ident, $field:path, $rule:literal, $valid:expr) => {
-        #[doc = $rule]
+    ($name:ident, $field:path, $(#[$meta:meta])* ; $valid:expr) => {
+        $(#[$meta])*
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(try_from = "String", into = "String")]
         pub struct $name(String);
@@ -415,10 +461,7 @@ macro_rules! graph_string {
                 if ($valid)(&value) {
                     Ok(Self(value))
                 } else {
-                    Err(BeadComposeError::GraphIdInvalid {
-                        field: $field,
-                        value,
-                    })
+                    Err(graph_id_invalid($field, &value))
                 }
             }
 
@@ -456,18 +499,15 @@ macro_rules! graph_string {
     };
 }
 
-graph_string!(
-    FormulaName,
-    GraphIdField::Formula,
-    "A portable formula name: ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots.",
-    |s: &str| s
-        .as_bytes()
-        .first()
-        .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
-        && !s.contains("..")
-        && s.bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
-);
+graph_string!(FormulaName, GraphIdField::Formula, #[doc = "A portable formula name: ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots."];
+|s: &str| s
+    .as_bytes()
+    .first()
+    .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
+    && !s.contains("..")
+    && s.bytes().all(
+        |c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.')
+    ));
 
 impl FormulaName {
     /// Preserve a Phase R registry formula name that predates graph validation.
@@ -484,7 +524,7 @@ impl FormulaName {
     ///
     /// # Errors
     ///
-    /// Returns [`BeadComposeError::GraphIdInvalid`] for a name outside the
+    /// Returns `BEADS_GRAPH_ID_INVALID` for a name outside the
     /// portable grammar on an attach operation.
     pub fn for_operation(
         operation: BeadOperation,
@@ -505,59 +545,36 @@ impl FormulaName {
     }
 }
 
-graph_string!(
-    BeadId,
-    GraphIdField::Bead,
-    "A non-empty bead id containing no whitespace.",
-    |s: &str| !s.is_empty()
-        && !s
-            .chars()
-            .any(|character| character.is_whitespace() || character.is_control())
-);
-graph_string!(
-    GraphRef,
-    GraphIdField::Ref,
-    "An attachment reference matching `[A-Za-z0-9_-]{1,32}`.",
-    |s: &str| (1..=32).contains(&s.len())
-        && s.bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
-);
-graph_string!(
-    StepId,
-    GraphIdField::Step,
-    "A step id matching `[A-Za-z0-9_]{1,64}`; hyphens are forbidden.",
-    |s: &str| (1..=64).contains(&s.len())
-        && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
-);
-graph_string!(
-    Sha256Digest,
-    GraphIdField::Digest,
-    "A `sha256:` prefix followed by exactly 64 lowercase hexadecimal digits.",
-    |s: &str| s.strip_prefix("sha256:").is_some_and(|hex| hex.len() == 64
+graph_string!(BeadId, GraphIdField::Bead, #[doc = "A non-empty bead id containing no whitespace."];
+|s: &str| !s.is_empty()
+    && !s.chars().any(
+        |character| character.is_whitespace() || character.is_control()
+    ));
+graph_string!(GraphRef, GraphIdField::Ref, #[doc = "An attachment reference matching `[A-Za-z0-9_-]{1,32}`."];
+|s: &str| (1..=32)
+    .contains(&s.len())
+    && s.bytes()
+        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-'));
+graph_string!(StepId, GraphIdField::Step, #[doc = "A step id matching `[A-Za-z0-9_]{1,64}`; hyphens are forbidden."];
+|s: &str| (1..=64)
+    .contains(&s.len())
+    && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_'));
+graph_string!(Sha256Digest, GraphIdField::Digest, #[doc = "A `sha256:` prefix followed by exactly 64 lowercase hexadecimal digits."];
+|s: &str| s
+    .strip_prefix("sha256:")
+    .is_some_and(|hex| hex.len() == 64
         && hex
             .bytes()
-            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
-);
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))));
 
-/// How a formula is poured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum BeadPourMode {
-    /// Existing registry-based pour.
-    Registry,
-    /// Atomic graph construction.
-    Graph,
-}
-
-impl BeadPourMode {
-    /// Return the mode's stable serde wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Registry => "registry",
-            Self::Graph => "graph",
-        }
+sc_composer::wire_enum! {
+    /// How a formula is poured.
+    #[non_exhaustive]
+    pub enum BeadPourMode {
+        /// Existing registry-based pour.
+        Registry = "registry",
+        /// Atomic graph construction.
+        Graph = "graph",
     }
 }
 
@@ -572,47 +589,47 @@ pub enum BeadGraphMode {
     Attach,
 }
 
-/// Well-known bd dependency types, excluding hierarchy-owned parent-child.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "kebab-case")]
-pub enum BeadDependencyType {
-    /// The `Blocks` dependency type.
-    Blocks,
-    /// The `ConditionalBlocks` dependency type.
-    ConditionalBlocks,
-    /// The `WaitsFor` dependency type.
-    WaitsFor,
-    /// The `Related` dependency type.
-    Related,
-    /// The `DiscoveredFrom` dependency type.
-    DiscoveredFrom,
-    /// The `RepliesTo` dependency type.
-    RepliesTo,
-    /// The `RelatesTo` dependency type.
-    RelatesTo,
-    /// The `Duplicates` dependency type.
-    Duplicates,
-    /// The `Supersedes` dependency type.
-    Supersedes,
-    /// The `AuthoredBy` dependency type.
-    AuthoredBy,
-    /// The `AssignedTo` dependency type.
-    AssignedTo,
-    /// The `ApprovedBy` dependency type.
-    ApprovedBy,
-    /// The `Attests` dependency type.
-    Attests,
-    /// The `Tracks` dependency type.
-    Tracks,
-    /// The `Until` dependency type.
-    Until,
-    /// The `CausedBy` dependency type.
-    CausedBy,
-    /// The `Validates` dependency type.
-    Validates,
-    /// The `DelegatedFrom` dependency type.
-    DelegatedFrom,
+sc_composer::wire_enum! {
+    /// Well-known bd dependency types, excluding hierarchy-owned parent-child.
+    #[non_exhaustive]
+    pub enum BeadDependencyType {
+        /// The `Blocks` dependency type.
+        Blocks = "blocks",
+        /// The `ConditionalBlocks` dependency type.
+        ConditionalBlocks = "conditional-blocks",
+        /// The `WaitsFor` dependency type.
+        WaitsFor = "waits-for",
+        /// The `Related` dependency type.
+        Related = "related",
+        /// The `DiscoveredFrom` dependency type.
+        DiscoveredFrom = "discovered-from",
+        /// The `RepliesTo` dependency type.
+        RepliesTo = "replies-to",
+        /// The `RelatesTo` dependency type.
+        RelatesTo = "relates-to",
+        /// The `Duplicates` dependency type.
+        Duplicates = "duplicates",
+        /// The `Supersedes` dependency type.
+        Supersedes = "supersedes",
+        /// The `AuthoredBy` dependency type.
+        AuthoredBy = "authored-by",
+        /// The `AssignedTo` dependency type.
+        AssignedTo = "assigned-to",
+        /// The `ApprovedBy` dependency type.
+        ApprovedBy = "approved-by",
+        /// The `Attests` dependency type.
+        Attests = "attests",
+        /// The `Tracks` dependency type.
+        Tracks = "tracks",
+        /// The `Until` dependency type.
+        Until = "until",
+        /// The `CausedBy` dependency type.
+        CausedBy = "caused-by",
+        /// The `Validates` dependency type.
+        Validates = "validates",
+        /// The `DelegatedFrom` dependency type.
+        DelegatedFrom = "delegated-from",
+    }
 }
 
 /// A step or existing bead endpoint, encoded as `step:<id>` or `bead:<id>`.
@@ -635,24 +652,21 @@ impl TryFrom<String> for BeadEndpoint {
         if let Some(id) = value.strip_prefix("bead:") {
             return BeadId::new(id).map(Self::Bead);
         }
-        Err(BeadComposeError::RelationEndpointInvalid { value })
+        Err(codes::beads_relation_endpoint_invalid(value))
     }
 }
 
 impl From<BeadEndpoint> for String {
     fn from(endpoint: BeadEndpoint) -> Self {
-        match endpoint {
-            BeadEndpoint::Bead(id) => encode_endpoint("bead:", id.as_str()),
-            BeadEndpoint::Step(id) => encode_endpoint("step:", id.as_str()),
-        }
+        endpoint.to_string()
     }
 }
 
 impl std::fmt::Display for BeadEndpoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Bead(id) => write_endpoint(f, "bead:", id.as_ref()),
-            Self::Step(id) => write_endpoint(f, "step:", id.as_ref()),
+            Self::Bead(id) => write!(f, "bead:{id}"),
+            Self::Step(id) => write!(f, "step:{id}"),
         }
     }
 }
@@ -699,21 +713,12 @@ pub struct BeadGraph {
 }
 
 impl BeadGraph {
-    /// Start an empty graph receipt for a formula revision.
-    #[must_use]
-    pub fn new(mode: BeadGraphMode, formula: FormulaName, revision: Sha256Digest) -> Self {
-        Self {
-            mode,
-            formula,
-            revision,
-            parent: None,
-            ref_: None,
-            plan_path: None,
-            ids: BTreeMap::new(),
-            nodes: Vec::new(),
-            edges: Vec::new(),
-            changes: Vec::new(),
-        }
+    pub(crate) fn known_ids(&self) -> BTreeSet<BeadId> {
+        self.parent
+            .iter()
+            .chain(self.ids.values())
+            .cloned()
+            .collect()
     }
 }
 
@@ -728,11 +733,13 @@ pub struct BeadGraphNode {
     pub action: BeadNodeAction,
 }
 
+pub(crate) const ROOT_KEY: &str = "_root";
+
 /// A graph receipt endpoint, encoded as a bead id, `step:<id>`, or `_root`.
 ///
 /// The wire format reserves `step:` and `_root` for unresolved identities.
 /// Construct `Bead` explicitly for an existing bead with either spelling.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 #[serde(try_from = "String", into = "String")]
 pub enum GraphEndpoint {
@@ -747,7 +754,7 @@ pub enum GraphEndpoint {
 impl TryFrom<String> for GraphEndpoint {
     type Error = BeadComposeError;
     fn try_from(value: String) -> Result<Self, Self::Error> {
-        if value == "_root" {
+        if value == ROOT_KEY {
             Ok(Self::Root)
         } else if let Some(step) = value.strip_prefix("step:") {
             StepId::new(step).map(Self::Step)
@@ -757,30 +764,13 @@ impl TryFrom<String> for GraphEndpoint {
     }
 }
 
-impl GraphEndpoint {
-    pub(crate) fn encoded(&self) -> String {
-        match self {
-            Self::Bead(id) => encode_endpoint("", id.as_str()),
-            Self::Step(id) => encode_endpoint("step:", id.as_str()),
-            Self::Root => "_root".to_owned(),
-        }
-    }
-}
-
-fn encode_endpoint(prefix: &str, id: &str) -> String {
-    let mut encoded = String::new();
-    write_endpoint(&mut encoded, prefix, id).expect("writing to a String cannot fail");
-    encoded
-}
-
-fn write_endpoint(output: &mut impl std::fmt::Write, prefix: &str, id: &str) -> std::fmt::Result {
-    output.write_str(prefix)?;
-    output.write_str(id)
-}
-
 impl std::fmt::Display for GraphEndpoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.encoded())
+        match self {
+            Self::Bead(id) => write!(f, "{id}"),
+            Self::Step(id) => write!(f, "step:{id}"),
+            Self::Root => f.write_str(ROOT_KEY),
+        }
     }
 }
 
@@ -790,14 +780,13 @@ impl From<GraphEndpoint> for String {
     }
 }
 
-graph_string!(
-    DependencyName,
-    GraphIdField::DependencyType,
-    "A custom dependency token: an ASCII letter followed by ASCII letters, digits, underscores or hyphens.",
-    |s: &str| s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-        && s.bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
-);
+graph_string!(DependencyName, GraphIdField::DependencyType, #[doc = "A custom dependency token: an ASCII letter followed by ASCII letters, digits, underscores or hyphens."];
+|s: &str| s
+    .as_bytes()
+    .first()
+    .is_some_and(u8::is_ascii_alphabetic)
+    && s.bytes()
+        .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-'));
 
 /// A validated graph dependency kind, including hierarchy and custom bd types.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -846,33 +835,6 @@ impl std::fmt::Display for GraphDependencyType {
 impl From<GraphDependencyType> for String {
     fn from(value: GraphDependencyType) -> Self {
         value.to_string()
-    }
-}
-
-impl BeadDependencyType {
-    /// Return the stable bd wire name for this dependency type.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Blocks => "blocks",
-            Self::ConditionalBlocks => "conditional-blocks",
-            Self::WaitsFor => "waits-for",
-            Self::Related => "related",
-            Self::DiscoveredFrom => "discovered-from",
-            Self::RepliesTo => "replies-to",
-            Self::RelatesTo => "relates-to",
-            Self::Duplicates => "duplicates",
-            Self::Supersedes => "supersedes",
-            Self::AuthoredBy => "authored-by",
-            Self::AssignedTo => "assigned-to",
-            Self::ApprovedBy => "approved-by",
-            Self::Attests => "attests",
-            Self::Tracks => "tracks",
-            Self::Until => "until",
-            Self::CausedBy => "caused-by",
-            Self::Validates => "validates",
-            Self::DelegatedFrom => "delegated-from",
-        }
     }
 }
 
@@ -956,4 +918,50 @@ pub struct BeadGraphProvenance {
     pub ref_: Option<GraphRef>,
     /// Formula step, absent on a pour root.
     pub step: Option<StepId>,
+}
+
+#[cfg(test)]
+mod receipt_output_tests {
+    use super::*;
+
+    #[test]
+    fn envelope_omits_empty_extras_and_adds_present_values() {
+        let receipt = BeadComposeReceipt {
+            schema: BEADS_SCHEMA_V1.into(),
+            operation: BeadOperation::PreviewPour,
+            rendered_formula: "formula.toml".into(),
+            stages: Vec::new(),
+            outcome: BeadOutcome::Succeeded,
+            pour_mode: None,
+            graph: None,
+            missing_edges: Vec::new(),
+        };
+        let empty = ReceiptOutput {
+            receipt: &receipt,
+            error: None,
+            ephemeral_paths: &[],
+        };
+        assert_eq!(
+            serde_json::to_string(&empty).unwrap(),
+            serde_json::to_string(&receipt).unwrap()
+        );
+        let diagnostic = BeadDiagnostic {
+            code: "TEST".into(),
+            message: "controlled".into(),
+            details: None,
+            recovery: None,
+            error: None,
+        };
+        let fields = ["rendered_formula"];
+        let output = serde_json::to_value(ReceiptOutput {
+            receipt: &receipt,
+            error: Some(&diagnostic),
+            ephemeral_paths: &fields,
+        })
+        .unwrap();
+        let mut expected = serde_json::to_value(&receipt).unwrap();
+        expected["error"] = serde_json::to_value(&diagnostic).unwrap();
+        expected["ephemeral_paths"] = serde_json::json!(fields);
+        assert_eq!(output, expected);
+    }
 }

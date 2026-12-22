@@ -1,0 +1,150 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-error",
+    "crates/sc-compose/tests/error_contract.rs"
+  ],
+  "frozen_head": "5e747ecd1876b0619c2f7fb9ffaa00fef7ca6535",
+  "crates": [
+    {
+      "crate": "crates/sc-error",
+      "lines": 548,
+      "limit": 603
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-aa.56",
+      "severity": "blocking",
+      "location": "crates/sc-compose/tests/error_contract.rs:75",
+      "summary": "normalise() replaces the raw root before the canonical root, so the fixture holds '/private<ROOT>' (135 strings, 23 cases) and fails on Linux and Windows.",
+      "net_line_delta": 0,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_17)"
+    },
+    {
+      "id": "comp-phase-aa.60",
+      "severity": "important",
+      "location": "crates/sc-compose/tests/fixtures/error_contract_v190.json:29",
+      "summary": "Same defect as .56, found by the reviewer: fixture bakes the macOS '/private' temp-root spelling.",
+      "net_line_delta": 0,
+      "outcome": "duplicate of .56 (fix comp-ueb4m.triage1-w2_17)"
+    },
+    {
+      "id": "comp-phase-aa.58",
+      "severity": "minor",
+      "location": "crates/sc-compose/tests/error_contract.rs:187",
+      "summary": "table_exit assertion is a tautology and the 79-entry coverage object has no reader.",
+      "net_line_delta": 0,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_17)"
+    },
+    {
+      "id": "comp-phase-aa.64",
+      "severity": "minor",
+      "location": "crates/sc-compose/tests/error_contract.rs:216",
+      "summary": "argv, code, unix_only and expect_exit are stored in both fixture files and asserted equal.",
+      "net_line_delta": 0,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_17)"
+    },
+    {
+      "id": "comp-phase-aa.57",
+      "severity": "minor",
+      "location": "crates/sc-error/src/macros.rs:237",
+      "summary": "Row CLASS is not checked against the call's classes block; a same-named foreign Class compiles.",
+      "net_line_delta": 0,
+      "outcome": "duplicate of .59 (fix comp-ueb4m.triage1-w2_16)"
+    },
+    {
+      "id": "comp-phase-aa.59",
+      "severity": "important",
+      "location": "crates/sc-error/src/macros.rs:244",
+      "summary": "error_codes! does not enforce that CLASS is declared in the same call (ADR-0029 D2 rule is documentation only).",
+      "net_line_delta": 12,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_16)"
+    },
+    {
+      "id": "comp-phase-aa.61",
+      "severity": "minor",
+      "location": "crates/sc-error/src/macros.rs:5",
+      "summary": "CatalogRow re-states every CodeRow field, so the macro writes each row's facts twice.",
+      "net_line_delta": -12,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_16)"
+    },
+    {
+      "id": "comp-phase-aa.62",
+      "severity": "minor",
+      "location": "crates/sc-error/src/macros.rs:72",
+      "summary": "Placeholder grammar is implemented twice (const scanner, fill) with no agreement test.",
+      "net_line_delta": 0,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_16)"
+    },
+    {
+      "id": "comp-phase-aa.63",
+      "severity": "minor",
+      "location": "crates/sc-error/Cargo.toml:11",
+      "summary": "crates.io readme for sc-error is the sc-compose repo README.",
+      "net_line_delta": -1,
+      "outcome": "open (fix comp-ueb4m.triage1-w2_16)"
+    }
+  ],
+  "net_line_delta": -1,
+  "triage": [
+    {
+      "finding": "comp-phase-aa.56",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_17",
+      "reason": "Real cross-platform defect, blocking: both reviewers found it. Canonical root first; one authorised re-capture from the 09672ed4 build, shown by script diff to change only '/private<ROOT>' to '<ROOT>' and the removed fields."
+    },
+    {
+      "finding": "comp-phase-aa.60",
+      "call": "duplicate",
+      "fix_bead": "comp-ueb4m.triage1-w2_17",
+      "reason": "Same defect and fix as .56."
+    },
+    {
+      "finding": "comp-phase-aa.58",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_17",
+      "reason": "Drop table_exit; the coverage object gets one consumer (case ids exist, every case listed under its code, coverage codes belong to the pinned v1.9.0 tables: a subset check, because 63 of the 142 pinned codes have no CLI case or named test)."
+    },
+    {
+      "finding": "comp-phase-aa.64",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_17",
+      "reason": "One source per field: the snapshot keeps id, exit and json; inputs live only in cases.json."
+    },
+    {
+      "finding": "comp-phase-aa.57",
+      "call": "duplicate",
+      "fix_bead": "comp-ueb4m.triage1-w2_16",
+      "reason": "Same gap as .59."
+    },
+    {
+      "finding": "comp-phase-aa.59",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_16",
+      "reason": "Real macro gap. The per-row assertion must read the CLASSES const the same call emits: the reviewer's `&[$(stringify!($class)),+]` form does not compile inside the row repetition (checked with rustc). Name-based, documented."
+    },
+    {
+      "finding": "comp-phase-aa.61",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_16",
+      "reason": "One source of truth: Catalog.errors becomes CatalogEntry { code, module, description } over the Code getters; ADR-0029 D1/D7 amended in PR #1240; macro stops emitting CatalogRow; the row-for-row test is deleted because the duplicate it compared no longer exists."
+    },
+    {
+      "finding": "comp-phase-aa.62",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_16",
+      "reason": "Differential test of the two scanners, on the set of placeholder names each finds; the literal form in the finding is unsatisfiable on the fill table (plain template with a declared param, extra arguments)."
+    },
+    {
+      "finding": "comp-phase-aa.63",
+      "call": "fix",
+      "fix_bead": "comp-ueb4m.triage1-w2_16",
+      "reason": "Delete the readme line (-1): sc-error leaves this repository."
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "hexide wave 1 caught a cross-platform fixture defect that QA also found, plus one real macro gap; three findings were cheap one-source-of-truth cleanups; no ceremony findings."
+}

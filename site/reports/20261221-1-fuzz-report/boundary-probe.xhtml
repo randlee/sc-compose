@@ -1,0 +1,178 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0001 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;BP-1&quot;,
+    &quot;BP-2&quot;,
+    &quot;BP-4&quot;,
+    &quot;BP-5&quot;
+  ],
+  &quot;candidates&quot;: [],
+  &quot;cases_run&quot;: 122,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 18,
+  &quot;failed_breakdown&quot;: &quot;BP-1 10 + BP-2 2 (FUZZ-021), BP-4 4 (FUZZ-022), BP-5 2 (FUZZ-023)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-021&quot;,
+    &quot;FUZZ-022&quot;,
+    &quot;FUZZ-023&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel7/venv/bin/python -I -c \&quot;import sc_compose as s; r=s.Renderer.with_delimiters(&#x27;{{&#x27;,&#x27;&#x27;); r.render(&#x27;{{a&#x27;,{&#x27;a&#x27;:1})\&quot;  ;  s.Renderer.with_delimiters(&#x27;{%&#x27;,&#x27;%}&#x27;)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_VAL_ARGUMENT / ERR_RENDER_TEMPLATE&quot;,
+      &quot;expected_oracle&quot;: &quot;Round 4: with_delimiters(&#x27;&#x27;,&#x27;&#x27;) and other bad delimiters give ERR_VAL_ARGUMENT at construction, with the real reason once.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-021&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-1&quot;,
+        &quot;BP-2&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;with_delimiters(&#x27;{{&#x27;,&#x27;&#x27;) (also &#x27; &#x27;,&#x27; &#x27; / &#x27;{%x&#x27;,&#x27;x%}&#x27;); with_delimiters(&#x27;{%&#x27;,&#x27;%}&#x27;) (also &#x27;{#&#x27;,&#x27;#}&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;&#x27;{{a&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;An empty close delimiter is accepted at construction, and every later render fails with ERR_RENDER_TEMPLATE &#x27;syntax error: unexpected end of variable block&#x27;, even for templates written with those delimiters. For &#x27;{%&#x27;,&#x27;%}&#x27;, ERR_VAL_ARGUMENT says &#x27;variable delimiters must be non-empty&#x27;, which is false: both are non-empty, and the real reason (&#x27;invalid custom delimiters&#x27;) is only in __cause__. 3/3.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer renderer unit test: with_delimiters(&#x27;{{&#x27;,&#x27;&#x27;) and (&#x27;{%&#x27;,&#x27;%}&#x27;) return ERR_VAL_ARGUMENT, each with its own reason&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; validate both delimiters (non-empty, no whitespace-only, no clash) before build and state the actual reason&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-4 change list (bad delimiters give ERR_VAL_ARGUMENT); RC5&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/renderer.rs:381-397 with_delimiters relies on minijinja SyntaxConfig::build, which rejects only an empty open delimiter or a clash; the error is mapped to one hard-coded message for every build failure.&quot;,
+      &quot;seed&quot;: 20261225,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;wheel/library Renderer.with_delimiters&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel7/venv/bin/python -I -c \&quot;import sc_compose as s; print(s.extract_variables(&#x27;hello {{ name }}\\\\n&#x27;,&#x27;hello bob\\\\n&#x27;,format=&#x27;raw&#x27;,include=&#x27;name&#x27;).values)\&quot;&quot;,
+      &quot;diagnostic_code&quot;: null,
+      &quot;expected_oracle&quot;: &quot;A bare str in a list-of-names argument is a shape error (ERR_VAL_ARGUMENT), the same as the round-4 ComposePolicy(allowed_roots=str) rule; it must not silently change the result. include=[&#x27;name&#x27;] gives {&#x27;name&#x27;: &#x27;bob&#x27;}.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-022&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-4&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;include=&#x27;name&#x27; (also exclude=&#x27;abc&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;&#x27;hello {{ name }}\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;No error; values == {}. The string is iterated into the single-character filter {n,a,m,e}, so the extracted data is silently dropped (3/3).&quot;,
+      &quot;recommended_test&quot;: &quot;bindings/python/tests: extract_variables(include=&#x27;name&#x27;) raises ScValidationError ERR_VAL_ARGUMENT&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; reject str/bytes for include/exclude with ERR_VAL_ARGUMENT&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-4 allowed_roots=str -&gt; ERR_VAL_ARGUMENT precedent; skill oracle (valid-looking input gives a wrong result silently)&quot;,
+      &quot;root_cause&quot;: &quot;bindings/python extract_variables include/exclude extraction iterates any iterable without the str check that extract_allowed_roots got in round 4&quot;,
+      &quot;seed&quot;: 20261225,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;wheel extract_variables include/exclude&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel7/bin/sc-compose extract --json m.tpl m.out --format raw  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel7/bin/sc-compose extract t.md r.txt  (r.txt &#x27;&lt;a&gt;x&lt;/b&gt;&#x27;)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_EXTRACT_RAW_STATIC_MISMATCH / ERR_EXTRACT_MALFORMED&quot;,
+      &quot;expected_oracle&quot;: &quot;RC2/RC5: hints are exactly the catalog hint, not repeated. v1.9.0 had no duplicate hint for these inputs.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-023&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-5&quot;,
+        &quot;differential-probe XML hint note&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;m.out &#x27;zzz&#x27; / r.txt &#x27;&lt;a&gt;x&lt;/b&gt;&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;m.tpl &#x27;a {{ x }} b&#x27; / t.md &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;ERR_EXTRACT_RAW_STATIC_MISMATCH hints [&#x27;inspect input: align rendered static text with the known template&#x27;, &#x27;Align the rendered static text with the known template.&#x27;]; ERR_EXTRACT_MALFORMED hints [&#x27;inspect input: inspect the rendered XML for well-formed elements and entities&#x27;, &#x27;Inspect the rendered XML for one well-formed document.&#x27;]. The same advice appears twice in --json, plain recovery lines and wheel recovery_hints (3/3).&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: extract raw mismatch and malformed XML give exactly the one catalog hint&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; drop the row-description hint where a catalog hint exists (one source of hints)&quot;,
+      &quot;requirement_trace&quot;: &quot;RC2 (no repeated text), RC5 (exact hints)&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/error/recovery.rs:68 writes each extract row description (extract/error/rows.rs:83 and siblings) as an &#x27;inspect input: ...&#x27; hint in front of the catalog hint that restates it.&quot;,
+      &quot;seed&quot;: 20261225,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;extract diagnostics hints (CLI --json, plain, wheel)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;wall 208 s, over the 120 s budget; result complete and used. 122 cases, over the 100-case budget&quot;,
+  &quot;passed&quot;: 104,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;bad delimiters, extract filter pass-through, allowed_roots=str, OSError __cause__, RC5 wheel sweep, RC3 sh + pwsh&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0001 (PR 1258, head cd9ca092, baseline v1.9.0). Target: bad delimiters, extract filter pass-through, allowed_roots=str, OSError __cause__, RC5 wheel sweep, RC3 sh + pwsh. Ran 122 cases, 104 passed. Confirmed bugs: FUZZ-021, FUZZ-022, FUZZ-023. Note: wall 208 s, over the 120 s budget; result complete and used. 122 cases, over the 100-case budget.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">bad delimiters, extract filter pass-through, allowed_roots=str, OSError __cause__, RC5 wheel sweep, RC3 sh + pwsh</th>
+        <td>122</td>
+        <td>104/122</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-021</th><td><code>template: &#x27;{{a&#x27; | input: with_delimiters(&#x27;{{&#x27;,&#x27;&#x27;) (also &#x27; &#x27;,&#x27; &#x27; / &#x27;{%x&#x27;,&#x27;x%}&#x27;); with_delimiters(&#x27;{%&#x27;,&#x27;%}&#x27;) (also &#x27;{#&#x27;,&#x27;#}&#x27;)</code></td><td>confirmed_bug: An empty close delimiter is accepted at construction, and every later render fails with ERR_RENDER_TEMPLATE &#x27;syntax error: unexpected end of variable block&#x27;, even for templates written with those delimiters. For &#x27;{%&#x27;,&#x27;%}&#x27;, ERR_VAL_ARGUMENT says &#x27;variable delimiters must be non-empty&#x27;, which is false: both are non-empty, and the real reason (&#x27;invalid custom delimiters&#x27;) is only in __cause__. 3/3.</td></tr>
+        <tr><th scope="row">FUZZ-022</th><td><code>template: &#x27;hello {{ name }}\n&#x27; | input: include=&#x27;name&#x27; (also exclude=&#x27;abc&#x27;)</code></td><td>confirmed_bug: No error; values == {}. The string is iterated into the single-character filter {n,a,m,e}, so the extracted data is silently dropped (3/3).</td></tr>
+        <tr><th scope="row">FUZZ-023</th><td><code>template: m.tpl &#x27;a {{ x }} b&#x27; / t.md &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;&#x27; | input: m.out &#x27;zzz&#x27; / r.txt &#x27;&lt;a&gt;x&lt;/b&gt;&#x27;</code></td><td>confirmed_bug: ERR_EXTRACT_RAW_STATIC_MISMATCH hints [&#x27;inspect input: align rendered static text with the known template&#x27;, &#x27;Align the rendered static text with the known template.&#x27;]; ERR_EXTRACT_MALFORMED hints [&#x27;inspect input: inspect the rendered XML for well-formed elements and entities&#x27;, &#x27;Inspect the rendered XML for one well-formed document.&#x27;]. The same advice appears twice in --json, plain recovery lines and wheel recovery_hints (3/3).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-021</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>&#x27;{{a&#x27;</code></dd>
+        <dt>Input</dt><dd><code>with_delimiters(&#x27;{{&#x27;,&#x27;&#x27;) (also &#x27; &#x27;,&#x27; &#x27; / &#x27;{%x&#x27;,&#x27;x%}&#x27;); with_delimiters(&#x27;{%&#x27;,&#x27;%}&#x27;) (also &#x27;{#&#x27;,&#x27;#}&#x27;)</code></dd>
+        <dt>Expected</dt><dd>Round 4: with_delimiters(&#x27;&#x27;,&#x27;&#x27;) and other bad delimiters give ERR_VAL_ARGUMENT at construction, with the real reason once.</dd>
+        <dt>Observed</dt><dd>An empty close delimiter is accepted at construction, and every later render fails with ERR_RENDER_TEMPLATE &#x27;syntax error: unexpected end of variable block&#x27;, even for templates written with those delimiters. For &#x27;{%&#x27;,&#x27;%}&#x27;, ERR_VAL_ARGUMENT says &#x27;variable delimiters must be non-empty&#x27;, which is false: both are non-empty, and the real reason (&#x27;invalid custom delimiters&#x27;) is only in __cause__. 3/3.</dd>
+        <dt>Requirement / ADR</dt><dd>Round-4 change list (bad delimiters give ERR_VAL_ARGUMENT); RC5</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; validate both delimiters (non-empty, no whitespace-only, no clash) before build and state the actual reason</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/renderer.rs:381-397 with_delimiters relies on minijinja SyntaxConfig::build, which rejects only an empty open delimiter or a clash; the error is mapped to one hard-coded message for every build failure.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-022</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>&#x27;hello {{ name }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>include=&#x27;name&#x27; (also exclude=&#x27;abc&#x27;)</code></dd>
+        <dt>Expected</dt><dd>A bare str in a list-of-names argument is a shape error (ERR_VAL_ARGUMENT), the same as the round-4 ComposePolicy(allowed_roots=str) rule; it must not silently change the result. include=[&#x27;name&#x27;] gives {&#x27;name&#x27;: &#x27;bob&#x27;}.</dd>
+        <dt>Observed</dt><dd>No error; values == {}. The string is iterated into the single-character filter {n,a,m,e}, so the extracted data is silently dropped (3/3).</dd>
+        <dt>Requirement / ADR</dt><dd>Round-4 allowed_roots=str -&gt; ERR_VAL_ARGUMENT precedent; skill oracle (valid-looking input gives a wrong result silently)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; reject str/bytes for include/exclude with ERR_VAL_ARGUMENT</dd>
+        <dt>Root cause</dt><dd>bindings/python extract_variables include/exclude extraction iterates any iterable without the str check that extract_allowed_roots got in round 4</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-023</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>m.tpl &#x27;a {{ x }} b&#x27; / t.md &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;&#x27;</code></dd>
+        <dt>Input</dt><dd><code>m.out &#x27;zzz&#x27; / r.txt &#x27;&lt;a&gt;x&lt;/b&gt;&#x27;</code></dd>
+        <dt>Expected</dt><dd>RC2/RC5: hints are exactly the catalog hint, not repeated. v1.9.0 had no duplicate hint for these inputs.</dd>
+        <dt>Observed</dt><dd>ERR_EXTRACT_RAW_STATIC_MISMATCH hints [&#x27;inspect input: align rendered static text with the known template&#x27;, &#x27;Align the rendered static text with the known template.&#x27;]; ERR_EXTRACT_MALFORMED hints [&#x27;inspect input: inspect the rendered XML for well-formed elements and entities&#x27;, &#x27;Inspect the rendered XML for one well-formed document.&#x27;]. The same advice appears twice in --json, plain recovery lines and wheel recovery_hints (3/3).</dd>
+        <dt>Requirement / ADR</dt><dd>RC2 (no repeated text), RC5 (exact hints)</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; drop the row-description hint where a catalog hint exists (one source of hints)</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/error/recovery.rs:68 writes each extract row description (extract/error/rows.rs:83 and siblings) as an &#x27;inspect input: ...&#x27; hint in front of the catalog hint that restates it.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>

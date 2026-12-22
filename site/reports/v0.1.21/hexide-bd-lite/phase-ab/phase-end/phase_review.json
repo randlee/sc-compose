@@ -1,0 +1,48 @@
+{
+  "success": true,
+  "canceled": false,
+  "aborted_by": null,
+  "data": {
+    "report_bead": "",
+    "head": "921c9f39",
+    "counts": {
+      "A": {"blocking": 0, "important": 1, "minor": 0},
+      "B": {"important": 0, "minor": 0},
+      "C": {"important": 0, "minor": 0}
+    },
+    "finding_beads": ["comp-phase-ab.305"],
+    "lines_removable_by_crate": {
+      "sc-composer": 0,
+      "sc-composer-beads": 0,
+      "sc-compose": 0,
+      "sc-compose-reports": 0,
+      "sc-compose-config": 0,
+      "sc-compose-packs": 0,
+      "sc-error": 0,
+      "bindings/python": 0,
+      "bindings/sc-composer-beads-python": 0
+    },
+    "checked_clean": [
+      "Worktree HEAD 921c9f39 has the same tree as frozen revision 97f46050 (empty diff stat).",
+      "ADR-0029 D9 6: six non-test with_class sites in sc-composer, matching the six listed overrides (line numbers have drifted); a CLI test pins the count.",
+      "ADR-0029 D9 2a: empty_hints catalog tests exist for the sc-error standard, composer, config and Beads code lists.",
+      "Every code in docs/errors/*.errors.json appears in docs/error-code-registry.md; registry-only names are recorded as removed or retired.",
+      "ADR-0029 D9 4 and 5: the compose wheel guard and the Beads wheel reply wrapper catch panics and return ScError; the CLI catches panics around command execution.",
+      "Read of the include/path.rs, resolver.rs and include/expansion.rs diffs (added lines): no widening of root confinement seen.",
+      "Removed Rust error families and removed Python exception types are recorded in CHANGELOG.",
+      "Stale installed sc_render.py copies (sc_compose.ScComposeError): already ruled by comp-phase-ab.109 as an upstream publish precondition; not refiled."
+    ],
+    "not_reviewed": [
+      {"what": "Builds, tests and lint", "why": "builds_allowed is false; no behaviour was executed. The new finding comes from reading the code and its tests."},
+      {"what": "Most of the 184 changed non-test files were not read in full, including: bindings/python functions.rs, types/*, packs.rs, reports.rs, convert/maps.rs, basic.rs, paths.rs; sc-composer extract/*, renderer.rs, render_check.rs, render_error.rs, validation/*, template_header.rs, template_init.rs, types.rs, details.rs; sc-composer-beads direct.rs, execute.rs, request.rs and most of error.rs; sc-compose-reports, sc-compose-packs and sc-compose-config diffs; .github, plugins and scripts Python", "why": "Conservative pass over a whole-phase slice targeted error-contract, boundary, YAML decoder, confinement and write paths only; earlier wave-end reviews are relied on for the rest and were not re-verified."},
+      {"what": "Memory use of YAML alias expansion with large scalars (the node limit counts nodes, not bytes)", "why": "Not measured and not compared with the 1.9.0 parser, so no claim is made."},
+      {"what": "Carried and deferred phase-ab findings, and open comp-phase-ab.258 (stale approved exceptions, needs owner approval)", "why": "Already filed; not re-verified."},
+      {"what": "atm-core and atm-bd consumer builds against 1.10.0", "why": "Outside this worktree; the breaking changes are noted in CHANGELOG."},
+      {"what": "Extensibility scenarios (list C)", "why": "None supplied."},
+      {"what": "Hexide ADRs beyond README, ADR-HEX-0001 and ADR-HEX-0002; ADR-HEX-0003", "why": "ADR-HEX-0003 is not in the hexide_root checkout; D9 of the worktree's ADR-0029 was used."},
+      {"what": ".sc/hexide/exception.yaml", "why": "The file does not exist, so no exception was applied."}
+    ]
+  },
+  "error": null,
+  "metadata": {"duration_ms": null, "tool_calls": null, "retry_count": 0}
+}

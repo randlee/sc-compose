@@ -1,0 +1,121 @@
+{
+  "classes": [
+    {
+      "description": "A non-fatal notice; the operation continued.",
+      "name": "NOTICE"
+    }
+  ],
+  "crate": "sc-compose-config",
+  "errors": [
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_FILE_UNPARSABLE",
+      "crate": "sc-compose-config",
+      "description": "A configuration file could not be parsed and was skipped. Fix its syntax at the reported line and column.",
+      "hint": "Fix the syntax of the file at the reported position.",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "description": "The file path, line and column, and the parse error.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_FILE_UNREADABLE",
+      "crate": "sc-compose-config",
+      "description": "A configuration file exists but could not be read and was skipped. Check its permissions.",
+      "hint": "Check the permissions of the file.",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "description": "The file path and the read error.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_UNKNOWN_KEY",
+      "crate": "sc-compose-config",
+      "description": "A configuration file or environment variable names a key sc-compose does not support, and it is ignored. Remove or correct the key.",
+      "hint": "Remove or correct the key.",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "description": "The unsupported key and the setting source it came from.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_ROOT_MISSING",
+      "crate": "sc-compose-config",
+      "description": "An allowed root names a directory that does not exist. Create the directory or remove the root.",
+      "hint": "Create the directory or remove the root.",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "description": "The root name, its path and the setting source.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_ROOT_NOT_FOLDER",
+      "crate": "sc-compose-config",
+      "description": "An allowed root names a path that is not a directory. Point the root at a directory.",
+      "hint": "Point the root at a directory.",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "description": "The root name, its path and the setting source.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_CONFIG_INVALID_VALUE",
+      "crate": "sc-compose-config",
+      "description": "A configuration value has the wrong type or form and is ignored. Correct the value.",
+      "hint": "Correct the value.",
+      "message": "{detail}",
+      "module": "sc_compose_config::codes",
+      "placeholders": [
+        {
+          "description": "The key, the setting source and why the value is invalid.",
+          "name": "detail",
+          "type": "text"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    }
+  ],
+  "schema": "sc-error/catalog/1",
+  "version": "1.10.0"
+}

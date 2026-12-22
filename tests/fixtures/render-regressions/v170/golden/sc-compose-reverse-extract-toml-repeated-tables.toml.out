@@ -1,0 +1,9 @@
+[[release_targets]]
+target = "first_target-value"
+os = "first_os-value"
+archive = "tar.gz"
+
+[[release_targets]]
+target = "second_target-value"
+os = "second_os-value"
+archive = "zip"

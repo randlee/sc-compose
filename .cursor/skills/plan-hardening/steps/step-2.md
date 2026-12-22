@@ -18,7 +18,7 @@ Expected reviewer launch input shape:
 
 ```json
 {
-  "source_of_truth": "docs/plans/phase-bc.jsonl",
+  "source_of_truth": "phase root bead for phase bc",
   "references": [
     "docs/project-plan.md"
   ],
@@ -99,7 +99,7 @@ PY
 A background reviewer generates no ATM traffic, so the round is invisible to
 `atm search` until it is recorded. After the reviewer returns, send one
 `plan-review-notice` (template
-`.claude/skills/plan-hardening/plan-review-notice.xml.j2`, installed under
+`.atm-bd/plan-hardening/templates/plan-review-notice.xml.j2`, installed under
 `~/.atm/templates/plan-hardening/`) with `reviewer: plan-scope-reviewer`,
 `round_index`, `verdict`, and a one-paragraph `summary`. Send it to
 the lead; when the lead runs the round itself, send it to the plan

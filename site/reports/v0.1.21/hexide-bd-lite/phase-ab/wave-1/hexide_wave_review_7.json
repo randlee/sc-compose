@@ -1,0 +1,98 @@
+{
+  "reviewer": "hexide-bd-reviewer (hexide-wave-review 7)",
+  "mode": "aggressive",
+  "scope": [
+    "sc-error"
+  ],
+  "frozen_head": "d27ff32df2299d1036c818b5574936f69c9b51b3",
+  "crates": [
+    {
+      "crate": "sc-error",
+      "lines": 962,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ab.156",
+      "severity": "important",
+      "location": "crates/sc-error/src/conformance.rs:38",
+      "summary": "MARKERS is a public const nothing reads",
+      "net_line_delta": -20,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.159",
+      "severity": "minor",
+      "location": "crates/sc-error/src/conformance.rs:92",
+      "summary": "assert_complete and assert_equal restate assert_eq!",
+      "net_line_delta": -19,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.160",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:118",
+      "summary": "from_code, internal, usage are one-line wrappers over generated constructors",
+      "net_line_delta": -17,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.161",
+      "severity": "important",
+      "location": "crates/sc-error/src/fill.rs:48",
+      "summary": "placeholder grammar implemented twice (runtime and const), no parity test",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.163",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:370",
+      "summary": "Io/Other causes hand-formatted JSON beside Field::Object",
+      "net_line_delta": -5,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.165",
+      "severity": "minor",
+      "location": "crates/sc-error/src/field.rs:114",
+      "summary": "From<usize> clamps to i64::MAX in a lossless type",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.167",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:328",
+      "summary": "empty row hint emitted as hints [\"\"] against schema minItems 1",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.169",
+      "severity": "minor",
+      "location": "crates/sc-error/examples/surfaces.rs:1",
+      "summary": "example prints one document under invented Python/HTTP labels (uncounted)",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.206",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:307",
+      "summary": "Cause::Error duplicates code/class/message held by its document",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ab.203",
+      "severity": "minor",
+      "location": "schemas/catalog-1.json:1",
+      "summary": "catalog schema outside the crate that owns the catalog",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -75
+}

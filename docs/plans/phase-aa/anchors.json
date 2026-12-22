@@ -1,0 +1,307 @@
+{
+ "schema": "plan-anchoring/anchors/1",
+ "plan": "phase-aa",
+ "intent_ref": "docs/plans/phase-aa/intent.md",
+ "anchors": [
+  {
+   "id": "ANC-001",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "One general error tool: libraries and ATM use the same sc-error crate, and ATM receives sc-composer errors as its own error type with no conversion.",
+   "quote": "I am thinking this would be a general error tool. that way when sc-composer crate is used in atm, we could have atm use the same tool and it would pick up sc-composer errors as well as it's own.",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "One general error tool: libraries and ATM use the same sc-er",
+   "scope": "sc-error, all libraries",
+   "deterministic_check": "every library's public error is sc_error::Error (alias); no From/conversion impl between library error types exists",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-002",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "Each error is written once, in one error_codes! row; enums, code lists, class matches and stub lists are generated from or read through those rows.",
+   "quote": "wouldn't a macro allow the errors to be written once and the supporting infrastructure generated?",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "Each error is written once, in one error_codes! row; enums, ",
+   "scope": "all libraries, adapters",
+   "deterministic_check": "grep finds each wire code string defined in exactly one error_codes! row; the .pyi parity test passes",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-003",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "sc-error moves into the sc-observability repository when Logger::log_error is built there; it stays a separate crate.",
+   "quote": "moving the crate into the sc-observability repository",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "sc-error moves into the sc-observability repository when Log",
+   "scope": "sc-error",
+   "deterministic_check": "sc-error has no dependency on sc-observability; no library or wheel depends on sc-observability",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-004",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "Error handling is consistent: the same failure reports the same code, class, exit status and Python exception from every surface.",
+   "quote": "an efficient design proposal that will have maximum impact w/ respect to code maintainence and consistent error handling following https://github.com/randlee/hexide principals",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "Error handling is consistent: the same failure reports the s",
+   "scope": "CLI, wheels",
+   "deterministic_check": "adapter tests: CLI exit and wheel exception derive from one class table each",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-005",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "Code is reduced through a more efficient architecture, proven by a measured prototype before implementation.",
+   "quote": "you are trying to remove code without making architecture more efficient",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-15",
+   "context": "Rand, arch-comp session",
+   "summary": "Code is reduced through a more efficient architecture, prove",
+   "scope": "phase",
+   "deterministic_check": "wave-1 prototype go/no-go = tests, pinned-bd real-bd suite and the v1.9.0 contract fixture pass; per-crate sc-lint 0.8.9 line counts are reported (not a stop condition); no sc-compose crate exceeds its plan.toml cap",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    },
+    {
+     "at": "2026-12-18",
+     "by": "arch-comp",
+     "change": "check aligned with Rand's gate ruling; statement unchanged",
+     "source": "Rand 2026-12-18: 'yes, I am in agreement about this' (gate on contract, not lines)"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-006",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "The phase-z follow-ups are part of this phase.",
+   "quote": "the 4 follow-up's should be included in a /hexide-bd phase-<next>",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "The phase-z follow-ups are part of this phase.",
+   "scope": "tooling, release",
+   "deterministic_check": "comp-ciq8l, comp-p2i9j, comp-gy4re, comp-hnh2v.2 are wave-1 beads",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    },
+    {
+     "at": "2026-12-19",
+     "by": "randlee",
+     "change": "amended",
+     "source": "Rand 2026-12-19: 'Agree' - comp-gy4re and comp-hnh2v.2 are related to this phase, not wave-1 beads (comp-ciq8l and comp-p2i9j landed on develop); original quote and check unchanged"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-007",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "The release is a minor version bump.",
+   "quote": "we will do a minor++ version bump for sc-compoe repo",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "The release is a minor version bump.",
+   "scope": "release",
+   "deterministic_check": "workspace version 1.10.0; no crate major bump",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-008",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "Nothing merges unless lint, tests and CI are green and no known bug remains.",
+   "quote": "We can't release software with known bugs",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "Nothing merges unless lint, tests and CI are green and no kn",
+   "scope": "phase",
+   "deterministic_check": "landing PR CI green; just lint with windows scope passes; no open defect finding",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  },
+  {
+   "id": "ANC-009",
+   "source_type": "ANC",
+   "source_ref": null,
+   "statement": "sc-error is the one standard for error codes across all of Rand's repositories: its API names nothing repo-specific, so any repo adopts it without changes to sc-error.",
+   "quote": "I look at this tool and ending discussions about how error codes are handled across all repos.",
+   "kind": "directive",
+   "stated_by": "randlee",
+   "stated_at": "2026-12-18",
+   "context": "Rand, arch-comp session",
+   "summary": "sc-error is the cross-repo error standard",
+   "scope": "sc-error",
+   "deterministic_check": "grep of crates/sc-error finds no sc-compose, composer, beads or ATM names; sc-error has no dependencies",
+   "fixtures": {
+    "pass": [],
+    "fail": []
+   },
+   "status": "locked",
+   "version": 1,
+   "beads": [],
+   "history": [
+    {
+     "at": "2026-12-18",
+     "by": "randlee",
+     "change": "locked",
+     "source": "Rand: '1. lock  2. approve'"
+    }
+   ],
+   "exclude": [],
+   "promoted_to": null,
+   "question_overrides": {}
+  }
+ ]
+}

@@ -7,6 +7,8 @@ authored until the remaining pre-source gate items (CLAUDE.md/architecture.md
 boundary amendment, sc-lint negative boundary fixture) are separately
 satisfied per sprint R.1's pre-source gate.
 
+Amended by ADR-0029: the error type is sc_error::Error (BeadComposeError is an alias); the BeadComposeError variants listed below are rows of the error_codes! call in codes.rs and the stable codes are unchanged.
+
 Extended by [ADR-0023](0023-beads-attach-and-by-path-pour.md) (attach and
 by-path pour). Nothing in this ADR is withdrawn.
 
@@ -122,31 +124,9 @@ pub enum BeadOutcome {
     Failed { code: String },
 }
 
-pub enum BeadComposeError {
-    RequestDeserializationFailed { message: String },
-    UnknownSchema { actual: String },
-    FormulaPathNotFile { path: PathBuf },
-    FormulaExtensionUnsupported { path: PathBuf },
-    TemplatePathInvalid { path: PathBuf },
-    TemplateOutsideWorkingDirectory { path: PathBuf },
-    OutputOutsideWorkingDirectory { path: PathBuf },
-    OutputPathSymlink { path: PathBuf },
-    PathNotUtf8 { path: PathBuf },
-    BeadVariableKeyInvalid { key: String },
-    BeadVariableKeyDuplicate { key: String },
-    FormulaNameRequired,
-    PourAuthorizationRequired,
-    PourAuthorizationInvalid,
-    BdUnavailable { executable: PathBuf },
-    ProcessOutputLimitExceeded { stage: BeadStage, limit_bytes: usize },
-    RenderFailed { message: String },
-    CookFailed { exit_status: Option<i32> },
-    ActiveRegistryResolutionFailed { exit_status: Option<i32> },
-    FormulaOutsideActiveRegistry { path: PathBuf },
-    FormulaRegistryAmbiguous { formula_name: String },
-    PreviewPourFailed { exit_status: Option<i32> },
-    PourFailed { exit_status: Option<i32> },
-}
+/// ADR-0029 (phase aa): the one shared error value. Each condition below is a
+/// row of `sc_composer_beads::codes` (wire code, class, message, recovery hint).
+pub type BeadComposeError = sc_error::Error;
 ```
 
 `BeadStageReceipt` records every attempted process stage and bounded output
@@ -160,39 +140,10 @@ resumed. Cap termination kills that group or Job Object respectively.
 Validation failures that occur before spawning `bd` return `Err(BeadComposeError)`
 without a process-stage receipt; adapters expose the corresponding refused
 error code in their diagnostic envelope.
-`BeadComposeError::code()` returns exactly one of these stable machine-readable
-codes:
+`Error::code()` returns the condition's `sc_error::Code` row and `sc_composer_beads::error_code(&Error)` its stable machine-readable wire string, one per condition.
+Codes and triggers: docs/error-code-registry.md § Beads Composition Codes.
 
-| Error variant | Stable code | Rejection or failure condition |
-| --- | --- | --- |
-| `RequestDeserializationFailed` | `BEADS_REQUEST_DESERIALIZATION_FAILED` | Request JSON cannot deserialize into the v1 contract. |
-| `UnknownSchema` | `BEADS_UNKNOWN_SCHEMA` | Request schema is not `sc-compose/beads/v1`. |
-| `FormulaPathNotFile` | `BEADS_FORMULA_NOT_FILE` | Template or rendered formula path is not a regular file. |
-| `FormulaExtensionUnsupported` | `BEADS_FORMULA_EXTENSION_UNSUPPORTED` | Formula is not `.formula.toml` or `.formula.json`. |
-| `TemplatePathInvalid` | `BEADS_TEMPLATE_PATH_INVALID` | Template path is missing, malformed, or cannot be resolved. |
-| `OutputPathInvalid` | `BEADS_OUTPUT_PATH_INVALID` | `rendered_formula` cannot be normalized because its parent directory is missing or cannot be resolved. |
-| `TemplateOutsideWorkingDirectory` | `BEADS_TEMPLATE_OUTSIDE_WORKING_DIR` | Template escapes `working_directory`. |
-| `OutputOutsideWorkingDirectory` | `BEADS_OUTPUT_OUTSIDE_WORKING_DIR` | Rendered output escapes the permitted working directory. |
-| `OutputPathSymlink` | `BEADS_OUTPUT_PATH_SYMLINK` | Final rendered output component is a symbolic link. |
-| `PathNotUtf8` | `BEADS_PATH_NOT_UTF8` | A direct-Rust request path cannot be represented safely in the UTF-8 `bd` argv contract. |
-| `BeadVariableKeyInvalid` | `BEADS_VARIABLE_KEY_INVALID` | A Beads runtime-variable key is empty or malformed. |
-| `BeadVariableKeyDuplicate` | `BEADS_VARIABLE_KEY_DUPLICATE` | `parse_request` detects that a Beads runtime-variable key is supplied more than once. |
-| `FormulaNameRequired` | `BEADS_FORMULA_NAME_REQUIRED` | Preview or pour has no formula name. |
-| `PourAuthorizationRequired` | `BEADS_POUR_AUTH_REQUIRED` | Persistent pour lacks the explicit authorization sentinel. |
-| `PourAuthorizationInvalid` | `BEADS_POUR_AUTH_INVALID` | Authorization is present but is not `CreatePersistentBeads`. |
-| `BdUnavailable` | `BEADS_BD_UNAVAILABLE` | The configured `bd` executable cannot be started. |
-| `ProcessOutputLimitExceeded` | `BEADS_PROCESS_OUTPUT_LIMIT` | A `bd` stage exceeded the per-stream output capture limit and was terminated. |
-| `RenderFailed` | `BEADS_RENDER_FAILED` | Formula rendering failed before `bd` validation, including a composition variable with no caller value and no frontmatter default. |
-| `CookFailed` | `BEADS_COOK_FAILED` | `bd cook --dry-run` failed. |
-| `ActiveRegistryResolutionFailed` | `BEADS_WHERE_FAILED` | `bd where --json` failed or returned unusable registry data. |
-| `FormulaOutsideActiveRegistry` | `BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY` | Formula path is not the active registry path for its name and extension. |
-| `FormulaRegistryAmbiguous` | `BEADS_FORMULA_REGISTRY_AMBIGUOUS` | Same-name TOML and JSON formulas coexist in the active registry. |
-| `PreviewPourFailed` | `BEADS_PREVIEW_POUR_FAILED` | `bd mol pour --dry-run` failed. |
-| `PourFailed` | `BEADS_POUR_FAILED` | Authorized persistent `bd mol pour` failed. |
-| `BeadVariableValueInvalid` | `BEADS_VARIABLE_VALUE_INVALID` | A Beads variable value contains a byte that cannot be passed in argv. |
-| `ProcessArgumentInvalid` | `BEADS_PROCESS_ARGUMENT_INVALID` | A process argument cannot be represented by the operating system. |
-
-The `BeadComposeError` variants, their stable codes, `BeadStageReceipt`, and
+The `sc_composer_beads::codes` rows (the conditions of the former `BeadComposeError` variants, ADR-0029), their stable codes, `BeadStageReceipt`, and
 `BeadOutcome` are the single definition consumed by R.1, R.2, and R.3. A
 surface may add presentation fields around this contract but may not rename,
 split, or silently collapse these conditions.

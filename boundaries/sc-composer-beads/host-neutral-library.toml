@@ -13,11 +13,11 @@ visibility = "public"
 constructor = "none"
 
 [composition]
-roots = ["execute_bead_request", "execute_bead_request_with_options", "execute_bead_request_with_options_and_runner", "execute_bead_request_with_options_and_diagnostics"]
+roots = ["execute_bead_request", "execute_bead_request_with_options", "execute_bead_request_with_options_and_runner"]
 
 [dependencies]
 allowed_dependents = ["sc-compose", "sc-composer-beads-python"]
-allowed_dependencies = ["sc-composer", "serde", "serde_json", "thiserror", "process-wrap"]
+allowed_dependencies = ["sc-composer", "sc-error", "serde", "serde_json", "thiserror", "process-wrap"]
 forbidden_edges = []
 
 [references]

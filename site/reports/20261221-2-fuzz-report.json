@@ -1,0 +1,1261 @@
+{
+  "schema_version": "adversarial-fuzzing/v1",
+  "campaign": {
+    "campaign_id": "rel-20261221-0002",
+    "pr": 1258,
+    "head": "8c22badb19b5afc67ea82fc360460a325508bd70",
+    "worktree_path": "/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun",
+    "target": "full",
+    "baseline_ref": "v1.9.0",
+    "seed": 20261226,
+    "max_workers": 4,
+    "cases_per_worker": 100,
+    "per_worker_timeout_s": 120,
+    "promote_regressions": false,
+    "campaign_dir": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8",
+    "head_binary": "built once, CARGO_BUILD_JOBS=2, frozen copy /private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose",
+    "wheel": "sc_compose-1.10.0-cp39-abi3-macosx_11_0_arm64.whl built once (maturin, CARGO_BUILD_JOBS=2)",
+    "baseline_binary": "/Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose (not rebuilt)",
+    "memory_cap": "ulimit -v unavailable on macOS; timeout 20 s per command, RSS measured with /usr/bin/time -l (max 55.4 MB)"
+  },
+  "prior_findings_recheck": [
+    {
+      "finding_id": "FUZZ-001",
+      "status": "fixed",
+      "evidence": "top.json [1] -> ERR_CONFIG_VARFILE + 'Correct the var-file as the message describes.'; x.json.j2 -> ERR_RENDER_JSON_MALFORMED + catalog hint; @<../outside/x.md> -> ERR_INCLUDE_ESCAPE + catalog hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "status": "fixed",
+      "evidence": "'{{ a }' -> 'ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1)' once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "status": "fixed",
+      "evidence": "validate --json on 'a b;$(touch P2) `x`.md' prints a single-quoted command (3/3); boundary-probe ran the printed command for 15 hostile names (space ; $( ) ` ' \" \\ U+2018-201B * ? [ ] ~ & | > $HOME {a,b}) in /bin/sh: one argv equal to the path each, no sentinel"
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "status": "fixed",
+      "evidence": "'v: 18446744073709551616' -> ERR_CONFIG_VARFILE exit 3 'invalid var-file value for `v`: ... (line 1)'; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-005",
+      "status": "fixed",
+      "evidence": "wheel: ScIncludeError ERR_INCLUDE_ESCAPE, ScResolveError ERR_RESOLVE_ESCAPE, ScRenderError ERR_RENDER_JSON_MALFORMED, each with the exact catalog hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-006",
+      "status": "fixed",
+      "evidence": "'ERR_RENDER_RAISED: boom: template raised an exception (in r.md:1)' once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-007",
+      "status": "fixed",
+      "evidence": "anchor+alias 2^64, root key 2^64, nested key 2^64 -> ERR_CONFIG_VARFILE exit 3; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-008",
+      "status": "fixed",
+      "evidence": "boundary-probe: pwsh installed; cfg(windows) quote_shell_arg rule (doubles ' and U+2018-201B) re-implemented and run for 15 names ($( ), backtick-$, @( ), $env:, #, quotes, c:\\dir\\f.md, ./-lead): one literal argument each, nothing executed"
+    },
+    {
+      "finding_id": "FUZZ-009",
+      "status": "fixed",
+      "evidence": "0x1_0000_0000_0000_0000, 0o3777777777777777777777, !!int 2^64 -> ERR_CONFIG_VARFILE with key path `x` and line; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-010",
+      "status": "fixed",
+      "evidence": "CLI 'ERR_CONFIG_PARSE: invalid `--var` entry: invalid variable name `a b`' once; wheel ERR_VAL_ARGUMENT e.message 'invalid variable name `a b`' once + exact hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-011",
+      "status": "fixed",
+      "evidence": "--strict undeclared in included a.md -> path a.md line 2 column 4 include_chain [t.md, a.md]; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-012",
+      "status": "fixed",
+      "evidence": "2^128 JSON/YAML and -(2^128+1) in an array -> ERR_CONFIG_VARFILE exit 3; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-013",
+      "status": "as ruled",
+      "evidence": "'v: [-]', '[a, -]', '{a: -}', '{\"v\": -}', '[-, a]' -> ERR_CONFIG_PARSE exit 3, parser reason as cause"
+    },
+    {
+      "finding_id": "FUZZ-014",
+      "status": "fixed",
+      "evidence": "--unknown-var-mode error: ERR_VAL_UNBOUND_VARIABLE u.md 2:4 include_chain [t.md, u.md]; plain location=u.md:2:4 once; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-015",
+      "status": "fixed",
+      "evidence": "'{{ 1 + }}' no cause; raise_exception message 'boom' cause ['template raised an exception']; nested unknown filter b.md line 2 chain [t,a,b]; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-016",
+      "status": "fixed",
+      "evidence": "alias to 127-deep anchor in [ ] -> ERR_CONFIG_VARFILE 'invalid var-file value for `v[0]`: var-file nesting exceeds the recursion limit (line 2)'; 128 loads; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-017",
+      "status": "fixed",
+      "evidence": "'<a>x</b>' plain message once; --json message + cause [reason] once; attribute-unclosed same; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-018",
+      "status": "fixed",
+      "evidence": "with_delimiters('','') -> ScValidationError ERR_VAL_ARGUMENT \"argument 'delimiters' must be non-empty\" + catalog hint; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-019",
+      "status": "fixed",
+      "evidence": "include=[1]/exclude=[1] -> ScValidationError ERR_VAL_ARGUMENT 'include|exclude entries must be strings or VariableName instances'; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-020",
+      "status": "fixed",
+      "evidence": "'v:\\n  a:\\n    b: 999..9' -> 'invalid var-file value for `v.a.b`: ... (line 3)'; flow 'v: {a: [1, 2, 999..9]}' -> `v.a[2]` (line 1); wheel identical; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-021",
+      "status": "not fixed",
+      "evidence": "('{{',''), ('',''), ('{%','%}'), ('{#','#}') now rejected at build with ERR_VAL_ARGUMENT and the engine cause; ('{%x','x%}') is a legal pair and renders. Still failing: the run-7 reproducer (' ',' ') builds and every expression fails at render (3/3); re-reported below as FUZZ-021"
+    },
+    {
+      "finding_id": "FUZZ-022",
+      "status": "fixed",
+      "evidence": "include='name' / exclude='abc' -> ScValidationError ERR_VAL_ARGUMENT 'expected a list, not a string' + catalog hint; include=['name'] -> {'name':'bob'}; 3/3"
+    },
+    {
+      "finding_id": "FUZZ-023",
+      "status": "fixed",
+      "evidence": "raw static mismatch hints ['Align the rendered static text with the known template.'] only; XML malformed ['Inspect the rendered XML for one well-formed document.'] only; CLI --json, plain and wheel; 3/3"
+    },
+    {
+      "finding_id": "SP-3",
+      "status": "fixed",
+      "evidence": "v[\"a.b\"].c, v[\"\"].c, v[\"a[1]\"].c quoted; shape-probe: JSON string escaping for '\"', no two distinct inputs collide; root non-string key gives no path + (line 1)"
+    },
+    {
+      "finding_id": "TP-1",
+      "status": "fixed",
+      "evidence": "ERR_VAL_UNDECLARED_TOKEN / ERR_VAL_UNBOUND_VARIABLE hints are the catalog hint only; no 'inspect path:' in --json or plain; 3/3"
+    }
+  ],
+  "workers": [
+    {
+      "correlation_id": "boundary-probe",
+      "seed": 20261226,
+      "target": "str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep",
+      "status": "success",
+      "cases_run": 155,
+      "passed": 146,
+      "failed": 9,
+      "failed_breakdown": "BP-7 3 (ERR_EXTRACT_INVALID_REQUEST two hints -> FUZZ-025), BP-8 1 (ERR_RESOLVE_NOT_FOUND two hints -> FUZZ-025), BP-12 1 (TOML duplicate key repeated text -> FUZZ-026), BP-9 1 (inconclusive), BP-10 1 (inconclusive), BP-13 1 (inconclusive), BP-11 1 (accepted item comp-phase-ab.5)",
+      "finding_ids": [
+        "FUZZ-025",
+        "FUZZ-026"
+      ],
+      "candidate_ids": [
+        "BP-7",
+        "BP-8",
+        "BP-9",
+        "BP-10",
+        "BP-11",
+        "BP-12",
+        "BP-13"
+      ],
+      "error": null,
+      "note": "155 cases and ~150 s wall, over the 100-case / 120 s budget; result complete and used. RC3: 15 hostile names in /bin/sh, one argv each, no sentinel; pwsh installed, cfg(windows) quote_shell_arg rule re-implemented, 15 names pass. Str helper: bare str and str subclass -> ERR_VAL_ARGUMENT on allowed_roots, include, exclude, passes, contexts. Extract: every other code one catalog hint on CLI plain, --json and wheel (formats xml, json, yaml, toml, raw; ini rejected by clap). XML/JSON/TOML parse reason once as cause; FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError reach __cause__ for load_var_file, frontmatter_init, compose_file, validate, verify, init_workspace.",
+      "panel_note": "boundary-probe envelope as returned"
+    },
+    {
+      "correlation_id": "coordinator",
+      "target": "FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate",
+      "status": "success",
+      "cases_run": 130,
+      "passed": 104,
+      "failed": 26,
+      "failed_breakdown": "FUZZ-021 12 (prior case 021 + 11 whitespace-led close render cases, wheel and CLI); FUZZ-024 4 (DP-1 reproduction); FUZZ-025 4 (BP-7, BP-8 wheel + CLI); FUZZ-026 2 (BP-12 wheel + CLI); inconclusive 4 (BP-9, BP-10, BP-10b, BP-13). Passed includes 34 corpus templates, oracle 2, 3 DEPRECATE cases, BP-11 (accepted item), DP-2 input",
+      "finding_ids": [
+        "FUZZ-021",
+        "FUZZ-024",
+        "FUZZ-025",
+        "FUZZ-026"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "differential-probe",
+      "target": "60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays",
+      "status": "success",
+      "cases_run": 90,
+      "passed": 86,
+      "failed": 4,
+      "failed_breakdown": "DP-1 3 (FUZZ-024), DP-2 1 (intentional_boundary)",
+      "finding_ids": [
+        "FUZZ-024"
+      ],
+      "candidate_ids": [
+        "DP-1",
+        "DP-2"
+      ],
+      "render_byte_regressions_vs_v190": 0,
+      "peak_rss_mb": 32,
+      "error": null,
+      "note": "json_escape_mode legacy and includes not in the seeded set (covered by template-probe and the corpus gate)"
+    },
+    {
+      "correlation_id": "shape-probe",
+      "target": "YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129",
+      "status": "success",
+      "cases_run": 62,
+      "passed": 58,
+      "failed": 4,
+      "failed_breakdown": "SP-1 4 (inconclusive: JSON var-file errors have no key path; same as v1.9.0)",
+      "finding_ids": [],
+      "candidate_ids": [
+        "SP-1"
+      ],
+      "peak_rss_mb": 55.4,
+      "error": null
+    },
+    {
+      "correlation_id": "template-probe",
+      "target": "with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes",
+      "status": "success",
+      "cases_run": 40,
+      "passed": 40,
+      "failed": 0,
+      "failed_breakdown": "0 as returned. Coordinator overrode its ruling on whitespace pairs: (' ',' ') and ('\\n','\\n') never render an expression (counted under coordinator, FUZZ-021)",
+      "finding_ids": [],
+      "candidate_ids": [
+        "TP-1",
+        "TP-2"
+      ],
+      "error": null,
+      "note": "wall ~150 s, over the 120 s budget; result complete and used"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FUZZ-021",
+      "worker_correlation_id": "coordinator",
+      "merged_from": [
+        "FUZZ-021 run-7 reproducer (' ',' ')",
+        "template-probe pair sweep"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "wheel/library Renderer.with_delimiters",
+      "seed": 20261226,
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/venv/bin/python -I -c \"import sc_compose as s; r=s.Renderer.with_delimiters(' ',' '); print(r.render('x a y',{'a':1}))\"",
+      "minimal_template": "'x a y' (also '{{a }}' with ('{{',' }}'), '{{a\\t}}' with ('{{','\\t}}'), 'x\\na\\ny' with ('\\n','\\n'))",
+      "minimal_input": "with_delimiters(' ',' ') -- any close delimiter that starts with whitespace",
+      "expected_oracle": "Round 5: every bad pair fails at build with ERR_VAL_ARGUMENT. (' ',' ') is the FUZZ-021 run-7 reproducer of a pair accepted at build that fails at render.",
+      "observed_result": "Builds without error. Every template that uses the pair fails at render: ERR_RENDER_TEMPLATE 'syntax error: unexpected identifier, expected end of variable block' (3/3). Only a template with no expression renders ('xay' -> 'xay'). ('{{','}} ') and (' {{','}}') render, so only a whitespace-led close is affected. The CLI --variable-delimiters '{{' ' }}' behaves the same; v1.9.0 too (pre-existing).",
+      "diagnostic_code": "ERR_RENDER_TEMPLATE (expected ERR_VAL_ARGUMENT at build)",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-composer/src/renderer.rs:386 with_delimiters checks only emptiness and then trusts minijinja SyntaxConfig::build, which accepts a close delimiter beginning with whitespace; minijinja's lexer skips whitespace inside a variable block before matching the close delimiter, so such a close can never be matched.",
+      "requirement_trace": "Round-5 change list ('every bad pair fails at build with ERR_VAL_ARGUMENT'); FUZZ-021 reproducer",
+      "requirement_follow_up": "none needed; reject a close delimiter whose first char is whitespace in the same pre-build check as emptiness (or the owner rules whitespace pairs out of scope)",
+      "recommended_test": "crates/sc-composer renderer unit test: with_delimiters(' ',' ') and ('{{',' }}') return ERR_VAL_ARGUMENT"
+    },
+    {
+      "finding_id": "FUZZ-024",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "DP-1"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "var-file decode (duplicate keys, JSON and YAML)",
+      "seed": 20261226,
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose render --root . --file t.md --var-file dj.json",
+      "minimal_template": "{{ a }}",
+      "minimal_input": "dj.json '{\"x\":1,\"b\":{\"c\":1,\"c\":2}}'  (also YAML 'x: 1\\nb:\\n  c: 1\\n  c: 2'; top-level '{\"a\":1,\"a\":2}' / 'a: 1\\na: 2')",
+      "expected_oracle": "Round 5: every YAML decode error carries the key path and line; nothing lost vs v1.9.0. v1.9.0: 'b: duplicate entry with key \"c\" at line 1 column 12' / 'duplicate entry with key \"a\"'.",
+      "observed_result": "ERR_CONFIG_PARSE exit 3 (same code): 'invalid var-file value for `b`: var-file must be valid JSON or YAML (line 1): duplicate mapping key'; top level 'var-file must be valid JSON or YAML (line 1): duplicate mapping key'. The duplicated key name is gone, the path stops at the parent (b, or nothing at top level) and the column is gone; --json cause ['duplicate mapping key'] (3/3).",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-composer/src/var_file/decode.rs:12 sends any JSON that fails the duplicate-rejecting parse to yaml_events::parse; yaml_events.rs:188-190 takes the key (key.take()) and then raises invalid(\"duplicate mapping key\") without it, so the shared locate step can only name the parent frame. Introduced with the event decoder (9c606cc8, round 2).",
+      "requirement_trace": "Round-5 change list (key path and line on every YAML decode error); campaign rule 'nothing duplicated or lost'",
+      "requirement_follow_up": "none needed; push the duplicated key onto the path (or into the message) before raising",
+      "recommended_test": "crates/sc-composer var_file unit test: '{\"b\":{\"c\":1,\"c\":2}}' error names `b.c` and its line"
+    },
+    {
+      "finding_id": "FUZZ-025",
+      "worker_correlation_id": "boundary-probe",
+      "merged_from": [
+        "BP-7",
+        "BP-8"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "recovery hints (extract invalid request, verify deployed path)",
+      "seed": 20261226,
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract et er --format raw --include x --exclude x  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose verify --json --root . --file t.md --var x=1 none.txt  ;  wheel extract_variables('a {{x}} b','a 1 b',format='raw',include=['x'],exclude=['x'])",
+      "minimal_template": "et 'a {{ x }} b' / t.md 'hello {{ x }}'",
+      "minimal_input": "er 'a 1 b' with include=x and exclude=x / a deployed path that does not exist",
+      "expected_oracle": "Round 5: extract errors have exactly ONE hint, the catalog's, for every extract code; RC5: exact hints. Same class as FUZZ-023.",
+      "observed_result": "ERR_EXTRACT_INVALID_REQUEST hints ['review configuration: extraction request sources and filters', 'Correct the request field the message names (sources, variable filters or confidence).'] on plain, --json and wheel. ERR_RESOLVE_NOT_FOUND (verify) hints ['inspect path: none.txt', 'Check that the path named in the message exists and is readable, or name an existing profile.'] on --json and wheel; plain prints two recovery lines. v1.9.0 printed one hint for each (3/3).",
+      "diagnostic_code": "ERR_EXTRACT_INVALID_REQUEST / ERR_RESOLVE_NOT_FOUND",
+      "reproduction_count": 3,
+      "root_cause": "A site RecoveryHint is still attached next to a non-empty catalog hint: crates/sc-composer/src/extract/error.rs:9-15 invalid_request adds ReviewConfiguration{\"extraction request sources and filters\"}; crates/sc-composer/src/verify.rs:84 adds InspectPath{deployed_path}. Round 5 removed the 'inspect input:' extract rows and ERR_VAL 'inspect path:' but not these raisers. Other raisers to sweep with the same rule: template_init.rs:102, variables.rs:95, frontmatter/parser.rs:42,111, write_output.rs:236,300.",
+      "requirement_trace": "Round-5 change list (one catalog hint per extract code); RC2/RC5",
+      "requirement_follow_up": "none needed; one hint source: drop the site hint where the code has a catalog hint",
+      "recommended_test": "crates/sc-compose/tests/json_cli.rs: extract include=exclude and verify missing deployed file give exactly the one catalog hint"
+    },
+    {
+      "finding_id": "FUZZ-026",
+      "worker_correlation_id": "boundary-probe",
+      "merged_from": [
+        "BP-12"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "subsystem": "extract TOML duplicate key",
+      "seed": 20261226,
+      "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract tt tr --format toml  ;  wheel extract_variables('a = \"{{x}}\"','a = \"1\"\\na = \"2\"\\n',format='toml')",
+      "minimal_template": "a = \"{{x}}\"",
+      "minimal_input": "a = \"1\"\\na = \"2\"",
+      "expected_oracle": "RC2: no repeated text; nothing lost vs v1.9.0, which named the key: 'duplicate key `a` in document root'. The JSON format gives 'duplicate key in extracted input: a'.",
+      "observed_result": "ERR_EXTRACT_TOML_DUPLICATE_KEY message 'duplicate key in extracted input: duplicate key'; plain 'duplicate key in extracted input: duplicate key: TOML parse error at line 2, column 1 ... duplicate key'. 'duplicate key' appears three times and the key name `a` is gone; one catalog hint (3/3).",
+      "diagnostic_code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+      "reproduction_count": 3,
+      "root_cause": "crates/sc-composer/src/extract/toml.rs:102-106 fills the {key} slot of DUPLICATE_KEY_IN_EXTRACTED_INPUT with error.message(), which in toml 0.9 is the bare text 'duplicate key', then attaches the same error as the source.",
+      "requirement_trace": "RC2 (no repeated text); campaign rule 'nothing duplicated or lost'",
+      "requirement_follow_up": "none needed; fill {key} with the duplicated key (the toml span names it) or keep the toml error only as the cause",
+      "recommended_test": "crates/sc-composer extract unit test: TOML 'a = \"1\"\\na = \"2\"' message names `a` once"
+    }
+  ],
+  "other_candidates": [
+    {
+      "id": "SP-1",
+      "worker_correlation_id": "shape-probe",
+      "classification": "inconclusive",
+      "summary": "JSON var-file decode errors (out-of-range int) carry no key path or line while the same YAML does. Same as v1.9.0 and round 5 is scoped to YAML, so not a regression. Owner ruling: whether the key-path rule extends to JSON.",
+      "next_owner": "arch-comp"
+    },
+    {
+      "id": "DP-2",
+      "worker_correlation_id": "differential-probe",
+      "classification": "intentional_boundary",
+      "summary": "Missing --var-file: plain 'recovery: inspect zz.json', --json hints ['inspect path: zz.json']. The plain line is byte-identical to v1.9.0 and is the text form of the same hint; nothing repeated or lost; ERR_CONFIG_READ, not ERR_VAL."
+    },
+    {
+      "id": "TP-1r8",
+      "worker_correlation_id": "template-probe",
+      "classification": "intentional_boundary",
+      "summary": "with_delimiters('','') has __cause__ None: the emptiness check runs before minijinja, so there is no engine error to chain. Non-empty bad pairs carry the engine cause."
+    },
+    {
+      "id": "TP-2",
+      "worker_correlation_id": "template-probe",
+      "classification": "intentional_boundary",
+      "summary": "('[[','[[') is accepted and 'a [[ x [[ b' renders 'a 1 b'; a legal pair."
+    },
+    {
+      "id": "BP-9",
+      "worker_correlation_id": "boundary-probe",
+      "classification": "inconclusive",
+      "summary": "template_init('t.md',[('x',{})]) -> ScConfigError ERR_CONFIG_PARSE \"invalid template-init pass groups: TypeError: 'str' object cannot be interpreted as an integer\", hints [] (catalog empty), __cause__ None. Code present and message once, so RC5 holds literally; the embedded TypeError text is a wheel-formatted text item. Owner: confirm it belongs with comp-phase-ab.5.",
+      "next_owner": "comp-phase-ab.5"
+    },
+    {
+      "id": "BP-10",
+      "worker_correlation_id": "boundary-probe",
+      "classification": "inconclusive",
+      "summary": "ComposePolicy(allowed_roots=b'ab') -> uncoded TypeError 'expected str, bytes or os.PathLike object, not int'; [b'/tmp'] -> uncoded TypeError. include=b'ab' -> ERR_VAL_ARGUMENT. Bare str is rejected the same on all five params, as claimed; bytes is outside that claim. Owner ruling: whether PyO3/os.fspath argument-conversion errors must be coded.",
+      "next_owner": "comp-phase-ab.8"
+    },
+    {
+      "id": "BP-11",
+      "worker_correlation_id": "boundary-probe",
+      "classification": "intentional_boundary",
+      "summary": "ComposePolicy(allowed_roots=['nope']) -> ERR_CONFIG_PARSE 'No such file or directory (os error 2)', no path, no __cause__. Accepted: root errors formatted in the wheel (comp-phase-ab.5)."
+    },
+    {
+      "id": "BP-13",
+      "worker_correlation_id": "boundary-probe",
+      "classification": "inconclusive",
+      "summary": "ComposePolicy(max_include_depth=-1) -> uncoded OverflowError from PyO3 integer conversion. Same class as BP-10 (argument conversion before sc-compose code).",
+      "next_owner": "comp-phase-ab.8"
+    }
+  ],
+  "deprecated_v17": [
+    {
+      "case": "{# {{ zz }} #}{% raw %}{{ yy }}{% endraw %}ok / {% if for %}a{% endif %}ok / {{ my-name }}ok",
+      "result": "stdout sha, exit and codes equal v1.9.0; no deprecation diagnostic; labelled deprecated-v17, not failed"
+    }
+  ],
+  "keep_list": {
+    "no_frontmatter_bytes": "PASS (template-probe + 60 seeded differential templates)",
+    "lenient_undefined": "PASS",
+    "multi_pass": "PASS (--all --pass 1/2, --brace-count 3 equal v1.9.0)",
+    "json_escape_mode_legacy_and_warning": "PASS (body equals v1.9.0, exactly 1 WARN_JSON_LEGACY_ESCAPE_MODE)"
+  },
+  "release_corpus_gate": {
+    "roots": [
+      {
+        "repo": "atm-core",
+        "pinned_commit": "ea9b1ccd42083754495050bc3e8429f3d82a3de4",
+        "usable": true,
+        "files_at_commit": 10692,
+        "json_templates": 26
+      },
+      {
+        "repo": "hendrix",
+        "pinned_commit": "2bad21071684b89e36e710c02738c9032b993d64",
+        "usable": true,
+        "files_at_commit": 8326,
+        "json_templates": 0
+      },
+      {
+        "repo": "atm-bd",
+        "pinned_commit": "811936c95440815a2c2126bd7c6358856625c498",
+        "usable": true,
+        "files_at_commit": 3442,
+        "json_templates": 8
+      }
+    ],
+    "paths": [
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/arch-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/dev-sanity-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/flaky-test-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/plan-scope-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/qa-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 34,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/req-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/ruthless-boundary-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/sanity-run-record.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 23,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/schema-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/workflow-issue-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 6,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/dev-sanity-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/plan-root.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 14,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/sprint-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 25,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/stack-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 7,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/arch-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/plan-scope-reviewer-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/req-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/ruthless-boundary-qa-assignment.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-core",
+        "path": "release/scoop/manifest.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 29,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/qa-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 34,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/plan-root.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 14,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/sprint-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 25,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/stack-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 7,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 15,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "head_exit": 2,
+        "base_exit": 2,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "refused",
+        "stdout_empty": true,
+        "code": "ERR_RENDER_JSON_MALFORMED"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "release/scoop/manifest.json.j2",
+        "vars": true,
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "head_exit": 0,
+        "base_exit": 0,
+        "same_exit": true,
+        "same_body": true,
+        "parser": "pass"
+      }
+    ],
+    "summary": {
+      "json_templates_scanned": 34,
+      "parser_pass": 25,
+      "refused_no_body": 9,
+      "parser_fail": 0,
+      "baseline_parity_all": true
+    },
+    "oracle2": {
+      "auto_exit": 2,
+      "auto_codes": [
+        "ERR_RENDER_JSON_MALFORMED"
+      ],
+      "legacy_exit": 0,
+      "legacy_warn_count": 1,
+      "legacy_plain_bytes_equal_v190": true,
+      "legacy_body": "{\"value\": \"a\\\"b\"}\n"
+    },
+    "status": "GREEN"
+  },
+  "promoted_tests": [],
+  "unresolved_candidates": [
+    {
+      "finding_id": "FUZZ-021",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FUZZ-024",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FUZZ-025",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "FUZZ-026",
+      "next_owner": "team-lead"
+    },
+    {
+      "finding_id": "SP-1",
+      "next_owner": "arch-comp"
+    },
+    {
+      "finding_id": "BP-9",
+      "next_owner": "comp-phase-ab.5"
+    },
+    {
+      "finding_id": "BP-10",
+      "next_owner": "comp-phase-ab.8"
+    },
+    {
+      "finding_id": "BP-13",
+      "next_owner": "comp-phase-ab.8"
+    }
+  ],
+  "summary": {
+    "all_successful": true,
+    "confirmed_bugs": 4,
+    "confirmed_ids": [
+      "FUZZ-021",
+      "FUZZ-024",
+      "FUZZ-025",
+      "FUZZ-026"
+    ],
+    "intentional_boundaries": 4,
+    "inconclusive": 4,
+    "deprecated_v17": 1,
+    "failed_workers": 0,
+    "cases_total": 477,
+    "render_byte_regressions_vs_v190": 0,
+    "keep_list": "PASS",
+    "corpus_gate": "GREEN",
+    "fixed": [
+      "FUZZ-001",
+      "FUZZ-002",
+      "FUZZ-003",
+      "FUZZ-004",
+      "FUZZ-005",
+      "FUZZ-006",
+      "FUZZ-007",
+      "FUZZ-008",
+      "FUZZ-009",
+      "FUZZ-010",
+      "FUZZ-011",
+      "FUZZ-012",
+      "FUZZ-014",
+      "FUZZ-015",
+      "FUZZ-016",
+      "FUZZ-017",
+      "FUZZ-018",
+      "FUZZ-019",
+      "FUZZ-020",
+      "FUZZ-022",
+      "FUZZ-023",
+      "SP-3",
+      "TP-1"
+    ],
+    "as_ruled": [
+      "FUZZ-013"
+    ],
+    "not_fixed": [
+      "FUZZ-021"
+    ],
+    "verdict": "NOT RELEASE-READY"
+  },
+  "output_path": "site/reports/20261221-2-fuzz-report.html",
+  "json_output_path": "site/reports/20261221-2-fuzz-report.json",
+  "title": "sc-compose 1.10.0 fuzz acceptance run 8 rel-20261221-0002 (PR #1258)",
+  "status": "FAIL",
+  "summary_html": "<table><thead><tr><th>Fuzz run description</th><th>Iterations</th><th>Pass</th><th>Result</th></tr></thead><tbody><tr><td>boundary-probe: str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep</td><td>155</td><td>146/155</td><td>FAIL</td></tr><tr><td>coordinator: FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate</td><td>130</td><td>104/130</td><td>FAIL</td></tr><tr><td>differential-probe: 60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays</td><td>90</td><td>86/90</td><td>FAIL</td></tr><tr><td>shape-probe: YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129</td><td>62</td><td>58/62</td><td>PASS</td></tr><tr><td>template-probe: with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes</td><td>40</td><td>40/40</td><td>PASS</td></tr></tbody></table><p>NOT RELEASE-READY: 4 confirmed bugs (FUZZ-021 with_delimiters accepts a whitespace-led close delimiter and fails every render, not fixed; FUZZ-024 duplicate-key var-file message repeats the reason; FUZZ-025 extract errors carry two hints for one code; FUZZ-026 TOML duplicate-key text repeated). Prior FUZZ-001..012, 014..020, 022, 023 fixed; FUZZ-013 as ruled. KEEP PASS, 0 render-byte regressions vs v1.9.0, corpus gate GREEN (34 templates, 25 parse, 9 refused with no body, v1.9.0 parity). Inconclusive: SP-1, BP-9, BP-10, BP-13.</p>",
+  "sections": [
+    {
+      "id": "boundary-probe",
+      "title": "boundary-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-2-fuzz-report/boundary-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "boundary-probe",
+        "seed": 20261226,
+        "target": "str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep",
+        "status": "success",
+        "cases_run": 155,
+        "passed": 146,
+        "failed": 9,
+        "failed_breakdown": "BP-7 3 (ERR_EXTRACT_INVALID_REQUEST two hints -> FUZZ-025), BP-8 1 (ERR_RESOLVE_NOT_FOUND two hints -> FUZZ-025), BP-12 1 (TOML duplicate key repeated text -> FUZZ-026), BP-9 1 (inconclusive), BP-10 1 (inconclusive), BP-13 1 (inconclusive), BP-11 1 (accepted item comp-phase-ab.5)",
+        "finding_ids": [
+          "FUZZ-025",
+          "FUZZ-026"
+        ],
+        "candidate_ids": [
+          "BP-7",
+          "BP-8",
+          "BP-9",
+          "BP-10",
+          "BP-11",
+          "BP-12",
+          "BP-13"
+        ],
+        "error": null,
+        "note": "155 cases and ~150 s wall, over the 100-case / 120 s budget; result complete and used. RC3: 15 hostile names in /bin/sh, one argv each, no sentinel; pwsh installed, cfg(windows) quote_shell_arg rule re-implemented, 15 names pass. Str helper: bare str and str subclass -> ERR_VAL_ARGUMENT on allowed_roots, include, exclude, passes, contexts. Extract: every other code one catalog hint on CLI plain, --json and wheel (formats xml, json, yaml, toml, raw; ini rejected by clap). XML/JSON/TOML parse reason once as cause; FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError reach __cause__ for load_var_file, frontmatter_init, compose_file, validate, verify, init_workspace.",
+        "panel_note": "boundary-probe envelope as returned",
+        "findings": [
+          {
+            "finding_id": "FUZZ-025",
+            "worker_correlation_id": "boundary-probe",
+            "merged_from": [
+              "BP-7",
+              "BP-8"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "recovery hints (extract invalid request, verify deployed path)",
+            "seed": 20261226,
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract et er --format raw --include x --exclude x  ;  /private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose verify --json --root . --file t.md --var x=1 none.txt  ;  wheel extract_variables('a {{x}} b','a 1 b',format='raw',include=['x'],exclude=['x'])",
+            "minimal_template": "et 'a {{ x }} b' / t.md 'hello {{ x }}'",
+            "minimal_input": "er 'a 1 b' with include=x and exclude=x / a deployed path that does not exist",
+            "expected_oracle": "Round 5: extract errors have exactly ONE hint, the catalog's, for every extract code; RC5: exact hints. Same class as FUZZ-023.",
+            "observed_result": "ERR_EXTRACT_INVALID_REQUEST hints ['review configuration: extraction request sources and filters', 'Correct the request field the message names (sources, variable filters or confidence).'] on plain, --json and wheel. ERR_RESOLVE_NOT_FOUND (verify) hints ['inspect path: none.txt', 'Check that the path named in the message exists and is readable, or name an existing profile.'] on --json and wheel; plain prints two recovery lines. v1.9.0 printed one hint for each (3/3).",
+            "diagnostic_code": "ERR_EXTRACT_INVALID_REQUEST / ERR_RESOLVE_NOT_FOUND",
+            "reproduction_count": 3,
+            "root_cause": "A site RecoveryHint is still attached next to a non-empty catalog hint: crates/sc-composer/src/extract/error.rs:9-15 invalid_request adds ReviewConfiguration{\"extraction request sources and filters\"}; crates/sc-composer/src/verify.rs:84 adds InspectPath{deployed_path}. Round 5 removed the 'inspect input:' extract rows and ERR_VAL 'inspect path:' but not these raisers. Other raisers to sweep with the same rule: template_init.rs:102, variables.rs:95, frontmatter/parser.rs:42,111, write_output.rs:236,300.",
+            "requirement_trace": "Round-5 change list (one catalog hint per extract code); RC2/RC5",
+            "requirement_follow_up": "none needed; one hint source: drop the site hint where the code has a catalog hint",
+            "recommended_test": "crates/sc-compose/tests/json_cli.rs: extract include=exclude and verify missing deployed file give exactly the one catalog hint"
+          },
+          {
+            "finding_id": "FUZZ-026",
+            "worker_correlation_id": "boundary-probe",
+            "merged_from": [
+              "BP-12"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "extract TOML duplicate key",
+            "seed": 20261226,
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose extract tt tr --format toml  ;  wheel extract_variables('a = \"{{x}}\"','a = \"1\"\\na = \"2\"\\n',format='toml')",
+            "minimal_template": "a = \"{{x}}\"",
+            "minimal_input": "a = \"1\"\\na = \"2\"",
+            "expected_oracle": "RC2: no repeated text; nothing lost vs v1.9.0, which named the key: 'duplicate key `a` in document root'. The JSON format gives 'duplicate key in extracted input: a'.",
+            "observed_result": "ERR_EXTRACT_TOML_DUPLICATE_KEY message 'duplicate key in extracted input: duplicate key'; plain 'duplicate key in extracted input: duplicate key: TOML parse error at line 2, column 1 ... duplicate key'. 'duplicate key' appears three times and the key name `a` is gone; one catalog hint (3/3).",
+            "diagnostic_code": "ERR_EXTRACT_TOML_DUPLICATE_KEY",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-composer/src/extract/toml.rs:102-106 fills the {key} slot of DUPLICATE_KEY_IN_EXTRACTED_INPUT with error.message(), which in toml 0.9 is the bare text 'duplicate key', then attaches the same error as the source.",
+            "requirement_trace": "RC2 (no repeated text); campaign rule 'nothing duplicated or lost'",
+            "requirement_follow_up": "none needed; fill {key} with the duplicated key (the toml span names it) or keep the toml error only as the cause",
+            "recommended_test": "crates/sc-composer extract unit test: TOML 'a = \"1\"\\na = \"2\"' message names `a` once"
+          }
+        ],
+        "candidates": [
+          {
+            "id": "BP-9",
+            "worker_correlation_id": "boundary-probe",
+            "classification": "inconclusive",
+            "summary": "template_init('t.md',[('x',{})]) -> ScConfigError ERR_CONFIG_PARSE \"invalid template-init pass groups: TypeError: 'str' object cannot be interpreted as an integer\", hints [] (catalog empty), __cause__ None. Code present and message once, so RC5 holds literally; the embedded TypeError text is a wheel-formatted text item. Owner: confirm it belongs with comp-phase-ab.5.",
+            "next_owner": "comp-phase-ab.5"
+          },
+          {
+            "id": "BP-10",
+            "worker_correlation_id": "boundary-probe",
+            "classification": "inconclusive",
+            "summary": "ComposePolicy(allowed_roots=b'ab') -> uncoded TypeError 'expected str, bytes or os.PathLike object, not int'; [b'/tmp'] -> uncoded TypeError. include=b'ab' -> ERR_VAL_ARGUMENT. Bare str is rejected the same on all five params, as claimed; bytes is outside that claim. Owner ruling: whether PyO3/os.fspath argument-conversion errors must be coded.",
+            "next_owner": "comp-phase-ab.8"
+          },
+          {
+            "id": "BP-11",
+            "worker_correlation_id": "boundary-probe",
+            "classification": "intentional_boundary",
+            "summary": "ComposePolicy(allowed_roots=['nope']) -> ERR_CONFIG_PARSE 'No such file or directory (os error 2)', no path, no __cause__. Accepted: root errors formatted in the wheel (comp-phase-ab.5)."
+          },
+          {
+            "id": "BP-13",
+            "worker_correlation_id": "boundary-probe",
+            "classification": "inconclusive",
+            "summary": "ComposePolicy(max_include_depth=-1) -> uncoded OverflowError from PyO3 integer conversion. Same class as BP-10 (argument conversion before sc-compose code).",
+            "next_owner": "comp-phase-ab.8"
+          }
+        ]
+      },
+      "context_text": "Worker boundary-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep. Ran 155 cases, 146 passed. Confirmed bugs: FUZZ-025, FUZZ-026. Candidates: BP-9 (inconclusive), BP-10 (inconclusive), BP-11 (intentional_boundary), BP-13 (inconclusive). Note: 155 cases and ~150 s wall, over the 100-case / 120 s budget; result complete and used. RC3: 15 hostile names in /bin/sh, one argv each, no sentinel; pwsh installed, cfg(windows) quote_shell_arg rule re-implemented, 15 names pass. Str helper: bare str and str subclass -> ERR_VAL_ARGUMENT on allowed_roots, include, exclude, passes, contexts. Extract: every other code one catalog hint on CLI plain, --json and wheel (formats xml, json, yaml, toml, raw; ini rejected by clap). XML/JSON/TOML parse reason once as cause; FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError reach __cause__ for load_var_file, frontmatter_init, compose_file, validate, verify, init_workspace..",
+      "body_html": "<p>Worker boundary-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: str-rejection helper on 5 list params, extract one-hint per code/format, XML/io causes, RC3 sh + pwsh, RC5 wheel sweep. Ran 155 cases, 146 passed. Confirmed bugs: FUZZ-025, FUZZ-026. Candidates: BP-9 (inconclusive), BP-10 (inconclusive), BP-11 (intentional_boundary), BP-13 (inconclusive). Note: 155 cases and ~150 s wall, over the 100-case / 120 s budget; result complete and used. RC3: 15 hostile names in /bin/sh, one argv each, no sentinel; pwsh installed, cfg(windows) quote_shell_arg rule re-implemented, 15 names pass. Str helper: bare str and str subclass -&gt; ERR_VAL_ARGUMENT on allowed_roots, include, exclude, passes, contexts. Extract: every other code one catalog hint on CLI plain, --json and wheel (formats xml, json, yaml, toml, raw; ini rejected by clap). XML/JSON/TOML parse reason once as cause; FileNotFoundError, PermissionError, IsADirectoryError, NotADirectoryError reach __cause__ for load_var_file, frontmatter_init, compose_file, validate, verify, init_workspace..</p>"
+    },
+    {
+      "id": "coordinator",
+      "title": "coordinator",
+      "status": "FAIL",
+      "xhtml_path": "20261221-2-fuzz-report/coordinator.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "coordinator",
+        "target": "FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate",
+        "status": "success",
+        "cases_run": 130,
+        "passed": 104,
+        "failed": 26,
+        "failed_breakdown": "FUZZ-021 12 (prior case 021 + 11 whitespace-led close render cases, wheel and CLI); FUZZ-024 4 (DP-1 reproduction); FUZZ-025 4 (BP-7, BP-8 wheel + CLI); FUZZ-026 2 (BP-12 wheel + CLI); inconclusive 4 (BP-9, BP-10, BP-10b, BP-13). Passed includes 34 corpus templates, oracle 2, 3 DEPRECATE cases, BP-11 (accepted item), DP-2 input",
+        "finding_ids": [
+          "FUZZ-021",
+          "FUZZ-024",
+          "FUZZ-025",
+          "FUZZ-026"
+        ],
+        "error": null,
+        "findings": [
+          {
+            "finding_id": "FUZZ-021",
+            "worker_correlation_id": "coordinator",
+            "merged_from": [
+              "FUZZ-021 run-7 reproducer (' ',' ')",
+              "template-probe pair sweep"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "wheel/library Renderer.with_delimiters",
+            "seed": 20261226,
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/venv/bin/python -I -c \"import sc_compose as s; r=s.Renderer.with_delimiters(' ',' '); print(r.render('x a y',{'a':1}))\"",
+            "minimal_template": "'x a y' (also '{{a }}' with ('{{',' }}'), '{{a\\t}}' with ('{{','\\t}}'), 'x\\na\\ny' with ('\\n','\\n'))",
+            "minimal_input": "with_delimiters(' ',' ') -- any close delimiter that starts with whitespace",
+            "expected_oracle": "Round 5: every bad pair fails at build with ERR_VAL_ARGUMENT. (' ',' ') is the FUZZ-021 run-7 reproducer of a pair accepted at build that fails at render.",
+            "observed_result": "Builds without error. Every template that uses the pair fails at render: ERR_RENDER_TEMPLATE 'syntax error: unexpected identifier, expected end of variable block' (3/3). Only a template with no expression renders ('xay' -> 'xay'). ('{{','}} ') and (' {{','}}') render, so only a whitespace-led close is affected. The CLI --variable-delimiters '{{' ' }}' behaves the same; v1.9.0 too (pre-existing).",
+            "diagnostic_code": "ERR_RENDER_TEMPLATE (expected ERR_VAL_ARGUMENT at build)",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-composer/src/renderer.rs:386 with_delimiters checks only emptiness and then trusts minijinja SyntaxConfig::build, which accepts a close delimiter beginning with whitespace; minijinja's lexer skips whitespace inside a variable block before matching the close delimiter, so such a close can never be matched.",
+            "requirement_trace": "Round-5 change list ('every bad pair fails at build with ERR_VAL_ARGUMENT'); FUZZ-021 reproducer",
+            "requirement_follow_up": "none needed; reject a close delimiter whose first char is whitespace in the same pre-build check as emptiness (or the owner rules whitespace pairs out of scope)",
+            "recommended_test": "crates/sc-composer renderer unit test: with_delimiters(' ',' ') and ('{{',' }}') return ERR_VAL_ARGUMENT"
+          }
+        ],
+        "candidates": []
+      },
+      "context_text": "Worker coordinator of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate. Ran 130 cases, 104 passed. Confirmed bugs: FUZZ-021. ",
+      "body_html": "<p>Worker coordinator of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: FUZZ-001..023, SP-3, TP-1 recheck; FUZZ-021 residual; DP-1/DP-2 reproduction; DEPRECATE tag words and hyphenated names; release-corpus gate. Ran 130 cases, 104 passed. Confirmed bugs: FUZZ-021. </p>"
+    },
+    {
+      "id": "differential-probe",
+      "title": "differential-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261221-2-fuzz-report/differential-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "differential-probe",
+        "target": "60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays",
+        "status": "success",
+        "cases_run": 90,
+        "passed": 86,
+        "failed": 4,
+        "failed_breakdown": "DP-1 3 (FUZZ-024), DP-2 1 (intentional_boundary)",
+        "finding_ids": [
+          "FUZZ-024"
+        ],
+        "candidate_ids": [
+          "DP-1",
+          "DP-2"
+        ],
+        "render_byte_regressions_vs_v190": 0,
+        "peak_rss_mb": 32,
+        "error": null,
+        "note": "json_escape_mode legacy and includes not in the seeded set (covered by template-probe and the corpus gate)",
+        "findings": [
+          {
+            "finding_id": "FUZZ-024",
+            "worker_correlation_id": "differential-probe",
+            "merged_from": [
+              "DP-1"
+            ],
+            "classification": "confirmed_bug",
+            "severity": "low",
+            "subsystem": "var-file decode (duplicate keys, JSON and YAML)",
+            "seed": 20261226,
+            "command": "/private/tmp/claude-501/s/194232678588/scratchpad/rel8/bin/sc-compose render --root . --file t.md --var-file dj.json",
+            "minimal_template": "{{ a }}",
+            "minimal_input": "dj.json '{\"x\":1,\"b\":{\"c\":1,\"c\":2}}'  (also YAML 'x: 1\\nb:\\n  c: 1\\n  c: 2'; top-level '{\"a\":1,\"a\":2}' / 'a: 1\\na: 2')",
+            "expected_oracle": "Round 5: every YAML decode error carries the key path and line; nothing lost vs v1.9.0. v1.9.0: 'b: duplicate entry with key \"c\" at line 1 column 12' / 'duplicate entry with key \"a\"'.",
+            "observed_result": "ERR_CONFIG_PARSE exit 3 (same code): 'invalid var-file value for `b`: var-file must be valid JSON or YAML (line 1): duplicate mapping key'; top level 'var-file must be valid JSON or YAML (line 1): duplicate mapping key'. The duplicated key name is gone, the path stops at the parent (b, or nothing at top level) and the column is gone; --json cause ['duplicate mapping key'] (3/3).",
+            "diagnostic_code": "ERR_CONFIG_PARSE",
+            "reproduction_count": 3,
+            "root_cause": "crates/sc-composer/src/var_file/decode.rs:12 sends any JSON that fails the duplicate-rejecting parse to yaml_events::parse; yaml_events.rs:188-190 takes the key (key.take()) and then raises invalid(\"duplicate mapping key\") without it, so the shared locate step can only name the parent frame. Introduced with the event decoder (9c606cc8, round 2).",
+            "requirement_trace": "Round-5 change list (key path and line on every YAML decode error); campaign rule 'nothing duplicated or lost'",
+            "requirement_follow_up": "none needed; push the duplicated key onto the path (or into the message) before raising",
+            "recommended_test": "crates/sc-composer var_file unit test: '{\"b\":{\"c\":1,\"c\":2}}' error names `b.c` and its line"
+          }
+        ],
+        "candidates": [
+          {
+            "id": "DP-2",
+            "worker_correlation_id": "differential-probe",
+            "classification": "intentional_boundary",
+            "summary": "Missing --var-file: plain 'recovery: inspect zz.json', --json hints ['inspect path: zz.json']. The plain line is byte-identical to v1.9.0 and is the text form of the same hint; nothing repeated or lost; ERR_CONFIG_READ, not ERR_VAL."
+          }
+        ]
+      },
+      "context_text": "Worker differential-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: 60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays. Ran 90 cases, 86 passed. Confirmed bugs: FUZZ-024. Candidates: DP-2 (intentional_boundary). Note: json_escape_mode legacy and includes not in the seeded set (covered by template-probe and the corpus gate).",
+      "body_html": "<p>Worker differential-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: 60 seeded templates x 5 oracles head vs v1.9.0, 20 error inputs --json vs text, depth 127-129, 100k arrays. Ran 90 cases, 86 passed. Confirmed bugs: FUZZ-024. Candidates: DP-2 (intentional_boundary). Note: json_escape_mode legacy and includes not in the seeded set (covered by template-probe and the corpus gate).</p>"
+    },
+    {
+      "id": "shape-probe",
+      "title": "shape-probe",
+      "status": "PASS",
+      "xhtml_path": "20261221-2-fuzz-report/shape-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "shape-probe",
+        "target": "YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129",
+        "status": "success",
+        "cases_run": 62,
+        "passed": 58,
+        "failed": 4,
+        "failed_breakdown": "SP-1 4 (inconclusive: JSON var-file errors have no key path; same as v1.9.0)",
+        "finding_ids": [],
+        "candidate_ids": [
+          "SP-1"
+        ],
+        "peak_rss_mb": 55.4,
+        "error": null,
+        "findings": [],
+        "candidates": [
+          {
+            "id": "SP-1",
+            "worker_correlation_id": "shape-probe",
+            "classification": "inconclusive",
+            "summary": "JSON var-file decode errors (out-of-range int) carry no key path or line while the same YAML does. Same as v1.9.0 and round 5 is scoped to YAML, so not a regression. Owner ruling: whether the key-path rule extends to JSON.",
+            "next_owner": "arch-comp"
+          }
+        ]
+      },
+      "context_text": "Worker shape-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129. Ran 62 cases, 58 passed. No confirmed bugs. Candidates: SP-1 (inconclusive). ",
+      "body_html": "<p>Worker shape-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: YAML decode error key path + line (nested, lists, merge, aliases, flow/block, multi-line), key-path quoting, alias depth 128/129. Ran 62 cases, 58 passed. No confirmed bugs. Candidates: SP-1 (inconclusive). </p>"
+    },
+    {
+      "id": "template-probe",
+      "title": "template-probe",
+      "status": "PASS",
+      "xhtml_path": "20261221-2-fuzz-report/template-probe.xhtml",
+      "fragment_source": "auto-generated",
+      "json_payload": {
+        "correlation_id": "template-probe",
+        "target": "with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes",
+        "status": "success",
+        "cases_run": 40,
+        "passed": 40,
+        "failed": 0,
+        "failed_breakdown": "0 as returned. Coordinator overrode its ruling on whitespace pairs: (' ',' ') and ('\\n','\\n') never render an expression (counted under coordinator, FUZZ-021)",
+        "finding_ids": [],
+        "candidate_ids": [
+          "TP-1",
+          "TP-2"
+        ],
+        "error": null,
+        "note": "wall ~150 s, over the 120 s budget; result complete and used",
+        "findings": [],
+        "candidates": [
+          {
+            "id": "TP-1r8",
+            "worker_correlation_id": "template-probe",
+            "classification": "intentional_boundary",
+            "summary": "with_delimiters('','') has __cause__ None: the emptiness check runs before minijinja, so there is no engine error to chain. Non-empty bad pairs carry the engine cause."
+          },
+          {
+            "id": "TP-2",
+            "worker_correlation_id": "template-probe",
+            "classification": "intentional_boundary",
+            "summary": "('[[','[[') is accepted and 'a [[ x [[ b' renders 'a 1 b'; a legal pair."
+          }
+        ]
+      },
+      "context_text": "Worker template-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes. Ran 40 cases, 40 passed. No confirmed bugs. Candidates: TP-1r8 (intentional_boundary), TP-2 (intentional_boundary). Note: wall ~150 s, over the 120 s budget; result complete and used.",
+      "body_html": "<p>Worker template-probe of campaign rel-20261221-0002 (PR 1258, head 8c22badb, baseline v1.9.0). Target: with_delimiters build-time rejection, RC4 nested includes, RC2, KEEP bytes. Ran 40 cases, 40 passed. No confirmed bugs. Candidates: TP-1r8 (intentional_boundary), TP-2 (intentional_boundary). Note: wall ~150 s, over the 120 s budget; result complete and used.</p>"
+    }
+  ]
+}

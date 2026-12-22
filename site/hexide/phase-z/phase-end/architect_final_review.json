@@ -1,0 +1,86 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "all phase-z crates"
+  ],
+  "frozen_head": "5a03d84b9bc292d89a824826967a664daf457c78",
+  "crates": [],
+  "findings": [
+    {
+      "id": "comp-r52d.25",
+      "severity": "important",
+      "location": "crates/sc-composer/src/frontmatter/normalizer.rs:33",
+      "summary": "v1.9.0 regression: invalid optional variable name fails",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-7ddcd",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/template_edit.rs:29",
+      "summary": "read failure reported as ERR_CONFIG_PARSE",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-iu9g",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/init_workspace.rs:137",
+      "summary": "scan failure reported as ERR_CONFIG_PARSE",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-phase-z.117",
+      "severity": "important",
+      "location": "bindings/python/src/functions.rs:160",
+      "summary": "wheel validate has no lint option (wheel \u2287 CLI)",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    },
+    {
+      "id": "comp-0dfs",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/types.rs:338",
+      "summary": "PassConfig.required_variables documented but not enforced (as in v1.9.0)",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-r52d.25",
+      "call": "fix",
+      "fix_bead": "comp-0yqv9",
+      "reason": "regression"
+    },
+    {
+      "finding": "comp-7ddcd",
+      "call": "fix",
+      "fix_bead": "comp-q8yr3",
+      "reason": "wrong code"
+    },
+    {
+      "finding": "comp-iu9g",
+      "call": "fix",
+      "fix_bead": "comp-q8yr3",
+      "reason": "wrong code"
+    },
+    {
+      "finding": "comp-phase-z.117",
+      "call": "decision",
+      "reason": "public API growth needs Rand"
+    },
+    {
+      "finding": "comp-0dfs",
+      "call": "decision",
+      "reason": "behaviour change vs v1.9.0 needs Rand"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Phase end: 397 open findings closed with reasons (27 obsolete as already fixed, the rest declined under the bugs-only endgame); prior waves carry their own tables.",
+  "summary": "All 402 open findings were screened against 2f9fcaed (about 40 candidates checked in code). One v1.9.0 regression and one wrong error code were present; both are fixed in wave 14 (5a03d84b, review and QA null). Two items remain for Rand: .117 and comp-0dfs. Phase evaluation: waves 1-7 cut about 2,600 production lines vs develop through restructure (thin CLI, config/packs/reports crates), but waves 4-8 turned into local-dedupe churn with little net gain; the reduction strategy should have been a design-first architecture change. The local phase-end gate missed Windows lint, the real-bd suite and hosted-only failures; waves 10-14 were spent on those. Landing requires #1221 green at 5a03d84b and Rand approval."
+}

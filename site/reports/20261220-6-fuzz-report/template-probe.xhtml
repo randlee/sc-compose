@@ -1,0 +1,66 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;TP-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;deprecated-v17&quot;,
+      &quot;id&quot;: &quot;TP-1&quot;,
+      &quot;summary&quot;: &quot;Tokens in comments and raw blocks, tag words and hyphenated names: bytes, exit and codes equal v1.9.0. The worker counted it as a failure because the coordinator&#x27;s brief wrongly asked for a product &#x27;deprecated-v17&#x27; diagnostic; per the campaign rule these cases are labelled deprecated-v17, not failed (same as run 5).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 98,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;failed_after_adjudication&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;TP-1 1, relabelled deprecated-v17 (brief error)&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;multi-pass, extract and config-file errors not reached; covered by the coordinator&quot;,
+  &quot;passed&quot;: 97,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;--json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: --json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE. Ran 98 cases, 97 passed. No confirmed bugs. Candidates: TP-1 (deprecated-v17). Note: multi-pass, extract and config-file errors not reached; covered by the coordinator.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">--json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE</th>
+        <td>98</td>
+        <td>97/98</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">TP-1</th><td><code>Tokens in comments and raw blocks, tag words and hyphenated names: bytes, exit and codes equal v1.9.0. The worker counted it as a failure because the coordinator&#x27;s brief wrongly asked for a product &#x27;deprecated-v17&#x27; diagnostic; per the campaign rule these cases are labelled deprecated-v17, not failed (same as run 5).</code></td><td>deprecated-v17: Tokens in comments and raw blocks, tag words and hyphenated names: bytes, exit and codes equal v1.9.0. The worker counted it as a failure because the coordinator&#x27;s brief wrongly asked for a product &#x27;deprecated-v17&#x27; diagnostic; per the campaign rule these cases are labelled deprecated-v17, not failed (same as run 5).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

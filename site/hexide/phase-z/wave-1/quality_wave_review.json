@@ -1,0 +1,422 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "376a26a5eb094345b5d4c1d10de2bd091c05bc40...f9e0c64291c175e695bf46bcdfc881a9aaf6c277"
+ ],
+ "frozen_head": "f9e0c64291c175e695bf46bcdfc881a9aaf6c277",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 3567,
+   "limit": 2778
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 6241,
+   "limit": 11977
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 13356,
+   "limit": 12076
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 7114,
+   "limit": 6688
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 1003,
+   "limit": 866
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 340
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 267
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 312
+  }
+ ],
+ "findings": [
+  {
+   "id": "comp-u4f6v.2",
+   "severity": "blocking",
+   "location": "bindings/python/tests/test_library_parity.py:24",
+   "summary": "New parity helpers run `cargo run` with no timeout (also used by test_packs_parity and test_reports_parity); a Cargo lock or registry stall hangs the test.",
+   "net_line_delta": 30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.3",
+   "severity": "blocking",
+   "location": "bindings/python/tests/test_lint_templates_parity.py:16",
+   "summary": "Second `cargo run` helper with no timeout.",
+   "net_line_delta": -15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.4",
+   "severity": "blocking",
+   "location": "bindings/sc-composer-beads-python/tests/test_contract.py:547",
+   "summary": "New 120 s subprocess backstops (also line 638) raise without the child's stdout/stderr.",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.5",
+   "severity": "blocking",
+   "location": "crates/sc-compose/tests/cli/lint.rs:14",
+   "summary": "Six new tests (lint.rs, render.rs) wait on the CLI with .output() and no deadline.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.6",
+   "severity": "blocking",
+   "location": "crates/sc-composer/tests/library_planning.rs:11",
+   "summary": "New tests use PID-only temp paths reused after a failed run (also custom_render.rs, template_init.rs, variables.rs).",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.7",
+   "severity": "blocking",
+   "location": "bindings/python/src/functions.rs:134",
+   "summary": "Wheel lint_templates() writes no artifacts yet returns raw_artifact and report paths (reproduced by rust-qa; CLI writes both).",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.8",
+   "severity": "blocking",
+   "location": "release/publish-artifacts.toml:56",
+   "summary": "Release manifest omits sc-compose-config, sc-compose-packs and sc-compose-reports, on which sc-compose depends; publishing would fail after earlier crates are out. The validator does not catch it.",
+   "net_line_delta": 25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.9",
+   "severity": "important",
+   "location": "crates/sc-composer/src/write_output.rs:320",
+   "summary": "Moved append-rollback message escapes only control characters; base also escaped bidi/format characters.",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.10",
+   "severity": "important",
+   "location": "crates/sc-composer/src/write_output.rs:515",
+   "summary": "Two base tests lost: restored_target_needs_no_recovery_hint and the JSON envelope/Display assertions of the failed-rollback test.",
+   "net_line_delta": 30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.11",
+   "severity": "important",
+   "location": "crates/sc-compose/src/config_context.rs:86",
+   "summary": "Z1.8 Amendments 2 and 3 tests (data_dir None paths with develop codes) do not exist.",
+   "net_line_delta": 40,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.12",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/dispatch.rs:194",
+   "summary": "Z1.19 done-when not met: artifact path reports/latest/sc-lint and 'sc-lint report' title remain, copied into the wheel.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.13",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/dispatch.rs:162",
+   "summary": "Lint envelope and named-template report assembly are implemented twice (CLI and wheel) and already differ.",
+   "net_line_delta": -60,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.14",
+   "severity": "important",
+   "location": "crates/sc-compose/src/commands/compose.rs:12",
+   "summary": "FR-8b requires per-finding mode and migration recommendation under --json; named-template lint has neither.",
+   "net_line_delta": 25,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.15",
+   "severity": "important",
+   "location": "crates/sc-compose/src/cli/schema.rs:18",
+   "summary": "Global --json moved to Z3.5 by the plan shipped in Z1.16, with no CHANGELOG entry.",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.16",
+   "severity": "important",
+   "location": "crates/sc-compose/src/cli/capability.rs:1",
+   "summary": "Bead notes say several listed Z1.16 removals were not done, yet the bead is closed.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.17",
+   "severity": "important",
+   "location": "docs/project-plan.md:42",
+   "summary": "Project plan has no Phase Z and its dependency rules contradict the delivered edges.",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.18",
+   "severity": "important",
+   "location": "crates/sc-composer/src/template_lint.rs:366",
+   "summary": "SC_COMPOSE_TEMPLATE_CONTRACTS_SCOPE=production removed with its test while plan.md calls the question undecided.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.19",
+   "severity": "minor",
+   "location": "bindings/sc-composer-beads-python/src/lib.rs:265",
+   "summary": "Z1.18 retained json.dumps round trip, per-function wrappers and allow lists.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "comp-u4f6v.20",
+   "severity": "minor",
+   "location": ".sc-lint/install.json:219",
+   "summary": "Still pins entries to deleted files.",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.21",
+   "severity": "minor",
+   "location": "docs/architecture.md:1401",
+   "summary": "Records still show a packs to config edge, 'planned' states; CLAUDE.md still says planned.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.22",
+   "severity": "minor",
+   "location": "docs/adrs/0027-cli-config-file-allowed-roots.md:54",
+   "summary": "ADR-0027 says there is no Python effective-roots query; both wheels add one.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.23",
+   "severity": "minor",
+   "location": "docs/plans/phase-z/sc-lint-removal.md:3",
+   "summary": "Removal document says FR-8b is retired; FR-8b and Z1.20 require it; plan counts disagree.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.24",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/config_context.rs:41",
+   "summary": "Config warnings are shown as Rust Debug dumps (CLI JSON/text, Python); load.rs:99 silently ignores a layer resolve error.",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.25",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/reporting/output/layout.rs:12",
+   "summary": "report_id and render-many output_dir are unvalidated; '..' or absolute values write outside the report root, now also via Python. Gap predates the move. Not reproduced.",
+   "net_line_delta": 50,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.26",
+   "severity": "important",
+   "location": "bindings/python/src/errors.rs:349",
+   "summary": "Wheel report exceptions drop the underlying cause (reproduced by rust-qa).",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.27",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/lib.rs:18",
+   "summary": "Error causes printed twice (message embeds source and source kept) in packs, reports, write_output; regression reproduced by rust-qa.",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.28",
+   "severity": "important",
+   "location": "crates/sc-compose-reports/src/lib.rs:156",
+   "summary": "Public reports API flattens all non-render failures into Usage/ERR_CONFIG_PARSE.",
+   "net_line_delta": 50,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.29",
+   "severity": "important",
+   "location": "crates/sc-compose-packs/src/lib.rs:12",
+   "summary": "PackError is free text, so adapters report every list/get failure as 'pack not renderable'.",
+   "net_line_delta": 35,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.30",
+   "severity": "important",
+   "location": "bindings/sc-composer-beads-python/src/direct.rs:79",
+   "summary": "Python pour_formula returns only the receipt, dropping refusal diagnostic, other diagnostics and ephemeral_paths.",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.31",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:180",
+   "summary": "Staging cleanup failure is reported with eprintln! outside diagnostics.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.32",
+   "severity": "minor",
+   "location": "crates/sc-compose-config/src/files.rs:14",
+   "summary": "Rc<RefCell> warning sink has no stated reason.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.33",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/template_lint.rs:230",
+   "summary": "Unreachable '{}' fallback would silently replace the report.",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.34",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/write_output.rs:114",
+   "summary": "New public APIs take adjacent positional bools.",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.35",
+   "severity": "minor",
+   "location": "crates/sc-composer-beads/src/direct.rs:20",
+   "summary": "DirectPourInput.operand is Option though always required.",
+   "net_line_delta": -5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.36",
+   "severity": "important",
+   "location": "crates/sc-composer/src/var_file/mod.rs:67",
+   "summary": "--json diagnostics lost the underlying cause of var-file and template-init errors. Reproduced against base.",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.37",
+   "severity": "important",
+   "location": "crates/sc-composer/src/error/display.rs:25",
+   "summary": "Plain stderr for ordinary user errors now ends with 'backtrace: disabled backtrace' and duplicated causes. Reproduced.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.38",
+   "severity": "important",
+   "location": "crates/sc-composer/src/custom_render.rs:30",
+   "summary": "Custom-delimiter strict validation stderr changed in a move-only wave (doubled code, location dump, backtrace). Reproduced.",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.39",
+   "severity": "important",
+   "location": "bindings/python/src/functions.rs:134",
+   "summary": "Wheel lint returns paths it never writes.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-u4f6v.40",
+   "severity": "important",
+   "location": ".github/workflows/ci.yml:438",
+   "summary": "New wheel parity and config tests never run in CI, which runs only test_smoke.py.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.41",
+   "severity": "minor",
+   "location": "crates/sc-composer/src/write_output.rs:168",
+   "summary": "Error text repeats the cause.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-u4f6v.42",
+   "severity": "minor",
+   "location": "bindings/python/src/errors.rs:349",
+   "summary": "Wheel report exceptions drop the cause.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-u4f6v.43",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/observability/logger.rs:58",
+   "summary": "default_log_root_with is test-only, so its tests exercise unused code.",
+   "net_line_delta": -30,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.44",
+   "severity": "minor",
+   "location": "crates/sc-compose/src/config_context.rs:41",
+   "summary": "ConfigWarning shown with Debug formatting.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "comp-u4f6v.45",
+   "severity": "minor",
+   "location": ".gitignore:34",
+   "summary": "Un-ignore rules for .sc/sc-lint/targets remain.",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.46",
+   "severity": "important",
+   "location": "crates/sc-composer-beads/tests/graph_bd.rs:470",
+   "summary": "graph_integration_refuses_ambient_beads_dir_before_launching_bd now asserts only a non-zero exit, so any failure passes; the test-pins note 'code already asserted nearby' is false here.",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "comp-u4f6v.47",
+   "severity": "important",
+   "location": "crates/sc-composer/src/write_output.rs:594",
+   "summary": "New test asserts ErrorKind::IsADirectory after reading a directory; Windows returns PermissionDenied, so windows CI will likely fail. Not run on Windows.",
+   "net_line_delta": 3,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 285,
+ "summary": "FAIL: 41 open findings (7 blocking, 22 important, 12 minor). fmt, clippy, cargo test (1408 passed, 0 failed, 39 ignored), MSVC xwin --no-run and all wheel suites passed; real-bd paths not exercised. CLI base/head comparison: exit codes and rendered output matched, error text regressed. Four crates exceed the .atm-bd/phase-z.toml reduce figures. New crates: sc-compose-config 519, sc-compose-packs 591, sc-compose-reports 2926 (no configured limit). net_line_delta values are quality-mgr estimates, not measurements."
+}

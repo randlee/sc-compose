@@ -1,0 +1,161 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": "phase aa wave 3 conservative review comp-x85v5 + QA comp-ad10u + CI on #1244",
+ "frozen_head": "7209dac3d75fb8c9bb6459c1b267fb6ab1aaa50f",
+ "crates": [
+  {
+   "crate": "sc-compose-reports",
+   "production_lines": 2133,
+   "limit": 2352,
+   "lines": 2133
+  },
+  {
+   "crate": "sc-compose",
+   "production_lines": 5065,
+   "limit": 5120,
+   "lines": 5065
+  }
+ ],
+ "findings": [
+  {
+   "finding": "comp-phase-aa.119",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "materialization.rs:28 copy failure built with error::config; CHANGELOG [1.10.0] and base 7ab93a75 make it ERR_RENDER_WRITE (exit 2)"
+  },
+  {
+   "finding": "comp-phase-aa.123",
+   "call": "duplicate",
+   "fix_bead": "comp-cf0up",
+   "reason": "same defect as .119 (materialization.rs:28-36)"
+  },
+  {
+   "finding": "comp-phase-aa.120",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "render_many.rs:475,493 assert Unix strerror text; fails on Windows"
+  },
+  {
+   "finding": "comp-phase-aa.122",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "CHANGELOG.md:83,95 name discover_tokens_with/Delimiters, removed at :139"
+  },
+  {
+   "finding": "comp-phase-aa.125",
+   "call": "duplicate",
+   "fix_bead": "comp-cf0up",
+   "reason": "same defect as .122 (CHANGELOG.md:73-95)"
+  },
+  {
+   "finding": "comp-phase-aa.121",
+   "call": "fix",
+   "fix_bead": "comp-0tg59",
+   "reason": "publish/registry/preflight use the tag version for sc-error 0.1.0; per Rand ruling the fix is in sc-publish #278, sc-compose reverts its kit edits (w4_3a) and re-vendors (w4_3b)"
+  },
+  {
+   "finding": "comp-phase-aa.124",
+   "call": "duplicate",
+   "fix_bead": "comp-0tg59",
+   "reason": "same defect as .121 (release.yml:420-468)"
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "comp-phase-aa.119",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "materialization.rs:28 copy failure built with error::config; CHANGELOG [1.10.0] and base 7ab93a75 make it ERR_RENDER_WRITE (exit 2)"
+  },
+  {
+   "finding": "comp-phase-aa.123",
+   "call": "duplicate",
+   "fix_bead": "comp-cf0up",
+   "reason": "same defect as .119 (materialization.rs:28-36)"
+  },
+  {
+   "finding": "comp-phase-aa.120",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "render_many.rs:475,493 assert Unix strerror text; fails on Windows"
+  },
+  {
+   "finding": "comp-phase-aa.122",
+   "call": "fix",
+   "fix_bead": "comp-cf0up",
+   "reason": "CHANGELOG.md:83,95 name discover_tokens_with/Delimiters, removed at :139"
+  },
+  {
+   "finding": "comp-phase-aa.125",
+   "call": "duplicate",
+   "fix_bead": "comp-cf0up",
+   "reason": "same defect as .122 (CHANGELOG.md:73-95)"
+  },
+  {
+   "finding": "comp-phase-aa.121",
+   "call": "fix",
+   "fix_bead": "comp-0tg59",
+   "reason": "publish/registry/preflight use the tag version for sc-error 0.1.0; per Rand ruling the fix is in sc-publish #278, sc-compose reverts its kit edits (w4_3a) and re-vendors (w4_3b)"
+  },
+  {
+   "finding": "comp-phase-aa.124",
+   "call": "duplicate",
+   "fix_bead": "comp-0tg59",
+   "reason": "same defect as .121 (release.yml:420-468)"
+  },
+  {
+   "finding": "CI manifest-validation (release_artifacts.py 1011>1000)",
+   "call": "fix",
+   "fix_bead": "comp-0tg59",
+   "reason": "W3.4 vendored kit edit; reverted to pinned bytes in w4_3a, the cut lands upstream in #278"
+  },
+  {
+   "finding": "CI sc-lint windows-latest (error_contract.rs:276 native separators)",
+   "call": "fix",
+   "fix_bead": "comp-mqq2m",
+   "reason": "W3.14 pack cases carry backslash cause text on Windows; test-side normalisation"
+  },
+  {
+   "finding": "comp-phase-aa.94/.95/.97",
+   "call": "fix",
+   "fix_bead": "w3_8/w3_12",
+   "reason": "landed at 7209dac3; closed with evidence"
+  },
+  {
+   "finding": "comp-phase-aa.96",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "decided by .66"
+  },
+  {
+   "finding": "comp-phase-aa.98",
+   "call": "fix",
+   "fix_bead": "wave-3 fix beads",
+   "reason": "landed at 7209dac3"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [
+  {
+   "wave": 3,
+   "net_vs_budget": "triage2 fix beads budget -619; measured: w3_9 -49, w3_10 -80 (corrected), w3_11 -9, w3_12 about -46, w3_13 -12, w3_16 -8; the rest landed near their budgets. Root cause of the shortfall: triage took reviewer estimates unmeasured (mine); several attempts reverted under pre-set bounds"
+  },
+  {
+   "dev_design_questions": "about 25 this wave, mostly edges of my triage beads (paths, bounds, contract text)"
+  }
+ ],
+ "fix_wave": {
+  "wave": 4,
+  "approved_by": "Rand 2026-12-19 'start wave 4' (decision comp-phase-aa.126)",
+  "beads": {
+   "w4_1 comp-cf0up": 0,
+   "w4_2 comp-mqq2m": 0,
+   "w4_3a comp-0tg59": "kit revert",
+   "w4_3b comp-sfft5": "re-vendor after #278"
+  }
+ },
+ "summary": "Bugs-only triage (conservative last wave). 7 findings -> 4 defects + 2 CI failures, 3 fix groups in wave 4: reports exit-code regression (blocking, contract), Windows test portability (2), release kit per-crate version + 1000-line ceiling. Kit fix moved upstream to sc-publish #278 by Rand ruling (CONTRIBUTING rule 6), so sc-compose reverts its vendored edits and re-vendors after merge; the phase lands only after #278 merges. Critical evaluation: W3.4's vendored-kit edit was my plan error (step 8 told the dev to edit vendored files); the reports regression came from the W3.8 design where a test was flipped to match new behaviour, which QA caught."
+}

@@ -1,52 +1,61 @@
-use anyhow::anyhow;
-use sc_composer::DiagnosticCode;
+use crate::config_context::CommandContext;
 
-use crate::commands::reports::{ReportCatalogArgs, ReportRenderManyArgs, ReportsRenderSpecArgs};
+use super::{print_report_result, report_cmd};
+use crate::CommandError;
+use crate::commands::emit;
+use crate::commands::reports::{ReportRenderManyArgs, ReportsRenderSpecArgs, RootArgs};
 use crate::exit_codes;
-use crate::path_utils::to_forward_slash;
-use crate::reporting::catalog::ReportCatalog;
-use crate::reporting::render_many::{RenderManyRequest, SourceSetDefinition, render_many};
-use crate::reporting::spec::run_render_spec_report;
-use crate::{CommandError, print_json};
+use sc_compose_reports::{
+    ReportsRenderSpecOptions, SourceSetDefinition, TemplateChoice, report_catalog,
+    report_render_many, reports_render_spec,
+};
+use sc_composer::to_forward_slash;
 
-pub(crate) fn run_reports_render_spec(args: &ReportsRenderSpecArgs) -> Result<i32, CommandError> {
-    let result = run_render_spec_report(&args.root, &args.spec_path, args.archive)?;
-    if args.json {
-        print_json(&result, result.warnings.clone()).map_err(CommandError::usage)?;
-    } else {
-        println!("report_id: {}", result.report_id);
-        println!("kind: {}", result.kind);
-        println!("produced_at: {}", result.produced_at);
-        println!("status: {}", result.status);
-        println!("entrypoint: {}", to_forward_slash(&result.entrypoint));
-        println!("metadata: {}", to_forward_slash(&result.metadata));
-        for artifact in &result.artifacts {
-            println!("artifact: {}", to_forward_slash(artifact));
-        }
-        for artifact in &result.archived_artifacts {
-            println!("archived: {}", to_forward_slash(artifact));
-        }
-    }
-    Ok(exit_codes::SUCCESS)
+pub(crate) fn run_reports_render_spec(
+    args: &ReportsRenderSpecArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    let result = reports_render_spec(
+        &args.root,
+        ReportsRenderSpecOptions {
+            spec_path: args.spec_path.clone(),
+            archive: args.archive,
+        },
+    )?;
+    emit(
+        context,
+        &result,
+        &result.warnings,
+        exit_codes::SUCCESS,
+        || {
+            print_report_result(
+                (
+                    &result.report.report_id,
+                    &result.report.kind,
+                    &result.report.produced_at,
+                    &result.report.status,
+                ),
+                (
+                    &result.report.entrypoint,
+                    &result.report.metadata,
+                    &result.report.latest_artifacts,
+                    &result.report.archived_artifacts,
+                ),
+            )?;
+            Ok(())
+        },
+    )
 }
 
-pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, CommandError> {
-    let catalog = ReportCatalog::load(&args.root).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
-
-    if args.json {
-        let payload = serde_json::json!({
-            "catalog_path": to_forward_slash(&catalog.catalog_path),
-            "report_count": catalog.reports.len(),
-            "reports": catalog.reports,
-        });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
-        println!("reports: {}", catalog.reports.len());
+pub(crate) fn run_report_catalog(
+    args: &RootArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    report_cmd(context, report_catalog(&args.root), |catalog| {
+        crate::checked_println!("catalog: {}", to_forward_slash(&catalog.catalog_path));
+        crate::checked_println!("reports: {}", catalog.reports.len());
         for report in &catalog.reports {
-            println!(
+            crate::checked_println!(
                 "{} kind={} producer={} required={} entrypoint={} metadata={}",
                 report.id,
                 report.kind,
@@ -56,42 +65,34 @@ pub(crate) fn run_report_catalog(args: &ReportCatalogArgs) -> Result<i32, Comman
                 to_forward_slash(&report.metadata)
             );
         }
-    }
-
-    Ok(exit_codes::SUCCESS)
+        Ok(())
+    })
 }
 
-pub(crate) fn run_report_render_many(args: &ReportRenderManyArgs) -> Result<i32, CommandError> {
-    let template_selector = args.template.clone().unwrap_or_default();
-    let request = RenderManyRequest {
-        root: args.root.clone(),
-        source_set: SourceSetDefinition {
-            id: args.id.clone(),
-            glob: args.glob.clone(),
-            template_selector,
-            template_family: args.template_family.clone(),
-            output_dir: args.output_dir.clone(),
-        },
+pub(crate) fn run_report_render_many(
+    args: &ReportRenderManyArgs,
+    context: &CommandContext,
+) -> Result<i32, CommandError> {
+    let template = args
+        .template_family
+        .clone()
+        .map(TemplateChoice::Family)
+        .or_else(|| args.template.clone().map(TemplateChoice::Selector));
+    let request = SourceSetDefinition {
+        glob: args.glob.clone(),
+        template,
+        output_dir: args.output_dir.clone(),
     };
-    let result = render_many(&request).map_err(|error| {
-        CommandError::usage_with_code(anyhow!(error), DiagnosticCode::ErrConfigParse)
-    })?;
-
-    if args.json {
-        let payload = serde_json::json!({
-            "manifest_path": to_forward_slash(&result.manifest_path),
-            "output_count": result.generated_outputs.len(),
-            "generated_outputs": result.generated_outputs.iter().map(|path| to_forward_slash(path)).collect::<Vec<_>>(),
-            "entries": result.entries,
-        });
-        print_json(payload, Vec::new()).map_err(CommandError::usage)?;
-    } else {
-        println!("manifest: {}", to_forward_slash(&result.manifest_path));
-        println!("outputs: {}", result.generated_outputs.len());
-        for output in &result.generated_outputs {
-            println!("generated: {}", to_forward_slash(output));
-        }
-    }
-
-    Ok(exit_codes::SUCCESS)
+    report_cmd(
+        context,
+        report_render_many(&args.root, &request),
+        |result| {
+            crate::checked_println!("manifest: {}", to_forward_slash(&result.manifest_path));
+            crate::checked_println!("outputs: {}", result.generated_outputs.len());
+            for output in &result.generated_outputs {
+                crate::checked_println!("generated: {}", to_forward_slash(output));
+            }
+            Ok(())
+        },
+    )
 }

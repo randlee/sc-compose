@@ -3,7 +3,7 @@ mod support;
 
 use std::fs;
 
-use support::{TempFixture, sc_compose, write_file};
+use support::{TempFixture, write_file};
 
 #[test]
 fn render_output_and_append_can_write_outside_root() {
@@ -29,14 +29,10 @@ fn render_output_and_append_can_write_outside_root() {
     assert!(!output.starts_with(root));
     assert!(!appended.starts_with(root));
 
-    let rendered = sc_compose()
-        .args(["render", "--mode", "file", "--file", "text.md.j2"])
-        .arg("--root")
-        .arg(root)
+    let rendered = crate::support::ScComposeCommand::render_file(root, "text.md.j2")
         .arg("--output")
         .arg(&output)
-        .output()
-        .expect("render outside root");
+        .run();
     assert!(
         rendered.status.success(),
         "stderr: {}",
@@ -47,14 +43,10 @@ fn render_output_and_append_can_write_outside_root() {
         "outside output is caller-selected"
     );
 
-    let append_result = sc_compose()
-        .args(["render", "--mode", "file", "--file", "record.json.j2"])
-        .arg("--root")
-        .arg(root)
+    let append_result = crate::support::ScComposeCommand::render_file(root, "record.json.j2")
         .arg("--append")
         .arg(&appended)
-        .output()
-        .expect("append outside root");
+        .run();
     assert!(
         append_result.status.success(),
         "stderr: {}",
@@ -79,14 +71,10 @@ fn yaml_12_scalar_contract_preserves_ambiguous_values_as_strings() {
         "{\"leading\": {{ leading | tojson }}, \"underscored\": {{ underscored | tojson }}, \"truthy\": {{ truthy | tojson }}, \"date\": {{ date | tojson }}}",
     );
 
-    let rendered = sc_compose()
-        .args(["render", "--mode", "file", "--file", "values.json.j2"])
-        .arg("--root")
-        .arg(root)
+    let rendered = crate::support::ScComposeCommand::render_file(root, "values.json.j2")
         .arg("--var-file")
         .arg(root.join("values.yaml"))
-        .output()
-        .expect("render YAML scalars");
+        .run();
     assert!(
         rendered.status.success(),
         "stderr: {}",
@@ -113,14 +101,10 @@ fn yaml_non_finite_numbers_are_rejected() {
     for scalar in [".inf", ".nan"] {
         let vars = root.join(format!("{}.yaml", scalar.trim_start_matches('.')));
         write_file(&vars, &format!("value: {scalar}\n"));
-        let rendered = sc_compose()
-            .args(["render", "--mode", "file", "--file", "value.json.j2"])
-            .arg("--root")
-            .arg(root)
+        let rendered = crate::support::ScComposeCommand::render_file(root, "value.json.j2")
             .arg("--var-file")
             .arg(&vars)
-            .output()
-            .expect("reject non-finite YAML number");
+            .run();
 
         assert_eq!(rendered.status.code(), Some(3), "scalar: {scalar}");
         assert!(

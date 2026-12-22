@@ -1,8 +1,9 @@
+use std::fmt;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::schema::{DiagnosticCode, DiagnosticSeverity};
+use super::schema::DiagnosticSeverity;
 
 /// Concrete diagnostic record emitted by the library.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,7 +11,8 @@ pub struct Diagnostic {
     /// Stable severity assigned to the record.
     pub severity: DiagnosticSeverity,
     /// Stable machine-readable code.
-    pub code: DiagnosticCode,
+    #[serde(with = "crate::details::code_serde")]
+    pub code: sc_error::Code,
     /// Human-readable message.
     pub message: String,
     /// Source path when known.
@@ -21,6 +23,12 @@ pub struct Diagnostic {
     pub column: Option<usize>,
     /// Include chain involved in producing the diagnostic.
     pub include_chain: Vec<PathBuf>,
+    /// Underlying causes, present only when supplied by an adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<Vec<String>>,
+    /// Recovery hints, present only when supplied by an adapter.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hints: Option<Vec<String>>,
 }
 
 impl Diagnostic {
@@ -28,7 +36,7 @@ impl Diagnostic {
     #[must_use]
     pub fn new(
         severity: DiagnosticSeverity,
-        code: DiagnosticCode,
+        code: sc_error::Code,
         message: impl Into<String>,
     ) -> Self {
         Self {
@@ -39,6 +47,8 @@ impl Diagnostic {
             line: None,
             column: None,
             include_chain: Vec::new(),
+            cause: None,
+            hints: (!code.hint().is_empty()).then(|| vec![code.hint().to_owned()]),
         }
     }
 
@@ -65,17 +75,63 @@ impl Diagnostic {
     }
 }
 
+/// Format an include chain in its original traversal order.
+#[must_use]
+pub fn include_chain_text(chain: &[PathBuf]) -> String {
+    chain
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(" -> ")
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code.wire(), self.message)?;
+        if let Some(path) = &self.path {
+            write!(f, " | location={}", path.display())?;
+            if let (Some(line), Some(column)) = (self.line, self.column) {
+                write!(f, ":{line}:{column}")?;
+            }
+        }
+        if !self.include_chain.is_empty() {
+            write!(
+                f,
+                " | include_chain={}",
+                include_chain_text(&self.include_chain)
+            )?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
-    use super::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+    use super::{Diagnostic, DiagnosticSeverity};
+
+    #[test]
+    fn display_keeps_code_location_and_include_chain() {
+        let diagnostic = Diagnostic::new(
+            DiagnosticSeverity::Error,
+            crate::codes::ERR_INCLUDE_NOT_FOUND,
+            "missing include",
+        )
+        .with_path("child.j2")
+        .with_location(3, 7)
+        .with_include_chain(vec!["root.j2".into(), "child.j2".into()]);
+        assert_eq!(
+            diagnostic.to_string(),
+            "ERR_INCLUDE_NOT_FOUND: missing include | location=child.j2:3:7 | include_chain=root.j2 -> child.j2"
+        );
+    }
 
     #[test]
     fn constructors_preserve_defaults_and_chain_order() {
         let diagnostic = Diagnostic::new(
             DiagnosticSeverity::Warning,
-            DiagnosticCode::WarnExtractNotObserved,
+            crate::codes::WARN_EXTRACT_NOT_OBSERVED,
             "not observed",
         );
         assert_eq!(diagnostic.path, None);

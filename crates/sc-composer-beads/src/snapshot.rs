@@ -6,46 +6,58 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::error::BeadComposeError;
+use crate::error::{
+    BeadComposeError, RenderMessage, messages, output_path_invalid, template_path_invalid,
+};
 use crate::paths::public_path_buf;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+/// Generate a process-unique name with a timestamp to avoid stale PID reuse.
+pub(crate) fn unique_name(prefix: &str, suffix: &str) -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    format!("{prefix}{}-{nanos}-{sequence}{suffix}", std::process::id())
+}
+
+/// Create and sync a new file, removing an incomplete file on write failure.
+pub(crate) fn write_new_synced(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let result = file.write_all(contents).and_then(|()| file.sync_all());
+    drop(file);
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
 
 pub(crate) struct InputSnapshot {
     path: PathBuf,
 }
 
 impl InputSnapshot {
-    pub(crate) fn reserve(destination: &Path) -> Result<Self, BeadComposeError> {
-        let parent = destination
-            .parent()
-            .ok_or_else(|| BeadComposeError::TemplatePathInvalid {
-                path: public_path_buf(destination),
-            })?;
+    fn snapshot_path(destination: &Path) -> Result<PathBuf, BeadComposeError> {
         // bd chooses TOML only for the complete .formula.toml suffix.
         let name = destination
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
-        let suffix = if name.ends_with(".formula.toml") {
-            "formula.toml"
-        } else if name.ends_with(".formula.json") {
-            "formula.json"
-        } else {
-            destination
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .unwrap_or("json")
-        };
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(render_error)?
-            .as_nanos();
-        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let path = parent.join(format!(
-            ".sc-compose-input-{}-{timestamp}-{sequence}.{suffix}",
-            std::process::id()
-        ));
+        let suffix = crate::formula::output_suffix(Path::new(name)).map_or_else(
+            || {
+                destination
+                    .extension()
+                    .and_then(|extension| extension.to_str())
+                    .unwrap_or("json")
+            },
+            |format| format.output.trim_start_matches('.'),
+        );
+        sibling_unique(destination, ".sc-compose-input-", &format!(".{suffix}"))
+    }
+
+    pub(crate) fn reserve(destination: &Path) -> Result<Self, BeadComposeError> {
+        let path = Self::snapshot_path(destination)?;
         OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -55,14 +67,9 @@ impl InputSnapshot {
     }
 
     pub(crate) fn write(destination: &Path, contents: &[u8]) -> Result<Self, BeadComposeError> {
-        let snapshot = Self::reserve(destination)?;
-        let mut file = OpenOptions::new()
-            .write(true)
-            .open(snapshot.path())
-            .map_err(render_error)?;
-        file.write_all(contents).map_err(render_error)?;
-        file.sync_all().map_err(render_error)?;
-        Ok(snapshot)
+        let path = Self::snapshot_path(destination)?;
+        write_new_synced(&path, contents).map_err(render_error)?;
+        Ok(Self { path })
     }
 
     pub(crate) fn path(&self) -> &Path {
@@ -89,18 +96,89 @@ impl Drop for InputSnapshot {
     }
 }
 
-fn render_error(error: impl std::fmt::Display) -> BeadComposeError {
-    BeadComposeError::RenderFailed {
-        message: error.to_string(),
+pub(crate) fn render_error(
+    error: impl std::error::Error + Send + Sync + 'static,
+) -> BeadComposeError {
+    crate::error::render_failed(error.to_string(), Some(Box::new(error)))
+}
+
+pub(crate) fn sibling_unique(
+    path: &Path,
+    prefix: &str,
+    suffix: &str,
+) -> Result<PathBuf, BeadComposeError> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| template_path_invalid(&public_path_buf(path), None))?;
+    if path.file_name().is_none() {
+        return Err(template_path_invalid(&public_path_buf(path), None));
     }
+    Ok(parent.join(unique_name(prefix, suffix)))
 }
 
 pub(crate) fn output_error(destination: &Path, error: BeadComposeError) -> BeadComposeError {
-    match error {
-        BeadComposeError::RenderFailed { message } => BeadComposeError::OutputPathInvalid {
-            path: public_path_buf(destination),
-            rule: format!("cannot publish output: {message}"),
-        },
-        other => other,
+    match error.detail::<RenderMessage>() {
+        Some(RenderMessage(message)) => output_path_invalid(
+            &public_path_buf(destination),
+            sc_error::fill(messages::PUBLISH_OUTPUT, &[&message]),
+        ),
+        None => error,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+
+    #[test]
+    fn render_error_retains_io_source() {
+        let error = super::render_error(std::io::Error::other("controlled snapshot failure"));
+        assert!(Error::source(&error).is_some());
+        assert_eq!(
+            error
+                .to_string()
+                .matches("controlled snapshot failure")
+                .count(),
+            0
+        );
+        assert_eq!(
+            crate::error::error_chain(&error)
+                .matches("controlled snapshot failure")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn missing_formula_input_keeps_io_cause_once_in_message_and_chain() {
+        let root = tempfile::tempdir().unwrap();
+        let snapshot = super::InputSnapshot::write(
+            &root.path().join("rendered.formula.toml"),
+            b"formula = 1\n",
+        )
+        .unwrap();
+        std::fs::remove_file(snapshot.path()).unwrap();
+        let error = snapshot.read().expect_err("removed input snapshot");
+        let cause = Error::source(&error)
+            .expect("filesystem source")
+            .to_string();
+
+        assert_eq!(error.to_string().matches(&cause).count(), 0);
+        assert_eq!(crate::error::error_chain(&error).matches(&cause).count(), 1);
+    }
+
+    #[test]
+    fn output_error_keeps_render_source_text_once() {
+        let error = super::output_error(
+            std::path::Path::new("out.formula.json"),
+            super::render_error(std::io::Error::other("controlled snapshot failure")),
+        );
+        assert_eq!(
+            error
+                .to_string()
+                .matches("controlled snapshot failure")
+                .count(),
+            1
+        );
     }
 }

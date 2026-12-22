@@ -1,0 +1,19 @@
+{
+  "reviewer": "team-lead",
+  "mode": "conservative",
+  "scope": "wave-14 diff",
+  "frozen_head": "5a03d84b9bc292d89a824826967a664daf457c78",
+  "crates": [
+    {
+      "crate": "crates/sc-composer",
+      "lines_reviewed": 40
+    },
+    {
+      "crate": "crates/sc-compose",
+      "lines_reviewed": 85
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0,
+  "summary": "Null result. W14.1 (08c773d0): normalize_frontmatter filters invalid optional names out of declared_variables (filter_map on VariableName::new), restoring the v1.9.0 skip. Both required forms (required_variables, and variables with required: true) still go through parse_variable_name and fail ERR_CONFIG_PARSE. Covered by CLI tests (exit 0 with an exact body; exit 3 with ERR_CONFIG_PARSE for both required forms) and by the rewritten removal_defects test (skipped, render succeeds, exact body), per arch-comp's ruling. W14.2 (5a03d84b): the init_workspace scan failure and TemplateEdit read failures map to ERR_CONFIG_READ. io InvalidData (non-UTF-8 content) stays ERR_CONFIG_PARSE, matching v1.9.0 and the CHANGELOG line; the lead found this during the first-candidate review and it was fixed before push. Tests: a directory as the template (CLI --json, exit 3, ERR_CONFIG_READ), a file root for the scan (library envelope JSON), and 0xff bytes (ERR_CONFIG_PARSE, file unchanged); none uses chmod or timing. Both devs ran lint 15/15 with the Windows steps and just test. Reviewed directly by the lead at the exact SHAs."
+}

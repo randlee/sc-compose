@@ -1,0 +1,78 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0005 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SP-001&quot;,
+    &quot;SP-002&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-001&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;summary&quot;: &quot;YAML nesting depth 129-200 now accepted (v1.9.0 rejected &gt;=129 with ERR_CONFIG_PARSE); depth 1000 still rejected. Input v1.9.0 refused, so no regression; no record sets the limit.&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;FLOW-QMARK&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;summary&quot;: &quot;&#x27;v: [?]&#x27; -&gt; [\&quot;?\&quot;] and &#x27;v: {a: ?}&#x27; -&gt; {\&quot;a\&quot;:\&quot;?\&quot;} on head; v1.9.0 ERR_CONFIG_PARSE. YAML 1.2 reads [?] as an empty explicit-key pair, so head&#x27;s value may be wrong, but v1.9.0 refused the input (no regression).&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;SP-002&quot;,
+      &quot;summary&quot;: &quot;-2^63-1 and 2^64: ERR_CONFIG_PARSE -&gt; ERR_CONFIG_VARFILE (allowed above-u64 change).&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 165,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 6,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;over 100-case budget (165)&quot;,
+  &quot;passed&quot;: 159,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;new saphyr YAML decoder vs v1.9.0 yaml_serde&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0005 (PR 1258, head 9c606cc8, baseline v1.9.0). Target: new saphyr YAML decoder vs v1.9.0 yaml_serde. Ran 165 cases, 159 passed. No confirmed bugs. Candidates: SP-001 (inconclusive); FLOW-QMARK (inconclusive); SP-002 (intentional_boundary). Note: over 100-case budget (165).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">new saphyr YAML decoder vs v1.9.0 yaml_serde</th>
+        <td>165</td>
+        <td>159/165</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SP-001</th><td><code>YAML nesting depth 129-200 now accepted (v1.9.0 rejected &gt;=129 with ERR_CONFIG_PARSE); depth 1000 still rejected. Input v1.9.0 refused, so no regression; no record sets the limit.</code></td><td>inconclusive: YAML nesting depth 129-200 now accepted (v1.9.0 rejected &gt;=129 with ERR_CONFIG_PARSE); depth 1000 still rejected. Input v1.9.0 refused, so no regression; no record sets the limit.</td></tr>
+        <tr><th scope="row">FLOW-QMARK</th><td><code>&#x27;v: [?]&#x27; -&gt; [&quot;?&quot;] and &#x27;v: {a: ?}&#x27; -&gt; {&quot;a&quot;:&quot;?&quot;} on head; v1.9.0 ERR_CONFIG_PARSE. YAML 1.2 reads [?] as an empty explicit-key pair, so head&#x27;s value may be wrong, but v1.9.0 refused the input (no regression).</code></td><td>inconclusive: &#x27;v: [?]&#x27; -&gt; [&quot;?&quot;] and &#x27;v: {a: ?}&#x27; -&gt; {&quot;a&quot;:&quot;?&quot;} on head; v1.9.0 ERR_CONFIG_PARSE. YAML 1.2 reads [?] as an empty explicit-key pair, so head&#x27;s value may be wrong, but v1.9.0 refused the input (no regression).</td></tr>
+        <tr><th scope="row">SP-002</th><td><code>-2^63-1 and 2^64: ERR_CONFIG_PARSE -&gt; ERR_CONFIG_VARFILE (allowed above-u64 change).</code></td><td>intentional_boundary: -2^63-1 and 2^64: ERR_CONFIG_PARSE -&gt; ERR_CONFIG_VARFILE (allowed above-u64 change).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>

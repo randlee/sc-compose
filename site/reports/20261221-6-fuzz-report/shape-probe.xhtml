@@ -1,0 +1,104 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0006 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 72,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 2,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-032&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;sc-compose render --root . --file d.md ; sc-compose render --root . --file t.md --var-file v.yaml ; sc-compose --json extract --format yaml t1.yaml r1.yaml&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_CONFIG_PARSE (var-file only)&quot;,
+      &quot;expected_oracle&quot;: &quot;Brief: FUZZ-013 approved exception (lone &#x27;-&#x27; flow entry -&gt; ERR_CONFIG_PARSE) verified on frontmatter, var-file and extraction&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-032&quot;,
+      &quot;merged_from&quot;: [
+        &quot;SP12-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;v.yaml: &#x27;v: [-]\\n&#x27;; extract rendered &#x27;k: hi\\nz: [-]\\n&#x27;&quot;,
+      &quot;minimal_template&quot;: &quot;d.md: &#x27;---\\ndefaults:\\n  v: [-]\\n---\\n{{ v }}\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;var-file: ERR_CONFIG_PARSE exit 3 (CLI and wheel load_var_file). Frontmatter defaults: exit 0, renders [\&quot;-\&quot;]. Extraction: exit 0, v=hi. Same YAML, three outcomes. 3/3 worker, 3/3 coordinator.&quot;,
+      &quot;recommended_fix&quot;: &quot;One YAML parser for var-file, frontmatter and extraction&quot;,
+      &quot;recommended_test&quot;: &quot;Parity test feeding &#x27;v: [-]&#x27; to load_var_file, frontmatter defaults and extract --format yaml, asserting one outcome&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Owner ruling: does the FUZZ-013 exception cover all YAML ingress? If yes, parse all three through one YAML path (fix at the source, no per-surface checks).&quot;,
+      &quot;requirement_trace&quot;: &quot;No requirement or ADR currently covers this behavior.&quot;,
+      &quot;root_cause&quot;: &quot;var-file parses with saphyr-parser (crates/sc-composer/src/var_file/yaml_events.rs:10); frontmatter (crates/sc-composer/src/frontmatter/parser.rs:39) and YAML extraction use serde_yaml, which accepts &#x27;-&#x27;. Two YAML parsers for one input language.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;YAML ingress parity: var-file vs frontmatter vs extraction (FUZZ-013 exception scope)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;SP12-2&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;&#x27;? [a]\\n: 1&#x27; ERR_VAL_OBJECT_SHAPE at (1,5): the key&#x27;s closing &#x27;]&#x27; not its start. Code and hint right; column convention unruled.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 70,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261221-0006 (PR 1258, head 321dc8dd, baseline v1.9.0). Target: var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction. Ran 72 cases, 70 passed, 2 failed. Worker status: success. Confirmed bugs: FUZZ-032. Other candidates: SP12-2 (inconclusive). Finding ids: FUZZ-032.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction</th>
+        <td>72</td>
+        <td>70/72</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-032</th><td><code>template: d.md: &#x27;---\ndefaults:\n  v: [-]\n---\n{{ v }}\n&#x27; | input: v.yaml: &#x27;v: [-]\n&#x27;; extract rendered &#x27;k: hi\nz: [-]\n&#x27;</code></td><td>confirmed_bug: var-file: ERR_CONFIG_PARSE exit 3 (CLI and wheel load_var_file). Frontmatter defaults: exit 0, renders [&quot;-&quot;]. Extraction: exit 0, v=hi. Same YAML, three outcomes. 3/3 worker, 3/3 coordinator.</td></tr>
+        <tr><th scope="row">shape-probe-passing</th><td><code>70 of 72 cases passed. Target: var-file values and YAML/JSON/wheel parity; FUZZ-013 on var-file, frontmatter, extraction</code></td><td>success: 70/72 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-032</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>d.md: &#x27;---\ndefaults:\n  v: [-]\n---\n{{ v }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>v.yaml: &#x27;v: [-]\n&#x27;; extract rendered &#x27;k: hi\nz: [-]\n&#x27;</code></dd>
+        <dt>Expected</dt><dd>Brief: FUZZ-013 approved exception (lone &#x27;-&#x27; flow entry -&gt; ERR_CONFIG_PARSE) verified on frontmatter, var-file and extraction</dd>
+        <dt>Observed</dt><dd>var-file: ERR_CONFIG_PARSE exit 3 (CLI and wheel load_var_file). Frontmatter defaults: exit 0, renders [&quot;-&quot;]. Extraction: exit 0, v=hi. Same YAML, three outcomes. 3/3 worker, 3/3 coordinator.</dd>
+        <dt>Requirement / ADR</dt><dd>No requirement or ADR currently covers this behavior.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Owner ruling: does the FUZZ-013 exception cover all YAML ingress? If yes, parse all three through one YAML path (fix at the source, no per-surface checks).</dd>
+        <dt>Root cause</dt><dd>var-file parses with saphyr-parser (crates/sc-composer/src/var_file/yaml_events.rs:10); frontmatter (crates/sc-composer/src/frontmatter/parser.rs:39) and YAML extraction use serde_yaml, which accepts &#x27;-&#x27;. Two YAML parsers for one input language.</dd>
+        <dt>Recommended fix</dt><dd>One YAML parser for var-file, frontmatter and extraction</dd>
+      </dl>
+    </article>
+  </section>
+</section>

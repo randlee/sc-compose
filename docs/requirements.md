@@ -32,13 +32,27 @@ discovery conventions, and diagnostics drift across callers.
 
 ## 3. Product Scope
 
-The product has two deliverables:
+The product layers are:
 
-- Library crate: `sc-composer`
-- CLI binary crate: `sc-compose`
+- Core library: `sc-composer`
+- Shared error value: sc-error (one Error, Class, Code and the error_codes!
+  macro; pure, no dependencies; ADR-0029)
+- Domain library: `sc-composer-beads`
+- Config: `sc-compose-config`
+- Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
+- Reports: `sc-compose-reports` (production; reports only; no sc-lint runner per Rand ruling 2026-12-13)
+- Pure computation: `sc-sha`
+- Adapters: `sc-compose` (CLI), `bindings/*`
 
-The library is the semantic source of truth. The CLI is a thin interface over
-the library.
+The libraries are the semantic source of truth. The CLI and bindings are thin
+interfaces over them.
+
+**Thin:** `crates/sc-compose` contains only argument parsing, library calls,
+output formatting and exit mapping.
+
+**Contract:** diagnostic codes, exit status, `--json` field names, types and
+presence, and behavior a record states. Message wording is not contract.
+Rendered output is the one exception: FR-24.2.
 
 ### 3.1a Phase P Go module distribution
 
@@ -74,10 +88,10 @@ runtime.
 ### 3.2 Boundary Rules
 
 - `sc-composer` must remain runtime-agnostic.
-- `sc-composer` must not depend on mailbox formats, daemon lifecycle behavior,
-  team coordination state, or runtime-specific home-directory conventions.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
+- sc-error depends on nothing in this repository and names nothing from
+  sc-compose or ATM; any crate may depend on it (CLAUDE.md rule 17, ADR-0029).
 - If an external system needs integration-specific behavior, that adaptation
   must live outside this repository rather than inside the core composition
   semantics.
@@ -142,6 +156,12 @@ Schema rules:
   `required_variables`, `variables`, `defaults`, `input_defaults`,
   `metadata`, and `json_escape_mode`. When scanning stacked frontmatter, a later block containing an
   unrecognized top-level key is treated as template body content.
+- An unrecognized top-level key in the first frontmatter block is dropped
+  and reported as a warning diagnostic naming the key (CLI `validate`,
+  `render --json` diagnostics, and the Python `parse_template_document()`;
+  text-mode `render` handles it like any other warning); custom data
+  belongs under `metadata`. The warning never changes the exit code or
+  rendered output, including under `--strict`.
 - If a frontmatter block exists and a field is omitted, it defaults to:
   - `required_variables: []`
   - `defaults: {}`
@@ -336,6 +356,8 @@ HTML-Report follow-on design track:
   - `validate` must emit a generated-frontmatter recommendation,
   - diagnostics must include a direct fix command:
     `sc-compose frontmatter-init <file>.j2`.
+  - the printed path is quoted so the command is paste-safe for POSIX `sh` and
+    PowerShell (not `cmd.exe`).
 
 ### FR-2c: Built-In Render-Context Variables
 
@@ -463,6 +485,28 @@ Referenced-but-unbound tokens are a separate axis from undeclared tokens:
   path the caller names. Beads request outputs keep their own confinement
   under `working_directory` (ADR-0021; ADR-0026 D5).
 - Callers may optionally provide additional allowed roots.
+- Every deliverable that confines reads (the CLI, the `sc-compose` and
+  `sc-composer-beads` Python wheels, later adapters) adds the allowed roots
+  configured through `sc-compose-config` (ADR-0027): `[allowed_roots]` named
+  entries in TOML, layered lowest first as sc-compose's own templates and
+  examples folders, drop-ins `~/.sc/sc-compose.d/*.toml`,
+  `~/.sc/sc-compose.toml` (+ `.local`), `<project>/.sc/sc-compose.toml`
+  (+ `.local`), and `SC_COMPOSE__ALLOWED_ROOTS__<NAME>` variables. `<project>`
+  is the nearest folder at or above the workspace root holding `.sc/`. Entries
+  combine by name; a later layer overrides by name or disables with `false`.
+  Relative paths resolve against the declaring `.sc` folder's parent; project
+  files may add folders outside the repository. An unparseable file, an
+  unknown key, or a missing root is skipped with a warning and never changes
+  an unrelated command's exit code or output. A refused read
+  (`ERR_RESOLVE_ESCAPE`, `ERR_INCLUDE_ESCAPE`) lists every effective root with
+  its source and any skipped entry. With no configuration, behaviour is
+  unchanged.
+- The same configuration may set `templates_dir`, `data_dir`, `log_root` and
+  `bd_executable` (ADR-0027 D5). `SC_COMPOSE_TEMPLATE_DIR`,
+  `SC_COMPOSE_DATA_DIR`, `SC_LOG_ROOT` and an explicit request
+  `bd_executable` still take precedence. An unusable value is ignored with a
+  warning and the built-in default applies. Render policy is never read from
+  configuration files.
 - Template rendering must not execute arbitrary host code.
 
 ### FR-5: Prompt Resolution Conventions
@@ -624,6 +668,13 @@ Command behavior:
     `ERR_RENDER_TEMPLATE`, never `ERR_RENDER_WRITE`, in text and JSON output
     (ADR-0026 D2; implemented on the Phase V candidate at `f3d523e0`; integration
     and phase acceptance remain pending),
+  - provides the template function `raise_exception(msg)`, which fails the
+    render with `msg` preserved verbatim as the diagnostic message, located at
+    the file and line of the call (including inside an `@<path>` include), and
+    reported as `ERR_RENDER_RAISED`, distinct from `ERR_RENDER_TEMPLATE` and
+    `ERR_RENDER_WRITE`, with exit code 2; strict validation treats
+    `raise_exception` as a known global, and `validate --check-render` reports
+    the same diagnostic,
   - must honor validation and strictness policy,
   - accepts optional guidance and user prompt blocks,
   - with `--append <path>`, renders and validates first, requires the output
@@ -757,6 +808,10 @@ Pack root policy:
 
 ### FR-7a: Variable File Rules
 
+- All YAML input (frontmatter, var-files, report metadata and rendered YAML
+  given to extraction) is decoded by the one event decoder in `sc-composer`,
+  built on `saphyr-parser`. No other crate parses YAML. Each consumer states
+  its merge-key, duplicate-key and limit rules as a policy of that decoder.
 - `--var-file` accepts a JSON or YAML object, detected by content: text that
   is not valid JSON but is valid YAML is read as YAML, whatever the file
   extension (ADR-0026 D11).
@@ -989,16 +1044,22 @@ Schema rules:
   auto-mode contract error returns exit code `2`; warning-only legacy or
   ambiguous-expression findings preserve exit code `0`.
 
-### FR-8b: Repository template-contract lint
+### FR-8b: Template lint (`sc-compose lint`)
 
-- `sc-compose lint --target template-contracts --json` uses the same
-  library-owned source scanner as `validate --lint` and reports the effective
-  mode, template path, source location, diagnostic code, migration
-  recommendation, and `context_backed_render` state for every finding.
-- The target is allowlisted through `.sc/sc-lint/targets/template-contracts.toml`
-  and remains a local sc-compose capability; it must not duplicate scanner
-  logic in Python or shell. Missing roots, unreadable templates, and include
-  failures are explicit configuration failures, never green passes.
+- `sc-compose lint` is the entry point to the template lint that already
+  exists (Rand 2026-12-13: "template linting, if it exists, would be 'sc-compose lint'; if it does not exist do not expand scope"). `sc-compose lint <template>...` runs the analyzer
+  behind `validate --lint` on the named templates; `sc-compose lint` with no
+  template runs the existing repository template-contracts sweep under
+  `--root`. No new lint logic is added. Findings carry effective mode,
+  template path, source location, diagnostic code and migration
+  recommendation; `--json` emits them as fields; exit status follows FR-7b.
+  Missing roots, unreadable templates and include failures are failures,
+  never green passes. `validate --lint` stays (shipped; same library call).
+- The sc-lint runner form (`lint --target`, descriptors) is removed (Rand
+  2026-12-13: "We don't add sc-lint to product.").
+- Wheel: `sc_compose.lint_templates(templates=(), *, root=".")` mirrors the
+  CLI and calls the same existing code (FR-31, PT-031; Rand accepted
+  2026-12-13).
 
 `init --json`
 
@@ -1216,8 +1277,8 @@ same command payloads as `render` and `render --dry-run`.
 
 - `sc-composer` shall define its minimal observability hook layer locally in
   `sc_composer::observer`.
-- The library hook surface shall remain a local sink/observer abstraction over
-  `ObservationEvent` rather than importing observability contracts from
+- The library hook surface shall remain a local observer abstraction
+  (`CompositionObserver`) rather than importing observability contracts from
   `sc-observability-types`.
 - `Renderer::new()` shall remain a pure renderer constructor with no observer
   dependency.
@@ -1364,7 +1425,7 @@ sprints.
 - Include/exclude filters shall retain the existing request semantics and
   filtered variables shall still participate in neighboring capture matching.
 - The stable raw diagnostic set is
-  `ERR_EXTRACT_INVALID_REQUEST`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
+  `ERR_ARGUMENT`, `ERR_EXTRACT_TEMPLATE_UNSUPPORTED`,
   `ERR_EXTRACT_AMBIGUOUS`, and `WARN_EXTRACT_LOW_CONFIDENCE`.
 
 ### FR-18: XML Block and Mixed-Content Extraction (Phase I.3)
@@ -1538,8 +1599,8 @@ checked ([ADR-0026](adrs/0026-fuzz-contract-decisions.md) D6).
 - **FR-23.10 Codes.** Every `BEADS_*` code, its class (request errors exit 3,
   execution conditions exit 2) and its trigger is in
   `docs/error-code-registry.md`; the `BEADS_GRAPH_*` codes, their stages and
-  exit statuses are ADR-0023 "Errors". `BeadComposeError` is
-  `#[non_exhaustive]`, so adapters match it with a wildcard arm.
+  exit statuses are ADR-0023 "Errors". `BeadComposeError` is an
+  alias of `sc_error::Error` (ADR-0029).
 - **FR-23.11 bd support.** Production `bd` v1.3.1 is supported; every command
   used exists there. No Beads fork, version probe or persisted proto is used.
 
@@ -1665,11 +1726,15 @@ The real `sprint-group` and `finding-group` orchestration formulas pour through 
 
 #### FR-24.24 — Approved item 13
 
-With `--render-by bd`, every Rust API function, CLI command and Python function that exists in sc-compose v1.7.0 (commit f4fda4b9) behaves exactly as in v1.7.0: same rendered bytes, same bd command line, same error codes.
+With `--render-by bd`, every Rust API function, CLI command and Python function that exists in sc-compose v1.7.0 (commit f4fda4b9) behaves as in v1.7.0: the same rendered output bytes (stdout and `--output`), the same bd command line, the same error codes and exit status, and the same `--json` field names, types and presence. Human-readable messages, diagnostic wording and `--json` envelope text are not covered.
+Approved carve-outs (Rand 2026-12-13 (approved)):
+(1) a `bd` output-capture or wait failure after a successful spawn is reported with its own code and cause, not `BEADS_BD_UNAVAILABLE`;
+(2) `--json` error envelopes may carry optional `cause` and `hints[]`; every v1.7.0 field keeps its name, type and presence;
+(3) `--json` is accepted in any position; invocations v1.7.0 rejected only for `--json` placement are not covered.
 
 #### FR-24.2 — Approved item 14
 
-Schema-less template output matches v1.7.0 byte for byte. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
+Schema-less template rendered output (stdout and `--output` bytes) matches v1.7.0 byte for byte. Messages, diagnostics and `--json` envelopes are not covered; their codes, exit status and `--json` field names, types and presence remain contract. Approved exceptions (Rand 2026-12-13 (approved)), recorded in `approved-exceptions.json` by the bead that lands each: global `--var`/`--var-file` before `--pass` without `--all` exits 3 `ERR_USAGE` (if v1.7.0 dropped it silently; code renamed from `ERR_CONFIG_PARSE`, Rand 2026-12-21 (approved)); non-UTF-8 path arguments to wheel functions are accepted instead of raising `UnicodeEncodeError` (rendered bytes unchanged); `--json` error envelopes may carry optional `cause` and `hints[]`. Rand 2026-12-21 (approved): a template syntax or template-not-found failure that v1.7.0 reported as `ERR_RENDER_WRITE` reports `ERR_RENDER_TEMPLATE` (same exit 2, with path, line and column), for the five v1.7.0 corpus cases named in `approved-exceptions.json`. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
 
 #### FR-24.25 — Approved item 15
 
@@ -1978,6 +2043,22 @@ or load assumptions. Identified flaky tests are redesigned deterministically.
 Every Windows-target cross-build/check uses the cargo xwin command prefix,
 with the required x64 or ARM64 target explicit. Native Windows runtime tests
 remain required where the platform-delivery contract calls for them.
+
+### FR-31: CLI-Wheel Parity
+
+Every CLI command and option is reachable from the `sc_compose` or
+`sc_composer_beads` wheel through the same library call; a wheel may expose
+more. CLI-only: `help`, `reference`, `observability-health`.
+
+### FR-32: Python Errors Are Returned Values
+
+- Every fallible function in the `sc_compose` and `sc_composer_beads` wheels
+  returns `T | ScError` and raises no exception for a library failure,
+  including an argument of the wrong type (`ERR_ARGUMENT`).
+- `ScError` carries the library's code, message, details, hints and cause
+  chain unchanged (ADR-0029 D9).
+- A missing, surplus or unknown argument stays a Python `TypeError`.
+  `KeyboardInterrupt`, `SystemExit` and `MemoryError` are never converted.
 
 ### Phase HTML-Report Functional Requirements (FR-12 through FR-15)
 
@@ -2508,6 +2589,14 @@ Boundary rules:
   [ADR-0010](adrs/0010-renderer-delimiter-fallibility-minor-exception.md);
   this exception is limited to that one constructor change and does not weaken
   the general major-version rule.
+- Exception: the 1.10.0 change that makes every library return sc_error::Error
+  and removes the library-specific error types (ADR-0029) ships as a minor
+  release, under the narrow carve-out documented in ADR-0029
+  /adrs/0029-one-error-value-per-library.md (Rand, 2026-12-18: "we will do a
+  minor++ version bump for sc-compoe repo"); this exception is limited to
+  that one change and release, each removed or changed public item is named
+  with its replacement in the CHANGELOG, and it does not weaken the general
+  major-version rule.
 - [ADR-0009](adrs/0009-phase-d-python-binding-parity-sequencing.md) governs
   Phase D delivery sequencing and Python parity scope; it is intentionally out
   of scope for this Section 6 stability policy.

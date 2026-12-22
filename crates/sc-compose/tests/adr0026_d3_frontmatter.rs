@@ -45,7 +45,7 @@ fn duplicate_frontmatter_keys_are_rejected_at_all_levels() {
             if json {
                 cli.arg("--json");
             }
-            let output = cli.output().unwrap();
+            let output = cli.run();
             let text = format!(
                 "{}{}",
                 String::from_utf8_lossy(&output.stdout),
@@ -63,12 +63,8 @@ fn duplicate_frontmatter_keys_are_rejected_at_all_levels() {
         "---\nmetadata:\n  one: value\n  two: other\n---\nHello\n",
     );
     assert!(
-        sc_compose()
-            .args(["render", "--mode", "file", "--root"])
-            .arg(&root)
-            .args(["--file", "template.j2"])
-            .output()
-            .unwrap()
+        crate::support::ScComposeCommand::render_file(&root, "template.j2")
+            .run()
             .status
             .success()
     );

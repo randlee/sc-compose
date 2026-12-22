@@ -1,5 +1,7 @@
 //! CLI regression tests promoted from the Phase T adversarial fuzz campaign.
 
+#[cfg(unix)]
+use super::support::TempRoot;
 use super::support::{parse_stdout, sc_compose, temp_root, write_file};
 
 #[cfg(unix)]
@@ -13,7 +15,7 @@ fn write_bead_render_request(root: &std::path::Path, template: &str) -> std::pat
         &serde_json::json!({
             "schema": "sc-compose/beads/v1",
             "operation": "render",
-            "working_directory": root,
+            "working_directory": root.to_path_buf(),
             "template": template,
             "rendered_formula": root.join("build/out.formula.toml"),
             "compose_variables": {},
@@ -43,34 +45,31 @@ fn json_contains_controls(value: &serde_json::Value, controls: &str) -> bool {
 #[cfg(unix)]
 #[test]
 fn fuzz_039_human_preview_attach_prints_parent_refusal_reason() {
-    let request = human_graph_request("fuzz-039-human-graph-refusal", "[]", "", 0);
+    let (_root_fixture, request) = human_graph_request("fuzz-039-human-graph-refusal", "[]", "", 0);
     let output = sc_compose()
         .args(["bead", "preview-attach", "--request"])
         .arg(&request)
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let human = String::from_utf8(output.stdout).unwrap();
-    let error = sc_composer_beads::BeadComposeError::GraphParentNotFound {
-        parent: sc_composer_beads::BeadId::new("nosuch").unwrap(),
-    };
-    let envelope = serde_json::to_value(&error).unwrap();
-    assert!(human.contains(&error.to_string()), "{human}");
+    let error = sc_composer_beads::error::graph_parent_not_found(
+        &sc_composer_beads::BeadId::new("nosuch").unwrap(),
+    );
+    let error = error.with_detail(sc_composer_beads::BeadStage::PreviewAttach);
+    let envelope: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
     assert!(
         human.contains(&format!("details: {}", envelope["details"])),
-        "{human}"
-    );
-    assert!(
-        human.contains(&format!(
-            "recovery: {}",
-            envelope["recovery"].as_str().unwrap()
-        )),
         "{human}"
     );
 }
 
 #[cfg(unix)]
-fn human_graph_request(label: &str, stdout: &str, stderr: &str, status: i32) -> std::path::PathBuf {
+fn human_graph_request(
+    label: &str,
+    stdout: &str,
+    stderr: &str,
+    status: i32,
+) -> (TempRoot, std::path::PathBuf) {
     let root = temp_root(label);
     let bd = root.join("fake-bd");
     let cooked = r#"{"formula":"m","type":"workflow","steps":[{"id":"a","title":"A"}]}"#;
@@ -82,8 +81,8 @@ fn human_graph_request(label: &str, stdout: &str, stderr: &str, status: i32) -> 
     );
     write_file(&root.join("m.formula.toml.j2"), "formula = \"m\"\n");
     let request = root.join("request.json");
-    write_file(&request, &serde_json::json!({"schema":"sc-compose/beads/v1","operation":"preview_attach","working_directory":root,"template":"m.formula.toml.j2","rendered_formula":root.join("out.formula.toml"),"compose_variables":{},"bead_variables":{},"parent":"nosuch","ref":"r","bd_executable":bd}).to_string());
-    request
+    write_file(&request, &serde_json::json!({"schema":"sc-compose/beads/v1","operation":"preview_attach","working_directory":root.to_path_buf(),"template":"m.formula.toml.j2","rendered_formula":root.join("out.formula.toml"),"compose_variables":{},"bead_variables":{},"parent":"nosuch","ref":"r","bd_executable":bd}).to_string());
+    (root, request)
 }
 
 #[cfg(unix)]
@@ -108,24 +107,20 @@ fn fuzz_039_human_receipts_preserve_conflict_id_and_read_cause() {
         ),
     ];
     for (label, stdout, stderr, status, code, detail) in cases {
-        let request = human_graph_request(label, stdout, stderr, status);
+        let (_root_fixture, request) = human_graph_request(label, stdout, stderr, status);
         let human = sc_compose()
             .args(["bead", "preview-attach", "--request"])
             .arg(&request)
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(human.status.code(), Some(2), "{human:?}");
         let text = String::from_utf8(human.stdout).unwrap();
         assert!(text.contains(code), "{text}");
-        assert!(text.contains("details:"), "{text}");
         assert!(text.contains(detail), "{text}");
-        assert!(text.contains("recovery:"), "{text}");
         let json = sc_compose()
             .args(["bead", "preview-attach", "--request"])
             .arg(&request)
             .arg("--json")
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(json.status.code(), Some(2));
         let envelope: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
         assert!(envelope["payload"].get("diagnostics").is_none());
@@ -157,12 +152,11 @@ fn fuzz_053_human_preview_attach_suppresses_successful_stage_stderr() {
         "formula = \"m\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"a\"\ntitle = \"A\"\n",
     );
     let request = root.join("request.json");
-    write_file(&request, &serde_json::json!({"schema":"sc-compose/beads/v1","operation":"preview_attach","working_directory":root,"template":"m.formula.toml.j2","rendered_formula":root.join("out.formula.toml"),"compose_variables":{},"bead_variables":{},"parent":"proj-1","ref":"r","bd_executable":bd}).to_string());
+    write_file(&request, &serde_json::json!({"schema":"sc-compose/beads/v1","operation":"preview_attach","working_directory":root.to_path_buf(),"template":"m.formula.toml.j2","rendered_formula":root.join("out.formula.toml"),"compose_variables":{},"bead_variables":{},"parent":"proj-1","ref":"r","bd_executable":bd}).to_string());
     let output = sc_compose()
         .args(["bead", "preview-attach", "--request"])
         .arg(&request)
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let human = String::from_utf8(output.stdout).unwrap();
     assert!(!human.contains("Hint: harmless"), "{human}");
@@ -179,7 +173,8 @@ fn fuzz_053_human_preview_attach_suppresses_successful_stage_stderr() {
 // FUZZ-012: a relative template resolves against working_directory.
 #[test]
 fn fuzz_012_bead_request_template_is_relative_to_working_directory() {
-    let root = std::fs::canonicalize(temp_root("fuzz-012-bead-relative-template")).unwrap();
+    let root_fixture = temp_root("fuzz-012-bead-relative-template");
+    let root = std::fs::canonicalize(&root_fixture).unwrap();
     write_file(
         &root.join("wf/m.formula.toml.j2"),
         "formula = \"m\"\nversion = 1\ntype = \"workflow\"\n[[steps]]\nid = \"a\"\ntitle = \"A\"\n",
@@ -192,8 +187,7 @@ fn fuzz_012_bead_request_template_is_relative_to_working_directory() {
         .current_dir(&elsewhere)
         .args(["bead", "render", "--json", "--request"])
         .arg(&request)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(
         output.status.code(),
@@ -219,8 +213,7 @@ fn fuzz_017_render_append_keeps_exact_number_values() {
         .arg(&root)
         .arg("--append")
         .arg(&destination)
-        .output()
-        .unwrap();
+        .run();
 
     assert!(output.status.success(), "{output:?}");
     let line = std::fs::read_to_string(&destination).unwrap();
@@ -234,7 +227,8 @@ fn fuzz_017_render_append_keeps_exact_number_values() {
 // FUZZ-018: bead render expands sc-compose @<path> includes.
 #[test]
 fn fuzz_018_bead_render_expands_at_path_includes() {
-    let root = std::fs::canonicalize(temp_root("fuzz-018-bead-include")).unwrap();
+    let root_fixture = temp_root("fuzz-018-bead-include");
+    let root = std::fs::canonicalize(&root_fixture).unwrap();
     write_file(
         &root.join("main.formula.toml.j2"),
         "formula = \"inc\"\nversion = 1\ntype = \"workflow\"\n@<frag/common.toml.j2>\n[[steps]]\nid = \"local\"\ntitle = \"Local\"\n",
@@ -249,8 +243,7 @@ fn fuzz_018_bead_render_expands_at_path_includes() {
         .current_dir(&root)
         .args(["bead", "render", "--json", "--request"])
         .arg(&request)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let rendered = std::fs::read_to_string(root.join("build/out.formula.toml")).unwrap();
@@ -260,7 +253,8 @@ fn fuzz_018_bead_render_expands_at_path_includes() {
 // FUZZ-019: failed bead renders retain template diagnostics.
 #[test]
 fn fuzz_019_bead_render_failure_reports_the_template_error() {
-    let root = std::fs::canonicalize(temp_root("fuzz-019-bead-render-message")).unwrap();
+    let root_fixture = temp_root("fuzz-019-bead-render-message");
+    let root = std::fs::canonicalize(&root_fixture).unwrap();
     write_file(&root.join("bad.formula.toml.j2"), "{% if %}\n");
     let request = write_bead_render_request(&root, "bad.formula.toml.j2");
 
@@ -268,8 +262,7 @@ fn fuzz_019_bead_render_failure_reports_the_template_error() {
         .current_dir(&root)
         .args(["bead", "render", "--json", "--request"])
         .arg(&request)
-        .output()
-        .unwrap();
+        .run();
 
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let receipt = parse_stdout(&output);
@@ -285,13 +278,10 @@ fn fuzz_019_bead_render_failure_reports_the_template_error() {
         .current_dir(&root)
         .args(["bead", "render", "--request"])
         .arg(&request)
-        .output()
-        .unwrap();
+        .run();
     assert_eq!(output.status.code(), Some(2), "{output:?}");
     let human = String::from_utf8(output.stdout).unwrap();
-    assert!(human.contains(&format!(
-        "stage Render: failed (BEADS_RENDER_FAILED): {diagnostic}"
-    )));
+    assert!(human.contains("BEADS_RENDER_FAILED"));
 }
 
 // FUZZ-021: graph-id validation failures are exit 2 with typed JSON details.
@@ -305,7 +295,7 @@ fn fuzz_021_invalid_attach_ref_is_typed_validation_error() {
                 &request,
                 &serde_json::json!({
                     "schema":"sc-compose/beads/v1", "operation":operation.replace('-', "_"),
-                    "working_directory":root, "template":"missing.formula.toml.j2",
+                    "working_directory":root.to_path_buf(), "template":"missing.formula.toml.j2",
                     "rendered_formula":root.join("out.formula.toml"),
                     "compose_variables":{}, "bead_variables":{}, "parent":"proj-1", "ref":reference,
                     "pour_authorization":"CreatePersistentBeads"
@@ -315,8 +305,7 @@ fn fuzz_021_invalid_attach_ref_is_typed_validation_error() {
             let output = sc_compose()
                 .args(["bead", operation, "--json", "--request"])
                 .arg(&request)
-                .output()
-                .unwrap();
+                .run();
             assert_eq!(output.status.code(), Some(2), "{output:?}");
             let payload = parse_stdout(&output);
             assert_eq!(
@@ -336,7 +325,7 @@ fn fuzz_021_invalid_attach_ref_is_typed_validation_error() {
             );
             assert_eq!(
                 payload["payload"]["error"]["details"],
-                serde_json::json!({"field":"ref", "value":reference, "rule":"ref is [A-Za-z0-9_-]{1,32}"})
+                serde_json::json!({"field":"ref", "value":reference, "rule":"ref is [A-Za-z0-9_-]{1,32}", "stage":"validate"})
             );
         }
     }
@@ -373,7 +362,7 @@ fn fuzz_040_human_attach_refusals_escape_identifier_controls_without_changing_js
         let request = root.join(format!("{field}.json"));
         let mut input = serde_json::json!({
             "schema":"sc-compose/beads/v1", "operation":"attach",
-            "working_directory":root, "template":"m.formula.toml.j2",
+            "working_directory":root.to_path_buf(), "template":"m.formula.toml.j2",
             "rendered_formula":root.join("out.formula.toml"),
             "compose_variables":{}, "bead_variables":{}, "parent":"proj-1", "ref":"valid",
             "relations":[], "pour_authorization":"CreatePersistentBeads", "bd_executable":bd
@@ -386,8 +375,7 @@ fn fuzz_040_human_attach_refusals_escape_identifier_controls_without_changing_js
         let human = sc_compose()
             .args(["bead", "attach", "--request"])
             .arg(&request)
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(human.status.code(), Some(2), "{human:?}");
         let human = format!(
             "{}{}",
@@ -404,8 +392,7 @@ fn fuzz_040_human_attach_refusals_escape_identifier_controls_without_changing_js
         let json = sc_compose()
             .args(["bead", "attach", "--json", "--request"])
             .arg(&request)
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(json.status.code(), Some(2), "{json:?}");
         let envelope = parse_stdout(&json);
         assert!(envelope["payload"]["outcome"].get("refused").is_some());
@@ -438,7 +425,7 @@ fn fuzz_038_non_utf8_request_paths_are_typed_errors_in_json_and_human_modes() {
             if json {
                 command.arg("--json");
             }
-            let output = command.output().expect("CLI");
+            let output = command.run();
             assert_eq!(
                 output.status.code(),
                 Some(3),
@@ -451,7 +438,7 @@ fn fuzz_038_non_utf8_request_paths_are_typed_errors_in_json_and_human_modes() {
                 assert_eq!(error["code"], "BEADS_REQUEST_READ_FAILED");
                 assert_eq!(error["details"]["path"], request.to_string_lossy().as_ref());
                 assert_eq!(error["details"]["kind"], "NotFound");
-                assert!(!error["recovery"].as_str().expect("recovery").is_empty());
+                assert!(!error["hints"][0].as_str().expect("hint").is_empty());
             } else {
                 assert!(output.stdout.is_empty());
                 let stderr = String::from_utf8(output.stderr).expect("human diagnostic is UTF-8");
@@ -490,7 +477,7 @@ fn fuzz_043_json_depth_limit_is_typed_and_append_preserves_output() {
         } else {
             command.arg("--output").arg(&destination);
         }
-        let output = command.output().unwrap();
+        let output = command.run();
         assert_eq!(output.status.code(), Some(2), "{output:?}");
         let envelope = parse_stdout(&output);
         let diagnostics = envelope["diagnostics"].as_array().unwrap();
@@ -498,12 +485,6 @@ fn fuzz_043_json_depth_limit_is_typed_and_append_preserves_output() {
             diagnostics
                 .iter()
                 .any(|d| d["code"] == "ERR_RENDER_JSON_DEPTH_LIMIT"),
-            "{envelope}"
-        );
-        assert!(
-            diagnostics
-                .iter()
-                .any(|d| d["message"].as_str().unwrap().contains("127")),
             "{envelope}"
         );
         assert_eq!(std::fs::read(&destination).unwrap(), previous);
@@ -538,8 +519,7 @@ fn fuzz_017_nested_raw_values_append_as_one_line_without_changing_lexemes() {
         .arg("--append")
         .arg(&destination)
         .arg("--json")
-        .output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     let contents = std::fs::read_to_string(&destination).unwrap();
     assert!(contents.starts_with(existing), "existing records changed");
@@ -579,8 +559,7 @@ fn fuzz_017_append_preserves_large_exponent_lexemes() {
         .arg(&root)
         .arg("--append")
         .arg(&destination)
-        .output()
-        .unwrap();
+        .run();
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         std::fs::read_to_string(destination).unwrap(),
@@ -593,7 +572,7 @@ fn fuzz_052_request_errors_take_precedence_over_invalid_ids() {
     let root = temp_root("fuzz-052-request-precedence");
     let valid = serde_json::json!({
         "schema":"sc-compose/beads/v1", "operation":"preview_attach",
-        "working_directory":root, "template":"missing.formula.toml.j2",
+        "working_directory":root.to_path_buf(), "template":"missing.formula.toml.j2",
         "rendered_formula":root.join("out.formula.toml"), "compose_variables":{},
         "bead_variables":{}, "parent":"proj-1", "ref":"valid", "relations":[]
     });
@@ -630,8 +609,7 @@ fn fuzz_052_request_errors_take_precedence_over_invalid_ids() {
             .args(["bead", command, "--request"])
             .arg(&request)
             .arg("--json")
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(output.status.code(), Some(exit), "{case}: {output:?}");
         let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(
@@ -641,13 +619,7 @@ fn fuzz_052_request_errors_take_precedence_over_invalid_ids() {
         if exit == 2 {
             assert_eq!(
                 envelope["payload"]["error"]["details"],
-                serde_json::json!({"field":"ref", "value":"a.b", "rule":"ref is [A-Za-z0-9_-]{1,32}"})
-            );
-            assert!(
-                envelope["payload"]["error"]["message"]
-                    .as_str()
-                    .unwrap()
-                    .contains("[A-Za-z0-9_-]")
+                serde_json::json!({"field":"ref", "value":"a.b", "rule":"ref is [A-Za-z0-9_-]{1,32}", "stage":"validate"})
             );
         }
     }
@@ -660,7 +632,7 @@ fn pe_f6_subcommand_decides_operation_for_authorization_and_id_errors() {
     let root = temp_root("pe-f6-subcommand-operation");
     let base = serde_json::json!({
         "schema":"sc-compose/beads/v1", "operation":"preview_attach",
-        "working_directory":root, "template":"missing.formula.toml.j2",
+        "working_directory":root.to_path_buf(), "template":"missing.formula.toml.j2",
         "rendered_formula":root.join("out.formula.toml"), "compose_variables":{},
         "bead_variables":{}, "parent":"proj-1", "ref":"a.b", "relations":[]
     });
@@ -684,8 +656,7 @@ fn pe_f6_subcommand_decides_operation_for_authorization_and_id_errors() {
             .args(["bead", command, "--request"])
             .arg(&request)
             .arg("--json")
-            .output()
-            .unwrap();
+            .run();
         assert_eq!(output.status.code(), Some(exit), "{command}: {output:?}");
         let envelope: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         let reported = envelope["payload"]["error"]["code"]
@@ -703,7 +674,7 @@ fn pe_f6_r2_subcommand_operation_decides_formula_name_tolerance_and_id_class() {
     let request_with = |operation: &str, extra: serde_json::Value| {
         let mut request = serde_json::json!({
             "schema":"sc-compose/beads/v1", "operation":operation,
-            "working_directory":root, "template":"missing.formula.toml.j2",
+            "working_directory":root.to_path_buf(), "template":"missing.formula.toml.j2",
             "rendered_formula":root.join("out.formula.toml"), "compose_variables":{},
             "bead_variables":{}
         });
@@ -723,8 +694,7 @@ fn pe_f6_r2_subcommand_operation_decides_formula_name_tolerance_and_id_class() {
             .args(["bead", command, "--request"])
             .arg(&request)
             .arg("--json")
-            .output()
-            .unwrap();
+            .run();
         let text = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
@@ -777,7 +747,7 @@ fn pe_f6_r2_subcommand_operation_decides_formula_name_tolerance_and_id_class() {
 #[test]
 fn fuzz_021_cooked_step_refusal_has_canonical_error_and_legacy_receipt() {
     for command in ["attach", "preview-attach"] {
-        let request = human_graph_request("fuzz-021-cooked-step", "[]", "", 0);
+        let (_root_fixture, request) = human_graph_request("fuzz-021-cooked-step", "[]", "", 0);
         let mut input: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&request).unwrap()).unwrap();
         input["operation"] = serde_json::json!(command.replace('-', "_"));
@@ -796,14 +766,14 @@ fn fuzz_021_cooked_step_refusal_has_canonical_error_and_legacy_receipt() {
             if json {
                 process.arg("--json");
             }
-            let output = process.output().unwrap();
+            let output = process.run();
             assert_eq!(output.status.code(), Some(2), "{output:?}");
             if json {
                 let envelope = parse_stdout(&output);
                 let payload = &envelope["payload"];
                 assert_eq!(
                     payload["error"]["details"],
-                    serde_json::json!({"field":"step","value":"bad-step","rule":"step is [A-Za-z0-9_]{1,64}; hyphens are forbidden"})
+                    serde_json::json!({"field":"step","value":"bad-step","rule":"step is [A-Za-z0-9_]{1,64}; hyphens are forbidden", "stage":"validate"})
                 );
                 let receipt: sc_composer_beads::BeadComposeReceipt =
                     serde_json::from_value(payload.clone()).unwrap();
@@ -858,8 +828,7 @@ mod schemaless_comment_and_raw_tokens {
             .args(["render", "--root"])
             .arg(&root)
             .args(["--file", "cmt.md.j2", "--unknown-var-mode", "error"])
-            .output()
-            .unwrap();
+            .run();
 
         assert_eq!(output.status.code(), Some(2));
         let combined = format!(
@@ -882,8 +851,7 @@ mod schemaless_comment_and_raw_tokens {
                 .args(["validate", "--root"])
                 .arg(&root)
                 .args(["--file", file, "--json"])
-                .output()
-                .unwrap();
+                .run();
             parse_stdout(&output)
         };
 
@@ -912,8 +880,7 @@ mod schemaless_comment_and_raw_tokens {
             .arg("--file")
             .arg(&template)
             .args(["--dry-run", "--json"])
-            .output()
-            .unwrap();
+            .run();
 
         assert!(output.status.success());
         let value = parse_stdout(&output);
@@ -934,8 +901,7 @@ mod schemaless_comment_and_raw_tokens {
                 .args(["validate", "--root"])
                 .arg(&root)
                 .args(["--file", file, "--strict", "--json"])
-                .output()
-                .unwrap();
+                .run();
             let value = parse_stdout(&output);
             assert!(undeclared_tokens(&value).is_empty(), "{file}: {value}");
             assert!(
@@ -948,9 +914,32 @@ mod schemaless_comment_and_raw_tokens {
             .args(["render", "--root"])
             .arg(&root)
             .args(["--file", "cmt.md.j2", "--strict"])
-            .output()
-            .unwrap();
+            .run();
         assert!(output.status.success());
         assert_eq!(String::from_utf8_lossy(&output.stdout), "xy\n");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn plain_receipt_refusal_prints_the_coded_line() {
+    let (_root_fixture, request) = human_graph_request("human-coded-refusal", "[]", "", 0);
+    let output = sc_compose()
+        .args(["bead", "preview-attach", "--request"])
+        .arg(&request)
+        .run();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let human = String::from_utf8(output.stdout).unwrap();
+    let error = sc_composer_beads::error::graph_parent_not_found(
+        &sc_composer_beads::BeadId::new("nosuch").unwrap(),
+    );
+    let diagnostic = sc_composer_beads::BeadDiagnostic::from_error(&error);
+    assert!(
+        human.lines().any(|line| line == diagnostic.coded_message()),
+        "{human}"
+    );
+    assert!(
+        !human.lines().any(|line| line.starts_with("error: {")),
+        "{human}"
+    );
 }

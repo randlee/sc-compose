@@ -1,0 +1,1007 @@
+{
+  "schema_version": "adversarial-fuzzing/v1",
+  "campaign": {
+    "campaign_id": "rel-20261220-0001",
+    "worktree_path": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0",
+    "head": "3aaa95d6bf9a193709075a85ade731eea479c13f",
+    "target": "full",
+    "baseline_ref": "v1.9.0",
+    "baseline_commit": "4d0bf3c5",
+    "seed": 20261220,
+    "max_workers": 4,
+    "cases_per_worker": 100,
+    "per_worker_timeout_s": 120,
+    "promote_regressions": true,
+    "artifacts": {
+      "head_binary": "release-1.10.0/target/release/sc-compose (1.10.0)",
+      "baseline_binary": "baseline-v1.9.0/target/release/sc-compose (1.9.0)",
+      "wheel": "sc_compose-1.10.0-cp39-abi3-macosx_11_0_arm64.whl built once from HEAD"
+    },
+    "limits": [
+      "workers exceeded 100-case budget (98-141 cases each)",
+      "per-worker timeout enforced per command (10s), not per worker wall clock; worker durations 100-178s",
+      "includes not exercised by template-probe (wrong syntax); covered by boundary-probe only for escape/cycle/missing",
+      "no v1.9.0 wheel; wheel compared to HEAD CLI only",
+      "no bd/Dolt; beads composition not fuzzed beyond CLI dry paths (not exercised)",
+      "full cargo test --workspace / just lint not run (machine-load rules); targeted fuzz_regressions test, fmt --check and clippy on that target run",
+      "macOS arm64 only"
+    ]
+  },
+  "workers": [
+    {
+      "correlation_id": "boundary-probe",
+      "target": "negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command",
+      "status": "success",
+      "cases_run": 141,
+      "passed": 129,
+      "failed": 12,
+      "finding_ids": [
+        "FUZZ-001",
+        "FUZZ-003"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "differential-probe",
+      "target": "HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic",
+      "status": "success",
+      "cases_run": 114,
+      "passed": 112,
+      "failed": 2,
+      "finding_ids": [
+        "FUZZ-002"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "shape-probe",
+      "target": "JSON/YAML var-file values and ingress, CLI vs wheel parity",
+      "status": "success",
+      "cases_run": 110,
+      "passed": 102,
+      "failed": 8,
+      "finding_ids": [
+        "FUZZ-004"
+      ],
+      "error": null
+    },
+    {
+      "correlation_id": "template-probe",
+      "target": "Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys",
+      "status": "success",
+      "cases_run": 98,
+      "passed": 96,
+      "failed": 2,
+      "finding_ids": [],
+      "error": null
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FUZZ-001",
+      "worker_correlation_id": "boundary-probe",
+      "merged_from": [
+        "boundary-probe-002",
+        "shape-probe-001",
+        "template-probe-001"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "medium",
+      "command": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file top.json",
+      "minimal_template": "v={{ v }}|",
+      "minimal_input": "top.json = [1]  (also x.json.j2 '{\"value\": \"{{ value }}\"}' with --var 'value=a\"b'; @<../outside/x.md> include)",
+      "expected_oracle": "Each coded failure carries its catalog hint: codes.rs:52 'Correct the var-file as the message describes.', codes.rs:48 'Fix the template or its variables so the rendered output is valid JSON.' CHANGELOG.md:9 [Unreleased] says 'Error hints added for 107 codes.'",
+      "observed_result": "CLI --json diagnostic has no hints key; wheel exception recovery_hints == []. Same for ERR_VAL_OBJECT_SHAPE, ERR_INCLUDE_ESCAPE/NOT_FOUND/CYCLE, ERR_RESOLVE_ESCAPE.",
+      "diagnostic_code": "ERR_CONFIG_VARFILE",
+      "reproduction_count": 3,
+      "root_cause": "sc-compose command_error.rs:64 and bindings/python errors.rs:110 surface only typed RecoveryHint details (sc_composer::recovery_hints); neither calls sc_error::Error::hint(). Only sc-composer-beads (error.rs:206, direct.rs:111) emits row hints. comp-rl214 (005c4a7f) filled the rows but no sc-compose/wheel surface reads them.",
+      "requirement_trace": "ADR-0029 (row hint field, RecoveryHints detail for structured hints); CHANGELOG.md:9",
+      "requirement_follow_up": "Architect decides the surfacing rule (fallback to row hint when no RecoveryHint detail); no new ADR needed if ADR-0029 already intends it.",
+      "suggested_owner": "sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint",
+      "regression_vs_v190": false
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "worker_correlation_id": "differential-probe",
+      "merged_from": [
+        "differential-probe-001",
+        "template-probe-002"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "command": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --root . --file s.md",
+      "minimal_template": "{{ a }",
+      "minimal_input": "none",
+      "expected_oracle": "v1.9.0 printed the engine message once ('ERR_RENDER_TEMPLATE: template rendering failed: syntax error ...'). CHANGELOG.md:66 documents removing the prefix, not a repeat.",
+      "observed_result": "'ERR_RENDER_TEMPLATE: syntax error: unexpected `}`, expected end of variable block (in s.md:1): syntax error: unexpected `}`, expected end of variable block (in s.md:1)'. raise_exception shows 'boom: invalid operation: boom ...'. --json message is printed once.",
+      "diagnostic_code": "ERR_RENDER_TEMPLATE",
+      "reproduction_count": 3,
+      "root_cause": "Row message is '{detail}' holding the engine text and the engine error is also the source; the plain-text formatter prints the message plus the source chain (anyhow '{:#}'). Regression vs v1.9.0 in plain text only.",
+      "requirement_trace": "CHANGELOG.md:66 (Display is the row message); no spec of plain-text format",
+      "requirement_follow_up": "No new doc; fix the formatter or drop the duplicated source text.",
+      "suggested_owner": "sc-compose CLI error formatter / sc-composer render error construction",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::plain_text_render_error_does_not_repeat_its_cause",
+      "regression_vs_v190": true
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "worker_correlation_id": "boundary-probe",
+      "merged_from": [
+        "boundary-probe-001"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "high",
+      "command": "printf 'Hi {{ name }}\\n' > 'a b.md'; /Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose validate --json --root . --file 'a b.md'; then run the printed command in sh",
+      "minimal_template": "Hi {{ name }}  (no frontmatter)",
+      "minimal_input": "template file named 'a b.md' (or containing ; ' \" ` $ \\)",
+      "expected_oracle": "Campaign focus 4: the printed `sc-compose frontmatter-init --file <path>` must be accepted by the CLI as printed. requirements FR-1: diagnostics include a direct fix command.",
+      "observed_result": "Printed: sc-compose frontmatter-init --file /.../a b.md -> clap 'unexpected argument b.md' rc 3. A file named 'x;touch PWNED;.md' prints an unquoted ';' and running the printed text executes the injected command (worker reproduced; coordinator inspected text only). Ordinary paths work.",
+      "diagnostic_code": "ERR_VAL_MISSING_FRONTMATTER",
+      "reproduction_count": 3,
+      "root_cause": "codes.rs:29 message template interpolates {path} unquoted; validation/diagnostics.rs:287 passes path.display().",
+      "requirement_trace": "docs/requirements.md FR-1 (direct fix command)",
+      "requirement_follow_up": "No new doc; quote the path (POSIX single quotes; platform-appropriate on Windows).",
+      "suggested_owner": "sc-composer validation (err_val_missing_frontmatter raise site / codes.rs:29)",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::missing_frontmatter_fix_command_is_shell_safe_as_printed (cfg(unix))",
+      "regression_vs_v190": false
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "worker_correlation_id": "shape-probe",
+      "merged_from": [
+        "shape-probe-002"
+      ],
+      "classification": "confirmed_bug",
+      "severity": "low",
+      "command": "/Users/randlee/github/sc-compose-worktrees/fuzz/release-1.10.0/target/release/sc-compose render --json --root . --file t.md --var-file big.yaml",
+      "minimal_template": "v={{ v }}|",
+      "minimal_input": "big.yaml: 'v: 18446744073709551616'  vs big.json '{\"v\":18446744073709551616}'",
+      "expected_oracle": "Equivalent JSON and YAML inputs give the same code; ERR_CONFIG_VARFILE catalog description covers 'an integer outside the JSON range'.",
+      "observed_result": "JSON -> ERR_CONFIG_VARFILE; YAML -> ERR_CONFIG_PARSE (cause 'invalid type: integer ... as u128'). Same on v1.9.0 and in the wheel load_var_file.",
+      "diagnostic_code": "ERR_CONFIG_PARSE",
+      "reproduction_count": 3,
+      "root_cause": "YAML ingress fails in serde deserialization before the range check that JSON reaches.",
+      "requirement_trace": "codes.rs:52 ERR_CONFIG_VARFILE description",
+      "requirement_follow_up": "No new doc.",
+      "suggested_owner": "sc-composer var-file YAML ingress",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::out_of_range_integer_var_file_code_matches_across_json_and_yaml",
+      "regression_vs_v190": false
+    }
+  ],
+  "other_candidates": [
+    {
+      "finding_id": "boundary-probe-003",
+      "classification": "inconclusive",
+      "observed_result": "extract --format bogus: CLI ERR_CONFIG_PARSE (clap value error) vs wheel ERR_EXTRACT_FORMAT_UNSUPPORTED; same on v1.9.0",
+      "next_owner": "architect (clap usage-error ruling vs CLI/wheel code parity)"
+    },
+    {
+      "finding_id": "boundary-probe-004",
+      "classification": "inconclusive",
+      "observed_result": "extract --include 1bad / a-b accepted with empty result; '' and 'a b' rejected",
+      "next_owner": "sc-composer extraction owner"
+    },
+    {
+      "finding_id": "boundary-probe-005",
+      "classification": "inconclusive",
+      "observed_result": "ERR_VAL_MISSING_FRONTMATTER and repeated-variable ERR_EXTRACT_AMBIGUOUS emitted as warnings while catalog severity is Error",
+      "next_owner": "architect"
+    },
+    {
+      "finding_id": "boundary-probe-006",
+      "classification": "inconclusive",
+      "observed_result": "frontmatter-init on path with missing parent dir gives ERR_CONFIG_PARSE 'failed to canonicalize root' instead of a RESOLVE_NOT_FOUND code",
+      "next_owner": "sc-compose frontmatter-init owner"
+    },
+    {
+      "finding_id": "boundary-probe-007",
+      "classification": "inconclusive",
+      "observed_result": "ERR_INCLUDE_ESCAPE 'Allowed roots' list omits the enforced --root/cwd",
+      "next_owner": "sc-composer include owner"
+    },
+    {
+      "finding_id": "differential-probe-002",
+      "classification": "inconclusive",
+      "observed_result": "--var before --all: plain-text error lost the ERR_CONFIG_PARSE prefix (JSON code and exit 3 unchanged)",
+      "next_owner": "sc-compose CLI owner"
+    },
+    {
+      "finding_id": "shape-probe-003",
+      "classification": "inconclusive",
+      "observed_result": "Same code ERR_VAL_OBJECT_SHAPE raised as ScConfigError (load_var_file) vs ScValidationError (input_value_from_yaml)",
+      "next_owner": "bindings/python owner"
+    },
+    {
+      "finding_id": "shape-probe-004",
+      "classification": "intentional_boundary",
+      "observed_result": "1e400/NaN/trailing-comma JSON var-files fall back to YAML and render as strings; identical to v1.9.0",
+      "next_owner": null
+    },
+    {
+      "finding_id": "template-probe-003",
+      "classification": "intentional_boundary",
+      "observed_result": "WARN_JSON_LEGACY_ESCAPE_MODE not printed in human mode (present in --json and wheel); same as v1.9.0",
+      "next_owner": null
+    },
+    {
+      "finding_id": "template-probe-004",
+      "classification": "intentional_boundary",
+      "observed_result": "--json envelope key order changed from alphabetical to declaration order; content identical; not in CHANGELOG",
+      "next_owner": null
+    }
+  ],
+  "deprecated_v17": [
+    {
+      "label": "deprecated-v17",
+      "observation": "Tokens inside {# #} comments and raw blocks reported as variables (validate, wheel discover_tokens); identical HEAD and v1.9.0",
+      "repro": "x {{ name }} {# {{ cvar }} #} {% raw %}{{ rvar }}{% endraw %} -> cvar, rvar listed"
+    },
+    {
+      "label": "deprecated-v17",
+      "observation": "Tag words raw and endraw reported as tokens; filter argument 'upper' also reported (adjacent to the filter tag-word rule)",
+      "repro": "{% raw %}..{% endraw %} {% filter upper %}q{% endfilter %} -> raw, endraw, upper"
+    },
+    {
+      "label": "deprecated-v17",
+      "observation": "Hyphenated name my-name reported as one token",
+      "repro": "{{ my-name }} -> my-name"
+    }
+  ],
+  "release_corpus_gate": {
+    "roots": [
+      {
+        "repo": "atm-core",
+        "root": "/Users/randlee/github/atm-core",
+        "pinned_commit": "ea9b1ccd42083754495050bc3e8429f3d82a3de4",
+        "files_scanned": 10697,
+        "json_templates": 26
+      },
+      {
+        "repo": "hendrix",
+        "root": "/Users/randlee/github/hendrix",
+        "pinned_commit": "2bad21071684b89e36e710c02738c9032b993d64",
+        "files_scanned": 8326,
+        "json_templates": 0
+      },
+      {
+        "repo": "atm-bd",
+        "root": "/Users/randlee/github/atm-bd",
+        "pinned_commit": "811936c95440815a2c2126bd7c6358856625c498",
+        "files_scanned": 3443,
+        "json_templates": 8
+      }
+    ],
+    "json_templates_scanned": 34,
+    "parser_pass": 25,
+    "refused_no_body": 9,
+    "parser_fail": 0,
+    "refused_baseline_parity": true,
+    "quoted_placeholder_templates": 18,
+    "suffix_rule": "*.json(.j2)+ case-insensitive (template_ext.rs: only .j2 stripped)",
+    "refusal_classification": "intentional_boundary: template guards (ERROR:/FIX_ROUND text, int filter on harness string) rejected the generated input; no body emitted; identical code and exit on v1.9.0",
+    "owned_actionable": [],
+    "oracle2": {
+      "probe": "{\"value\": \"{{ value }}\"}",
+      "auto": "rejected ERR_RENDER_JSON_MALFORMED, stdout empty, CLI and wheel",
+      "legacy": "one JSON-safe string + exactly one WARN_JSON_LEGACY_ESCAPE_MODE, CLI and wheel; same in v1.9.0",
+      "worker": "template-probe",
+      "result": "PASS"
+    },
+    "paths": [
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-best-practices-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 1,
+        "bare_placeholders": 9,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_TEMPLATE"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_TEMPLATE"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/assets/sc-rust/quality-mgr/templates/rust-service-hardening-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_TEMPLATE"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_TEMPLATE"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/arch-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:reference_docs",
+          "list:review_targets"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/dev-sanity-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 2,
+        "bare_placeholders": 15,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:changed_files",
+          "list:files_outside_owned_paths",
+          "list:owned_paths"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/finding-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 7,
+        "bare_placeholders": 29,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:severity"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_JSON_MALFORMED"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_JSON_MALFORMED"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/flaky-test-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/plan-scope-reviewer-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:plan_docs",
+          "list:reference_docs"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/qa-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 34,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/req-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 12,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:reference_docs"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/ruthless-boundary-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_TEMPLATE"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_TEMPLATE"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/sanity-run-record.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 23,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/schema-reviewer-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 9,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-bd-orchestration/templates/workflow-issue-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 6,
+        "bare_placeholders": 6,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/dev-sanity-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 29,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/plan-root.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 2,
+        "bare_placeholders": 14,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:plan_scope"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/sprint-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 2,
+        "bare_placeholders": 25,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/atm-beads/templates/stack-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 7,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/arch-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:reference_docs",
+          "list:review_targets"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/flaky-test-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/plan-scope-reviewer-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 11,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:plan_docs",
+          "list:reference_docs"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/req-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 16,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:reference_docs"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_JSON_MALFORMED"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_JSON_MALFORMED"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/codex-orchestration/ruthless-boundary-qa-assignment.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "list:review_targets"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_TEMPLATE"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_TEMPLATE"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 15,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:severity"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-core",
+        "path": ".claude/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 12,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:step"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_JSON_MALFORMED"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_JSON_MALFORMED"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-core",
+        "path": "release/scoop/manifest.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/finding-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 7,
+        "bare_placeholders": 29,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:severity"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_JSON_MALFORMED"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_JSON_MALFORMED"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/qa/qa-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 34,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/plan-root.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 2,
+        "bare_placeholders": 14,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:plan_scope"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/sprint-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 2,
+        "bare_placeholders": 25,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/atm-beads/templates/stack-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 7,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-finding-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 15,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:severity"
+        ],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      },
+      {
+        "repo": "atm-bd",
+        "path": "python/atm_bd/skills/plan-hardening/plan-hardening-step-bead.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 4,
+        "bare_placeholders": 12,
+        "validate_codes": [
+          "ERR_VAL_MISSING_REQUIRED"
+        ],
+        "input_repairs": [
+          "enum:step"
+        ],
+        "render_exit": 2,
+        "render_error_codes": [
+          "ERR_RENDER_JSON_MALFORMED"
+        ],
+        "stdout_nonempty_on_error": false,
+        "oracle1": "N/A(render refused)",
+        "baseline_parity": true,
+        "v190": [
+          2,
+          [
+            "ERR_RENDER_JSON_MALFORMED"
+          ]
+        ]
+      },
+      {
+        "repo": "atm-bd",
+        "path": "release/scoop/manifest.json.j2",
+        "mode": "auto(default)",
+        "quoted_placeholders": 0,
+        "bare_placeholders": 8,
+        "validate_codes": [],
+        "input_repairs": [],
+        "render_exit": 0,
+        "oracle1": "PASS"
+      }
+    ],
+    "status": "green"
+  },
+  "promoted_tests": [
+    {
+      "finding_id": "FUZZ-001",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::coded_json_errors_carry_the_catalog_hint",
+      "branch": "fuzz/release-1.10.0-regressions",
+      "commit": "3c682c0c",
+      "state_at_head": "fails (unfixed bug)"
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::plain_text_render_error_does_not_repeat_its_cause",
+      "branch": "fuzz/release-1.10.0-regressions",
+      "commit": "3c682c0c",
+      "state_at_head": "fails (unfixed bug)"
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::missing_frontmatter_fix_command_is_shell_safe_as_printed (cfg(unix))",
+      "branch": "fuzz/release-1.10.0-regressions",
+      "commit": "3c682c0c",
+      "state_at_head": "fails (unfixed bug)"
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "test_path": "crates/sc-compose/tests/fuzz_regressions.rs::out_of_range_integer_var_file_code_matches_across_json_and_yaml",
+      "branch": "fuzz/release-1.10.0-regressions",
+      "commit": "3c682c0c",
+      "state_at_head": "fails (unfixed bug)"
+    }
+  ],
+  "unresolved_candidates": [
+    {
+      "finding_id": "FUZZ-001",
+      "next_owner": "sc-compose CLI command_error + bindings/python errors (comp-rl214 follow-up)"
+    },
+    {
+      "finding_id": "FUZZ-002",
+      "next_owner": "sc-compose CLI error formatter / sc-composer render error construction"
+    },
+    {
+      "finding_id": "FUZZ-003",
+      "next_owner": "sc-composer validation (err_val_missing_frontmatter raise site / codes.rs:29)"
+    },
+    {
+      "finding_id": "FUZZ-004",
+      "next_owner": "sc-composer var-file YAML ingress"
+    },
+    {
+      "finding_id": "boundary-probe-003",
+      "next_owner": "architect (clap usage-error ruling vs CLI/wheel code parity)"
+    },
+    {
+      "finding_id": "boundary-probe-004",
+      "next_owner": "sc-composer extraction owner"
+    },
+    {
+      "finding_id": "boundary-probe-005",
+      "next_owner": "architect"
+    },
+    {
+      "finding_id": "boundary-probe-006",
+      "next_owner": "sc-compose frontmatter-init owner"
+    },
+    {
+      "finding_id": "boundary-probe-007",
+      "next_owner": "sc-composer include owner"
+    },
+    {
+      "finding_id": "differential-probe-002",
+      "next_owner": "sc-compose CLI owner"
+    },
+    {
+      "finding_id": "shape-probe-003",
+      "next_owner": "bindings/python owner"
+    }
+  ],
+  "summary": {
+    "all_successful": true,
+    "confirmed_bugs": 4,
+    "intentional_boundaries": 3,
+    "inconclusive": 7,
+    "failed_workers": 0,
+    "render_byte_regressions_vs_v190": 0,
+    "keep_list": "PASS",
+    "verdict": "NOT RELEASE-READY"
+  },
+  "output_path": "site/reports/20261220-1-fuzz-report.html",
+  "json_output_path": "site/reports/20261220-1-fuzz-report.json",
+  "title": "sc-compose 1.10.0 release fuzz rel-20261220-0001",
+  "status": "FAIL",
+  "summary_html": "<table><thead><tr><th>Fuzz run description</th><th>Iterations</th><th>Pass</th><th>Result</th></tr></thead><tbody><tr><td>negative contract: malformed frontmatter, include/resolver traversal, extract requests, fix-command</td><td>141</td><td>129/141</td><td>FAIL</td></tr><tr><td>HEAD vs v1.9.0 rendered bytes, lenient undefined, multi-pass, legacy escape, tokens, metamorphic</td><td>114</td><td>112/114</td><td>FAIL</td></tr><tr><td>JSON/YAML var-file values and ingress, CLI vs wheel parity</td><td>110</td><td>102/110</td><td>FAIL</td></tr><tr><td>Jinja behaviour, JSON auto/legacy release probe, raise_exception, unknown frontmatter keys</td><td>98</td><td>96/98</td><td>FAIL</td></tr></tbody></table>",
+  "sections": [
+    {
+      "id": "boundary-probe",
+      "title": "boundary-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261220-1-fuzz-report/boundary-probe.xhtml",
+      "fragment_source": "auto-generated"
+    },
+    {
+      "id": "differential-probe",
+      "title": "differential-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261220-1-fuzz-report/differential-probe.xhtml",
+      "fragment_source": "auto-generated"
+    },
+    {
+      "id": "shape-probe",
+      "title": "shape-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261220-1-fuzz-report/shape-probe.xhtml",
+      "fragment_source": "auto-generated"
+    },
+    {
+      "id": "template-probe",
+      "title": "template-probe",
+      "status": "FAIL",
+      "xhtml_path": "20261220-1-fuzz-report/template-probe.xhtml",
+      "fragment_source": "auto-generated"
+    }
+  ]
+}

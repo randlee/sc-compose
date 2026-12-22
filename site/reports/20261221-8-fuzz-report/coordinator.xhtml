@@ -1,0 +1,132 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261221-0008 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 96,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-038&quot;,
+    &quot;FUZZ-044&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;HOME=&lt;tmp&gt; /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose render --root jm --file t.json.j2 --var a=1 ; HOME=&lt;tmp&gt; /private/tmp/claude-501/s/194232678588/scratchpad/rel14/bin/sc-compose-head same (and --json)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_JSON_MALFORMED&quot;,
+      &quot;expected_oracle&quot;: &quot;Run-14 rule: a finding only if v1.9.0 printed the hint or cause that head omits&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-038&quot;,
+      &quot;merged_from&quot;: [
+        &quot;FUZZ-038 (run 13)&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--var a=1&quot;,
+      &quot;minimal_template&quot;: &quot;jm/t.json.j2: &#x27;{\&quot;a\&quot;: {{ a }}\\n&#x27;&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 plain: one line &#x27;ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract&#x27; (no hint, no separate cause or recovery line; v1.9.0 --json has neither cause nor hints). Head plain: &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=...:1:9&#x27;, no hint and no cause. Head --json: cause [&#x27;rendered output failed the checked-render contract&#x27;], hints [&#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27;]. So v1.9.0 printed the cause text and head plain omits it; v1.9.0 never printed the hint. Same for &#x27;[1,,2]&#x27;, --var-file and @&lt;include&gt; variants. Exit 2 on both. 3/3 coordinator, 3/3 worker.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/cli.rs: plain render of &#x27;{\&quot;a\&quot;: {{ a }}\\n&#x27; prints &#x27;rendered output failed the checked-render contract&#x27; once&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Owner rules: print cause (and hint) in plain mode, or accept that the more specific message replaces the v1.9.0 generic text&quot;,
+      &quot;requirement_trace&quot;: &quot;Hint-sweep oracle; no requirement names plain-mode cause parity&quot;,
+      &quot;root_cause&quot;: &quot;Head plain display prints the diagnostic message and location only; cause[] and hints[] reach the --json envelope only (file:line not independently traced this run)&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CLI plain-text error output: ERR_RENDER_JSON_MALFORMED omits the cause text v1.9.0 printed&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;cd w &amp;&amp; HOME=&lt;tmp&gt; /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose frontmatter-init --json --file fm/has.md (also fm/nofile.md, fm2/ok.md, ok.md) ; /private/tmp/claude-501/s/194232678588/scratchpad/rel14/bin/sc-compose-head same&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RESOLVE_NOT_FOUND (v1.9.0) / ERR_CONFIG_READONLY, success (head)&quot;,
+      &quot;expected_oracle&quot;: &quot;CHANGELOG.md:49 &#x27;&lt;missing file&gt; with a relative path&#x27; ERR_CONFIG_PARSE-&gt;ERR_RESOLVE_NOT_FOUND; CHANGELOG.md:52 &#x27;&lt;file that already has frontmatter&gt; with a relative path&#x27; ERR_CONFIG_PARSE-&gt;ERR_CONFIG_READONLY; CHANGELOG.md:71 &#x27;v1.9.0 failed every relative path with ERR_CONFIG_PARSE (failed to canonicalize root)&#x27;&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-044&quot;,
+      &quot;merged_from&quot;: [
+        &quot;DIFF14-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;relative --file path with a directory component vs a bare filename&quot;,
+      &quot;minimal_template&quot;: &quot;w/fm/has.md: &#x27;---\\nrequired_variables: []\\n---\\nhi\\n&#x27;; w/fm2/ok.md and w/ok.md: &#x27;hi {{ y }}\\n&#x27;&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 resolves a relative path with a directory component against itself (w/fm/fm/has.md) and returns ERR_RESOLVE_NOT_FOUND, not ERR_CONFIG_PARSE. fm/has.md: ERR_RESOLVE_NOT_FOUND -&gt; ERR_CONFIG_READONLY (no row). fm/nofile.md: ERR_RESOLVE_NOT_FOUND on both (row 49 implies a change). fm2/ok.md: ERR_RESOLVE_NOT_FOUND -&gt; success (Fixed line 71 says ERR_CONFIG_PARSE). Only bare ok.md gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; on v1.9.0. Head is correct in every case (fm2/ok.md writes frontmatter). 3/3 coordinator, 3/3 worker.&quot;,
+      &quot;recommended_test&quot;: &quot;Optional CLI test: frontmatter-init --file sub/has.md returns ERR_CONFIG_READONLY and --file sub/ok.md succeeds&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Doc fix: scope rows 49/52 and line 71 to a bare filename; add row &#x27;frontmatter-init --file &lt;dir&gt;/&lt;file with frontmatter&gt; (relative) | ERR_RESOLVE_NOT_FOUND | ERR_CONFIG_READONLY&#x27;; say v1.9.0 failed relative paths with a directory component with ERR_RESOLVE_NOT_FOUND&quot;,
+      &quot;requirement_trace&quot;: &quot;CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; and &#x27;Fixed&#x27;&quot;,
+      &quot;root_cause&quot;: &quot;Docs only: CHANGELOG.md:49, :52, :71 qualifiers&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CHANGELOG 1.10.0 frontmatter-init relative-path rows and Fixed entry&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [],
+  &quot;passed&quot;: 93,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-038 bytes 3/3, FUZZ-003/005/008/SP-1r9 re-runs, FUZZ-044 3/3, stacked multi-pass --all bytes, corpus re-run with required vars, SHAPE13 source check, pin verification&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261221-0008 (PR 1258, head 9ed879e2, baseline v1.9.0). Target: FUZZ-038 bytes 3/3, FUZZ-003/005/008/SP-1r9 re-runs, FUZZ-044 3/3, stacked multi-pass --all bytes, corpus re-run with required vars, SHAPE13 source check, pin verification. Ran 96 cases, 93/96 passed. Findings: FUZZ-038, FUZZ-044.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">coordinator: FUZZ-038 bytes 3/3, FUZZ-003/005/008/SP-1r9 re-runs, FUZZ-044 3/3, stacked multi-pass --all bytes, corpus re-run with required vars, SHAPE13 source check, pin verification</th>
+        <td>96</td>
+        <td>93/96</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-038</th><td><code>template: jm/t.json.j2: &#x27;{&quot;a&quot;: {{ a }}\n&#x27; | input: --var a=1</code></td><td>confirmed_bug: v1.9.0 plain: one line &#x27;ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract&#x27; (no hint, no separate cause or recovery line; v1.9.0 --json has neither cause nor hints). Head plain: &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=...:1:9&#x27;, no hint and no cause. Head --json: cause [&#x27;rendered output failed the checked-render contract&#x27;], hints [&#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27;]. So v1.9.0 printed the cause text and head plain omits it; v1.9.0 never printed the hint. Same for &#x27;[1,,2]&#x27;, --var-file and @&lt;include&gt; variants. Exit 2 on both. 3/3 coordinator, 3/3 worker.</td></tr>
+        <tr><th scope="row">FUZZ-044</th><td><code>template: w/fm/has.md: &#x27;---\nrequired_variables: []\n---\nhi\n&#x27;; w/fm2/ok.md and w/ok.md: &#x27;hi {{ y }}\n&#x27; | input: relative --file path with a directory component vs a bare filename</code></td><td>confirmed_bug: v1.9.0 resolves a relative path with a directory component against itself (w/fm/fm/has.md) and returns ERR_RESOLVE_NOT_FOUND, not ERR_CONFIG_PARSE. fm/has.md: ERR_RESOLVE_NOT_FOUND -&gt; ERR_CONFIG_READONLY (no row). fm/nofile.md: ERR_RESOLVE_NOT_FOUND on both (row 49 implies a change). fm2/ok.md: ERR_RESOLVE_NOT_FOUND -&gt; success (Fixed line 71 says ERR_CONFIG_PARSE). Only bare ok.md gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; on v1.9.0. Head is correct in every case (fm2/ok.md writes frontmatter). 3/3 coordinator, 3/3 worker.</td></tr>
+        <tr><th scope="row">coordinator-passing</th><td><code>93 of 96 cases passed. Target: FUZZ-038 bytes 3/3, FUZZ-003/005/008/SP-1r9 re-runs, FUZZ-044 3/3, stacked multi-pass --all bytes, corpus re-run with required vars, SHAPE13 source check, pin verification</code></td><td>success: 93/96 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-038</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>jm/t.json.j2: &#x27;{&quot;a&quot;: {{ a }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>--var a=1</code></dd>
+        <dt>Expected</dt><dd>Run-14 rule: a finding only if v1.9.0 printed the hint or cause that head omits</dd>
+        <dt>Observed</dt><dd>v1.9.0 plain: one line &#x27;ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract&#x27; (no hint, no separate cause or recovery line; v1.9.0 --json has neither cause nor hints). Head plain: &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=...:1:9&#x27;, no hint and no cause. Head --json: cause [&#x27;rendered output failed the checked-render contract&#x27;], hints [&#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27;]. So v1.9.0 printed the cause text and head plain omits it; v1.9.0 never printed the hint. Same for &#x27;[1,,2]&#x27;, --var-file and @&lt;include&gt; variants. Exit 2 on both. 3/3 coordinator, 3/3 worker.</dd>
+        <dt>Requirement / ADR</dt><dd>Hint-sweep oracle; no requirement names plain-mode cause parity</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Owner rules: print cause (and hint) in plain mode, or accept that the more specific message replaces the v1.9.0 generic text</dd>
+        <dt>Root cause</dt><dd>Head plain display prints the diagnostic message and location only; cause[] and hints[] reach the --json envelope only (file:line not independently traced this run)</dd>
+        <dt>Recommended fix</dt><dd>crates/sc-compose/tests/cli.rs: plain render of &#x27;{&quot;a&quot;: {{ a }}\n&#x27; prints &#x27;rendered output failed the checked-render contract&#x27; once</dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-044</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>w/fm/has.md: &#x27;---\nrequired_variables: []\n---\nhi\n&#x27;; w/fm2/ok.md and w/ok.md: &#x27;hi {{ y }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>relative --file path with a directory component vs a bare filename</code></dd>
+        <dt>Expected</dt><dd>CHANGELOG.md:49 &#x27;&lt;missing file&gt; with a relative path&#x27; ERR_CONFIG_PARSE-&gt;ERR_RESOLVE_NOT_FOUND; CHANGELOG.md:52 &#x27;&lt;file that already has frontmatter&gt; with a relative path&#x27; ERR_CONFIG_PARSE-&gt;ERR_CONFIG_READONLY; CHANGELOG.md:71 &#x27;v1.9.0 failed every relative path with ERR_CONFIG_PARSE (failed to canonicalize root)&#x27;</dd>
+        <dt>Observed</dt><dd>v1.9.0 resolves a relative path with a directory component against itself (w/fm/fm/has.md) and returns ERR_RESOLVE_NOT_FOUND, not ERR_CONFIG_PARSE. fm/has.md: ERR_RESOLVE_NOT_FOUND -&gt; ERR_CONFIG_READONLY (no row). fm/nofile.md: ERR_RESOLVE_NOT_FOUND on both (row 49 implies a change). fm2/ok.md: ERR_RESOLVE_NOT_FOUND -&gt; success (Fixed line 71 says ERR_CONFIG_PARSE). Only bare ok.md gives ERR_CONFIG_PARSE &#x27;failed to canonicalize root: &#x27; on v1.9.0. Head is correct in every case (fm2/ok.md writes frontmatter). 3/3 coordinator, 3/3 worker.</dd>
+        <dt>Requirement / ADR</dt><dd>CHANGELOG.md 1.10.0 &#x27;Error code changes&#x27; and &#x27;Fixed&#x27;</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Doc fix: scope rows 49/52 and line 71 to a bare filename; add row &#x27;frontmatter-init --file &lt;dir&gt;/&lt;file with frontmatter&gt; (relative) | ERR_RESOLVE_NOT_FOUND | ERR_CONFIG_READONLY&#x27;; say v1.9.0 failed relative paths with a directory component with ERR_RESOLVE_NOT_FOUND</dd>
+        <dt>Root cause</dt><dd>Docs only: CHANGELOG.md:49, :52, :71 qualifiers</dd>
+        <dt>Recommended fix</dt><dd>Optional CLI test: frontmatter-init --file sub/has.md returns ERR_CONFIG_READONLY and --file sub/ok.md succeeds</dd>
+      </dl>
+    </article>
+  </section>
+</section>

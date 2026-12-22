@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>sc-compose 1.10.0 fuzz acceptance run 6 rel-20261220-0006 (PR #1258)</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>sc-compose 1.10.0 fuzz acceptance run 6 rel-20261220-0006 (PR #1258)</h1>
+    <p class="subtitle">Campaign rel-20261220-0006, head ba4f2e92, baseline v1.9.0</p>
+    <div class="top-status"><span class="status status-fail">FAIL</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+
+    <table class="session-summary">
+      <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">boundary-probe: ERR_VAL_ARGUMENT, RC5 wheel errors, RC3 quoting (sh exec + pwsh), malformed inputs and path boundaries</th>
+          <td>137</td>
+          <td>112/137</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">coordinator: FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate</th>
+          <td>115</td>
+          <td>114/115</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">differential-probe: seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, error parity</th>
+          <td>300</td>
+          <td>300/300</td>
+          <td><span class="status status-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <th scope="row">shape-probe: YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors</th>
+          <td>116</td>
+          <td>108/116</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">template-probe: --json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE</th>
+          <td>98</td>
+          <td>97/98</td>
+          <td><span class="status status-pass">PASS</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p>NOT RELEASE-READY: 4 confirmed bugs (FUZZ-016 alias nesting bypass, FUZZ-017 extract XML cause repeated, FUZZ-018 with_delimiters uncoded wheel error, FUZZ-019 extract filter message embeds inner error). Prior FUZZ-001..012, 014, 015 fixed; FUZZ-013 as ruled. KEEP PASS, 0 render-byte regressions vs v1.9.0, corpus gate GREEN (34 templates, 25 parse, 9 refused with no body, v1.9.0 parity). Inconclusive: SP-2, BP-3, BP-4.</p>
+  </section>
+
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;BP-1&quot;,
+    &quot;BP-2&quot;,
+    &quot;BP-3&quot;,
+    &quot;BP-4&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-3&quot;,
+      &quot;next_owner&quot;: &quot;Rand / arch-comp&quot;,
+      &quot;summary&quot;: &quot;22 wrong-type or out-of-range arguments rejected by PyO3 signature extraction (e.g. ComposePolicy(max_include_depth=&#x27;3&#x27;) or -1 or 2**70, ComposeRequest(5, ...), render_template(1, {})) raise a plain TypeError or OverflowError with no code. Adapter-checked arguments give ERR_VAL_ARGUMENT. v1.9.0 behaved the same. The catalog examples are adapter checks, while the round-3 note says ERR_VAL_ARGUMENT &#x27;covers the wheel&#x27;s argument errors&#x27;. Owner ruling: accept native TypeError at the PyO3 boundary or wrap it.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;BP-4&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;ComposePolicy(allowed_roots=&#x27;abc&#x27;) iterates the string as paths; any missing root gives ScConfigError ERR_CONFIG_PARSE &#x27;No such file or directory (os error 2)&#x27; without naming the path (also for [&#x27;/nonexistent/zz&#x27;]). Pre-existing since v1.9.0 (same extract_allowed_roots code); not in the round-3 scope.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 137,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 25,
+  &quot;failed_breakdown&quot;: &quot;BP-1 1 (FUZZ-018), BP-2 1 (FUZZ-019), BP-3 22 (inconclusive), BP-4 1 (inconclusive)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-018&quot;,
+    &quot;FUZZ-019&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel6/venv/bin/python -I -c \&quot;import sc_compose as s; s.Renderer.with_delimiters(&#x27;&#x27;,&#x27;&#x27;)\&quot;&quot;,
+      &quot;diagnostic_code&quot;: null,
+      &quot;expected_oracle&quot;: &quot;RC5: every wheel error has its code, the message once and the exact catalog hints.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-018&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;Renderer.with_delimiters(&#x27;&#x27;, &#x27;&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;(none)&quot;,
+      &quot;observed_result&quot;: &quot;ScRenderError code=None, recovery_hints=[], message &#x27;template rendering failed&#x27;; the reason &#x27;invalid custom delimiters&#x27; is only in __cause__ (3/3). Pre-existing: v1.9.0 used RenderError::render with code None, so not a regression.&quot;,
+      &quot;recommended_test&quot;: &quot;bindings/python/tests/test_error_builder_table.py: with_delimiters(&#x27;&#x27;,&#x27;&#x27;) raises a coded error with the catalog hint and the reason in the message&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;architect picks the code (ERR_VAL_ARGUMENT recommended, since the delimiters are an argument)&quot;,
+      &quot;requirement_trace&quot;: &quot;RC5 campaign rule; ERR_VAL_ARGUMENT catalog (&#x27;a host-language adapter argument has the wrong type or shape&#x27;) or ERR_RENDER_TEMPLATE would fit&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/renderer.rs:393 with_delimiters maps the SyntaxConfig build error to sc_error::Error::uncoded(codes::RENDER, \&quot;template rendering failed\&quot;).&quot;,
+      &quot;seed&quot;: 20261224,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;wheel errors (RC5)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel6/venv/bin/python -I -c \&quot;import sc_compose as s; s.extract_variables(&#x27;a&#x27;,&#x27;a&#x27;,include=[1])\&quot;&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_EXTRACT_INVALID_REQUEST&quot;,
+      &quot;expected_oracle&quot;: &quot;RC5: the message once and exact hints; no other error&#x27;s code or hints inside the message.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-019&quot;,
+      &quot;merged_from&quot;: [
+        &quot;BP-2&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;include=[1]  (exclude=[1] the same)&quot;,
+      &quot;minimal_template&quot;: &quot;&#x27;a&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;ScConfigError ERR_EXTRACT_INVALID_REQUEST, hints correct, but message \&quot;invalid extraction include filter: ScValidationError: (&#x27;include entries must be strings or VariableName instances&#x27;, &#x27;ERR_VAL_ARGUMENT&#x27;, [&#x27;Pass the argument as the type and shape the message names.&#x27;], None, None, None)\&quot; (3/3).&quot;,
+      &quot;recommended_test&quot;: &quot;bindings/python/tests: extract_variables(include=[1]) message contains the reason once and no &#x27;ERR_VAL_ARGUMENT&#x27; or hint text&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; use the inner error&#x27;s message (or raise the inner ERR_VAL_ARGUMENT directly)&quot;,
+      &quot;requirement_trace&quot;: &quot;RC5 campaign rule&quot;,
+      &quot;root_cause&quot;: &quot;bindings/python/src/functions.rs:204 formats the inner PyErr with {error}; PyErr Display renders the exception args tuple, which since round 3 carries the ERR_VAL_ARGUMENT code and hint. v1.9.0 had the same {error} pattern with a code-less inner error.&quot;,
+      &quot;seed&quot;: 20261224,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;wheel errors (RC5)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;wall 207 s, over the 120 s budget; result complete and used&quot;,
+  &quot;passed&quot;: 112,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;ERR_VAL_ARGUMENT, RC5 wheel errors, RC3 quoting (sh exec + pwsh), malformed inputs and path boundaries&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: ERR_VAL_ARGUMENT, RC5 wheel errors, RC3 quoting (sh exec + pwsh), malformed inputs and path boundaries. Ran 137 cases, 112 passed. Confirmed bugs: FUZZ-018, FUZZ-019. Candidates: BP-3 (inconclusive), BP-4 (inconclusive). Note: wall 207 s, over the 120 s budget; result complete and used.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">ERR_VAL_ARGUMENT, RC5 wheel errors, RC3 quoting (sh exec + pwsh), malformed inputs and path boundaries</th>
+        <td>137</td>
+        <td>112/137</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-018</th><td><code>template: (none) | input: Renderer.with_delimiters(&#x27;&#x27;, &#x27;&#x27;)</code></td><td>confirmed_bug: ScRenderError code=None, recovery_hints=[], message &#x27;template rendering failed&#x27;; the reason &#x27;invalid custom delimiters&#x27; is only in __cause__ (3/3). Pre-existing: v1.9.0 used RenderError::render with code None, so not a regression.</td></tr>
+        <tr><th scope="row">FUZZ-019</th><td><code>template: &#x27;a&#x27; | input: include=[1]  (exclude=[1] the same)</code></td><td>confirmed_bug: ScConfigError ERR_EXTRACT_INVALID_REQUEST, hints correct, but message &quot;invalid extraction include filter: ScValidationError: (&#x27;include entries must be strings or VariableName instances&#x27;, &#x27;ERR_VAL_ARGUMENT&#x27;, [&#x27;Pass the argument as the type and shape the message names.&#x27;], None, None, None)&quot; (3/3).</td></tr>
+        <tr><th scope="row">BP-3</th><td><code>22 wrong-type or out-of-range arguments rejected by PyO3 signature extraction (e.g. ComposePolicy(max_include_depth=&#x27;3&#x27;) or -1 or 2**70, ComposeRequest(5, ...), render_template(1, {})) raise a plain TypeError or OverflowError with no code. Adapter-checked arguments give ERR_VAL_ARGUMENT. v1.9.0 behaved the same. The catalog examples are adapter checks, while the round-3 note says ERR_VAL_ARGUMENT &#x27;covers the wheel&#x27;s argument errors&#x27;. Owner ruling: accept native TypeError at the PyO3 boundary or wrap it.</code></td><td>inconclusive: 22 wrong-type or out-of-range arguments rejected by PyO3 signature extraction (e.g. ComposePolicy(max_include_depth=&#x27;3&#x27;) or -1 or 2**70, ComposeRequest(5, ...), render_template(1, {})) raise a plain TypeError or OverflowError with no code. Adapter-checked arguments give ERR_VAL_ARGUMENT. v1.9.0 behaved the same. The catalog examples are adapter checks, while the round-3 note says ERR_VAL_ARGUMENT &#x27;covers the wheel&#x27;s argument errors&#x27;. Owner ruling: accept native TypeError at the PyO3 boundary or wrap it.</td></tr>
+        <tr><th scope="row">BP-4</th><td><code>ComposePolicy(allowed_roots=&#x27;abc&#x27;) iterates the string as paths; any missing root gives ScConfigError ERR_CONFIG_PARSE &#x27;No such file or directory (os error 2)&#x27; without naming the path (also for [&#x27;/nonexistent/zz&#x27;]). Pre-existing since v1.9.0 (same extract_allowed_roots code); not in the round-3 scope.</code></td><td>inconclusive: ComposePolicy(allowed_roots=&#x27;abc&#x27;) iterates the string as paths; any missing root gives ScConfigError ERR_CONFIG_PARSE &#x27;No such file or directory (os error 2)&#x27; without naming the path (also for [&#x27;/nonexistent/zz&#x27;]). Pre-existing since v1.9.0 (same extract_allowed_roots code); not in the round-3 scope.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-018</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>(none)</code></dd>
+        <dt>Input</dt><dd><code>Renderer.with_delimiters(&#x27;&#x27;, &#x27;&#x27;)</code></dd>
+        <dt>Expected</dt><dd>RC5: every wheel error has its code, the message once and the exact catalog hints.</dd>
+        <dt>Observed</dt><dd>ScRenderError code=None, recovery_hints=[], message &#x27;template rendering failed&#x27;; the reason &#x27;invalid custom delimiters&#x27; is only in __cause__ (3/3). Pre-existing: v1.9.0 used RenderError::render with code None, so not a regression.</dd>
+        <dt>Requirement / ADR</dt><dd>RC5 campaign rule; ERR_VAL_ARGUMENT catalog (&#x27;a host-language adapter argument has the wrong type or shape&#x27;) or ERR_RENDER_TEMPLATE would fit</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>architect picks the code (ERR_VAL_ARGUMENT recommended, since the delimiters are an argument)</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/renderer.rs:393 with_delimiters maps the SyntaxConfig build error to sc_error::Error::uncoded(codes::RENDER, &quot;template rendering failed&quot;).</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+    <article class="finding">
+      <h4>FUZZ-019</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>&#x27;a&#x27;</code></dd>
+        <dt>Input</dt><dd><code>include=[1]  (exclude=[1] the same)</code></dd>
+        <dt>Expected</dt><dd>RC5: the message once and exact hints; no other error&#x27;s code or hints inside the message.</dd>
+        <dt>Observed</dt><dd>ScConfigError ERR_EXTRACT_INVALID_REQUEST, hints correct, but message &quot;invalid extraction include filter: ScValidationError: (&#x27;include entries must be strings or VariableName instances&#x27;, &#x27;ERR_VAL_ARGUMENT&#x27;, [&#x27;Pass the argument as the type and shape the message names.&#x27;], None, None, None)&quot; (3/3).</dd>
+        <dt>Requirement / ADR</dt><dd>RC5 campaign rule</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; use the inner error&#x27;s message (or raise the inner ERR_VAL_ARGUMENT directly)</dd>
+        <dt>Root cause</dt><dd>bindings/python/src/functions.rs:204 formats the inner PyErr with {error}; PyErr Display renders the exception args tuple, which since round 3 carries the ERR_VAL_ARGUMENT code and hint. v1.9.0 had the same {error} pattern with a code-less inner error.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>coordinator</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker coordinator</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;CO-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;id&quot;: &quot;wheel-str&quot;,
+      &quot;summary&quot;: &quot;str(exc) on wheel errors is the args-tuple repr; exceptions.py is unchanged since v1.9.0 and .message holds the message once.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 115,
+  &quot;correlation_id&quot;: &quot;coordinator&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;failed_breakdown&quot;: &quot;CO-1 1 (FUZZ-017)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-017&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel6/bin/sc-compose extract t.md r.txt   (also: extract --json t.md r.txt)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_EXTRACT_MALFORMED&quot;,
+      &quot;expected_oracle&quot;: &quot;RC2: no text repeated in plain text or in the --json cause list; v1.9.0 prints &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27; once.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-017&quot;,
+      &quot;merged_from&quot;: [
+        &quot;CO-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;r.txt: &#x27;&lt;a&gt;x&lt;/b&gt;\\n&#x27;  (also &#x27;&lt;a x=\&quot;1&gt;x&lt;/a&gt;&#x27;, &#x27;&lt;a&gt;&lt;b&gt;x&lt;/a&gt;&#x27;)&quot;,
+      &quot;minimal_template&quot;: &quot;t.md: &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;\\n&#x27;&quot;,
+      &quot;observed_result&quot;: &quot;plain &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;; --json cause [&#x27;ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;, &#x27;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;] (3/3). Same for XML syntax errors. Also present at the run-5 head 9c606cc8, not reported then.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/json_cli.rs: extract &#x27;&lt;a&gt;x&lt;/b&gt;&#x27; -&gt; the parser reason appears once in plain text and once in the --json message+cause&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed&quot;,
+      &quot;requirement_trace&quot;: &quot;RC2 campaign rule (no repeated text); requirements.md:1728 optional cause without repeated text&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/extract/xml (XML_PARSER_REJECTED at line 52) wraps quick_xml::Error with malformed_with_source; quick_xml&#x27;s IllFormed/Syntax Display already embeds the inner error and also returns it as source(). crates/sc-compose/src/main.rs:226 print_json_error and the plain chain printer drop only exact repeats, not a cause contained in the previous cause.&quot;,
+      &quot;seed&quot;: 20261224,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;extract diagnostics (plain and --json)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;coordinator&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;32 prior reproducers x3, 25 envelope cases, 20 error-parity inputs, 4 alias cases, 34 corpus templates&quot;,
+  &quot;passed&quot;: 114,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker coordinator of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate. Ran 115 cases, 114 passed. Confirmed bugs: FUZZ-017. Candidates: wheel-str (intentional_boundary). Note: 32 prior reproducers x3, 25 envelope cases, 20 error-parity inputs, 4 alias cases, 34 corpus templates.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">FUZZ-001..015 recheck, multi-pass/extract/config/include/var-file error envelopes, alias depth, error parity rerun, corpus gate</th>
+        <td>115</td>
+        <td>114/115</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-017</th><td><code>template: t.md: &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;\n&#x27; | input: r.txt: &#x27;&lt;a&gt;x&lt;/b&gt;\n&#x27;  (also &#x27;&lt;a x=&quot;1&gt;x&lt;/a&gt;&#x27;, &#x27;&lt;a&gt;&lt;b&gt;x&lt;/a&gt;&#x27;)</code></td><td>confirmed_bug: plain &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;; --json cause [&#x27;ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;, &#x27;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;] (3/3). Same for XML syntax errors. Also present at the run-5 head 9c606cc8, not reported then.</td></tr>
+        <tr><th scope="row">wheel-str</th><td><code>str(exc) on wheel errors is the args-tuple repr; exceptions.py is unchanged since v1.9.0 and .message holds the message once.</code></td><td>intentional_boundary: str(exc) on wheel errors is the args-tuple repr; exceptions.py is unchanged since v1.9.0 and .message holds the message once.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-017</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>t.md: &#x27;&lt;a&gt;{{ name }}&lt;/a&gt;\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>r.txt: &#x27;&lt;a&gt;x&lt;/b&gt;\n&#x27;  (also &#x27;&lt;a x=&quot;1&gt;x&lt;/a&gt;&#x27;, &#x27;&lt;a&gt;&lt;b&gt;x&lt;/a&gt;&#x27;)</code></dd>
+        <dt>Expected</dt><dd>RC2: no text repeated in plain text or in the --json cause list; v1.9.0 prints &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27; once.</dd>
+        <dt>Observed</dt><dd>plain &#x27;ERR_EXTRACT_MALFORMED: XML parser rejected input: ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;; --json cause [&#x27;ill-formed document: expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;, &#x27;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found&#x27;] (3/3). Same for XML syntax errors. Also present at the run-5 head 9c606cc8, not reported then.</dd>
+        <dt>Requirement / ADR</dt><dd>RC2 campaign rule (no repeated text); requirements.md:1728 optional cause without repeated text</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/extract/xml (XML_PARSER_REJECTED at line 52) wraps quick_xml::Error with malformed_with_source; quick_xml&#x27;s IllFormed/Syntax Display already embeds the inner error and also returns it as source(). crates/sc-compose/src/main.rs:226 print_json_error and the plain chain printer drop only exact repeats, not a cause contained in the previous cause.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [],
+  &quot;candidates&quot;: [],
+  &quot;cases_run&quot;: 300,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;9 error-parity inputs it ran from outside the root were rerun by the coordinator: 19/20 match, e9 is the accepted ERR_VAL_OBJECT_SHAPE change&quot;,
+  &quot;passed&quot;: 300,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, error parity&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, error parity. Ran 300 cases, 300 passed. No confirmed bugs. Note: 9 error-parity inputs it ran from outside the root were rerun by the coordinator: 19/20 match, e9 is the accepted ERR_VAL_OBJECT_SHAPE change.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">seeded JSON/YAML trees head vs v1.9.0 vs wheel, metamorphic, determinism, error parity</th>
+        <td>300</td>
+        <td>300/300</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SP-1&quot;,
+    &quot;SP-2&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;id&quot;: &quot;SP-2&quot;,
+      &quot;next_owner&quot;: &quot;arch-comp&quot;,
+      &quot;summary&quot;: &quot;Flow-style nesting of 256 or more (YAML flow and JSON, e.g. 300 or 100k) gives ERR_CONFIG_PARSE &#x27;recursion limit exceeded&#x27; from the parser; 129-255 and all block-style depths give ERR_CONFIG_VARFILE. Exit 3 either way, no hang (v1.9.0 timed out at 100k flow). The contract names only 129 -&gt; ERR_CONFIG_VARFILE, which holds. Owner ruling: whether deep flow input must also report ERR_CONFIG_VARFILE.&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 116,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 8,
+  &quot;failed_breakdown&quot;: &quot;SP-1 5 (FUZZ-016), SP-2 3 (inconclusive)&quot;,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-016&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/private/tmp/claude-501/s/194232678588/scratchpad/rel6/bin/sc-compose render --root . --file t.md --var-file d129.yaml&quot;,
+      &quot;diagnostic_code&quot;: null,
+      &quot;expected_oracle&quot;: &quot;Round-3 contract: the 128 nesting limit holds via aliases too; 129 gives ERR_CONFIG_VARFILE exit 3. v1.9.0 rejects this input (ERR_CONFIG_PARSE recursion limit, exit 3); the same depth written inline (YAML or JSON) is rejected by head.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-016&quot;,
+      &quot;merged_from&quot;: [
+        &quot;SP-1&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;d129.yaml: &#x27;a: &amp;x &#x27; + &#x27;[&#x27;*127 + &#x27;1&#x27; + &#x27;]&#x27;*127 + &#x27;\\nv: [*x]\\n&#x27;  (v reaches depth 129 only through the alias)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ v | tojson }}&quot;,
+      &quot;observed_result&quot;: &quot;exit 0, renders the 129-deep array (3/3). Depths 130, a 100-alias chain of 120-deep anchors (12,000 levels) and a 124-alias chain of 127-deep anchors (15,748 levels, 31,250 bytes rendered, 189 MB RSS) all load and render. No crash or stack overflow; chains of 125+ anchors stop at &#x27;repetition limit exceeded&#x27; (ERR_CONFIG_PARSE). v1.9.0 rejects all of them.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-composer var_file unit test: &#x27;a: &amp;x &lt;127 brackets&gt;\\nv: [*x]&#x27; -&gt; ERR_CONFIG_VARFILE recursion limit; &#x27;v: *x&#x27; (depth 128) loads&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none needed; record each anchor&#x27;s depth and reject an alias when stack depth + anchor depth exceeds MAX_DEPTH&quot;,
+      &quot;requirement_trace&quot;: &quot;Round-3 N1 block-nesting limit (128) in the YAML event builder; JSON/YAML parity oracle; baseline v1.9.0 rejection.&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/yaml_events.rs:90 Event::Alias places a clone of the anchored Value without adding its depth to the current stack depth; MAX_DEPTH (line 19) is checked only in open() (line 117) for inline SequenceStart/MappingStart.&quot;,
+      &quot;seed&quot;: 20261224,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;subsystem&quot;: &quot;var-file (YAML decoder, nesting limit)&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;note&quot;: &quot;wall 177 s, over the 120 s budget; ulimit -v is rejected on macOS, so only timeout applied (RSS measured with /usr/bin/time -l, max 189 MB)&quot;,
+  &quot;passed&quot;: 108,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors. Ran 116 cases, 108 passed. Confirmed bugs: FUZZ-016. Candidates: SP-2 (inconclusive). Note: wall 177 s, over the 120 s budget; ulimit -v is rejected on macOS, so only timeout applied (RSS measured with /usr/bin/time -l, max 189 MB).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">YAML nesting limit 128 (flow, block, mixed, aliases), YAML semantic matrix, shape errors</th>
+        <td>116</td>
+        <td>108/116</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-016</th><td><code>template: {{ v | tojson }} | input: d129.yaml: &#x27;a: &amp;x &#x27; + &#x27;[&#x27;*127 + &#x27;1&#x27; + &#x27;]&#x27;*127 + &#x27;\nv: [*x]\n&#x27;  (v reaches depth 129 only through the alias)</code></td><td>confirmed_bug: exit 0, renders the 129-deep array (3/3). Depths 130, a 100-alias chain of 120-deep anchors (12,000 levels) and a 124-alias chain of 127-deep anchors (15,748 levels, 31,250 bytes rendered, 189 MB RSS) all load and render. No crash or stack overflow; chains of 125+ anchors stop at &#x27;repetition limit exceeded&#x27; (ERR_CONFIG_PARSE). v1.9.0 rejects all of them.</td></tr>
+        <tr><th scope="row">SP-2</th><td><code>Flow-style nesting of 256 or more (YAML flow and JSON, e.g. 300 or 100k) gives ERR_CONFIG_PARSE &#x27;recursion limit exceeded&#x27; from the parser; 129-255 and all block-style depths give ERR_CONFIG_VARFILE. Exit 3 either way, no hang (v1.9.0 timed out at 100k flow). The contract names only 129 -&gt; ERR_CONFIG_VARFILE, which holds. Owner ruling: whether deep flow input must also report ERR_CONFIG_VARFILE.</code></td><td>inconclusive: Flow-style nesting of 256 or more (YAML flow and JSON, e.g. 300 or 100k) gives ERR_CONFIG_PARSE &#x27;recursion limit exceeded&#x27; from the parser; 129-255 and all block-style depths give ERR_CONFIG_VARFILE. Exit 3 either way, no hang (v1.9.0 timed out at 100k flow). The contract names only 129 -&gt; ERR_CONFIG_VARFILE, which holds. Owner ruling: whether deep flow input must also report ERR_CONFIG_VARFILE.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-016</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ v | tojson }}</code></dd>
+        <dt>Input</dt><dd><code>d129.yaml: &#x27;a: &amp;x &#x27; + &#x27;[&#x27;*127 + &#x27;1&#x27; + &#x27;]&#x27;*127 + &#x27;\nv: [*x]\n&#x27;  (v reaches depth 129 only through the alias)</code></dd>
+        <dt>Expected</dt><dd>Round-3 contract: the 128 nesting limit holds via aliases too; 129 gives ERR_CONFIG_VARFILE exit 3. v1.9.0 rejects this input (ERR_CONFIG_PARSE recursion limit, exit 3); the same depth written inline (YAML or JSON) is rejected by head.</dd>
+        <dt>Observed</dt><dd>exit 0, renders the 129-deep array (3/3). Depths 130, a 100-alias chain of 120-deep anchors (12,000 levels) and a 124-alias chain of 127-deep anchors (15,748 levels, 31,250 bytes rendered, 189 MB RSS) all load and render. No crash or stack overflow; chains of 125+ anchors stop at &#x27;repetition limit exceeded&#x27; (ERR_CONFIG_PARSE). v1.9.0 rejects all of them.</dd>
+        <dt>Requirement / ADR</dt><dd>Round-3 N1 block-nesting limit (128) in the YAML event builder; JSON/YAML parity oracle; baseline v1.9.0 rejection.</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>none needed; record each anchor&#x27;s depth and reject an alias when stack depth + anchor depth exceeds MAX_DEPTH</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/yaml_events.rs:90 Event::Alias places a clone of the anchored Value without adding its depth to the current stack depth; MAX_DEPTH (line 19) is checked only in open() (line 117) for inline SequenceStart/MappingStart.</dd>
+        <dt>Recommended fix</dt><dd></dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0006 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;TP-1&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;deprecated-v17&quot;,
+      &quot;id&quot;: &quot;TP-1&quot;,
+      &quot;summary&quot;: &quot;Tokens in comments and raw blocks, tag words and hyphenated names: bytes, exit and codes equal v1.9.0. The worker counted it as a failure because the coordinator&#x27;s brief wrongly asked for a product &#x27;deprecated-v17&#x27; diagnostic; per the campaign rule these cases are labelled deprecated-v17, not failed (same as run 5).&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 98,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;failed_after_adjudication&quot;: 0,
+  &quot;failed_breakdown&quot;: &quot;TP-1 1, relabelled deprecated-v17 (brief error)&quot;,
+  &quot;finding_ids&quot;: [],
+  &quot;findings&quot;: [],
+  &quot;note&quot;: &quot;multi-pass, extract and config-file errors not reached; covered by the coordinator&quot;,
+  &quot;passed&quot;: 97,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;--json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0006 (PR 1258, head ba4f2e92, baseline v1.9.0). Target: --json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE. Ran 98 cases, 97 passed. No confirmed bugs. Candidates: TP-1 (deprecated-v17). Note: multi-pass, extract and config-file errors not reached; covered by the coordinator.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">--json cause list, single location, nested-include unbound/undeclared, KEEP bytes, DEPRECATE</th>
+        <td>98</td>
+        <td>97/98</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">TP-1</th><td><code>Tokens in comments and raw blocks, tag words and hyphenated names: bytes, exit and codes equal v1.9.0. The worker counted it as a failure because the coordinator&#x27;s brief wrongly asked for a product &#x27;deprecated-v17&#x27; diagnostic; per the campaign rule these cases are labelled deprecated-v17, not failed (same as run 5).</code></td><td>deprecated-v17: Tokens in comments and raw blocks, tag words and hyphenated names: bytes, exit and codes equal v1.9.0. The worker counted it as a failure because the coordinator&#x27;s brief wrongly asked for a product &#x27;deprecated-v17&#x27; diagnostic; per the campaign rule these cases are labelled deprecated-v17, not failed (same as run 5).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+
+
+  <section class="section metadata">
+    <h2>Metadata</h2>
+    <table class="metadata-table"><tbody>
+      <tr><th scope="row">Campaign</th><td>rel-20261220-0006</td></tr>
+      <tr><th scope="row">Head</th><td>ba4f2e923525d79f7a87f78aac5b686fc79072e4</td></tr>
+      <tr><th scope="row">PR</th><td>1258</td></tr>
+      <tr><th scope="row">Baseline</th><td>v1.9.0</td></tr>
+      <tr><th scope="row">Seed</th><td>20261224</td></tr>
+      <tr><th scope="row">Total cases</th><td>766</td></tr>
+    </tbody></table>
+  </section>
+
+  <footer>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

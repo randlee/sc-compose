@@ -1,8 +1,4 @@
-use anyhow::{Context, anyhow};
-use sc_composer::{
-    ComposeMode, ConfiningRoot, DiagnosticCode, ProfileKind, RecoveryHint, RecoveryHintKind,
-    RuntimeKind,
-};
+use sc_composer::{ComposeMode, ConfiningRoot, ProfileKind, RuntimeKind};
 
 use crate::CommandError;
 use crate::cli::{Ai, CommonArgs, Kind, Mode};
@@ -19,20 +15,15 @@ pub(super) fn build_mode(args: &CommonArgs) -> Result<ComposeMode, CommandError>
     }
 }
 
-pub(super) fn build_root(root: &std::path::Path) -> Result<ConfiningRoot, CommandError> {
-    ConfiningRoot::new(root)
-        .with_context(|| format!("failed to canonicalize root {}", root.display()))
-        .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))
+pub(crate) fn build_root(root: &std::path::Path) -> Result<ConfiningRoot, CommandError> {
+    ConfiningRoot::new(root).map_err(CommandError::new)
 }
 
 pub(super) fn required_file_path(args: &CommonArgs) -> Result<std::path::PathBuf, CommandError> {
     args.file.clone().ok_or_else(|| {
-        CommandError::usage_with_code_and_hints(
-            anyhow!("--file is required in file mode"),
-            DiagnosticCode::ErrConfigMode,
-            vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                key: "pass --file when --mode file is selected".to_owned(),
-            })],
+        CommandError::new(
+            sc_error::Error::usage("--file is required in file mode")
+                .with_hint("review configuration: pass --file when --mode file is selected"),
         )
     })
 }
@@ -45,23 +36,10 @@ pub(super) fn required_profile_name(
         .clone()
         .or_else(|| args.agent_type.clone())
         .ok_or_else(|| {
-            CommandError::usage_with_code_and_hints(
-                anyhow!("--agent/--agent-type is required in profile mode"),
-                DiagnosticCode::ErrConfigMode,
-                vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                    key: "pass --agent or --agent-type when --mode profile is selected".to_owned(),
-                })],
-            )
+            CommandError::new(sc_error::Error::usage("--agent/--agent-type is required in profile mode")
+                .with_hint("review configuration: pass --agent or --agent-type when --mode profile is selected"))
         })?;
-    sc_composer::ProfileName::new(name).map_err(|error| {
-        CommandError::usage_with_code_and_hints(
-            anyhow!("invalid profile name: {error}"),
-            DiagnosticCode::ErrConfigParse,
-            vec![RecoveryHint::new(RecoveryHintKind::ReviewConfiguration {
-                key: "use an alphanumeric profile name with . _ or - only".to_owned(),
-            })],
-        )
-    })
+    sc_composer::ProfileName::new(name).map_err(CommandError::new)
 }
 
 pub(super) const fn profile_kind(kind: Kind) -> ProfileKind {

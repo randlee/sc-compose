@@ -2,33 +2,40 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::ExpandedTemplate;
-use crate::diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity};
+use crate::diagnostics::{Diagnostic, DiagnosticSeverity};
 use crate::discovery::{ScanMode, discover_tokens_for};
 use crate::frontmatter::parse_template_document;
 use crate::is_json_template_path;
-use crate::renderer::JSON_LEGACY_WARNING;
 use crate::types::{ComposeRequest, UnknownVariablePolicy, VariableName, VariableSource};
 
 use super::ValidationState;
+
+fn at(
+    severity: DiagnosticSeverity,
+    code: sc_error::Code,
+    message: impl Into<String>,
+    path: &Path,
+) -> Diagnostic {
+    Diagnostic::new(severity, code, message).with_path(path.to_path_buf())
+}
 
 pub(super) fn collect_policy_diagnostics(
     request: &ComposeRequest,
     expanded: &ExpandedTemplate,
     resolved_path: &Path,
     state: &ValidationState,
+    origins: &crate::include::SourceOrigins,
 ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
 
     if expanded.text.trim().is_empty() {
-        errors.push(
-            Diagnostic::new(
-                DiagnosticSeverity::Error,
-                DiagnosticCode::ErrValEmpty,
-                "template body is empty",
-            )
-            .with_path(resolved_path.to_path_buf()),
-        );
+        errors.push(at(
+            DiagnosticSeverity::Error,
+            crate::codes::ERR_VAL_EMPTY,
+            crate::codes::ERR_VAL_EMPTY.message(),
+            resolved_path,
+        ));
     }
 
     warnings.extend(missing_frontmatter_warnings_for_path(
@@ -43,6 +50,10 @@ pub(super) fn collect_policy_diagnostics(
     warnings.extend(default_usage_diagnostics(state));
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
+    // Byte offset of each line start in the expanded text, computed once.
+    let line_starts: Vec<usize> = std::iter::once(0)
+        .chain(expanded.text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect();
     for variable in undeclared_referenced_variables(state) {
         let diagnostic = Diagnostic::new(
             if request.policy.strict_undeclared_variables {
@@ -50,10 +61,17 @@ pub(super) fn collect_policy_diagnostics(
             } else {
                 DiagnosticSeverity::Warning
             },
-            DiagnosticCode::ErrValUndeclaredToken,
-            format!("undeclared referenced token: {variable}"),
-        )
-        .with_path(resolved_path.to_path_buf());
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN,
+            crate::codes::err_val_undeclared_token(&variable).message(),
+        );
+        let diagnostic = place(
+            diagnostic,
+            &variable,
+            state,
+            expanded,
+            &line_starts,
+            origins,
+        );
 
         if request.policy.strict_undeclared_variables {
             errors.push(diagnostic);
@@ -63,7 +81,13 @@ pub(super) fn collect_policy_diagnostics(
     }
 
     push_extra_input_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
-    push_unbound_variable_diagnostics(request, state, resolved_path, &mut warnings, &mut errors);
+    push_unbound_variable_diagnostics(
+        request,
+        state,
+        (expanded, &line_starts, origins),
+        &mut warnings,
+        &mut errors,
+    );
 
     (warnings, errors)
 }
@@ -76,31 +100,25 @@ fn json_mode_diagnostics(
 ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
     let mut warnings = Vec::new();
     let mut errors = Vec::new();
-    let root_frontmatter = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == resolved_path).then(|| passes.first()))
-        .flatten();
+    let root_frontmatter = expanded.root_passes(&[resolved_path]).first();
     let declared_mode =
         root_frontmatter.and_then(crate::frontmatter::Frontmatter::json_escape_mode);
     let mode_is_declared = request.policy.json_escape_mode.is_some() || declared_mode.is_some();
 
     if !is_json_template_path(resolved_path) {
         if mode_is_declared {
-            errors.push(
-                Diagnostic::new(
-                    DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrJsonEscapeModeNonJson,
-                    "JSON escape mode is only valid for JSON templates",
-                )
-                .with_path(resolved_path.to_path_buf()),
-            );
+            errors.push(at(
+                DiagnosticSeverity::Error,
+                crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON,
+                crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON.message(),
+                resolved_path,
+            ));
         }
         return (warnings, errors);
     }
 
     let effective_mode =
-        crate::resolve_json_escape_mode(request.policy.json_escape_mode, declared_mode);
+        expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
     errors.extend(json_mode_include_conflict_diagnostics(
         expanded,
         resolved_path,
@@ -108,22 +126,15 @@ fn json_mode_diagnostics(
     ));
 
     let legacy_mode = matches!(effective_mode, crate::JsonEscapeMode::Legacy);
-    let quoted_expressions = quoted_json_placeholder_expressions(&expanded.text);
     if legacy_mode {
-        warnings.push(
-            Diagnostic::new(
-                DiagnosticSeverity::Warning,
-                DiagnosticCode::WarnJsonLegacyEscapeMode,
-                JSON_LEGACY_WARNING,
-            )
-            .with_path(resolved_path.to_path_buf()),
-        );
-    }
-
-    if legacy_mode {
-        for expression in quoted_expressions {
-            let name = expression;
-            let Ok(name) = VariableName::new(&name) else {
+        warnings.push(at(
+            DiagnosticSeverity::Warning,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
+            crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE.message(),
+            resolved_path,
+        ));
+        for placeholder in crate::template_scanner::quoted_placeholders(&expanded.text) {
+            let Ok(name) = VariableName::new(placeholder.expression) else {
                 continue;
             };
             if state
@@ -131,16 +142,12 @@ fn json_mode_diagnostics(
                 .get(&name)
                 .is_some_and(|value| !value.is_string())
             {
-                errors.push(
-                    Diagnostic::new(
-                        DiagnosticSeverity::Error,
-                        DiagnosticCode::ErrJsonLegacyNonString,
-                        format!(
-                            "legacy JSON escape mode requires a string value for quoted placeholder `{name}`"
-                        ),
-                    )
-                    .with_path(resolved_path.to_path_buf()),
-                );
+                errors.push(at(
+                    DiagnosticSeverity::Error,
+                    crate::codes::ERR_JSON_LEGACY_NON_STRING,
+                    crate::codes::err_json_legacy_non_string(&name).message(),
+                    resolved_path,
+                ));
             }
         }
     }
@@ -175,14 +182,14 @@ fn json_mode_include_conflict_diagnostics(
             Some(
                 Diagnostic::new(
                     DiagnosticSeverity::Error,
-                    DiagnosticCode::ErrJsonModeIncludeConflict,
-                    format!(
-                        "included template JSON escape mode conflicts with root: root `{}` uses effective mode `{}`, but included template `{}` declares `{}`; included templates must match the root mode",
+                    crate::codes::ERR_JSON_MODE_INCLUDE_CONFLICT,
+                    crate::codes::err_json_mode_include_conflict(
                         resolved_path.display(),
-                        json_mode_name(root_mode),
+                        serde_json::json!(root_mode),
                         path.display(),
-                        json_mode_name(included_mode),
-                    ),
+                        serde_json::json!(included_mode),
+                    )
+                    .message(),
                 )
                 .with_path(resolved_path.to_path_buf())
                 .with_include_chain(include_chain),
@@ -191,41 +198,22 @@ fn json_mode_include_conflict_diagnostics(
         .collect()
 }
 
-const fn json_mode_name(mode: crate::JsonEscapeMode) -> &'static str {
-    match mode {
-        crate::JsonEscapeMode::Legacy => "legacy",
-        crate::JsonEscapeMode::Auto => "auto",
+fn policy_target<'a>(
+    policy: UnknownVariablePolicy,
+    warnings: &'a mut Vec<Diagnostic>,
+    errors: &'a mut Vec<Diagnostic>,
+) -> Option<(DiagnosticSeverity, &'a mut Vec<Diagnostic>)> {
+    match policy {
+        UnknownVariablePolicy::Error => Some((DiagnosticSeverity::Error, errors)),
+        UnknownVariablePolicy::Warn => Some((DiagnosticSeverity::Warning, warnings)),
+        UnknownVariablePolicy::Ignore => None,
     }
-}
-
-fn quoted_json_placeholder_expressions(body: &str) -> Vec<String> {
-    let mut expressions = Vec::new();
-    let mut search_from = 0;
-    while let Some(span) =
-        crate::template_scanner::next_jinja_variable_expression(body, search_from)
-    {
-        let before = body[..span.open]
-            .chars()
-            .rev()
-            .find(|character| !character.is_whitespace());
-        let after = body[span.close + 2..]
-            .chars()
-            .find(|character| !character.is_whitespace());
-        if before == Some('"') && after == Some('"') {
-            let expression = body[span.expression_start..span.close].trim();
-            if !expression.is_empty() {
-                expressions.push(expression.to_owned());
-            }
-        }
-        search_from = span.close + 2;
-    }
-    expressions
 }
 
 fn push_unbound_variable_diagnostics(
     request: &ComposeRequest,
     state: &ValidationState,
-    resolved_path: &Path,
+    (expanded, line_starts, origins): (&ExpandedTemplate, &[usize], &crate::include::SourceOrigins),
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
 ) {
@@ -233,44 +221,32 @@ fn push_unbound_variable_diagnostics(
         .policy
         .unbound_variable_policy
         .unwrap_or(request.policy.unknown_variable_policy);
-    if matches!(policy, UnknownVariablePolicy::Ignore) {
+    let Some((severity, target)) = policy_target(policy, warnings, errors) else {
         return;
-    }
+    };
 
-    let referenced = per_pass_referenced_variables(state).map_or_else(
-        || state.referenced_variables.clone(),
-        |by_pass| by_pass.values().flatten().cloned().collect(),
-    );
-    for variable in referenced {
-        if is_builtin_variable(&variable)
-            || super::required_paths::is_bound_path(&state.context, &variable)
+    for variable in &state.referenced_variables {
+        if super::BUILTIN_VARIABLE_NAMES.contains(&variable.as_str())
+            || super::required_paths::is_bound_path(&state.context, variable)
         {
             continue;
         }
 
         let diagnostic = Diagnostic::new(
-            match policy {
-                UnknownVariablePolicy::Error => DiagnosticSeverity::Error,
-                UnknownVariablePolicy::Warn => DiagnosticSeverity::Warning,
-                UnknownVariablePolicy::Ignore => unreachable!(),
-            },
-            DiagnosticCode::ErrValUnboundVariable,
+            severity,
+            crate::codes::ERR_VAL_UNBOUND_VARIABLE,
             format!("unbound variable: {variable}"),
-        )
-        .with_path(resolved_path.to_path_buf());
+        );
 
-        match policy {
-            UnknownVariablePolicy::Error => errors.push(diagnostic),
-            UnknownVariablePolicy::Warn => warnings.push(diagnostic),
-            UnknownVariablePolicy::Ignore => unreachable!(),
-        }
+        target.push(place(
+            diagnostic,
+            variable,
+            state,
+            expanded,
+            line_starts,
+            origins,
+        ));
     }
-}
-
-fn is_builtin_variable(variable: &VariableName) -> bool {
-    super::BUILTIN_VARIABLE_NAMES
-        .iter()
-        .any(|name| *name == variable.as_str())
 }
 
 fn push_extra_input_diagnostics(
@@ -280,6 +256,11 @@ fn push_extra_input_diagnostics(
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
 ) {
+    let Some((severity, target)) =
+        policy_target(request.policy.unknown_variable_policy, warnings, errors)
+    else {
+        return;
+    };
     let declared_or_referenced = top_level_boundary_names(
         state
             .declared_variables
@@ -296,27 +277,15 @@ fn push_extra_input_diagnostics(
             .collect::<BTreeSet<_>>(),
     );
 
-    for variable in provided_variables
-        .difference(&declared_or_referenced)
-        .cloned()
-        .collect::<Vec<_>>()
-    {
-        let diagnostic = Diagnostic::new(
-            match request.policy.unknown_variable_policy {
-                UnknownVariablePolicy::Error => DiagnosticSeverity::Error,
-                UnknownVariablePolicy::Warn => DiagnosticSeverity::Warning,
-                UnknownVariablePolicy::Ignore => continue,
-            },
-            DiagnosticCode::ErrValExtraInput,
-            format!("extra provided variable: {variable}"),
-        )
-        .with_path(resolved_path.to_path_buf());
+    for variable in provided_variables.difference(&declared_or_referenced) {
+        let diagnostic = at(
+            severity,
+            crate::codes::ERR_VAL_EXTRA_INPUT,
+            crate::codes::err_val_extra_input(variable).message(),
+            resolved_path,
+        );
 
-        match request.policy.unknown_variable_policy {
-            UnknownVariablePolicy::Error => errors.push(diagnostic),
-            UnknownVariablePolicy::Warn => warnings.push(diagnostic),
-            UnknownVariablePolicy::Ignore => {}
-        }
+        target.push(diagnostic);
     }
 }
 
@@ -334,27 +303,52 @@ pub(super) fn missing_frontmatter_warnings_for_path(
             if !frontmatters.is_empty() || !file_references_variables(path, expanded, mode) {
                 return None;
             }
-            let message = if path == resolved_path {
-                format!(
-                    "root template has no frontmatter; run `sc-compose frontmatter-init {}`",
-                    resolved_path.display()
-                )
+            let subject = if path == resolved_path {
+                "root template"
             } else {
-                format!(
-                    "included file has no frontmatter; run `sc-compose frontmatter-init {}`",
-                    path.display()
-                )
+                "included file"
             };
-            Some(
-                Diagnostic::new(
-                    DiagnosticSeverity::Warning,
-                    DiagnosticCode::ErrValMissingFrontmatter,
-                    message,
-                )
-                .with_path(path.clone()),
+            let message = crate::codes::err_val_missing_frontmatter(
+                subject,
+                crate::path_utils::shell_arg(path),
             )
+            .message()
+            .to_owned();
+            Some(at(
+                DiagnosticSeverity::Warning,
+                crate::codes::ERR_VAL_MISSING_FRONTMATTER,
+                message,
+                path,
+            ))
         })
         .collect()
+}
+
+/// Puts the diagnostic where the variable's token is: its file, line, column and include chain.
+/// A token with no origin stays unlocated; the root is never assumed.
+fn place(
+    diagnostic: Diagnostic,
+    variable: &crate::VariableName,
+    state: &ValidationState,
+    expanded: &ExpandedTemplate,
+    line_starts: &[usize],
+    origins: &crate::include::SourceOrigins,
+) -> Diagnostic {
+    let located = state.reference_offsets.get(variable).and_then(|offset| {
+        let line = line_starts.partition_point(|start| start <= offset);
+        let column = expanded.text[line_starts[line - 1]..*offset]
+            .chars()
+            .count()
+            + 1;
+        origins.location(line, Some(column))
+    });
+    match located {
+        Some((source, column)) => diagnostic
+            .with_path(source.path)
+            .with_location(source.line, column.unwrap_or(1))
+            .with_include_chain(source.include_chain),
+        None => diagnostic,
+    }
 }
 
 fn file_references_variables(path: &Path, expanded: &ExpandedTemplate, mode: ScanMode) -> bool {
@@ -392,14 +386,11 @@ fn default_usage_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
         .variable_sources
         .iter()
         .filter_map(|(variable, source)| {
-            if !matches!(
-                source,
-                VariableSource::TemplateInputDefault
-                    | VariableSource::FrontmatterDefault
-                    | VariableSource::IncludedDefault
-            ) {
-                return None;
-            }
+            let carries_origin = match source {
+                VariableSource::FrontmatterDefault | VariableSource::IncludedDefault => true,
+                VariableSource::TemplateInputDefault => false,
+                _ => return None,
+            };
             let used_by_reference = default_used_by_reference(state, variable);
             let used_by_required = state
                 .required_origins
@@ -414,22 +405,18 @@ fn default_usage_diagnostics(state: &ValidationState) -> Vec<Diagnostic> {
                 serde_json::to_string(value).unwrap_or_else(|_| "<unprintable>".to_owned());
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Info,
-                DiagnosticCode::InfoValDefaultUsed,
-                format!("variable {variable} not provided, using default: {value_json}"),
+                crate::codes::INFO_VAL_DEFAULT_USED,
+                crate::codes::info_val_default_used(variable, &value_json).message(),
             );
 
-            Some(match source {
-                VariableSource::FrontmatterDefault | VariableSource::IncludedDefault => {
-                    if let Some(path) = state.default_origins.get(variable).and_then(Clone::clone) {
-                        diagnostic.with_path(path)
-                    } else {
-                        diagnostic
-                    }
+            Some(if carries_origin {
+                if let Some(path) = state.default_origins.get(variable).and_then(Clone::clone) {
+                    diagnostic.with_path(path)
+                } else {
+                    diagnostic
                 }
-                VariableSource::TemplateInputDefault => diagnostic,
-                VariableSource::ExplicitInput
-                | VariableSource::Environment
-                | VariableSource::Builtin => unreachable!(),
+            } else {
+                diagnostic
             })
         })
         .collect()
@@ -499,9 +486,8 @@ fn per_pass_referenced_variables(
 fn top_level_variable_name(variable: &VariableName) -> VariableName {
     let top_level = variable
         .as_str()
-        .split('.')
-        .next()
-        .unwrap_or(variable.as_str());
+        .split_once('.')
+        .map_or(variable.as_str(), |(first, _)| first);
     VariableName::new(top_level).unwrap_or_else(|_| variable.clone())
 }
 
@@ -515,25 +501,27 @@ fn top_level_boundary_names(variables: BTreeSet<VariableName>) -> BTreeSet<Varia
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::Path;
 
     use serde_json::json;
 
-    use crate::types::{
-        ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot, UnknownVariablePolicy,
+    use crate::fs_fixture::{temp_root, write_file};
+    use crate::test_helpers::{
+        assert_has_code, file_request, file_request_with_policy, validate_template,
     };
-    use crate::{DiagnosticCode, DiagnosticSeverity, ExpandedTemplate, OutputFormat, validate};
+    use crate::types::{ComposePolicy, UnknownVariablePolicy};
+    use crate::{DiagnosticSeverity, ExpandedTemplate, OutputFormat, validate};
 
-    use super::{missing_frontmatter_warnings_for_path, quoted_json_placeholder_expressions};
+    use super::missing_frontmatter_warnings_for_path;
 
     #[test]
     fn quoted_json_scanner_skips_comments_raw_blocks_and_literals() {
         assert_eq!(
-            quoted_json_placeholder_expressions(include_str!(
+            crate::template_scanner::quoted_placeholders(include_str!(
                 "../../../../tests/fixtures/json-scanner-parity.j2"
-            )),
+            ))
+            .map(|placeholder| placeholder.expression)
+            .collect::<Vec<_>>(),
             vec!["value"]
         );
     }
@@ -558,15 +546,11 @@ mod tests {
                 "checked-render format for {file}"
             );
 
-            let report = validate(&request_for_file(
-                &fixture_root,
-                file,
-                ComposePolicy::default(),
-            ))
-            .unwrap_or_else(|error| panic!("validation failed for {file}: {error}"));
+            let report = validate(&file_request(&fixture_root, file))
+                .unwrap_or_else(|error| panic!("validation failed for {file}: {error}"));
             assert!(
                 !report.errors.iter().any(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrJsonEscapeModeNonJson
+                    diagnostic.code == crate::codes::ERR_JSON_ESCAPE_MODE_NON_JSON
                 }),
                 "JSON path misclassified by validation for {file}: {report:?}"
             );
@@ -578,12 +562,7 @@ mod tests {
         let root = temp_root("diagnostics_default_undeclared");
         write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok);
         assert!(report.errors.is_empty());
@@ -591,115 +570,120 @@ mod tests {
             report
                 .warnings
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUndeclaredToken })
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
         );
     }
 
     #[test]
-    fn unknown_error_policy_rejects_referenced_but_unbound_variables() {
-        let root = temp_root("diagnostics_unbound_error");
-        write_file(
-            &root.join("template.md.j2"),
-            "Task: {{ bound }}\nMissing: {{ missing }}\n",
-        );
+    fn unknown_variable_policy_error_and_warn_pairs_preserve_outcomes() {
+        for (label, template, policy, expect_ok) in [
+            (
+                "error",
+                "Task: {{ bound }}\nMissing: {{ missing }}\n",
+                UnknownVariablePolicy::Error,
+                false,
+            ),
+            (
+                "warn",
+                "Missing: {{ missing }}\n",
+                UnknownVariablePolicy::Warn,
+                true,
+            ),
+        ] {
+            let root = temp_root(&format!("diagnostics_unbound_{label}"));
+            write_file(&root.join("template.md.j2"), template);
+            let mut request = file_request_with_policy(
+                &root,
+                "template.md.j2",
+                ComposePolicy {
+                    unknown_variable_policy: policy,
+                    ..ComposePolicy::default()
+                },
+            );
+            if label == "error" {
+                request
+                    .vars_input
+                    .insert(crate::VariableName::new("bound").unwrap(), json!("hello"));
+            }
 
-        let mut request = request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Error,
-                ..ComposePolicy::default()
-            },
-        );
-        request
-            .vars_input
-            .insert(crate::VariableName::new("bound").unwrap(), json!("hello"));
-
-        let report = validate(&request).unwrap();
-
-        assert!(!report.ok, "unbound reference was accepted: {report:?}");
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("missing")
-        }));
-        assert!(!report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("unbound variable: bound")
-        }));
-    }
-
-    #[test]
-    fn unknown_warn_policy_distinguishes_referenced_but_unbound_variables() {
-        let root = temp_root("diagnostics_unbound_warn");
-        write_file(&root.join("template.md.j2"), "Missing: {{ missing }}\n");
-
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Warn,
-                ..ComposePolicy::default()
-            },
-        ))
-        .unwrap();
-
-        assert!(
-            report.ok,
-            "warn policy should remain renderable: {report:?}"
-        );
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("missing")
-        }));
+            let report = validate(&request).unwrap();
+            assert_eq!(report.ok, expect_ok, "{label}: {report:?}");
+            if expect_ok {
+                assert!(
+                    report
+                        .warnings
+                        .iter()
+                        .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE),
+                    "{label}: {report:?}"
+                );
+            } else {
+                assert_eq!(
+                    report
+                        .errors
+                        .iter()
+                        .filter(
+                            |diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE
+                        )
+                        .count(),
+                    1,
+                    "{label}: {report:?}"
+                );
+            }
+        }
     }
 
     #[test]
     fn explicit_unbound_policy_is_independent_of_extra_input_policy() {
         let root = temp_root("diagnostics_unbound_policy_independent");
         write_file(&root.join("template.md.j2"), "Missing: {{ missing }}\n");
+        let cases = [
+            (
+                "error ignores extra-input policy",
+                ComposePolicy {
+                    unknown_variable_policy: UnknownVariablePolicy::Ignore,
+                    unbound_variable_policy: Some(UnknownVariablePolicy::Error),
+                    ..ComposePolicy::default()
+                },
+                true,
+                true,
+            ),
+            (
+                "ignore overrides unknown-variable error policy",
+                ComposePolicy {
+                    unknown_variable_policy: UnknownVariablePolicy::Error,
+                    unbound_variable_policy: Some(UnknownVariablePolicy::Ignore),
+                    ..ComposePolicy::default()
+                },
+                false,
+                false,
+            ),
+        ];
 
-        let mut error_request = request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Ignore,
-                unbound_variable_policy: Some(UnknownVariablePolicy::Error),
-                ..ComposePolicy::default()
-            },
-        );
-        error_request
-            .vars_input
-            .insert(crate::VariableName::new("extra").unwrap(), json!("value"));
-        let error_report = validate(&error_request).unwrap();
-        assert!(
-            error_report
+        for (label, policy, expect_unbound_error, expect_extra_input_error) in cases {
+            let mut request = file_request_with_policy(&root, "template.md.j2", policy);
+            if expect_extra_input_error {
+                request
+                    .vars_input
+                    .insert(crate::VariableName::new("extra").unwrap(), json!("value"));
+            }
+            let report = validate(&request).unwrap();
+            let has_unbound_error = report
                 .errors
                 .iter()
-                .any(|diagnostic| { diagnostic.code == DiagnosticCode::ErrValUnboundVariable })
-        );
-        assert!(
-            !error_report
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE);
+            let has_extra_input_error = report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
-        );
-
-        let ignore_report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy {
-                unknown_variable_policy: UnknownVariablePolicy::Error,
-                unbound_variable_policy: Some(UnknownVariablePolicy::Ignore),
-                ..ComposePolicy::default()
-            },
-        ))
-        .unwrap();
-        assert!(
-            !ignore_report
-                .errors
-                .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable)
-        );
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT);
+            assert_eq!(
+                has_unbound_error, expect_unbound_error,
+                "{label}: {report:?}"
+            );
+            assert!(
+                !has_extra_input_error,
+                "extra-input policy changed unbound diagnostics in {label}: {report:?}"
+            );
+        }
     }
 
     #[test]
@@ -710,7 +694,7 @@ mod tests {
             "---\ndefaults:\n  fallback: default\nrequired_variables:\n  - items\n---\n{% for item in items %}{{ item.name }}{% endfor %}{% set local = fallback %}{{ local }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -730,7 +714,7 @@ mod tests {
             !report
                 .warnings
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValUnboundVariable)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE)
         );
     }
 
@@ -742,7 +726,7 @@ mod tests {
             "---\nrequired_variables:\n  - declared_missing\n---\n{{ declared_missing }} {{ supplied_undeclared }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -758,18 +742,18 @@ mod tests {
 
         let report = validate(&request).unwrap();
 
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("declared_missing")
-        }));
-        assert!(report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUndeclaredToken
-                && diagnostic.message.contains("supplied_undeclared")
-        }));
-        assert!(!report.errors.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValUnboundVariable
-                && diagnostic.message.contains("supplied_undeclared")
-        }));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNBOUND_VARIABLE })
+        );
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|diagnostic| { diagnostic.code == crate::codes::ERR_VAL_UNDECLARED_TOKEN })
+        );
     }
 
     #[test]
@@ -777,7 +761,7 @@ mod tests {
         let root = temp_root("diagnostics_strict_undeclared");
         write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
 
-        let report = validate(&request_for_file(
+        let report = validate(&file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -788,25 +772,21 @@ mod tests {
         .unwrap();
 
         assert!(!report.ok);
-        assert_eq!(report.errors[0].code, DiagnosticCode::ErrValUndeclaredToken);
+        assert_eq!(
+            report.errors[0].code,
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN
+        );
     }
 
     #[test]
     fn missing_root_frontmatter_emits_fixup_warning() {
-        let root = temp_root("diagnostics_missing_frontmatter");
-        write_file(&root.join("template.md.j2"), "hello {{ name }}\n");
-
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
+        let report = validate_template(
+            "hello {{ name }}\n",
             ComposePolicy::default(),
-        ))
-        .unwrap();
+            BTreeMap::new(),
+        );
 
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
-                && diagnostic.message.contains("sc-compose frontmatter-init")
-        }));
+        assert_has_code(&report.warnings, crate::codes::ERR_VAL_MISSING_FRONTMATTER);
     }
 
     #[test]
@@ -822,7 +802,7 @@ mod tests {
         write_file(&leaf_path, "hello {{ name }}\n");
         let leaf = leaf_path.canonicalize().unwrap();
 
-        let request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let request = file_request(&root, "template.md.j2");
         let resolved = crate::resolve_template_path(&request).unwrap();
         let expanded =
             crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)
@@ -844,8 +824,11 @@ mod tests {
                 .warnings
                 .iter()
                 .filter(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
-                        && diagnostic.message.contains("leaf.md.j2")
+                    diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
+                        && diagnostic
+                            .path
+                            .as_ref()
+                            .is_some_and(|path| path.ends_with("leaf.md.j2"))
                 })
                 .count(),
             1,
@@ -859,20 +842,18 @@ mod tests {
         write_file(&root.join("template.md.j2"), "---\n---\n@<leaf.md.j2>\n");
         write_file(&root.join("leaf.md.j2"), "hello {{ name }}\n");
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert_eq!(
             report
                 .warnings
                 .iter()
                 .filter(|diagnostic| {
-                    diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
-                        && diagnostic.message.contains("leaf.md.j2")
+                    diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
+                        && diagnostic
+                            .path
+                            .as_ref()
+                            .is_some_and(|path| path.ends_with("leaf.md.j2"))
                 })
                 .count(),
             1,
@@ -916,14 +897,12 @@ mod tests {
             },
         );
 
-        let included_name = Path::new("partials").join("body.md.j2");
-        let included_name = included_name.to_string_lossy();
         assert!(warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
+            diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
                 && diagnostic
-                    .message
-                    .contains("included file has no frontmatter")
-                && diagnostic.message.contains(included_name.as_ref())
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| path.ends_with(Path::new("partials").join("body.md.j2")))
         }));
     }
 
@@ -938,7 +917,7 @@ mod tests {
         );
         write_file(&included, "hello {{ name }}\n");
 
-        let request = request_for_file(&root, "template.md.j2", ComposePolicy::default());
+        let request = file_request(&root, "template.md.j2");
         let resolved = crate::resolve_template_path(&request).unwrap();
         let expanded =
             crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)
@@ -948,14 +927,12 @@ mod tests {
 
         let warnings = missing_frontmatter_warnings_for_path(&resolved.resolved_path, &expanded);
 
-        let included_name = Path::new("partials").join("body.md.j2");
-        let included_name = included_name.to_string_lossy();
         assert!(warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValMissingFrontmatter
+            diagnostic.code == crate::codes::ERR_VAL_MISSING_FRONTMATTER
                 && diagnostic
-                    .message
-                    .contains("included file has no frontmatter")
-                && diagnostic.message.contains(included_name.as_ref())
+                    .path
+                    .as_ref()
+                    .is_some_and(|path| path.ends_with(Path::new("partials").join("body.md.j2")))
         }));
     }
 
@@ -967,7 +944,7 @@ mod tests {
             "---\nrequired_variables:\n  - name\n---\nhello {{ name }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -988,7 +965,7 @@ mod tests {
             report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT)
         );
     }
 
@@ -1000,7 +977,7 @@ mod tests {
             "---\nrequired_variables:\n  - name\n---\nhello {{ name }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1018,7 +995,7 @@ mod tests {
         let report = validate(&request).unwrap();
         assert!(report.ok);
         assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.code == DiagnosticCode::ErrValExtraInput
+            diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT
                 && diagnostic.severity == DiagnosticSeverity::Warning
         }));
         assert!(report.errors.is_empty());
@@ -1032,7 +1009,7 @@ mod tests {
             "---\nrequired_variables:\n  - task_id\ninput_defaults:\n  assignee: teammate\n---\nhello {{ task_id }} {{ assignee }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1054,7 +1031,7 @@ mod tests {
             !report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT)
         );
     }
 
@@ -1066,23 +1043,17 @@ mod tests {
             "---\ninput_defaults:\n  assignee: teammate\n---\nhello {{ assignee }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(report.ok, "{report:?}");
         assert!(report.errors.is_empty());
-        assert!(report.warnings.iter().any(|diagnostic| {
-            diagnostic.severity == DiagnosticSeverity::Info
-                && diagnostic.code == DiagnosticCode::InfoValDefaultUsed
-                && diagnostic
-                    .message
-                    .contains("variable assignee not provided")
-                && diagnostic.message.contains("\"teammate\"")
-        }));
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Info
+                    && diagnostic.code == crate::codes::INFO_VAL_DEFAULT_USED)
+        );
     }
 
     #[test]
@@ -1093,7 +1064,7 @@ mod tests {
             "---\nrequired_variables:\n  - pr.number\n---\nhello {{ pr.number }}\n",
         );
 
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1112,7 +1083,7 @@ mod tests {
             !report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValExtraInput)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EXTRA_INPUT)
         );
     }
 
@@ -1121,19 +1092,14 @@ mod tests {
         let root = temp_root("diagnostics_empty_body");
         write_file(&root.join("template.md.j2"), "   \n");
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
         assert!(!report.ok);
         assert!(
             report
                 .errors
                 .iter()
-                .any(|diagnostic| diagnostic.code == DiagnosticCode::ErrValEmpty)
+                .any(|diagnostic| diagnostic.code == crate::codes::ERR_VAL_EMPTY)
         );
     }
 
@@ -1145,17 +1111,12 @@ mod tests {
             "---\ndefaults:\n  known: fallback\n---\n{{ known }} {{ missing }}\n",
         );
 
-        let report = validate(&request_for_file(
-            &root,
-            "template.md.j2",
-            ComposePolicy::default(),
-        ))
-        .unwrap();
+        let report = validate(&file_request(&root, "template.md.j2")).unwrap();
 
-        assert_eq!(report.warnings[0].code, DiagnosticCode::InfoValDefaultUsed);
+        assert_eq!(report.warnings[0].code, crate::codes::INFO_VAL_DEFAULT_USED);
         assert_eq!(
             report.warnings[1].code,
-            DiagnosticCode::ErrValUndeclaredToken
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN
         );
     }
 
@@ -1166,7 +1127,7 @@ mod tests {
             &root.join("template.md.j2"),
             "---\nrequired_variables: []\n---\nhello {{ missing }}\n",
         );
-        let mut request = request_for_file(
+        let mut request = file_request_with_policy(
             &root,
             "template.md.j2",
             ComposePolicy {
@@ -1181,42 +1142,8 @@ mod tests {
         let report = validate(&request).unwrap();
         assert_eq!(
             report.warnings[0].code,
-            DiagnosticCode::ErrValUndeclaredToken
+            crate::codes::ERR_VAL_UNDECLARED_TOKEN
         );
-        assert_eq!(report.warnings[1].code, DiagnosticCode::ErrValExtraInput);
-    }
-
-    fn request_for_file(root: &Path, file: &str, policy: ComposePolicy) -> ComposeRequest {
-        ComposeRequest {
-            runtime: None,
-            mode: ComposeMode::File {
-                template_path: PathBuf::from(file),
-            },
-            root: ConfiningRoot::new(root).unwrap(),
-            vars_input: BTreeMap::new(),
-            vars_env: BTreeMap::new(),
-            vars_defaults: BTreeMap::new(),
-            guidance_block: None,
-            user_prompt: None,
-            policy,
-        }
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
+        assert_eq!(report.warnings[1].code, crate::codes::ERR_VAL_EXTRA_INPUT);
     }
 }

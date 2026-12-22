@@ -1,0 +1,701 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "bindings/python",
+    "crates/sc-compose",
+    "crates/sc-compose-config",
+    "crates/sc-compose-packs",
+    "crates/sc-compose-reports",
+    "crates/sc-composer",
+    "crates/sc-composer-beads",
+    "bindings/sc-composer-beads-python"
+  ],
+  "frozen_head": "35d32fcd5f8ab4ff53c34d8c2c17d194386c9714",
+  "crates": [
+    {
+      "crate": "bindings/python",
+      "lines": 2701,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose",
+      "lines": 5288,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-config",
+      "lines": 672,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-packs",
+      "lines": 640,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-compose-reports",
+      "lines": 2384,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-composer",
+      "lines": 12735,
+      "limit": 0
+    },
+    {
+      "crate": "crates/sc-composer-beads",
+      "lines": 6934,
+      "limit": 0
+    },
+    {
+      "crate": "bindings/sc-composer-beads-python",
+      "lines": 766,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-z.138",
+      "severity": "important",
+      "location": "crates/sc-compose/src/observability/json.rs:8-55",
+      "summary": "14-field fallback health JSON hand-duplicates LoggingHealthReport; return Result, keep test as Err assertion",
+      "net_line_delta": -30,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.139",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/bead.rs:21-35,150-165,260-300",
+      "summary": "json flag threaded through 4 fns that already get context.json; print_bead_error only forwards",
+      "net_line_delta": -12,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.140",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/compose.rs:35-41",
+      "summary": "six-function render chain over two #[path] modules; output target derived 3 times; Ok from emit_render_output discarded",
+      "net_line_delta": -12,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.141",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/commands/examples.rs:13-22,49-63",
+      "summary": "pack-store and pack-not-found errors each built two ways; examples_store literal bypasses messages.rs",
+      "net_line_delta": -14,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.142",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/main.rs:110-168",
+      "summary": "wants_json passed alongside CommandContext.json; dispatch::run clones cli fields",
+      "net_line_delta": -6,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.143",
+      "severity": "minor",
+      "location": "crates/sc-compose/src/help_topics/mod.rs:8-40",
+      "summary": "public lint command has no manual topic; add docs and one TOPICS row",
+      "net_line_delta": 1,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.144",
+      "severity": "important",
+      "location": "crates/sc-composer/src/directive_inspection.rs:84-167",
+      "summary": "scan_directives re-implements the template_scanner tag walker; shared next_statement helper, keep v1.9.0 API",
+      "net_line_delta": -30,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.145",
+      "severity": "important",
+      "location": "crates/sc-composer/src/template_lint.rs:343-386",
+      "summary": "44-line hand-rolled lexer replaceable by template_scanner::split_top_level",
+      "net_line_delta": -28,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.146",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/write_output.rs:178-355",
+      "summary": "io_error chain repeated; duplicated append-target message; File::create+write_all -> fs::write",
+      "net_line_delta": -22,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.147",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/template_lint.rs:176-250",
+      "summary": "TemplateContractsOutcome duplicates RepositoryLintOutcome; HTML renderer re-derives wire spellings",
+      "net_line_delta": -16,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.148",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/validation/diagnostics.rs",
+      "summary": "Diagnostic::new(..).with_path(..) spelled 8 times; trivial wrappers; dead None branch",
+      "net_line_delta": -20,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.149",
+      "severity": "important",
+      "location": "crates/sc-composer/src/extract/mod.rs:150-175",
+      "summary": "OccurrencePathSegment/OccurrenceSource never built in production; as_str via wire_enum!; duplicated map_raw_text; API gate check needed",
+      "net_line_delta": -40,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.150",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/composer.rs:198",
+      "summary": "effective JSON escape mode rule computed in 3 places plus renderer.rs",
+      "net_line_delta": -10,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.151",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/observer.rs:11-45",
+      "summary": "ObservationEvent/ObservationSink unused in workspace; v1.9.0, conditional on atm-core check",
+      "net_line_delta": -28,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.152",
+      "severity": "minor",
+      "location": "crates/sc-composer/src/composer.rs:210-257",
+      "summary": "duplicated render-failure observer closure and Renderer builder; two context-key stringifiers",
+      "net_line_delta": -10,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.157",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/execute.rs:747-757",
+      "summary": "run_stage wrapper; bead_variables validated twice; repeated preamble+merge",
+      "net_line_delta": -15,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.158",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph/apply.rs:229-246",
+      "summary": "create() presents plan path twice; closures removable",
+      "net_line_delta": -8,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.159",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:278-307",
+      "summary": "check_dirty builds GraphDirtyUnknown twice",
+      "net_line_delta": -5,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.160",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/snapshot.rs:39-61",
+      "summary": "snapshot_path repeats sibling_unique logic",
+      "net_line_delta": -7,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.161",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/runner.rs:186-191,320-322",
+      "summary": "two unreachable capture-finish branches",
+      "net_line_delta": -9,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.162",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/direct.rs:237-243",
+      "summary": "four hand-built io::Error; use io::Error::other",
+      "net_line_delta": -14,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.163",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/contract.rs:77-118",
+      "summary": "PourAuthorization hand-writes what wire_enum! generates",
+      "net_line_delta": -10,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.164",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/graph.rs:711-732",
+      "summary": "graph_plan_path re-checks already-confined parent (question)",
+      "net_line_delta": -8,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-z.165",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/plan.rs/repour.rs/contract.rs",
+      "summary": "'_root' and 'repour:removed' literals; make consts",
+      "net_line_delta": 0,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.153",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/load.rs apply()/root()",
+      "summary": "usable-path parse step duplicated; one helper",
+      "net_line_delta": -5,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.154",
+      "severity": "minor",
+      "location": "crates/sc-compose-config/src/load.rs Loader::file()",
+      "summary": "error arm rebuilds ConfigError::Read to format it; flatten match",
+      "net_line_delta": -6,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.155",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/store.rs:241-285,408-418,469-491",
+      "summary": "three copies of read_directory+metadata filter loop; one entries() helper; dead NotFound branch",
+      "net_line_delta": -12,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.156",
+      "severity": "minor",
+      "location": "crates/sc-compose-packs/src/catalog.rs:32-49",
+      "summary": "required_variables walks passes() twice in nested closures; declared_inputs helper",
+      "net_line_delta": -3,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.166",
+      "severity": "important",
+      "location": "crates/sc-compose-reports/src/reporting/render_many.rs:55-70",
+      "summary": "five messages embed {source} while also #[source]; wheel cause chain prints it twice (W6.5 regression)",
+      "net_line_delta": 0,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.167",
+      "severity": "important",
+      "location": "crates/sc-compose-reports/src/reporting/index.rs:151-155",
+      "summary": "OutputError stringified at 3 sites, drops typed cause; double-wrapped ARTIFACT_MUST_REMAIN",
+      "net_line_delta": -12,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.168",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/init.rs:27-62",
+      "summary": "ReportsSmokeResult copies MaterializedReport; serde(flatten)",
+      "net_line_delta": -14,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.169",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/source_entry.rs:76-188",
+      "summary": "InvalidMetadata constructor written 7 times",
+      "net_line_delta": -14,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.170",
+      "severity": "minor",
+      "location": "crates/sc-compose-reports/src/reporting/ (multiple)",
+      "summary": "duplicated write/create-parent error mapping; duplicate InvalidCatalog; misc",
+      "net_line_delta": -19,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.171",
+      "severity": "minor",
+      "location": "bindings/python/src/functions.rs:56-107",
+      "summary": "wheel and CLI each choose lint path and pair report+diagnostics; one sc_composer::lint",
+      "net_line_delta": -6,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.172",
+      "severity": "minor",
+      "location": "bindings/python/src/convert/values.rs:54-56",
+      "summary": "collections.abc Mapping imported per container; use PyMapping",
+      "net_line_delta": -2,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.173",
+      "severity": "minor",
+      "location": "bindings/python/src/errors.rs:64-73",
+      "summary": "error class->exception via literal indices; table rows in data file",
+      "net_line_delta": -6,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.174",
+      "severity": "minor",
+      "location": "bindings/python/src/types/policy.rs:253",
+      "summary": "ComposePolicy restates library defaults (owner check: signature is public)",
+      "net_line_delta": 2,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-z.175",
+      "severity": "minor",
+      "location": "bindings/python/src/wire.rs:61-72",
+      "summary": "three path presentations; Windows output change needs owner",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-z.176",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:523-530",
+      "summary": "allowed-root projection duplicated with CLI; Settings::allowed_root_paths()",
+      "net_line_delta": -6,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.177",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:519-539",
+      "summary": "two near-identical warnings.warn loops",
+      "net_line_delta": -3,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.178",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/lib.rs:660-689",
+      "summary": "dry_run->operation mapping written 5 times; library helper",
+      "net_line_delta": -8,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.179",
+      "severity": "minor",
+      "location": "bindings/sc-composer-beads-python/src/direct.rs:26-33",
+      "summary": "pour_formula root path coercion differs from siblings; public stub, owner ruling",
+      "net_line_delta": -5,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-z.180",
+      "severity": "blocking",
+      "location": "crates/sc-compose/tests/support/mod.rs:123",
+      "summary": "FTQ-020: sc_compose() now points HOME/USERPROFILE at a temp dir but leaves the child's cwd in the checkout; config_context.rs use",
+      "net_line_delta": 4,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.181",
+      "severity": "blocking",
+      "location": "crates/sc-composer-beads/tests/fuzz_regressions.rs:608",
+      "summary": "comp-9gvas (W6.1) named fuzz_regressions.rs:608 and :631, but literal_round_trip (python) and assert_sh_round_trip (sh) still call Command::output() with no deadline; the file already uses bounded_command at line 826 and the delta does not touch it. A hung child blocks the suite.",
+      "net_line_delta": 4,
+      "outcome": "accepted"
+    },
+    {
+      "id": "comp-phase-z.182",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/snapshot.rs:103",
+      "summary": "RBP-F050: snapshot::render_error(impl Display) turns io::Error/ConfiningRoot errors into BeadComposeError::RenderFailed { message:",
+      "net_line_delta": 3,
+      "outcome": "accepted"
+    }
+  ],
+  "net_line_delta": -450,
+  "triage": [
+    {
+      "finding": "comp-phase-z.138",
+      "call": "fix",
+      "fix_bead": "comp-hyaws",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.139",
+      "call": "fix",
+      "fix_bead": "comp-hyaws",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.140",
+      "call": "fix",
+      "fix_bead": "comp-hyaws",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.141",
+      "call": "fix",
+      "fix_bead": "comp-hyaws",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.142",
+      "call": "fix",
+      "fix_bead": "comp-hyaws",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.143",
+      "call": "fix",
+      "fix_bead": "comp-hyaws",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.144",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.145",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.146",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.147",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.148",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.149",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.150",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.151",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.152",
+      "call": "fix",
+      "fix_bead": "comp-frss8",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.157",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.158",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.159",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.160",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.161",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.162",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.163",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.164",
+      "call": "declined",
+      "reason": "parent re-check guards the validate-to-write race"
+    },
+    {
+      "finding": "comp-phase-z.165",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.153",
+      "call": "fix",
+      "fix_bead": "comp-qoyfg",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.154",
+      "call": "fix",
+      "fix_bead": "comp-qoyfg",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.155",
+      "call": "fix",
+      "fix_bead": "comp-qoyfg",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.156",
+      "call": "fix",
+      "fix_bead": "comp-qoyfg",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.166",
+      "call": "fix",
+      "fix_bead": "comp-m1dnv",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.167",
+      "call": "fix",
+      "fix_bead": "comp-m1dnv",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.168",
+      "call": "fix",
+      "fix_bead": "comp-m1dnv",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.169",
+      "call": "fix",
+      "fix_bead": "comp-m1dnv",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.170",
+      "call": "fix",
+      "fix_bead": "comp-m1dnv",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.171",
+      "call": "fix",
+      "fix_bead": "comp-gc594",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.172",
+      "call": "fix",
+      "fix_bead": "comp-qoyfg",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.173",
+      "call": "fix",
+      "fix_bead": "comp-qoyfg",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.174",
+      "call": "declined",
+      "reason": "ComposePolicy constructor is public and used by atm"
+    },
+    {
+      "finding": "comp-phase-z.175",
+      "call": "declined",
+      "reason": "changes Windows path output; no record requires it"
+    },
+    {
+      "finding": "comp-phase-z.176",
+      "call": "fix",
+      "fix_bead": "comp-gc594",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.177",
+      "call": "fix",
+      "fix_bead": "comp-gc594",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.178",
+      "call": "fix",
+      "fix_bead": "comp-gc594",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.179",
+      "call": "declined",
+      "reason": "changes the beads wheel pour_formula accepted types for -5"
+    },
+    {
+      "finding": "comp-phase-z.180",
+      "call": "fix",
+      "fix_bead": "comp-r1yks",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.181",
+      "call": "fix",
+      "fix_bead": "comp-r1yks",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    },
+    {
+      "finding": "comp-phase-z.182",
+      "call": "fix",
+      "fix_bead": "comp-vbk5d",
+      "reason": "net-negative consolidation or defect; designed fix in the wave-7 bead"
+    }
+  ],
+  "overages": [
+    {
+      "crate": "wave 6 total (-345 vs about -790 planned)",
+      "plan_followed": "yes",
+      "over_designed": "yes (estimates counted removed lines, not formatted net)",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes (test cover rule and formatting cost)",
+      "action": "wave-7 budgets use reviewer net estimates; per-item decline when non-negative"
+    }
+  ],
+  "limit_changes": [],
+  "removal_accounting": "| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| python | 2006 | 415 | 373 | 295 | 632 |\n| sc-compose | 3058 | 87 | 1027 | 305 | 715 |\n| sc-compose-config | 547 | -13 | 228 | 113 | 181 |\n| sc-compose-packs | 470 | 32 | 143 | 0 | 184 |\n| sc-compose-reports | 1728 | -78 | 487 | 0 | 1058 |\n| sc-composer | 2698 | -257 | 1065 | 90 | 803 |\n| sc-composer-beads | 2233 | 44 | 1016 | 141 | 598 |\n| sc-composer-beads-python | 874 | 20 | 303 | 40 | 254 |\n| ERROR: finding comp-hnh2v.199 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.198 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.197 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.194 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.185 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.181 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.177 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.172 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.170 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.167 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.156 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.151 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.139 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.138 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.135 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.125 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.126 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.124 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.109 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.110 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.107 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.106 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.105 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.101 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.100 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.99 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.84 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.83 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.79 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.63 has no crate | | | | | |\n| ERROR: finding comp-hnh2v.61 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.196 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.195 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.194 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.192 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.190 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.189 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.188 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.166 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.165 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.163 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.161 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.140 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.138 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.139 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.137 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.136 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.135 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.134 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.133 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.121 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.120 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.110 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.108 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.109 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.91 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.90 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.88 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.59 has no crate | | | | | |\n| ERROR: finding comp-1j2mn.51 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.236 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.234 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.232 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.218 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.217 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.216 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.214 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.215 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.212 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.213 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.211 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.200 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.193 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.192 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.191 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.190 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.189 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.188 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.166 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.165 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.164 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.163 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.162 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.161 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.160 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.159 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.147 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.146 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.145 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.144 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.143 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.141 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.142 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.139 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.140 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.135 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.134 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.133 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.132 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.117 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.109 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.108 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.106 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.98 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.93 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.87 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.73 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.60 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.55 has no crate | | | | | |\n| ERROR: finding comp-u4f6v.20 has no crate | | | | | |\n",
+  "summary": "Wave 6 removed 345 production lines in the eight reduced crates (32,465 at 24f01768 to 32,120 at 35d32fcd, sc-lint 0.8.9 with the data exclusions), against my plan of about -790: the plan was again too optimistic. Measured per bead, consolidations that looked like deletions often came out neutral or positive once formatted (.98 +25, .121, .124, .125), and the test rule kept code whose only proof was its own tests. Two real defects surfaced from the work rather than the reviews: sc-composer's raw-block end scanner disagreed with MiniJinja (.137, found by comp while reusing it, fixed test-first with the renderer as oracle), and the W6.5 reports change prints error causes twice (.166). QA failed the wave on two test-determinism gaps W6.1 left open (.180 cwd, .181 two fuzz children). My process faults: the shared RULES block demanded net-negative from tests-only and docs-only beads (W6.1, W6.8), and no bead told devs to close their finding beads, so 52 fixed findings stayed open until this triage closed them. Both are fixed in the wave-7 RULES. Wave 7 (comp-jzzln, 9 beads) takes all 45 wave-6 findings except 4 declined, plus nine older beads-crate items the reviewer pointed to. 110 older findings still have no crate, and about 186 wave 1-3 findings remain pending (about 3,800 estimated lines); they need a backlog wave per over-budget crate after wave 7."
+}

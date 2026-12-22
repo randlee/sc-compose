@@ -1,0 +1,7 @@
+{
+ "scope": "Hot-fix phase: no intent.md or plan.toml, so there are no intent items or crate limits to report",
+ "wave 5": "Not in these figures: two fixes (comp-phase-ab.wave5-fix_write_hint and comp-phase-ab.wave5-fix_config_layers) were still open when this was written",
+ "blocked hours": "Not measured: the status history query times out on the shared Dolt server (hxd-dw8c), so blocked hours show as zero",
+ "headline findings": "Covers only the wave review files, written before any fix landed, so it shows 0 fixed. The phase had 256 findings: 100 fix, 31 declined, 1 duplicate, 94 carried and 30 closed with no recorded call",
+ "headline fix beads": "Counts every task tagged as a fix. 26 of the phase's fix beads hold triaged findings"
+}

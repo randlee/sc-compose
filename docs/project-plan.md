@@ -4,10 +4,8 @@
 
 This repo is in release execution.
 
-The goal is production-ready release of:
-
-- `sc-composer`
-- `sc-compose`
+The goal is production-ready release of the product layers listed in
+[requirements §3](requirements.md#3-product-scope).
 
 This document is the authoritative release plan. It replaces the earlier
 implementation-history view with one sprint sequence that contains all work
@@ -52,22 +50,8 @@ Library API changes are listed in the `CHANGELOG.md` Unreleased section.
   govern its start.
 - Deferred work is allowed only when it is explicitly out of scope for the
   initial release and does not reduce production readiness.
-- `sc-composer` remains a pure library.
-- `sc-compose` may depend on `sc-composer`, `sc-composer-beads`, and
-  standalone observability crates only.
-- `bindings/python` is a Python-facing adapter package that may depend on
-  `sc-composer` only.
-- `bindings/python` must not depend on `sc-compose`, `sc-observability`, or
-  ATM-specific crates.
-- `sc-composer` must not depend on `bindings/python`.
-- `sc-composer-beads` may depend only on `sc-composer`, workspace serde/error
-  dependencies, and the approved `process-wrap` platform-containment
-  dependency. It must not depend on the CLI, a foreign-language adapter, Beads
-  source/database libraries, or ATM/runtime code.
-- `bindings/sc-composer-beads-python` may depend only on
-  `sc-composer-beads` plus approved PyO3/maturin/serde dependencies; it must
-  not depend on the CLI, `sc-composer`, Beads source/database libraries, or
-  ATM/runtime code.
+- Crate dependency rules are in `CLAUDE.md` (Boundary Rules) and `boundaries/*`;
+  this plan does not restate them.
 - No ATM-specific runtime assumptions may enter code or manifests.
 
 ## Release Blocker Inventory
@@ -2265,3 +2249,26 @@ The w-5 suite exercises server-mode dirty/clean detection, partial-failure
 recovery and graph-cycle refusal against an isolated real bd/Dolt database.
 Pour and repour refuse a cycle before any graph write. The w-6 campaign also
 records a real-bd cycle-refusal probe.
+
+## Phase AA — sc-error, One Shared Error Value
+
+Phase aa implements ADR-0029: a new `sc-error` crate holds one `Error` value and the
+`error_codes!` macro; each library declares its errors once; the CLI and both wheels read
+one class table each. Wire codes, classes, exit statuses, `--json` fields and Python
+exception types stay as in v1.9.0 (proved by a fixture captured before any conversion).
+Plan: `docs/plans/phase-aa/` (intent, anchors, `plan.toml` caps, boundary map); live
+Beads epic `comp-phase-aa`; integration branch `integrate/phase-aa`. Release 1.10.0 (minor; Rand's ruling of 2026-12-18, recorded as a named exception in requirements section 6).
+
+| Wave | Deliverable |
+| --- | --- |
+| 1 | `crates/sc-error` (contract bead); v1.9.0 error contract fixture and CLI reader test |
+| 2 | sc-composer, sc-composer-beads, sc-compose-config, reports and packs converted onto `sc-error`; the CLI `CLASS_EXIT` table and the compose wheel `CLASS_EXCEPTION` table; the record amendments (one landing unit, gated by the workspace validation bead) |
+| 3 | beads wheel export list and parity test; requirements section 6 exception; error catalog files and schema for docli; version 1.10.0 |
+
+## Phase AB — 1.10.0 Fixes
+
+Phase ab fixes the root causes the fuzz campaign and the bad-pattern sweep found before 1.10.0
+ships, and applies ADR-0029 D9: standard error codes, one error document on every surface, and
+wheels that return `T | ScError`. It replaces the phase aa statement that Python exception types
+stay as in v1.9.0. YAML input moves to one decoder (FR-7a). Live Beads epic `comp-phase-ab`;
+integration branch `integrate/phase-ab`.

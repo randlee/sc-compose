@@ -1,509 +1,138 @@
 //! Stable Beads composition failures.
+//!
+//! Every failure is a [`sc_error::Error`] built from a row of [`crate::codes`].
+//! Conditions that carry structured context are built by the free functions
+//! below, which attach the `details` JSON and the typed payloads that
+//! [`crate::BeadDiagnostic`] and the CLI read.
 
+#[cfg(test)]
+mod code_table_tests;
+#[cfg(test)]
+mod messages_tests;
 mod presentation;
 
 pub use crate::revision::GraphConflictReason;
-pub use presentation::{escape_human_text, shell_quote};
+pub use presentation::shell_quote;
+pub use sc_composer::escape_human_text;
 
-use std::path::PathBuf;
+use std::error::Error as StdError;
+use std::path::{Path, PathBuf};
 
-use thiserror::Error;
+use sc_error::{Code, Detail, Error, Field, Finite};
+use serde::Serialize;
+use serde_json::{Value, json};
 
+use crate::codes;
 use crate::contract::{BeadId, BeadStage, GraphDependencyType, MissingEdge};
-use serde::{Deserialize, Serialize};
+use crate::revision::{GraphApplyPartial, GraphChange, change_summary};
 
-/// Closed wire vocabulary for graph identifier and scope fields (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GraphIdField {
-    /// A bead identifier.
-    Bead,
-    /// An attachment reference.
-    Ref,
-    /// A formula step identifier.
-    Step,
-    /// A content digest.
-    Digest,
-    /// A formula name.
-    Formula,
-    /// A dependency type token.
-    DependencyType,
-    /// The top-level attachment parent.
-    Parent,
+/// The one error value this crate returns.
+pub type BeadComposeError = Error;
+
+sc_composer::wire_enum! {
+    /// Closed wire vocabulary for graph identifier and scope fields (ADR-0023).
+    pub enum GraphIdField {
+        /// A bead identifier.
+        Bead = "bead",
+        /// An attachment reference.
+        Ref = "ref",
+        /// A formula step identifier.
+        Step = "step",
+        /// A content digest.
+        Digest = "digest",
+        /// A formula name.
+        Formula = "formula",
+        /// A dependency type token.
+        DependencyType = "dependency_type",
+        /// The top-level attachment parent.
+        Parent = "parent",
+    }
+}
+
+sc_composer::wire_enum! {
+    /// Closed wire vocabulary for `GraphRelationInvalidReason` (ADR-0023).
+    #[non_exhaustive]
+    pub enum GraphRelationInvalidReason {
+        /// The `unknown_step` refusal reason.
+        UnknownStep = "unknown_step",
+        /// The `self_edge` refusal reason.
+        SelfEdge = "self_edge",
+        /// The `no_step` refusal reason.
+        NoStep = "no_step",
+        /// The `duplicate` refusal reason.
+        Duplicate = "duplicate",
+        /// The `parent_pair` refusal reason.
+        ParentPair = "parent_pair",
+        /// The `bead_not_found` refusal reason.
+        BeadNotFound = "bead_not_found",
+        /// The `registry_pour` refusal reason.
+        RegistryPour = "registry_pour",
+    }
+}
+
+sc_composer::wire_enum! {
+    /// Closed reason vocabulary for invalid formula relation-rule sidecars.
+    pub enum RelationRuleInvalidReason {
+        /// The sidecar could not be read or decoded.
+        SidecarInvalid = "sidecar_invalid",
+        /// An option selector is required and has no default.
+        OptionRequired = "option_required",
+        /// The selected option is not declared by the sidecar.
+        UnknownOption = "unknown_option",
+        /// A referenced variable was not supplied.
+        VariableMissing = "variable_missing",
+        /// A scalar placeholder received an array or object.
+        VariableNotScalar = "variable_not_scalar",
+        /// An `each` variable was not a list of strings.
+        EachNotList = "each_not_list",
+        /// A format placeholder is malformed or used outside its context.
+        PlaceholderInvalid = "placeholder_invalid",
+    }
+}
+
+sc_composer::wire_enum! {
+    /// Closed wire vocabulary for `GraphFormulaUnsupportedReason` (ADR-0023).
+    #[non_exhaustive]
+    pub enum GraphFormulaUnsupportedReason {
+        /// The `not_utf8` refusal reason.
+        NotUtf8 = "not_utf8",
+        /// The `vars_declared` refusal reason.
+        VarsDeclared = "vars_declared",
+        /// The `bead_variables_set` refusal reason.
+        BeadVariablesSet = "bead_variables_set",
+        /// The `composition` refusal reason.
+        Composition = "composition",
+        /// The `unknown_key` refusal reason.
+        UnknownKey = "unknown_key",
+        /// The `step_construct` refusal reason.
+        StepConstruct = "step_construct",
+        /// The `reserved_metadata` refusal reason.
+        ReservedMetadata = "reserved_metadata",
+        /// The `label_comma` refusal reason.
+        LabelComma = "label_comma",
+        /// The `step_graph` refusal reason.
+        StepGraph = "step_graph",
+    }
 }
 
 impl GraphIdField {
-    /// Return the field's stable serde wire name.
+    /// Return the grammar rule an identifier of this field must satisfy.
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Bead => "bead",
-            Self::Ref => "ref",
-            Self::Step => "step",
-            Self::Digest => "digest",
-            Self::Formula => "formula",
-            Self::DependencyType => "dependency_type",
-            Self::Parent => "parent",
-        }
+    pub fn rule(self) -> &'static str {
+        messages::GRAPH_ID_FIELD_RULES[self as usize]
     }
 }
-
-impl std::fmt::Display for GraphIdField {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-pub(crate) fn graph_id_rule(field: GraphIdField) -> &'static str {
-    match field {
-        GraphIdField::Bead => {
-            "bead ids are non-empty and contain no whitespace or control characters"
-        }
-        GraphIdField::Ref => "ref is [A-Za-z0-9_-]{1,32}",
-        GraphIdField::Step => "step is [A-Za-z0-9_]{1,64}; hyphens are forbidden",
-        GraphIdField::Digest => "digest is sha256: plus exactly 64 lowercase hex digits",
-        GraphIdField::Formula => {
-            "formula contains ASCII letters, digits, underscores, dots and hyphens; no leading dot/hyphen or consecutive dots"
-        }
-        GraphIdField::DependencyType => {
-            "dependency_type starts with an ASCII letter followed by ASCII letters, digits, underscores or hyphens"
-        }
-        GraphIdField::Parent => {
-            "parent bead id must be non-empty and contain no whitespace or control characters"
-        }
-    }
-}
-
 pub(crate) fn graph_apply_recovery(command: &[String]) -> &'static str {
     if command.is_empty() {
-        "correct the graph plan and retry; no graph write was attempted"
+        messages::APPLY_RECOVERY_LOCAL
     } else if command.iter().any(|arg| arg == "--dry-run") {
-        "fix bd and retry; no graph write was attempted"
+        messages::APPLY_RECOVERY_DRY_RUN
     } else {
-        "fix bd and rerun the same command; earlier writes may have been applied"
+        messages::APPLY_RECOVERY_RERUN
     }
 }
 
-/// Stable errors returned before or during Beads composition.
-///
-/// Serializes as `code` and `message`, with additive `details` and `recovery`
-/// fields for graph failures and request-file read failures. Errors without
-/// structured context serialize those additive fields as null.
-///
-/// Adapters must not match every variant: the enum is `#[non_exhaustive]`,
-/// so new conditions are additive. Use [`BeadComposeError::code`],
-/// [`BeadComposeError::stage`] and [`BeadComposeError::class`] instead.
-///
-/// ```compile_fail,E0004
-/// # use sc_composer_beads::BeadComposeError;
-/// # fn exit(error: &BeadComposeError) -> u8 {
-/// // Listing every variant without a wildcard arm does not compile.
-/// # match error {
-/// #     BeadComposeError::RequestReadFailed { .. } => 0,
-/// #     BeadComposeError::RequestDeserializationFailed { .. } => 0,
-/// #     BeadComposeError::RelationEndpointInvalid { .. } => 0,
-/// #     BeadComposeError::UnknownSchema { .. } => 0,
-/// #     BeadComposeError::FormulaPathNotFile { .. } => 0,
-/// #     BeadComposeError::FormulaExtensionUnsupported { .. } => 0,
-/// #     BeadComposeError::TemplatePathInvalid { .. } => 0,
-/// #     BeadComposeError::OutputPathInvalid { .. } => 0,
-/// #     BeadComposeError::TemplateOutsideWorkingDirectory { .. } => 0,
-/// #     BeadComposeError::OutputOutsideWorkingDirectory { .. } => 0,
-/// #     BeadComposeError::OutputPathSymlink { .. } => 0,
-/// #     BeadComposeError::PathNotUtf8 { .. } => 0,
-/// #     BeadComposeError::BeadVariableKeyInvalid { .. } => 0,
-/// #     BeadComposeError::BeadVariableKeyDuplicate { .. } => 0,
-/// #     BeadComposeError::BeadVariableValueInvalid { .. } => 0,
-/// #     BeadComposeError::FormulaNameRequired => 0,
-/// #     BeadComposeError::PourAuthorizationRequired => 0,
-/// #     BeadComposeError::PourAuthorizationInvalid => 0,
-/// #     BeadComposeError::BdUnavailable { .. } => 0,
-/// #     BeadComposeError::ProcessArgumentInvalid { .. } => 0,
-/// #     BeadComposeError::ProcessOutputLimitExceeded { .. } => 0,
-/// #     BeadComposeError::RenderFailed { .. } => 0,
-/// #     BeadComposeError::CookFailed { .. } => 0,
-/// #     BeadComposeError::ActiveRegistryResolutionFailed { .. } => 0,
-/// #     BeadComposeError::FormulaOutsideActiveRegistry { .. } => 0,
-/// #     BeadComposeError::FormulaRegistryAmbiguous { .. } => 0,
-/// #     BeadComposeError::PreviewPourFailed { .. } => 0,
-/// #     BeadComposeError::PourFailed { .. } => 0,
-/// #     BeadComposeError::GraphParentNotFound { .. } => 0,
-/// #     BeadComposeError::GraphIdInvalid { .. } => 0,
-/// #     BeadComposeError::GraphScopeMismatch { .. } => 0,
-/// #     BeadComposeError::GraphFormulaUnsupported { .. } => 0,
-/// #     BeadComposeError::GraphRelationInvalid { .. } => 0,
-/// #     BeadComposeError::GraphConflict { .. } => 0,
-/// #     BeadComposeError::GraphEdgeConflict { .. } => 0,
-/// #     BeadComposeError::GraphEdgeMissing { .. } => 0,
-/// #     BeadComposeError::GraphReadFailed { .. } => 0,
-/// #     BeadComposeError::GraphApplyFailed { .. } => 0,
-/// #     BeadComposeError::GraphApplyUnconfirmed { .. } => 0,
-/// # }
-/// # }
-/// ```
-#[derive(Debug, Error)]
-#[non_exhaustive]
-pub enum BeadComposeError {
-    /// The request file could not be read as UTF-8.
-    #[error(
-        "could not read Beads request `{path}`: {source}; check that the request path exists and is a readable UTF-8 file"
-    )]
-    RequestReadFailed {
-        /// Request path supplied by the caller.
-        path: PathBuf,
-        /// Native I/O error, retaining its kind and operating-system context.
-        source: std::io::Error,
-    },
-    /// The JSON request did not deserialize into the versioned contract.
-    #[error("invalid Beads composition request: {message}")]
-    RequestDeserializationFailed {
-        /// Serializer diagnostic retained for callers and logs.
-        message: String,
-    },
-    /// The direct-pour arguments do not describe a valid operation.
-    #[error("invalid direct-pour request: {message}")]
-    DirectRequestInvalid {
-        /// Explanation of the invalid arguments.
-        message: String,
-    },
-    /// Direct-pour private staging could not be created or resolved.
-    #[error(
-        "cannot prepare private formula staging at `{path}`: {source}; check directory permissions"
-    )]
-    DirectStagingFailed {
-        /// Path being prepared.
-        path: PathBuf,
-        /// Underlying failure.
-        #[source]
-        source: Box<dyn std::error::Error + Send + Sync>,
-    },
-    /// A direct-pour source could not be located or resolved.
-    #[error(
-        "cannot locate formula source `{path}`: {source}; check the source path and permissions"
-    )]
-    DirectSourceFailed {
-        /// Requested formula path.
-        path: PathBuf,
-        /// Underlying failure.
-        #[source]
-        source: Box<dyn std::error::Error + Send + Sync>,
-    },
-    /// A direct-pour source snapshot could not be captured or written.
-    #[error(
-        "cannot snapshot formula source `{path}`: {source}; check source includes and destination permissions"
-    )]
-    DirectSnapshotFailed {
-        /// Source or destination path involved in the failure.
-        path: PathBuf,
-        /// Underlying failure.
-        #[source]
-        source: Box<dyn std::error::Error + Send + Sync>,
-    },
-    /// A relation endpoint omitted its recognized step or bead prefix.
-    #[error("endpoint `{value}` must have a step: or bead: prefix (ADR-0023)")]
-    RelationEndpointInvalid {
-        /// Endpoint string with an unrecognized or missing prefix.
-        value: String,
-    },
-    /// The request selected an unsupported protocol schema.
-    #[error("unsupported Beads composition schema `{actual}`")]
-    UnknownSchema {
-        /// Unsupported schema value supplied by the caller.
-        actual: String,
-    },
-    /// A formula path was not a regular file.
-    #[error("formula path is not a file: {path}")]
-    FormulaPathNotFile {
-        /// Path that did not resolve to a regular file.
-        path: PathBuf,
-    },
-    /// A formula path has an unsupported extension.
-    #[error("unsupported formula extension: {path}")]
-    FormulaExtensionUnsupported {
-        /// Path whose formula extension is unsupported.
-        path: PathBuf,
-    },
-    /// A template path could not be normalized safely.
-    #[error("invalid template path: {path}")]
-    TemplatePathInvalid {
-        /// Template path that could not be normalized safely.
-        path: PathBuf,
-    },
-    /// The rendered-formula output path could not be normalized.
-    #[error("invalid rendered_formula output path `{path}`: {rule}")]
-    OutputPathInvalid {
-        /// Output path supplied by the request.
-        path: PathBuf,
-        /// Rule that the output path failed.
-        rule: String,
-    },
-    /// The graph-plan output path cannot be written safely.
-    #[error("invalid graph plan output path `{path}`: {rule}")]
-    GraphPlanPathInvalid {
-        /// Graph plan path derived beside the rendered formula.
-        path: PathBuf,
-        /// Rule that the graph plan path failed.
-        rule: String,
-    },
-    /// A template path escaped the working directory.
-    #[error("template path escapes working directory: {path}")]
-    TemplateOutsideWorkingDirectory {
-        /// Canonical template path outside the configured working directory.
-        path: PathBuf,
-    },
-    /// A rendered output path escaped the working directory.
-    #[error("output path escapes working directory: {path}")]
-    OutputOutsideWorkingDirectory {
-        /// Canonical ordinary output path outside the configured working directory.
-        path: PathBuf,
-    },
-    /// The final output path is a symbolic link and cannot be written safely.
-    #[error("rendered output path is a symbolic link: {path}")]
-    OutputPathSymlink {
-        /// Final output path that resolved to a symbolic link.
-        path: PathBuf,
-    },
-    /// A direct-Rust request supplied a path that cannot be represented in a
-    /// direct UTF-8 `bd` argument.
-    #[error("Beads composition paths must be valid UTF-8: {path}")]
-    PathNotUtf8 {
-        /// Non-UTF-8 request path rejected before rendering or process launch.
-        path: PathBuf,
-    },
-    /// A Beads variable key is malformed.
-    #[error("invalid Beads variable key `{key}`")]
-    BeadVariableKeyInvalid {
-        /// Malformed runtime-variable key.
-        key: String,
-    },
-    /// A Beads variable key was supplied more than once.
-    #[error("duplicate Beads variable key `{key}`")]
-    BeadVariableKeyDuplicate {
-        /// Duplicate runtime-variable key.
-        key: String,
-    },
-    /// A Beads variable value contains a byte that cannot be passed in argv.
-    #[error("invalid Beads variable value for `{key}`: {value:?}")]
-    BeadVariableValueInvalid {
-        /// Runtime-variable key whose value was rejected.
-        key: String,
-        /// Rejected runtime-variable value, rendered with escapes for control bytes.
-        value: String,
-    },
-    /// Preview or persistent pour omitted the formula name.
-    #[error("formula name is required for pour operations")]
-    FormulaNameRequired,
-    /// Persistent pour omitted the required authorization sentinel.
-    #[error("persistent Beads creation requires explicit authorization")]
-    PourAuthorizationRequired,
-    /// Persistent pour supplied an unsupported authorization value.
-    #[error("persistent Beads creation authorization is invalid")]
-    PourAuthorizationInvalid,
-    /// The configured `bd` executable could not be started.
-    #[error("Beads executable is unavailable: {executable}")]
-    BdUnavailable {
-        /// Configured executable that could not be started.
-        executable: PathBuf,
-    },
-    /// A process argument could not be represented by the operating system.
-    #[error("invalid argument for Beads executable `{executable}`: {message}")]
-    ProcessArgumentInvalid {
-        /// Configured executable receiving the invalid argument.
-        executable: PathBuf,
-        /// Operating-system diagnostic describing the invalid argument.
-        message: String,
-    },
-    /// A `bd` stage exceeded the per-stream output capture policy.
-    #[error("Beads {stage:?} output exceeded the {limit_bytes}-byte capture limit")]
-    ProcessOutputLimitExceeded {
-        /// Stage whose child process exceeded the capture bound.
-        stage: BeadStage,
-        /// Per-stream hard output capture limit in bytes.
-        limit_bytes: usize,
-    },
-    /// Formula rendering failed before Beads validation.
-    #[error("formula rendering failed: {message}")]
-    RenderFailed {
-        /// Rendering failure details retained for diagnostics.
-        message: String,
-    },
-    /// `bd cook --dry-run` failed.
-    #[error("Beads formula validation failed: {cause}")]
-    CookFailed {
-        /// Exit status returned by `bd cook`, if it started.
-        exit_status: Option<i32>,
-        /// Short diagnostic returned by `bd cook` or its output parser.
-        cause: String,
-    },
-    /// `bd where --json` failed or returned unusable output.
-    #[error("active Beads registry resolution failed")]
-    ActiveRegistryResolutionFailed {
-        /// Exit status returned by `bd where`, if it started.
-        exit_status: Option<i32>,
-    },
-    /// The rendered formula did not belong to the active registry.
-    #[error("formula is outside the active Beads registry: {path}")]
-    FormulaOutsideActiveRegistry {
-        /// Rendered formula path outside the active Beads registry.
-        path: PathBuf,
-    },
-    /// Both TOML and JSON formulas exist for the requested name.
-    #[error("active Beads registry has ambiguous formula `{formula_name}`")]
-    FormulaRegistryAmbiguous {
-        /// Formula name with both TOML and JSON entries in the active registry.
-        formula_name: String,
-    },
-    /// `bd mol pour --dry-run` failed.
-    #[error("Beads pour preview failed")]
-    PreviewPourFailed {
-        /// Exit status returned by preview `bd mol pour`, if it started.
-        exit_status: Option<i32>,
-    },
-    /// Authorized persistent `bd mol pour` failed.
-    #[error("persistent Beads pour failed")]
-    PourFailed {
-        /// Exit status returned by persistent `bd mol pour`, if it started.
-        exit_status: Option<i32>,
-    },
-    /// `ParentNotFound` condition from ADR-0023.
-    #[error("graph parent `{parent}` does not exist; create it or name an existing bead")]
-    GraphParentNotFound {
-        /// Missing parent.
-        parent: BeadId,
-    },
-    /// `IdInvalid` condition from ADR-0023.
-    #[error(
-        "invalid graph {field} `{value}`; follow ADR-0023: {rule}",
-        rule = graph_id_rule(*.field)
-    )]
-    GraphIdInvalid {
-        /// Invalid identifier field.
-        field: GraphIdField,
-        /// Rejected value.
-        value: String,
-    },
-    /// `ScopeMismatch` condition from ADR-0023.
-    #[error(
-        "graph scope {field} disagrees with `{value}`; make compose_variables agree with the top-level parent/ref"
-    )]
-    GraphScopeMismatch {
-        /// Mismatched scope field.
-        field: GraphIdField,
-        /// Conflicting value.
-        value: String,
-    },
-    /// `FormulaUnsupported` condition from ADR-0023.
-    #[error(
-        "unsupported graph formula: {reason}; express the construct in the template or use registry pour"
-    )]
-    GraphFormulaUnsupported {
-        /// Unsupported construct.
-        reason: GraphFormulaUnsupportedReason,
-    },
-    /// `RelationInvalid` condition from ADR-0023.
-    #[error("invalid graph relation {index}: {reason}; correct the relation")]
-    GraphRelationInvalid {
-        /// Zero-based relation index.
-        index: usize,
-        /// Relation rejection reason.
-        reason: GraphRelationInvalidReason,
-    },
-    /// The existing graph differs from the requested pour.
-    #[error("graph plan changed ({reason}): {}; run sc-compose bead repour to apply these changes", crate::revision::change_summary(.changes))]
-    GraphPlanChanged {
-        /// Conflict reason.
-        reason: GraphConflictReason,
-        /// Observed differences.
-        changes: Vec<crate::revision::GraphChange>,
-    },
-    /// The database contains uncommitted changes.
-    #[error("database has uncommitted changes; run bd dolt commit or use --allow-uncommitted")]
-    GraphDirty,
-    /// The database cleanliness could not be determined.
-    #[error(
-        "database cleanliness is unknown: {cause}; run bd dolt commit or use --allow-uncommitted"
-    )]
-    GraphDirtyUnknown {
-        /// Stable code of the failed probe or response parsing error.
-        cause_code: String,
-        /// Why the bd probe failed.
-        cause: String,
-    },
-    /// Revision stopped after one or more operations.
-    #[error("graph apply partially completed: {details}; reconcile and rerun repour")]
-    GraphApplyPartial {
-        /// Confirmed and remaining work.
-        details: Box<crate::revision::GraphApplyPartial>,
-    },
-    /// `Conflict` condition from ADR-0023.
-    #[error("graph bead `{id}` conflicts: {reason}; inspect its ownership or use a new ref")]
-    GraphConflict {
-        /// Conflicting planned bead.
-        id: BeadId,
-        /// Ownership conflict reason.
-        reason: GraphConflictReason,
-    },
-    /// `EdgeConflict` condition from ADR-0023.
-    #[error(
-        "graph edge {from} -> {to} has type `{existing}`, requested `{requested}`; inspect the edge or change the relation"
-    )]
-    GraphEdgeConflict {
-        /// Dependent bead.
-        from: BeadId,
-        /// Dependency bead.
-        to: BeadId,
-        /// Existing edge type.
-        existing: GraphDependencyType,
-        /// Requested edge type.
-        requested: GraphDependencyType,
-    },
-    /// `EdgeMissing` condition from ADR-0023.
-    #[error("graph edges missing; repair then retry: {}", missing_edge_commands(.edges))]
-    GraphEdgeMissing {
-        /// Non-empty missing edges in plan order; repair each before retrying.
-        edges: Vec<MissingEdge>,
-    },
-    /// `ReadFailed` condition from ADR-0023.
-    #[error(
-        "graph read failed ({status:?}): {cause}; {command:?}; fix bd and retry, nothing was written"
-    )]
-    GraphReadFailed {
-        /// Attempted bd argv.
-        command: Vec<String>,
-        /// Exit status, or None when killed by a signal.
-        status: Option<i32>,
-        /// Short diagnostic for the process, parse, or response-shape failure.
-        cause: String,
-    },
-    /// `ApplyFailed` condition from ADR-0023.
-    #[error(
-        "graph apply failed ({status:?}): {cause}; {command:?}; {}", graph_apply_recovery(.command)
-    )]
-    GraphApplyFailed {
-        /// Attempted bd argv, or empty for local plan preflight.
-        command: Vec<String>,
-        /// Exit status, or None for local preflight or a signal.
-        status: Option<i32>,
-        /// Short diagnostic for the process, parse, or response-shape failure.
-        cause: String,
-    },
-    /// `ApplyUnconfirmed` condition from ADR-0023: `bd create --graph` exited
-    /// 0, so its transaction may have committed, but its response could not
-    /// be consumed.
-    #[error(
-        "graph apply unconfirmed: {cause}; {command:?}; bd exited 0, so beads may have been created; {}",
-        unconfirmed_apply_reconcile(.ids)
-    )]
-    GraphApplyUnconfirmed {
-        /// Attempted bd argv.
-        command: Vec<String>,
-        /// Short diagnostic for the response-shape or id-mapping failure.
-        cause: String,
-        /// Known bead ids to inspect: the attach parent and planned step ids.
-        /// Empty for a by-path pour, whose root id only bd assigns.
-        ids: Vec<BeadId>,
-    },
-}
+pub(crate) mod messages;
 
 pub(crate) fn short_cause(message: &str) -> String {
     let first_line = message
@@ -512,437 +141,541 @@ pub(crate) fn short_cause(message: &str) -> String {
         .unwrap_or(message);
     let cause = first_line.trim().chars().take(256).collect::<String>();
     if cause.is_empty() {
-        "no diagnostic provided".to_owned()
+        messages::NO_DIAGNOSTIC.to_owned()
     } else {
         cause
     }
 }
 
-impl BeadComposeError {
-    /// Stable code for request-file read failures.
-    pub const REQUEST_READ_FAILED_CODE: &'static str = "BEADS_REQUEST_READ_FAILED";
+/// Stage of each row that belongs to one; a process output limit carries its own.
+/// The stage of a row of the code table, or `None` before any stage ran.
+pub(crate) fn row_stage(code: Code) -> Option<BeadStage> {
+    let stage = code
+        .details()
+        .iter()
+        .find_map(|(key, value)| (*key == "stage").then_some(*value))?;
+    BeadStage::ALL
+        .iter()
+        .copied()
+        .find(|candidate| candidate.as_str() == stage)
+}
 
-    /// Stable code for malformed requests, available without constructing an error.
-    pub const REQUEST_DESERIALIZATION_FAILED_CODE: &'static str =
-        "BEADS_REQUEST_DESERIALIZATION_FAILED";
+/// Return the stored or code-declared stage, or `None` when neither is assigned.
+#[must_use]
+pub fn error_stage(error: &Error) -> Option<BeadStage> {
+    error
+        .detail::<BeadStage>()
+        .copied()
+        .or_else(|| row_stage(error.code()))
+}
 
-    /// Stable invalid direct-pour request code.
-    pub const DIRECT_REQUEST_INVALID_CODE: &'static str = "BEADS_DIRECT_REQUEST_INVALID";
-    /// Stable direct-pour staging failure code.
-    pub const DIRECT_STAGING_FAILED_CODE: &'static str = "BEADS_DIRECT_STAGING_FAILED";
-    /// Stable direct-pour source lookup failure code.
-    pub const DIRECT_SOURCE_FAILED_CODE: &'static str = "BEADS_DIRECT_SOURCE_FAILED";
-    /// Stable direct-pour source snapshot failure code.
-    pub const DIRECT_SNAPSHOT_FAILED_CODE: &'static str = "BEADS_DIRECT_SNAPSHOT_FAILED";
-
-    /// Stable code for [`BeadComposeError::RelationEndpointInvalid`].
-    pub const RELATION_ENDPOINT_INVALID_CODE: &'static str = "BEADS_RELATION_ENDPOINT_INVALID";
-
-    /// Stable code for [`BeadComposeError::UnknownSchema`].
-    pub const UNKNOWN_SCHEMA_CODE: &'static str = "BEADS_UNKNOWN_SCHEMA";
-
-    /// Stable code for [`BeadComposeError::FormulaPathNotFile`].
-    pub const FORMULA_NOT_FILE_CODE: &'static str = "BEADS_FORMULA_NOT_FILE";
-
-    /// Stable code for [`BeadComposeError::FormulaExtensionUnsupported`].
-    pub const FORMULA_EXTENSION_UNSUPPORTED_CODE: &'static str =
-        "BEADS_FORMULA_EXTENSION_UNSUPPORTED";
-
-    /// Stable code for [`BeadComposeError::TemplatePathInvalid`].
-    pub const TEMPLATE_PATH_INVALID_CODE: &'static str = "BEADS_TEMPLATE_PATH_INVALID";
-
-    /// Stable code for [`BeadComposeError::OutputPathInvalid`].
-    pub const OUTPUT_PATH_INVALID_CODE: &'static str = "BEADS_OUTPUT_PATH_INVALID";
-
-    /// Stable code for [`BeadComposeError::TemplateOutsideWorkingDirectory`].
-    pub const TEMPLATE_OUTSIDE_WORKING_DIR_CODE: &'static str =
-        "BEADS_TEMPLATE_OUTSIDE_WORKING_DIR";
-
-    /// Stable code for [`BeadComposeError::OutputOutsideWorkingDirectory`].
-    pub const OUTPUT_OUTSIDE_WORKING_DIR_CODE: &'static str = "BEADS_OUTPUT_OUTSIDE_WORKING_DIR";
-
-    /// Stable code for [`BeadComposeError::OutputPathSymlink`].
-    pub const OUTPUT_PATH_SYMLINK_CODE: &'static str = "BEADS_OUTPUT_PATH_SYMLINK";
-
-    /// Stable code for [`BeadComposeError::PathNotUtf8`].
-    pub const PATH_NOT_UTF8_CODE: &'static str = "BEADS_PATH_NOT_UTF8";
-
-    /// Stable code for [`BeadComposeError::BeadVariableKeyInvalid`].
-    pub const VARIABLE_KEY_INVALID_CODE: &'static str = "BEADS_VARIABLE_KEY_INVALID";
-
-    /// Stable code for [`BeadComposeError::BeadVariableKeyDuplicate`].
-    pub const VARIABLE_KEY_DUPLICATE_CODE: &'static str = "BEADS_VARIABLE_KEY_DUPLICATE";
-
-    /// Stable code for [`BeadComposeError::BeadVariableValueInvalid`].
-    pub const VARIABLE_VALUE_INVALID_CODE: &'static str = "BEADS_VARIABLE_VALUE_INVALID";
-
-    /// Stable code for [`BeadComposeError::FormulaNameRequired`].
-    pub const FORMULA_NAME_REQUIRED_CODE: &'static str = "BEADS_FORMULA_NAME_REQUIRED";
-
-    /// Stable code for [`BeadComposeError::PourAuthorizationRequired`].
-    pub const POUR_AUTH_REQUIRED_CODE: &'static str = "BEADS_POUR_AUTH_REQUIRED";
-
-    /// Stable code for [`BeadComposeError::PourAuthorizationInvalid`].
-    pub const POUR_AUTH_INVALID_CODE: &'static str = "BEADS_POUR_AUTH_INVALID";
-
-    /// Stable code for [`BeadComposeError::BdUnavailable`].
-    pub const BD_UNAVAILABLE_CODE: &'static str = "BEADS_BD_UNAVAILABLE";
-
-    /// Stable code for [`BeadComposeError::ProcessArgumentInvalid`].
-    pub const PROCESS_ARGUMENT_INVALID_CODE: &'static str = "BEADS_PROCESS_ARGUMENT_INVALID";
-
-    /// Stable code for [`BeadComposeError::ProcessOutputLimitExceeded`].
-    pub const PROCESS_OUTPUT_LIMIT_CODE: &'static str = "BEADS_PROCESS_OUTPUT_LIMIT";
-
-    /// Stable code for [`BeadComposeError::RenderFailed`].
-    pub const RENDER_FAILED_CODE: &'static str = "BEADS_RENDER_FAILED";
-
-    /// Stable code for [`BeadComposeError::CookFailed`].
-    pub const COOK_FAILED_CODE: &'static str = "BEADS_COOK_FAILED";
-
-    /// Stable code for [`BeadComposeError::ActiveRegistryResolutionFailed`].
-    pub const WHERE_FAILED_CODE: &'static str = "BEADS_WHERE_FAILED";
-
-    /// Stable code for [`BeadComposeError::FormulaOutsideActiveRegistry`].
-    pub const FORMULA_OUTSIDE_ACTIVE_REGISTRY_CODE: &'static str =
-        "BEADS_FORMULA_OUTSIDE_ACTIVE_REGISTRY";
-
-    /// Stable code for [`BeadComposeError::FormulaRegistryAmbiguous`].
-    pub const FORMULA_REGISTRY_AMBIGUOUS_CODE: &'static str = "BEADS_FORMULA_REGISTRY_AMBIGUOUS";
-
-    /// Stable code for [`BeadComposeError::PreviewPourFailed`].
-    pub const PREVIEW_POUR_FAILED_CODE: &'static str = "BEADS_PREVIEW_POUR_FAILED";
-
-    /// Stable code for [`BeadComposeError::PourFailed`].
-    pub const POUR_FAILED_CODE: &'static str = "BEADS_POUR_FAILED";
-
-    /// Stable code for [`BeadComposeError::GraphParentNotFound`].
-    pub const GRAPH_PARENT_NOT_FOUND_CODE: &'static str = "BEADS_GRAPH_PARENT_NOT_FOUND";
-
-    /// Stable code for [`BeadComposeError::GraphIdInvalid`].
-    pub const GRAPH_ID_INVALID_CODE: &'static str = "BEADS_GRAPH_ID_INVALID";
-
-    /// Stable code for [`BeadComposeError::GraphScopeMismatch`].
-    pub const GRAPH_SCOPE_MISMATCH_CODE: &'static str = "BEADS_GRAPH_SCOPE_MISMATCH";
-
-    /// Stable code for [`BeadComposeError::GraphFormulaUnsupported`].
-    pub const GRAPH_FORMULA_UNSUPPORTED_CODE: &'static str = "BEADS_GRAPH_FORMULA_UNSUPPORTED";
-
-    /// Stable code for [`BeadComposeError::GraphRelationInvalid`].
-    pub const GRAPH_RELATION_INVALID_CODE: &'static str = "BEADS_GRAPH_RELATION_INVALID";
-
-    /// Stable code for [`BeadComposeError::GraphConflict`].
-    pub const GRAPH_CONFLICT_CODE: &'static str = "BEADS_GRAPH_CONFLICT";
-
-    /// Stable code for [`BeadComposeError::GraphEdgeConflict`].
-    pub const GRAPH_EDGE_CONFLICT_CODE: &'static str = "BEADS_GRAPH_EDGE_CONFLICT";
-
-    /// Stable code for [`BeadComposeError::GraphEdgeMissing`].
-    pub const GRAPH_EDGE_MISSING_CODE: &'static str = "BEADS_GRAPH_EDGE_MISSING";
-
-    /// Stable code for [`BeadComposeError::GraphReadFailed`].
-    pub const GRAPH_READ_FAILED_CODE: &'static str = "BEADS_GRAPH_READ_FAILED";
-
-    /// Stable code for [`BeadComposeError::GraphApplyFailed`].
-    pub const GRAPH_APPLY_FAILED_CODE: &'static str = "BEADS_GRAPH_APPLY_FAILED";
-
-    /// Stable code for [`BeadComposeError::GraphApplyUnconfirmed`].
-    pub const GRAPH_APPLY_UNCONFIRMED_CODE: &'static str = "BEADS_GRAPH_APPLY_UNCONFIRMED";
-
-    /// Stable code an adapter reports when it cannot deserialize a receipt
-    /// returned by this library.
-    pub const RECEIPT_DESERIALIZATION_FAILED_CODE: &'static str =
-        "BEADS_RECEIPT_DESERIALIZATION_FAILED";
-
-    /// Stable code an adapter reports when it cannot serialize a value it is
-    /// returning to its caller (a receipt, graph or request field).
-    pub const OUTPUT_SERIALIZATION_FAILED_CODE: &'static str = "BEADS_OUTPUT_SERIALIZATION_FAILED";
-
-    /// Every `BEADS_GRAPH_*` code, in ADR-0023 table order.
-    pub const GRAPH_CODES: &'static [&'static str] = &[
-        Self::GRAPH_PARENT_NOT_FOUND_CODE,
-        Self::GRAPH_ID_INVALID_CODE,
-        Self::GRAPH_SCOPE_MISMATCH_CODE,
-        Self::GRAPH_FORMULA_UNSUPPORTED_CODE,
-        Self::GRAPH_RELATION_INVALID_CODE,
-        Self::GRAPH_CONFLICT_CODE,
-        Self::GRAPH_EDGE_CONFLICT_CODE,
-        Self::GRAPH_EDGE_MISSING_CODE,
-        Self::GRAPH_READ_FAILED_CODE,
-        Self::GRAPH_APPLY_FAILED_CODE,
-        Self::GRAPH_APPLY_UNCONFIRMED_CODE,
-    ];
-
-    /// Return the stage this error belongs to, or `None` for a request error
-    /// found before any stage ran.
-    #[must_use]
-    pub const fn stage(&self) -> Option<BeadStage> {
-        match self {
-            Self::RenderFailed { .. } => Some(BeadStage::Render),
-            Self::ProcessOutputLimitExceeded { stage, .. } => Some(*stage),
-            Self::GraphIdInvalid { .. }
-            | Self::CookFailed { .. }
-            | Self::BdUnavailable { .. }
-            | Self::ProcessArgumentInvalid { .. } => Some(BeadStage::Validate),
-            Self::ActiveRegistryResolutionFailed { .. }
-            | Self::FormulaOutsideActiveRegistry { .. }
-            | Self::FormulaRegistryAmbiguous { .. } => Some(BeadStage::ResolveActiveRegistry),
-            Self::PreviewPourFailed { .. } => Some(BeadStage::PreviewPour),
-            Self::PourFailed { .. } => Some(BeadStage::Pour),
-            Self::GraphPlanChanged { .. }
-            | Self::GraphPlanPathInvalid { .. }
-            | Self::GraphDirty
-            | Self::GraphDirtyUnknown { .. }
-            | Self::GraphApplyPartial { .. } => Some(BeadStage::Repour),
-            // Graph-stage failures are reported in receipts, whose stage
-            // receipts carry the stage; as a bare error they have none.
-            Self::GraphParentNotFound { .. }
-            | Self::GraphScopeMismatch { .. }
-            | Self::GraphFormulaUnsupported { .. }
-            | Self::GraphRelationInvalid { .. }
-            | Self::GraphConflict { .. }
-            | Self::GraphEdgeConflict { .. }
-            | Self::GraphEdgeMissing { .. }
-            | Self::GraphReadFailed { .. }
-            | Self::GraphApplyFailed { .. }
-            | Self::GraphApplyUnconfirmed { .. }
-            | Self::RelationEndpointInvalid { .. }
-            | Self::RequestReadFailed { .. }
-            | Self::DirectRequestInvalid { .. }
-            | Self::DirectStagingFailed { .. }
-            | Self::DirectSourceFailed { .. }
-            | Self::DirectSnapshotFailed { .. }
-            | Self::RequestDeserializationFailed { .. }
-            | Self::UnknownSchema { .. }
-            | Self::FormulaPathNotFile { .. }
-            | Self::FormulaExtensionUnsupported { .. }
-            | Self::TemplatePathInvalid { .. }
-            | Self::OutputPathInvalid { .. }
-            | Self::TemplateOutsideWorkingDirectory { .. }
-            | Self::OutputOutsideWorkingDirectory { .. }
-            | Self::OutputPathSymlink { .. }
-            | Self::PathNotUtf8 { .. }
-            | Self::BeadVariableKeyInvalid { .. }
-            | Self::BeadVariableKeyDuplicate { .. }
-            | Self::BeadVariableValueInvalid { .. }
-            | Self::FormulaNameRequired
-            | Self::PourAuthorizationRequired
-            | Self::PourAuthorizationInvalid => None,
-        }
+pub(crate) fn with_default_stage(error: Error, stage: BeadStage) -> Error {
+    if error_stage(&error).is_none() {
+        error.with_detail(stage)
+    } else {
+        error
     }
+}
 
-    /// Return whether this error rejects the request itself or reports a
-    /// failure while executing it. The CLI maps these to exit 3 and 2.
-    #[must_use]
-    pub const fn class(&self) -> BeadErrorClass {
-        match self {
-            Self::RequestReadFailed { .. }
-            | Self::DirectRequestInvalid { .. }
-            | Self::RequestDeserializationFailed { .. }
-            | Self::RelationEndpointInvalid { .. }
-            | Self::UnknownSchema { .. }
-            | Self::FormulaPathNotFile { .. }
-            | Self::FormulaExtensionUnsupported { .. }
-            | Self::TemplatePathInvalid { .. }
-            | Self::OutputPathInvalid { .. }
-            | Self::TemplateOutsideWorkingDirectory { .. }
-            | Self::OutputOutsideWorkingDirectory { .. }
-            | Self::OutputPathSymlink { .. }
-            | Self::PathNotUtf8 { .. }
-            | Self::BeadVariableKeyInvalid { .. }
-            | Self::BeadVariableKeyDuplicate { .. }
-            | Self::BeadVariableValueInvalid { .. }
-            | Self::FormulaNameRequired
-            | Self::PourAuthorizationRequired
-            | Self::PourAuthorizationInvalid => BeadErrorClass::Request,
-            Self::DirectStagingFailed { .. }
-            | Self::DirectSourceFailed { .. }
-            | Self::DirectSnapshotFailed { .. }
-            | Self::BdUnavailable { .. }
-            | Self::ProcessArgumentInvalid { .. }
-            | Self::ProcessOutputLimitExceeded { .. }
-            | Self::RenderFailed { .. }
-            | Self::CookFailed { .. }
-            | Self::ActiveRegistryResolutionFailed { .. }
-            | Self::FormulaOutsideActiveRegistry { .. }
-            | Self::FormulaRegistryAmbiguous { .. }
-            | Self::PreviewPourFailed { .. }
-            | Self::PourFailed { .. }
-            | Self::GraphParentNotFound { .. }
-            | Self::GraphIdInvalid { .. }
-            | Self::GraphScopeMismatch { .. }
-            | Self::GraphFormulaUnsupported { .. }
-            | Self::GraphRelationInvalid { .. }
-            | Self::GraphPlanChanged { .. }
-            | Self::GraphDirty
-            | Self::GraphDirtyUnknown { .. }
-            | Self::GraphApplyPartial { .. }
-            | Self::GraphConflict { .. }
-            | Self::GraphEdgeConflict { .. }
-            | Self::GraphEdgeMissing { .. }
-            | Self::GraphReadFailed { .. }
-            | Self::GraphApplyFailed { .. }
-            | Self::GraphApplyUnconfirmed { .. }
-            | Self::GraphPlanPathInvalid { .. } => BeadErrorClass::Execution,
-        }
+/// Return the stable wire code of a Beads error.
+#[must_use]
+pub fn error_code(error: &Error) -> &'static str {
+    error.code().wire()
+}
+
+/// Whether `error` carries one of `codes`.
+pub(crate) fn is_code(error: &Error, set: &[Code]) -> bool {
+    set.contains(&error.code())
+}
+
+/// Return recovery guidance from the same source used by text and JSON.
+pub(crate) fn error_recovery(error: &Error) -> Option<String> {
+    error.fields().hints.pop().filter(|hint| !hint.is_empty())
+}
+
+/// Missing edges of a refused attach, in plan order.
+#[derive(Clone, Debug)]
+pub struct MissingEdges(pub Vec<MissingEdge>);
+
+/// The bd command, exit status and cause of a failed or unconfirmed graph command.
+#[derive(Clone, Debug, Serialize)]
+pub struct GraphCommand {
+    /// Attempted bd argv, or empty for local plan preflight.
+    pub command: Vec<String>,
+    /// Exit status, or `None` for local preflight or a signal.
+    pub status: Option<i32>,
+    /// Short diagnostic for the process, parse, or response-shape failure.
+    pub cause: String,
+}
+
+/// The two beads and edge types of an `EdgeConflict`.
+#[derive(Clone, Debug, Serialize)]
+pub struct EdgeConflict {
+    /// Dependent bead.
+    pub from: BeadId,
+    /// Dependency bead.
+    pub to: BeadId,
+    /// Existing edge type.
+    pub existing: GraphDependencyType,
+    /// Requested edge type.
+    pub requested: GraphDependencyType,
+}
+
+/// The path and rule of a refused output or graph-plan path.
+#[derive(Clone, Debug)]
+pub struct PathRule {
+    /// Refused path as presented to the caller.
+    pub path: PathBuf,
+    /// Why the path was refused; empty for a symbolic link.
+    pub rule: String,
+}
+
+/// The rendering failure text without its row prefix.
+#[derive(Clone, Debug)]
+pub(crate) struct RenderMessage(pub(crate) String);
+
+/// A staging cleanup failure that followed the primary failure.
+#[derive(Debug)]
+pub(crate) struct Cleanup {
+    pub(crate) path: PathBuf,
+    pub(crate) cleanup: std::io::Error,
+}
+
+fn object<const N: usize>(entries: [(&'static str, Field); N]) -> Field {
+    Field::Object(
+        entries
+            .into_iter()
+            .map(|(key, value)| (key.into(), value))
+            .collect(),
+    )
+}
+
+fn value_field(value: &Value) -> Field {
+    match value {
+        Value::Null => Field::Null,
+        Value::Bool(value) => (*value).into(),
+        Value::String(value) => value.clone().into(),
+        Value::Number(value) => value
+            .as_i64()
+            .map(Field::Int)
+            .or_else(|| value.as_u64().map(Field::UInt))
+            .unwrap_or_else(|| {
+                // serde_json::Number without arbitrary_precision only stores finite numbers.
+                Field::Float(
+                    value
+                        .as_f64()
+                        .and_then(Finite::new)
+                        .expect("serde_json numbers are finite"),
+                )
+            }),
+        Value::Array(values) => Field::List(values.iter().map(value_field).collect()),
+        Value::Object(values) => Field::Object(
+            values
+                .iter()
+                .map(|(key, value)| (key.clone().into(), value_field(value)))
+                .collect(),
+        ),
     }
+}
 
-    /// Return the stable protocol code for this condition.
-    #[must_use]
-    pub const fn code(&self) -> &'static str {
-        match self {
-            Self::DirectRequestInvalid { .. } => Self::DIRECT_REQUEST_INVALID_CODE,
-            Self::DirectStagingFailed { .. } => Self::DIRECT_STAGING_FAILED_CODE,
-            Self::DirectSourceFailed { .. } => Self::DIRECT_SOURCE_FAILED_CODE,
-            Self::DirectSnapshotFailed { .. } => Self::DIRECT_SNAPSHOT_FAILED_CODE,
-            Self::RequestReadFailed { .. } => Self::REQUEST_READ_FAILED_CODE,
-            Self::RequestDeserializationFailed { .. } => Self::REQUEST_DESERIALIZATION_FAILED_CODE,
-            Self::RelationEndpointInvalid { .. } => Self::RELATION_ENDPOINT_INVALID_CODE,
-            Self::UnknownSchema { .. } => Self::UNKNOWN_SCHEMA_CODE,
-            Self::FormulaPathNotFile { .. } => Self::FORMULA_NOT_FILE_CODE,
-            Self::FormulaExtensionUnsupported { .. } => Self::FORMULA_EXTENSION_UNSUPPORTED_CODE,
-            Self::TemplatePathInvalid { .. } => Self::TEMPLATE_PATH_INVALID_CODE,
-            Self::OutputPathInvalid { .. } | Self::GraphPlanPathInvalid { .. } => {
-                Self::OUTPUT_PATH_INVALID_CODE
+impl Detail for Cleanup {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "cleanup",
+            object([
+                ("path", self.path.as_path().into()),
+                ("cleanup", self.cleanup.to_string().into()),
+            ]),
+        )
+    }
+}
+
+impl Detail for RenderMessage {
+    fn field(&self) -> (&'static str, Field) {
+        ("render_message", self.0.clone().into())
+    }
+}
+
+impl Detail for PathRule {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "path_rule",
+            object([
+                ("path", self.path.as_path().into()),
+                ("rule", self.rule.clone().into()),
+            ]),
+        )
+    }
+}
+
+macro_rules! text_detail {
+    ($type:ty, $key:literal) => {
+        impl Detail for $type {
+            fn field(&self) -> (&'static str, Field) {
+                ($key, self.to_string().into())
             }
-            Self::TemplateOutsideWorkingDirectory { .. } => Self::TEMPLATE_OUTSIDE_WORKING_DIR_CODE,
-            Self::OutputOutsideWorkingDirectory { .. } => Self::OUTPUT_OUTSIDE_WORKING_DIR_CODE,
-            Self::OutputPathSymlink { .. } => Self::OUTPUT_PATH_SYMLINK_CODE,
-            Self::PathNotUtf8 { .. } => Self::PATH_NOT_UTF8_CODE,
-            Self::BeadVariableKeyInvalid { .. } => Self::VARIABLE_KEY_INVALID_CODE,
-            Self::BeadVariableKeyDuplicate { .. } => Self::VARIABLE_KEY_DUPLICATE_CODE,
-            Self::BeadVariableValueInvalid { .. } => Self::VARIABLE_VALUE_INVALID_CODE,
-            Self::FormulaNameRequired => Self::FORMULA_NAME_REQUIRED_CODE,
-            Self::PourAuthorizationRequired => Self::POUR_AUTH_REQUIRED_CODE,
-            Self::PourAuthorizationInvalid => Self::POUR_AUTH_INVALID_CODE,
-            Self::BdUnavailable { .. } => Self::BD_UNAVAILABLE_CODE,
-            Self::ProcessArgumentInvalid { .. } => Self::PROCESS_ARGUMENT_INVALID_CODE,
-            Self::ProcessOutputLimitExceeded { .. } => Self::PROCESS_OUTPUT_LIMIT_CODE,
-            Self::RenderFailed { .. } => Self::RENDER_FAILED_CODE,
-            Self::CookFailed { .. } => Self::COOK_FAILED_CODE,
-            Self::ActiveRegistryResolutionFailed { .. } => Self::WHERE_FAILED_CODE,
-            Self::FormulaOutsideActiveRegistry { .. } => Self::FORMULA_OUTSIDE_ACTIVE_REGISTRY_CODE,
-            Self::FormulaRegistryAmbiguous { .. } => Self::FORMULA_REGISTRY_AMBIGUOUS_CODE,
-            Self::PreviewPourFailed { .. } => Self::PREVIEW_POUR_FAILED_CODE,
-            Self::PourFailed { .. } => Self::POUR_FAILED_CODE,
-            Self::GraphParentNotFound { .. } => Self::GRAPH_PARENT_NOT_FOUND_CODE,
-            Self::GraphIdInvalid { .. } => Self::GRAPH_ID_INVALID_CODE,
-            Self::GraphScopeMismatch { .. } => Self::GRAPH_SCOPE_MISMATCH_CODE,
-            Self::GraphFormulaUnsupported { .. } => Self::GRAPH_FORMULA_UNSUPPORTED_CODE,
-            Self::GraphRelationInvalid { .. } => Self::GRAPH_RELATION_INVALID_CODE,
-            Self::GraphPlanChanged { .. } | Self::GraphConflict { .. } => Self::GRAPH_CONFLICT_CODE,
-            Self::GraphDirty => "BEADS_GRAPH_DIRTY",
-            Self::GraphDirtyUnknown { .. } => "BEADS_GRAPH_DIRTY_UNKNOWN",
-            Self::GraphApplyPartial { .. } => "BEADS_GRAPH_APPLY_PARTIAL",
-            Self::GraphEdgeConflict { .. } => Self::GRAPH_EDGE_CONFLICT_CODE,
-            Self::GraphEdgeMissing { .. } => Self::GRAPH_EDGE_MISSING_CODE,
-            Self::GraphReadFailed { .. } => Self::GRAPH_READ_FAILED_CODE,
-            Self::GraphApplyFailed { .. } => Self::GRAPH_APPLY_FAILED_CODE,
-            Self::GraphApplyUnconfirmed { .. } => Self::GRAPH_APPLY_UNCONFIRMED_CODE,
         }
+    };
+}
+text_detail!(BeadStage, "stage");
+text_detail!(GraphIdField, "field");
+text_detail!(GraphFormulaUnsupportedReason, "reason");
+text_detail!(GraphRelationInvalidReason, "reason");
+text_detail!(RelationRuleInvalidReason, "reason");
+text_detail!(GraphConflictReason, "reason");
+
+impl Detail for EdgeConflict {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "conflict",
+            object([
+                ("from", self.from.as_str().into()),
+                ("to", self.to.as_str().into()),
+                ("existing", self.existing.to_string().into()),
+                ("requested", self.requested.to_string().into()),
+            ]),
+        )
     }
 }
 
-/// Whether a [`BeadComposeError`] rejects the request or reports an execution
-/// failure.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum BeadErrorClass {
-    /// The request is malformed or not permitted; nothing ran (CLI exit 3).
-    Request,
-    /// A stage failed while executing a valid request (CLI exit 2).
-    Execution,
+impl Detail for MissingEdges {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "missing_edges",
+            Field::List(
+                self.0
+                    .iter()
+                    .zip(missing_edge_commands(&self.0))
+                    .map(|(edge, command)| {
+                        object([
+                            ("from", edge.from.as_str().into()),
+                            ("to", edge.to.as_str().into()),
+                            ("command", command.into()),
+                        ])
+                    })
+                    .collect(),
+            ),
+        )
+    }
 }
 
-/// Closed wire vocabulary for `GraphRelationInvalidReason` (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum GraphRelationInvalidReason {
-    /// The `unknown_step` refusal reason.
-    UnknownStep,
-    /// The `self_edge` refusal reason.
-    SelfEdge,
-    /// The `no_step` refusal reason.
-    NoStep,
-    /// The `duplicate` refusal reason.
-    Duplicate,
-    /// The `parent_pair` refusal reason.
-    ParentPair,
-    /// The `bead_not_found` refusal reason.
-    BeadNotFound,
-    /// The `registry_pour` refusal reason.
-    RegistryPour,
+impl Detail for GraphCommand {
+    fn field(&self) -> (&'static str, Field) {
+        (
+            "graph_command",
+            object([
+                ("command", self.command.clone().into()),
+                ("status", self.status.map(i64::from).into()),
+                ("cause", self.cause.clone().into()),
+            ]),
+        )
+    }
 }
 
-impl std::fmt::Display for GraphRelationInvalidReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::UnknownStep => "unknown_step",
-            Self::SelfEdge => "self_edge",
-            Self::NoStep => "no_step",
-            Self::Duplicate => "duplicate",
-            Self::ParentPair => "parent_pair",
-            Self::BeadNotFound => "bead_not_found",
-            Self::RegistryPour => "registry_pour",
+impl Detail for GraphApplyPartial {
+    fn field(&self) -> (&'static str, Field) {
+        ("partial", value_field(&json!(self)))
+    }
+}
+
+/// An error's message followed by each cause and the template line where it has one.
+pub(crate) fn error_chain(error: &(dyn StdError + 'static)) -> String {
+    let mut links = Vec::new();
+    let mut current = Some(error);
+    while let Some(link) = current {
+        links.push(
+            match link
+                .downcast_ref::<Error>()
+                .and_then(sc_composer::render_site)
+            {
+                Some(site) => format!("{link} (in {site})"),
+                None => link.to_string(),
+            },
+        );
+        current = link.source();
+    }
+    links.join(": ")
+}
+
+fn with_source_opt(
+    error: Error,
+    source: Option<impl Into<Box<dyn StdError + Send + Sync>>>,
+) -> Error {
+    match source {
+        Some(source) => error.with_source(source),
+        None => error,
+    }
+}
+
+/// Mark `error` as the primary failure whose private staging could not be removed.
+#[must_use]
+pub fn cleanup_failed(error: Error, path: PathBuf, cleanup: std::io::Error) -> Error {
+    error.with_detail(Cleanup { path, cleanup })
+}
+
+/// The request file could not be read as UTF-8.
+#[must_use]
+pub fn request_read_failed(path: &Path, source: std::io::Error) -> Error {
+    codes::beads_request_read_failed(path.display())
+        .with_field("path", path)
+        .with_field("kind", format!("{:?}", source.kind()))
+        .with_source(source)
+}
+
+/// A direct-pour staging, source or snapshot step failed (`code` names which).
+#[must_use]
+pub fn direct_failure(code: Code, path: &Path, source: Box<dyn StdError + Send + Sync>) -> Error {
+    let cause = source.to_string();
+    Error::new(code, &[&path.display()])
+        .with_field("path", path)
+        .with_field("cause", cause)
+        .with_source(source)
+}
+
+/// A template path could not be normalized safely.
+#[must_use]
+pub fn template_path_invalid(
+    path: &Path,
+    source: Option<Box<dyn StdError + Send + Sync>>,
+) -> Error {
+    with_source_opt(codes::beads_template_path_invalid(path.display()), source)
+}
+
+/// Rendering failed, optionally with its underlying cause.
+#[must_use]
+pub fn render_failed(
+    message: impl std::fmt::Display,
+    source: Option<Box<dyn StdError + Send + Sync>>,
+) -> Error {
+    let message = message.to_string();
+    // A cause carries the text; the row's own message only names it when there is none.
+    let shown = if source.is_some() {
+        String::new()
+    } else {
+        format!(": {message}")
+    };
+    with_source_opt(codes::beads_render_failed(&shown), source).with_detail(RenderMessage(message))
+}
+
+/// `bd where --json` failed or returned unusable output.
+#[must_use]
+pub fn where_failed(source: Option<Box<dyn StdError + Send + Sync>>) -> Error {
+    with_source_opt(codes::beads_where_failed(), source)
+}
+
+/// The rendered-formula output path could not be normalized.
+#[must_use]
+pub fn output_path_invalid(path: &Path, rule: impl std::fmt::Display) -> Error {
+    let rule = rule.to_string();
+    let error = codes::beads_output_path_invalid(path.display(), &rule);
+    error
+        .with_field("field", "rendered_formula")
+        .with_field("value", path)
+        .with_detail(PathRule {
+            path: path.to_path_buf(),
+            rule,
         })
-    }
 }
 
-/// Closed wire vocabulary for `GraphFormulaUnsupportedReason` (ADR-0023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[non_exhaustive]
-#[serde(rename_all = "snake_case")]
-pub enum GraphFormulaUnsupportedReason {
-    /// The `not_utf8` refusal reason.
-    NotUtf8,
-    /// The `vars_declared` refusal reason.
-    VarsDeclared,
-    /// The `bead_variables_set` refusal reason.
-    BeadVariablesSet,
-    /// The `composition` refusal reason.
-    Composition,
-    /// The `unknown_key` refusal reason.
-    UnknownKey,
-    /// The `step_construct` refusal reason.
-    StepConstruct,
-    /// The `reserved_metadata` refusal reason.
-    ReservedMetadata,
-    /// The `label_comma` refusal reason.
-    LabelComma,
-    /// The `step_graph` refusal reason.
-    StepGraph,
+/// The final output path is a symbolic link and cannot be written safely.
+#[must_use]
+pub fn output_path_symlink(path: &Path) -> Error {
+    codes::beads_output_path_symlink(path.display()).with_detail(PathRule {
+        path: path.to_path_buf(),
+        rule: String::new(),
+    })
 }
 
-impl std::fmt::Display for GraphFormulaUnsupportedReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::NotUtf8 => "not_utf8",
-            Self::VarsDeclared => "vars_declared",
-            Self::BeadVariablesSet => "bead_variables_set",
-            Self::Composition => "composition",
-            Self::UnknownKey => "unknown_key",
-            Self::StepConstruct => "step_construct",
-            Self::ReservedMetadata => "reserved_metadata",
-            Self::LabelComma => "label_comma",
-            Self::StepGraph => "step_graph",
+/// The graph-plan output path cannot be written safely.
+#[must_use]
+pub fn graph_plan_path_invalid(path: &Path, rule: impl std::fmt::Display) -> Error {
+    let rule = rule.to_string();
+    codes::beads_graph_plan_path_invalid(path.display(), &rule)
+        .with_field("field", "graph_plan")
+        .with_field("value", path)
+        .with_field("rule", rule)
+}
+
+/// A bd stage exceeded the per-stream output capture policy.
+#[must_use]
+pub fn process_output_limit(stage: BeadStage, limit_bytes: usize) -> Error {
+    codes::beads_process_output_limit(stage, limit_bytes).with_detail(stage)
+}
+
+/// A Beads variable value contains a byte that cannot be passed in argv.
+#[must_use]
+pub fn variable_value_invalid(key: impl std::fmt::Display, value: &str) -> Error {
+    codes::beads_variable_value_invalid(key, format!("{value:?}"))
+}
+
+/// `ParentNotFound` condition from ADR-0023.
+#[must_use]
+pub fn graph_parent_not_found(parent: &BeadId) -> Error {
+    codes::beads_graph_parent_not_found(parent).with_field("parent", parent.to_string())
+}
+
+/// `IdInvalid` condition from ADR-0023.
+#[must_use]
+pub fn graph_id_invalid(field: GraphIdField, value: &str) -> Error {
+    codes::beads_graph_id_invalid(field, value, field.rule())
+        .with_field("value", value)
+        .with_detail(field)
+        .with_field("rule", field.rule())
+}
+
+/// `ScopeMismatch` condition from ADR-0023.
+#[must_use]
+pub fn graph_scope_mismatch(field: GraphIdField, value: &str) -> Error {
+    codes::beads_graph_scope_mismatch(field, value)
+        .with_field("value", value)
+        .with_detail(field)
+}
+
+/// `FormulaUnsupported` condition from ADR-0023.
+#[must_use]
+pub fn graph_formula_unsupported(reason: GraphFormulaUnsupportedReason) -> Error {
+    codes::beads_graph_formula_unsupported(reason).with_detail(reason)
+}
+
+/// `RelationInvalid` condition from ADR-0023.
+#[must_use]
+pub fn graph_relation_invalid(index: usize, reason: GraphRelationInvalidReason) -> Error {
+    codes::beads_graph_relation_invalid(index, reason)
+        .with_field("index", index)
+        .with_detail(reason)
+}
+
+/// A formula relation-rule sidecar could not be read or expanded.
+#[must_use]
+pub fn relation_rule_invalid(
+    path: &Path,
+    reason: RelationRuleInvalidReason,
+    detail: &str,
+) -> Error {
+    codes::beads_relation_rule_invalid(path.display(), reason, detail)
+        .with_field("path", path)
+        .with_field("detail", detail)
+        .with_detail(reason)
+}
+
+/// `Conflict` condition from ADR-0023.
+#[must_use]
+pub fn graph_conflict(id: &BeadId, reason: GraphConflictReason) -> Error {
+    codes::beads_graph_conflict(id, reason)
+        .with_field("id", id.to_string())
+        .with_detail(reason)
+}
+
+/// The existing graph differs from the requested pour.
+#[must_use]
+pub fn graph_plan_changed(reason: GraphConflictReason, changes: &[GraphChange]) -> Error {
+    codes::beads_graph_plan_changed(reason, change_summary(changes))
+        .with_detail(reason)
+        .with_field("changes", value_field(&json!(changes)))
+}
+
+/// `EdgeConflict` condition from ADR-0023.
+#[must_use]
+pub fn graph_edge_conflict(conflict: EdgeConflict) -> Error {
+    let EdgeConflict {
+        from,
+        to,
+        existing,
+        requested,
+    } = &conflict;
+    let error = codes::beads_graph_edge_conflict(from, to, existing, requested);
+    error.with_detail(conflict)
+}
+
+/// `EdgeMissing` condition from ADR-0023.
+#[must_use]
+pub fn graph_edge_missing(edges: Vec<MissingEdge>) -> Error {
+    codes::beads_graph_edge_missing(missing_edge_commands(&edges).join("; "))
+        .with_detail(MissingEdges(edges))
+}
+
+fn graph_status(status: Option<i32>) -> String {
+    status.map_or_else(|| "none".to_owned(), |status| status.to_string())
+}
+
+/// `ReadFailed` condition from ADR-0023.
+#[must_use]
+pub fn graph_read_failed(failure: GraphCommand) -> Error {
+    let command = format!("{:?}", failure.command);
+    let error =
+        codes::beads_graph_read_failed(command, graph_status(failure.status), &failure.cause);
+    error.with_detail(failure)
+}
+
+/// `ApplyFailed` condition from ADR-0023.
+#[must_use]
+pub fn graph_apply_failed(failure: GraphCommand) -> Error {
+    let recovery = graph_apply_recovery(&failure.command);
+    let command = format!("{:?}", failure.command);
+    let status = graph_status(failure.status);
+    let error = codes::beads_graph_apply_failed(command, status, &failure.cause, recovery);
+    error.with_detail(failure)
+}
+
+/// `ApplyUnconfirmed` condition from ADR-0023: bd exited 0 but its response
+/// could not be consumed, so its transaction may have committed.
+#[must_use]
+pub fn graph_apply_unconfirmed(command: Vec<String>, cause: String, ids: &[BeadId]) -> Error {
+    let reconcile = unconfirmed_apply_reconcile(ids);
+    let error = codes::beads_graph_apply_unconfirmed(format!("{command:?}"), &cause, reconcile);
+    error
+        .with_field(
+            "ids",
+            ids.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        )
+        .with_detail(GraphCommand {
+            command,
+            status: None,
+            cause,
         })
-    }
+}
+
+/// The database cleanliness could not be determined.
+#[must_use]
+pub fn graph_dirty_unknown(cause: &str, cause_code: &str) -> Error {
+    codes::beads_graph_dirty_unknown(cause)
+        .with_field("reason", "unknown")
+        .with_field("cause", cause)
+        .with_field("cause_code", cause_code)
+}
+
+/// The database contains uncommitted changes.
+#[must_use]
+pub fn graph_dirty() -> Error {
+    codes::beads_graph_dirty().with_field("reason", "dirty")
+}
+
+/// Revision stopped after one or more operations.
+#[must_use]
+pub fn graph_apply_partial(details: GraphApplyPartial) -> Error {
+    let recovery = if details.outcome_uncertain {
+        messages::PARTIAL_UNCERTAIN_RECOVERY
+    } else {
+        messages::PARTIAL_RECOVERY
+    };
+    codes::beads_graph_apply_partial(&details, recovery).with_detail(details)
 }
 
 fn unconfirmed_apply_reconcile(ids: &[BeadId]) -> String {
     if ids.is_empty() {
-        return String::from("find the molecule with bd list and reconcile before pouring again");
+        return messages::RECONCILE_NO_IDS.to_owned();
     }
     let ids = ids
         .iter()
         .map(|id| shell_quote(id.as_str()))
         .collect::<Vec<_>>()
         .join(" ");
-    format!("reconcile with bd show {ids} before pouring again")
+    sc_error::fill(messages::RECONCILE_IDS, &[&ids])
 }
 
-fn missing_edge_commands(edges: &[MissingEdge]) -> String {
+/// Return shell-safe repair commands in the same order as the missing edges.
+#[must_use]
+pub fn missing_edge_commands(edges: &[MissingEdge]) -> Vec<String> {
     edges
         .iter()
         .map(|edge| {
@@ -953,14 +686,292 @@ fn missing_edge_commands(edges: &[MissingEdge]) -> String {
                 shell_quote(&edge.kind.to_string())
             )
         })
-        .collect::<Vec<_>>()
-        .join("; ")
+        .collect()
 }
 
-impl GraphIdField {
-    /// Return the grammar rule an identifier of this field must satisfy.
-    #[must_use]
-    pub fn rule(self) -> &'static str {
-        graph_id_rule(self)
+#[cfg(test)]
+mod recovery_tests {
+    use super::{
+        GraphCommand, error_recovery, graph_dirty, graph_dirty_unknown, graph_read_failed,
+    };
+    use crate::contract::BeadStage;
+
+    #[test]
+    fn graph_dirty_text_uses_shared_recovery_with_sentence_case() {
+        let errors = [
+            graph_dirty(),
+            graph_dirty_unknown("probe unavailable", "PROBE_FAILED"),
+        ];
+
+        for error in errors {
+            let recovery = error_recovery(&error).expect("recovery guidance");
+            let display = error.to_string();
+            assert!(display.to_lowercase().contains(&recovery.to_lowercase()));
+            assert!(display.contains("; run "));
+        }
+    }
+
+    #[test]
+    fn displayed_stage_and_graph_status_are_not_debug_wrapped() {
+        let output_limit = super::process_output_limit(BeadStage::Repour, 64).to_string();
+        assert!(output_limit.contains("repour"), "{output_limit}");
+        assert!(!output_limit.contains("Repour"), "{output_limit}");
+
+        let graph_failure = |status| {
+            graph_read_failed(GraphCommand {
+                command: vec!["bd".into(), "show".into()],
+                status,
+                cause: "controlled failure".into(),
+            })
+        };
+        assert!(graph_failure(Some(7)).to_string().contains('7'));
+        let signaled = graph_failure(None).to_string();
+        assert!(signaled.contains("none"), "{signaled}");
+        assert!(!signaled.contains("None"), "{signaled}");
+    }
+}
+
+#[cfg(test)]
+mod detail_field_tests {
+    use super::*;
+    use crate::revision::GraphField;
+
+    fn field<T: Detail>(detail: &T) -> (&'static str, Value) {
+        let (key, value) = detail.field();
+        (key, serde_json::from_str(&value.to_json()).unwrap())
+    }
+
+    fn bead(value: &str) -> BeadId {
+        BeadId::new(value).unwrap()
+    }
+    fn kind(value: &str) -> GraphDependencyType {
+        GraphDependencyType::try_from(value.to_owned()).unwrap()
+    }
+
+    #[test]
+    fn cleanup_detail_emits_every_field() {
+        let detail = Cleanup {
+            path: "staging".into(),
+            cleanup: std::io::Error::other("cleanup denied"),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "cleanup",
+                json!({"path":"staging","cleanup":"cleanup denied"})
+            )
+        );
+    }
+
+    #[test]
+    fn render_message_detail_emits_its_text() {
+        assert_eq!(
+            field(&RenderMessage("render refused".into())),
+            ("render_message", json!("render refused"))
+        );
+    }
+
+    #[test]
+    fn path_rule_detail_emits_every_field() {
+        assert_eq!(
+            field(&PathRule {
+                path: "output".into(),
+                rule: "must be confined".into()
+            }),
+            (
+                "path_rule",
+                json!({"path":"output","rule":"must be confined"})
+            )
+        );
+    }
+
+    #[test]
+    fn bead_stage_detail_uses_its_wire_value() {
+        assert_eq!(field(&BeadStage::Repour), ("stage", json!("repour")));
+    }
+
+    #[test]
+    fn graph_identifier_detail_is_text_on_both_error_sites() {
+        assert_eq!(field(&GraphIdField::Ref), ("field", json!("ref")));
+        let invalid = graph_id_invalid(GraphIdField::Ref, "bad ref");
+        let mismatch = graph_scope_mismatch(GraphIdField::Ref, "other");
+        let document: Value = serde_json::from_str(&invalid.to_json()).unwrap();
+        assert_eq!(document["details"]["field"], "ref");
+        assert_eq!(document["details"]["rule"], GraphIdField::Ref.rule());
+        let document: Value = serde_json::from_str(&mismatch.to_json()).unwrap();
+        assert_eq!(document["details"]["field"], "ref");
+        assert!(document["details"].get("rule").is_none());
+    }
+
+    #[test]
+    fn formula_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&GraphFormulaUnsupportedReason::NotUtf8),
+            ("reason", json!("not_utf8"))
+        );
+    }
+
+    #[test]
+    fn relation_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&GraphRelationInvalidReason::SelfEdge),
+            ("reason", json!("self_edge"))
+        );
+    }
+
+    #[test]
+    fn relation_rule_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&RelationRuleInvalidReason::UnknownOption),
+            ("reason", json!("unknown_option"))
+        );
+    }
+
+    #[test]
+    fn conflict_reason_detail_uses_its_wire_value() {
+        assert_eq!(
+            field(&GraphConflictReason::NotOwned),
+            ("reason", json!("not_owned"))
+        );
+    }
+
+    #[test]
+    fn edge_conflict_detail_emits_every_field() {
+        let detail = EdgeConflict {
+            from: bead("parent.build"),
+            to: bead("parent.test"),
+            existing: kind("related"),
+            requested: kind("blocks"),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "conflict",
+                json!({"from":"parent.build","to":"parent.test","existing":"related","requested":"blocks"})
+            )
+        );
+    }
+
+    #[test]
+    fn missing_edges_detail_preserves_order_and_repair_commands() {
+        let detail = MissingEdges(vec![
+            MissingEdge {
+                from: bead("parent.build"),
+                to: bead("parent.test"),
+                kind: kind("blocks"),
+            },
+            MissingEdge {
+                from: bead("parent.test"),
+                to: bead("parent"),
+                kind: kind("related"),
+            },
+        ]);
+        assert_eq!(
+            field(&detail),
+            (
+                "missing_edges",
+                json!([
+                    {"from":"parent.build","to":"parent.test","command":"bd dep add 'parent.build' 'parent.test' --type 'blocks'"},
+                    {"from":"parent.test","to":"parent","command":"bd dep add 'parent.test' 'parent' --type 'related'"},
+                ])
+            )
+        );
+    }
+
+    #[test]
+    fn graph_command_detail_emits_every_field() {
+        let detail = GraphCommand {
+            command: vec!["bd".into(), "show".into(), "parent".into()],
+            status: Some(7),
+            cause: "read refused".into(),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "graph_command",
+                json!({"command":["bd","show","parent"],"status":7,"cause":"read refused"})
+            )
+        );
+    }
+
+    #[test]
+    fn graph_command_status_none_is_null() {
+        let detail = GraphCommand {
+            command: vec![],
+            status: None,
+            cause: "signaled".into(),
+        };
+        assert_eq!(
+            field(&detail),
+            (
+                "graph_command",
+                json!({"command":[],"status":null,"cause":"signaled"})
+            )
+        );
+    }
+
+    #[test]
+    fn partial_graph_detail_emits_every_field_and_nested_change_values() {
+        let runtime_key = ["dynamic", "key"].join("_");
+        let detail = GraphApplyPartial {
+            applied: vec![GraphChange::FieldChange {
+                bead: bead("parent.build"),
+                status: "open".into(),
+                field: GraphField::Metadata,
+                before: json!({runtime_key.clone(): [i64::MIN, u64::MAX, 0.1, null]}),
+                after: json!({runtime_key: {"retained":true}}),
+            }],
+            pending: vec![GraphChange::MarkRemovedNode {
+                bead: bead("parent.old"),
+                status: "closed".into(),
+                remove_command: "bd delete parent.old".into(),
+            }],
+            outcome_uncertain: true,
+            cause_code: "BD_FAILED".into(),
+            failed_operation: "update parent.build".into(),
+            cause: "write unconfirmed".into(),
+        };
+        assert_eq!(field(&detail), ("partial", json!(detail)));
+    }
+
+    #[test]
+    fn document_schema_declares_product_neutral_code_pattern() {
+        let schema: Value =
+            serde_json::from_str(include_str!("../../sc-error/schema/error-1.json")).unwrap();
+        assert_eq!(schema["properties"]["code"]["pattern"], "^[A-Z][A-Z0-9_]*$");
+        let document: Value = serde_json::from_str(&codes::beads_graph_dirty().to_json()).unwrap();
+        let code = document["code"].as_str().unwrap();
+        assert_eq!(code, "BEADS_GRAPH_DIRTY");
+        assert!(code.as_bytes()[0].is_ascii_uppercase());
+        assert!(
+            code.bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+        );
+    }
+
+    #[test]
+    fn explicit_process_stage_wins_over_the_boundary_default() {
+        let error = process_output_limit(BeadStage::Attach, 123);
+        let error = with_default_stage(error, BeadStage::Request);
+        assert_eq!(error_stage(&error), Some(BeadStage::Attach));
+        assert!(error.to_json().contains(r#""stage":"attach""#));
+    }
+
+    #[test]
+    fn transitional_details_round_trip_runtime_keys_and_all_json_values() {
+        let key = ["runtime", "key"].join("/");
+        let value = json!({key: {"values":[null, true, "text", i64::MIN, u64::MAX, 0.1, 1.0, -0.0], "nested": {"key":"value"}}});
+        let detail = value_field(&value);
+        assert_eq!(
+            serde_json::from_str::<Value>(&detail.to_json()).unwrap(),
+            value
+        );
+        let document: Value = serde_json::from_str(
+            &codes::beads_graph_dirty()
+                .with_field("details", detail)
+                .to_json(),
+        )
+        .unwrap();
+        assert_eq!(document["details"]["details"], value);
     }
 }

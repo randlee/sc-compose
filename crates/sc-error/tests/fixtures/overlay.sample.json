@@ -1,0 +1,9 @@
+{
+  "schema": "sc-error/overlay/1",
+  "adapter": "demo-cli",
+  "codes": {
+    "DEMO_INPUT_INVALID": {
+      "exit_status": 2
+    }
+  }
+}

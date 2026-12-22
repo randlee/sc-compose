@@ -109,6 +109,428 @@
         "code": null
       },
       "regression_test": "crates/sc-compose/tests/adr0026_d9_pass2_newline.rs::pass_two_preserves_variable_line_breaks"
+    },
+    {
+      "id": "Z2.1-PASS-INPUTS",
+      "decision": "Pass groups without --all, global inputs before --pass without --all, and global inputs mixed with --all fail with exit 3 and ERR_USAGE.",
+      "issue": "https://github.com/randlee/sc-compose/issues/1203",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand comp-phase-z.14 option A (issue #1203), relayed by team-lead in ATM 01M9TRP5WN2SEABG0FW0AXDA3P; initial Z2.1 approval relayed in ATM 01M9T0VNKBTB7385B321TBBY1N; code renamed from ERR_CONFIG_PARSE to ERR_USAGE, exit unchanged, Rand 2026-12-21 'both approved' to arch-comp (comp-phase-ab.258)",
+        "date": "2026-12-14"
+      },
+      "reproduction": {
+        "revision": "f4fda4b9",
+        "version": "sc-compose 1.7.0",
+        "build_command": "git worktree add --detach /tmp/tanym-v170-own f4fda4b9 && CARGO_BUILD_JOBS=6 CARGO_TARGET_DIR=/tmp/tanym-v170-own-target cargo build --manifest-path /tmp/tanym-v170-own/Cargo.toml -p sc-compose"
+      },
+      "cases": [
+        {
+          "case": "global --var or --var-file before --pass without --all",
+          "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --var name=global --pass 1 --var name=pass --json",
+          "before": {
+            "exit": 0,
+            "code": null,
+            "rendered_body": "global"
+          },
+          "after": {
+            "exit": 3,
+            "code": "ERR_USAGE"
+          },
+          "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
+        },
+        {
+          "case": "--pass groups without --all",
+          "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --pass 1 --var name=pass --json",
+          "before": {
+            "exit": 0,
+            "code": null,
+            "rendered_body": ""
+          },
+          "after": {
+            "exit": 3,
+            "code": "ERR_USAGE"
+          },
+          "regression_test": "crates/sc-compose/tests/cli/render.rs::render_validate_and_verify_reject_pass_groups_without_all"
+        },
+        {
+          "case": "global --var or --var-file mixed with --all after a command flag ends a --pass group",
+          "command": "case_root=$(mktemp -d); printf '{{ name }}\\n' > \"$case_root/template.md.j2\"; /tmp/tanym-v170-own-target/debug/sc-compose render --mode file --root \"$case_root\" --file template.md.j2 --all --pass 1 --var name=pass --dry-run --var name=global --json",
+          "before": {
+            "exit": 0,
+            "code": null,
+            "rendered_preview": "global"
+          },
+          "after": {
+            "exit": 3,
+            "code": "ERR_USAGE"
+          },
+          "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_vars_mixed_with_all_pass_inputs"
+        }
+      ]
+    },
+    {
+      "id": "Z3.8-REPORT-WRITE",
+      "decision": "Report output write, copy and directory creation failures use the render-write error classification.",
+      "issue": "comp-phase-z.12; comp-rseyh",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand option A ruling recorded in comp-phase-z.12; class and exit interpretation relayed by arch-comp in ATM 01M9TFH4CWSQ6FHDPNADCM81E7",
+        "date": "2026-12-14"
+      },
+      "case": "Existing file blocks the report output directory",
+      "before": {
+        "exit": 3,
+        "code": "ERR_CONFIG_PARSE",
+        "python_exception": "ScConfigError"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE",
+        "python_exception": "ScRenderError"
+      },
+      "regression_test": "bindings/python/tests/test_reports_parity.py::test_reports_output_directory_error_matches_cli"
+    },
+    {
+      "id": "Z3.3-NON-UNICODE-WHEEL-PATH",
+      "decision": "Python path-like inputs preserve filesystem code units through PathBuf rather than requiring UTF-8 strings. Native filesystem failures retain their coded configuration error and cause.",
+      "issue": "comp-bq2q3; 6.5.F2",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand 2026-12-13 FR-24.2 non-UTF-8 wheel-path exception recorded in comp-bq2q3",
+        "date": "2026-12-13"
+      },
+      "case": "A nonexistent PathLike contains a filesystem surrogate code unit",
+      "before": {
+        "python_exception": "UnicodeEncodeError",
+        "code": null
+      },
+      "after": {
+        "python_exception": "ScConfigError",
+        "code": "ERR_CONFIG_READ"
+      },
+      "regression_test": "bindings/python/tests/test_removal_defects.py::test_non_unicode_path_reaches_native_filesystem_error"
+    },
+    {
+      "id": "Z3.3-YAML-TYPED-CATEGORIES",
+      "decision": "YAML nesting-depth and duplicate-key failures use their typed diagnostic categories at every nesting level instead of parser-path-dependent fallback categories.",
+      "issue": "Plan Z3.3 / Z1.11; comp-ysrt4; comp-bq2q3; FR-24.24",
+      "approval": {
+        "kind": "architect-ruling",
+        "reference": "Approved plan Z3.3/Z1.11 and arch-comp ruling relayed in ATM 01M9TJRSPYF59DKJP1C8PKBRJ0; typed correction confirmed in 01M9TGZ769GCSR7GPHEMAZH3T9",
+        "date": "2026-12-14"
+      },
+      "cases": [
+        {
+          "case": "65 block YAML containers with scalar leaf in template",
+          "before": {
+            "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_INPUT_LIMIT"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::sixty_four_and_sixty_five_container_boundaries_use_input_limit"
+        },
+        {
+          "case": "65 block YAML containers with scalar leaf in rendered input",
+          "before": {
+            "code": "ERR_EXTRACT_YAML_MALFORMED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_INPUT_LIMIT"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::legacy_yaml_indent_false_positive_and_typed_rendered_depth_stay_visible"
+        },
+        {
+          "case": "Duplicate key in rendered nested mapping",
+          "before": {
+            "code": "ERR_EXTRACT_YAML_MALFORMED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
+        },
+        {
+          "case": "Duplicate key in template nested mapping",
+          "before": {
+            "code": "ERR_EXTRACT_TEMPLATE_UNSUPPORTED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
+        },
+        {
+          "case": "Duplicate key in rendered sequence mapping",
+          "before": {
+            "code": "ERR_EXTRACT_YAML_MALFORMED"
+          },
+          "after": {
+            "code": "ERR_EXTRACT_YAML_DUPLICATE_KEY"
+          },
+          "regression_test": "crates/sc-composer/tests/extract_structural_parity.rs::nested_yaml_duplicate_keys_use_one_code"
+        }
+      ]
+    },
+    {
+      "id": "Z3.3-CUSTOM-DELIMITER-CONTEXT",
+      "decision": "Custom expression delimiters use the standard composer pipeline: TEMPLATE_NAME is the resolved filename and included-template defaults participate in the render context. Variable sources match standard rendering, including injected builtins.",
+      "issue": "comp-phase-z.15 option A; comp-bq2q3; comp-1j2mn.61/.62/.63; FR-24.2",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand option A relayed by team-lead in ATM 01M9TK78Q4FDHXZATPC1CTWHPK; variable_sources confirmed in arch-comp relay 01M9TKH8YW6WKMWAKBQTHBEXAB",
+        "date": "2026-12-14"
+      },
+      "normalization": "<ROOT> denotes the canonical fixture root written with forward slashes; no other output normalization.",
+      "cases": [
+        {
+          "case": "root.md.j2 contains [[ TEMPLATE_NAME ]]",
+          "before": {
+            "rendered_body": "<ROOT>/root.md.j2"
+          },
+          "after": {
+            "rendered_body": "root.md.j2"
+          },
+          "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::custom_template_name_is_the_filename"
+        },
+        {
+          "case": "root.md.j2 includes child.md.j2 with default child=included and body [[ child | default('missing') ]]",
+          "before": {
+            "rendered_body": "missing"
+          },
+          "after": {
+            "rendered_body": "included"
+          },
+          "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::custom_included_default_matches_its_reported_source"
+        },
+        {
+          "case": "Standard and custom versions of the same root/child template report variable sources",
+          "before": {
+            "variable_sources": {
+              "child": "included_default"
+            }
+          },
+          "after": {
+            "variable_sources": {
+              "HOSTNAME": "builtin",
+              "RENDER_DATE": "builtin",
+              "RENDER_TIMESTAMP": "builtin",
+              "TEMPLATE_NAME": "builtin",
+              "USERNAME": "builtin",
+              "child": "included_default"
+            }
+          },
+          "regression_test": "crates/sc-composer/tests/custom_delimiter_unification.rs::standard_and_custom_delimiters_report_identical_variable_sources"
+        }
+      ]
+    },
+    {
+      "id": "Z3.4-JSON-ERROR-DETAILS",
+      "decision": "JSON error diagnostics may add an optional cause chain and recovery hints while preserving the existing diagnostic fields.",
+      "issue": "comp-miisv; Z3.4 Q9; FR-24.2/FR-24.24",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval item 3 in docs/plans/phase-z/plan.md; FR-24.2/FR-24.24 carve-out",
+        "date": "2026-12-13"
+      },
+      "case": "sc-compose extract --json fails to read the rendered input file",
+      "before": {
+        "exit": 3,
+        "code": "ERR_CONFIG_READ",
+        "cause": "absent",
+        "hints": "absent"
+      },
+      "after": {
+        "exit": 3,
+        "code": "ERR_CONFIG_READ",
+        "cause": "source() chain strings, outermost first, adjacent duplicates removed",
+        "hints": [
+          "inspect path: <rendered path>"
+        ]
+      },
+      "regression_test": "crates/sc-compose/tests/cli/extract.rs::json_error_envelope_carries_cause_and_hints"
+    },
+    {
+      "id": "PNZ27-F7-ROOT-TOKEN-LOCATION",
+      "decision": "A root-file ERR_VAL_UNDECLARED_TOKEN diagnostic carries the token's line, column and include chain, as an included file's already does.",
+      "issue": "https://github.com/randlee/sc-compose/pull/1258 (comp-pnz27 F7/FUZZ-011; TP-RC4-001)",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand ruling relayed by arch-comp via team-lead message 01MABNABRZYF4ZB74SF19HV2W7 (FR-24.2 field-presence change)",
+        "date": "2026-12-20"
+      },
+      "case": "every error_contract case whose --json output has an ERR_VAL_UNDECLARED_TOKEN diagnostic: val_undeclared_token, json_legacy_escape_mode, val_missing_frontmatter, json_escape_mode_non_json, json_legacy_non_string, json_mode_include_conflict, json_quoted_placeholder (crates/sc-compose/tests/fixtures/error_contract_v190.json; only the line, column and include_chain fields of that diagnostic changed)",
+      "before": {
+        "exit": 0,
+        "code": "ERR_VAL_UNDECLARED_TOKEN",
+        "line": null,
+        "column": null,
+        "include_chain": []
+      },
+      "after": {
+        "exit": 0,
+        "code": "ERR_VAL_UNDECLARED_TOKEN",
+        "line": "1-based line of the token reference",
+        "column": "1-based column of the token reference",
+        "include_chain": "[<root file>]"
+      },
+      "regression_test": "crates/sc-compose/tests/error_contract.rs::every_case_matches_the_captured_contract"
+    },
+    {
+      "id": "sc-compose-beads-json-workflow.formula.json",
+      "case_id": "sc-compose-beads-json-workflow.formula.json",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/json-workflow.formula.json.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-beads-json-workflow.formula.json",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-beads-toml-workflow.formula.toml",
+      "case_id": "sc-compose-beads-toml-workflow.formula.toml",
+      "origin": "sc-compose:crates/sc-composer-beads/tests/fixtures/beads/toml-workflow.formula.toml.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-beads-toml-workflow.formula.toml",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-diagram-report.html",
+      "case_id": "sc-compose-diagram-report.html",
+      "origin": "sc-compose:crates/sc-compose/assets/reports/templates/diagram/report.html.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this missing included template as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-diagram-report.html",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-release-under-epic-release.formula.toml",
+      "case_id": "sc-compose-release-under-epic-release.formula.toml",
+      "origin": "sc-compose:examples/beads/release-under-epic/release.formula.toml.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-release-under-epic-release.formula.toml",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "case_id": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "origin": "sc-compose:crates/sc-composer/tests/fixtures/reverse-extract/markdown-delimiter-count.raw.j2",
+      "field": "code",
+      "v1.7.0_value": "ERR_RENDER_WRITE",
+      "approved_value": "ERR_RENDER_TEMPLATE",
+      "approved_by": "Rand 2026-12-21",
+      "requirement": "FR-24.2",
+      "decision": "Classify this template syntax error as ERR_RENDER_TEMPLATE instead of v1.7.0's ERR_RENDER_WRITE.",
+      "issue": "FR-24.2; PR #1265",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand approval recorded for PR #1265, relayed by arch-comp",
+        "date": "2026-12-21"
+      },
+      "case": "sc-compose-reverse-extract-markdown-delimiter-count.raw",
+      "before": {
+        "exit": 2,
+        "code": "ERR_RENDER_WRITE"
+      },
+      "after": {
+        "exit": 2,
+        "code": "ERR_RENDER_TEMPLATE"
+      },
+      "regression_test": "crates/sc-compose/tests/v170_goldens.rs::candidate_matches_every_v170_golden"
+    },
+    {
+      "id": "PNZ27-FUZZ-013-LONE-DASH-FLOW-ENTRY",
+      "decision": "A lone '-' as a YAML flow-collection entry ([-], {a: -}) is invalid YAML 1.2 and is rejected in a --var-file and in frontmatter with ERR_CONFIG_PARSE, and in a YAML extraction template with ERR_EXTRACT_TEMPLATE_UNSUPPORTED. It is not a quirk to preserve; v1.7.0 and v1.9.0 accepted it.",
+      "issue": "comp-pnz27 FUZZ-013; PR https://github.com/randlee/sc-compose/pull/1258",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand 2026-12-20 'y/y/y' item 3, relayed by arch-comp via team-lead (a var-file can feed a schema-less template, so v1.7.0's acceptance is an FR-24.2-visible difference); extended to frontmatter and YAML extraction, Rand 2026-12-21 'both approved' to arch-comp (comp-phase-ab.258)",
+        "date": "2026-12-20"
+      },
+      "case": "sc-compose render --var-file <YAML with a lone '-' flow entry: [-], v: [-], v: {a: -}>",
+      "before": {
+        "exit": 0,
+        "code": null
+      },
+      "after": {
+        "exit": 3,
+        "code": "ERR_CONFIG_PARSE"
+      },
+      "regression_test": "crates/sc-compose/tests/fuzz_pnz27_fixes.rs::a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error"
     }
   ]
 }

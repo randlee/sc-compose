@@ -1,92 +1,101 @@
-use anyhow::anyhow;
-use sc_composer::{CompositionObserver, DiagnosticCode};
+use sc_composer::CompositionObserver;
 
-use crate::cli::{ListArgs, TemplatesAddArgs, TemplatesArgs};
+use crate::CommandError;
+use crate::cli::{TemplatesAddArgs, TemplatesArgs};
 use crate::commands::compose::execute_render;
-use crate::commands::{
-    pack_not_found_error, pack_not_renderable_error, print_pack_list, store_root_error,
-    template_exists_error,
-};
-use crate::path_utils::to_forward_slash;
+use crate::commands::{emit, pack_not_found_error, print_pack_list};
 use crate::render_request::{build_named_request, read_block_pair};
-use crate::template_store::{AddError, GetTemplateError, TemplateStore};
-use crate::{CommandError, print_json};
+use sc_compose_packs::{StoreKind, TemplateStore};
+use sc_composer::to_forward_slash;
 
-pub(crate) fn run_templates_list(args: &ListArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
-    let packs = store
-        .list()
-        .map_err(|error| CommandError::usage_with_code(error, DiagnosticCode::ErrConfigParse))?;
-    print_pack_list(&packs, args.json).map_err(CommandError::usage)?;
-    Ok(crate::exit_codes::SUCCESS)
+fn templates_store(
+    context: &crate::config_context::CommandContext,
+) -> Result<TemplateStore, CommandError> {
+    TemplateStore::from_settings(&context.settings, StoreKind::Templates)
+        .map_err(CommandError::from)
+}
+
+pub(crate) fn run_templates_list(
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let store = templates_store(context)?;
+    let packs = store.list()?;
+    print_pack_list(&packs, context)
 }
 
 pub(crate) fn run_templates_render(
     args: &TemplatesArgs,
     observer: &mut dyn CompositionObserver,
+    context: &crate::config_context::CommandContext,
 ) -> Result<i32, CommandError> {
     let name = args
         .name
         .as_deref()
-        .ok_or_else(|| CommandError::usage(anyhow!("missing template pack name")))?;
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
-    let pack = match store.get_template(name) {
-        Ok(Some(pack)) => pack,
-        Ok(None) => {
-            return Err(pack_not_found_error(
-                "template",
-                name,
-                "sc-compose templates list",
-            ));
-        }
-        Err(GetTemplateError::Parse(error)) => {
-            return Err(CommandError::usage_with_code(
-                error,
-                DiagnosticCode::ErrConfigParse,
-            ));
-        }
-        Err(GetTemplateError::NotRenderable(error)) => {
-            return Err(pack_not_renderable_error(error));
-        }
-    };
-    let request = build_named_request(
-        &pack,
-        &args.input,
-        read_block_pair(&args.input, &args.render)?,
-    )?;
-    execute_render(&request, &args.render, observer)
+        .ok_or_else(|| CommandError::new(sc_error::Error::usage("missing template pack name")))?;
+    let store = templates_store(context)?;
+    let pack = store
+        .get_template(name)?
+        .ok_or_else(|| pack_not_found_error("template", name))?;
+    let mut request = build_named_request(&pack, &args.input, read_block_pair(&args.render)?)?;
+    context.apply_roots(&mut request);
+    execute_render(&request, &args.render, observer, context)
 }
 
-pub(crate) fn run_templates_add(args: &TemplatesAddArgs) -> Result<i32, CommandError> {
-    let store = TemplateStore::templates()
-        .map_err(|error| store_root_error(error, crate::template_store::TEMPLATE_DIR_ENV))?;
-    let result = match store.add(&args.src, args.name.as_deref()) {
-        Ok(result) => result,
-        Err(AddError::AlreadyExists { destination }) => {
-            return Err(template_exists_error(destination));
-        }
-        Err(AddError::Other(error)) => {
-            return Err(CommandError::usage_with_code(
-                error,
-                DiagnosticCode::ErrConfigParse,
-            ));
-        }
-    };
-    if args.json {
-        print_json(
-            serde_json::json!({
-                "name": result.name,
-                "source": to_forward_slash(&result.source),
-                "destination": to_forward_slash(&result.destination),
-                "changed": result.changed,
-            }),
-            Vec::new(),
-        )
-        .map_err(CommandError::usage)?;
-    } else {
-        println!("{}", result.destination.display());
+pub(crate) fn run_templates_add(
+    args: &TemplatesAddArgs,
+    context: &crate::config_context::CommandContext,
+) -> Result<i32, CommandError> {
+    let store = templates_store(context)?;
+    let result = store.add(&args.src, args.name.as_deref())?;
+    let payload = serde_json::json!({
+        "name": result.name,
+        "source": to_forward_slash(&result.source),
+        "destination": to_forward_slash(&result.destination),
+        "changed": result.changed,
+    });
+    emit(context, &payload, &[], crate::exit_codes::SUCCESS, || {
+        crate::checked_println!("{}", result.destination.display());
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod injected_settings_tests {
+    #[test]
+    fn missing_platform_data_directory_keeps_the_develop_config_error() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        std::fs::create_dir(root.join(".sc")).unwrap();
+        let settings = sc_compose_config::load(&sc_compose_config::LoadContext {
+            workspace_root: root.clone(),
+            workspace_display_root: None,
+            current_dir: root,
+            home: None,
+            exe_dir: None,
+            environment: Vec::new(),
+        });
+        assert!(settings.templates_dir.is_none());
+        assert!(settings.warnings.is_empty());
+        let context = crate::config_context::CommandContext {
+            json: false,
+            passes: Vec::new(),
+            settings,
+            diagnostics: Vec::new(),
+            prepared_bead: std::cell::RefCell::new(None),
+        };
+        let error = super::templates_store(&context).unwrap_err();
+        assert_eq!(error.exit_code, crate::exit_codes::USAGE_FAIL);
+        assert_eq!(error.error.code(), sc_error::standard::ERR_ARGUMENT);
+        assert_eq!(
+            error.error.message(),
+            "failed to determine platform user-data directory"
+        );
+        assert!(
+            matches!(&error.error.detail::<sc_composer::RecoveryHints>().unwrap().0[0].kind,
+            sc_composer::RecoveryHintKind::ReviewConfiguration { key }
+                if key == "set SC_COMPOSE_TEMPLATE_DIR")
+        );
+        let document: serde_json::Value = serde_json::from_str(&error.error.to_json()).unwrap();
+        assert_eq!(document["code"], "ERR_ARGUMENT");
     }
-    Ok(crate::exit_codes::SUCCESS)
 }

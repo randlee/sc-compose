@@ -1,0 +1,121 @@
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261221-0008 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;cases_run&quot;: 74,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-038&quot;
+  ],
+  &quot;findings&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;HOME=&lt;tmp&gt; /Users/randlee/github/sc-compose-worktrees/fuzz/baseline-v1.9.0/target/release/sc-compose render --root jm --file t.json.j2 --var a=1 ; HOME=&lt;tmp&gt; /private/tmp/claude-501/s/194232678588/scratchpad/rel14/bin/sc-compose-head same (and --json)&quot;,
+      &quot;diagnostic_code&quot;: &quot;ERR_RENDER_JSON_MALFORMED&quot;,
+      &quot;expected_oracle&quot;: &quot;Run-14 rule: a finding only if v1.9.0 printed the hint or cause that head omits&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-038&quot;,
+      &quot;merged_from&quot;: [
+        &quot;FUZZ-038 (run 13)&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;--var a=1&quot;,
+      &quot;minimal_template&quot;: &quot;jm/t.json.j2: &#x27;{\&quot;a\&quot;: {{ a }}\\n&#x27;&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;v1.9.0 plain: one line &#x27;ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract&#x27; (no hint, no separate cause or recovery line; v1.9.0 --json has neither cause nor hints). Head plain: &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=...:1:9&#x27;, no hint and no cause. Head --json: cause [&#x27;rendered output failed the checked-render contract&#x27;], hints [&#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27;]. So v1.9.0 printed the cause text and head plain omits it; v1.9.0 never printed the hint. Same for &#x27;[1,,2]&#x27;, --var-file and @&lt;include&gt; variants. Exit 2 on both. 3/3 coordinator, 3/3 worker.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/cli.rs: plain render of &#x27;{\&quot;a\&quot;: {{ a }}\\n&#x27; prints &#x27;rendered output failed the checked-render contract&#x27; once&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;Owner rules: print cause (and hint) in plain mode, or accept that the more specific message replaces the v1.9.0 generic text&quot;,
+      &quot;requirement_trace&quot;: &quot;Hint-sweep oracle; no requirement names plain-mode cause parity&quot;,
+      &quot;root_cause&quot;: &quot;Head plain display prints the diagnostic message and location only; cause[] and hints[] reach the --json envelope only (file:line not independently traced this run)&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;subsystem&quot;: &quot;CLI plain-text error output: ERR_RENDER_JSON_MALFORMED omits the cause text v1.9.0 printed&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;other_candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;BOUNDARY14-1&quot;,
+      &quot;next_owner&quot;: &quot;none&quot;,
+      &quot;observed_result&quot;: &quot;wheel load_var_file(&#x27;a: [1&#x27;) ScConfigError args lack the YAML parse cause but __cause__ carries the same text as CLI --json cause[]; same chaining as every other wheel error. 3/3.&quot;,
+      &quot;severity&quot;: &quot;none&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;BOUNDARY14-2&quot;,
+      &quot;next_owner&quot;: &quot;team-lead&quot;,
+      &quot;observed_result&quot;: &quot;ERR_INCLUDE_ESCAPE message embeds &#x27;Allowed roots:\\nroot: r (enforced root)&#x27; with the root as typed (relative) while the escape path is absolute; no duplicate hint. 1 reproduction. Same family as TP14-3.&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;BOUNDARY14-timeout&quot;,
+      &quot;next_owner&quot;: &quot;none&quot;,
+      &quot;observed_result&quot;: &quot;boundary-probe timed out after 16 cases (120 s) on its first attempt; one permitted retry completed 58 more (74 total). Recorded, not silently retried.&quot;,
+      &quot;severity&quot;: &quot;none&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;passed&quot;: 72,
+  &quot;retry_note&quot;: &quot;first attempt timed_out at 16 cases; one retry ran 58&quot;,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;FUZZ-038 settlement, hint sweep (extract, templates add, frontmatter-init, init, verify, validate), boundary rechecks, FUZZ-039&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261221-0008 (PR 1258, head 9ed879e2, baseline v1.9.0). Target: FUZZ-038 settlement, hint sweep (extract, templates add, frontmatter-init, init, verify, validate), boundary rechecks, FUZZ-039. Ran 74 cases, 72/74 passed. Findings: FUZZ-038.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">boundary-probe: FUZZ-038 settlement, hint sweep (extract, templates add, frontmatter-init, init, verify, validate), boundary rechecks, FUZZ-039</th>
+        <td>74</td>
+        <td>72/74</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-038</th><td><code>template: jm/t.json.j2: &#x27;{&quot;a&quot;: {{ a }}\n&#x27; | input: --var a=1</code></td><td>confirmed_bug: v1.9.0 plain: one line &#x27;ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract&#x27; (no hint, no separate cause or recovery line; v1.9.0 --json has neither cause nor hints). Head plain: &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=...:1:9&#x27;, no hint and no cause. Head --json: cause [&#x27;rendered output failed the checked-render contract&#x27;], hints [&#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27;]. So v1.9.0 printed the cause text and head plain omits it; v1.9.0 never printed the hint. Same for &#x27;[1,,2]&#x27;, --var-file and @&lt;include&gt; variants. Exit 2 on both. 3/3 coordinator, 3/3 worker.</td></tr>
+        <tr><th scope="row">boundary-probe-passing</th><td><code>72 of 74 cases passed. Target: FUZZ-038 settlement, hint sweep (extract, templates add, frontmatter-init, init, verify, validate), boundary rechecks, FUZZ-039</code></td><td>success: 72/74 passed</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-038</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>jm/t.json.j2: &#x27;{&quot;a&quot;: {{ a }}\n&#x27;</code></dd>
+        <dt>Input</dt><dd><code>--var a=1</code></dd>
+        <dt>Expected</dt><dd>Run-14 rule: a finding only if v1.9.0 printed the hint or cause that head omits</dd>
+        <dt>Observed</dt><dd>v1.9.0 plain: one line &#x27;ERR_RENDER_JSON_MALFORMED: rendered output failed the checked-render contract&#x27; (no hint, no separate cause or recovery line; v1.9.0 --json has neither cause nor hints). Head plain: &#x27;[error] ERR_RENDER_JSON_MALFORMED: rendered JSON is invalid at line 1, column 9, byte offset 9 | location=...:1:9&#x27;, no hint and no cause. Head --json: cause [&#x27;rendered output failed the checked-render contract&#x27;], hints [&#x27;Fix the template or its variables so the rendered output is valid JSON.&#x27;]. So v1.9.0 printed the cause text and head plain omits it; v1.9.0 never printed the hint. Same for &#x27;[1,,2]&#x27;, --var-file and @&lt;include&gt; variants. Exit 2 on both. 3/3 coordinator, 3/3 worker.</dd>
+        <dt>Requirement / ADR</dt><dd>Hint-sweep oracle; no requirement names plain-mode cause parity</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>Owner rules: print cause (and hint) in plain mode, or accept that the more specific message replaces the v1.9.0 generic text</dd>
+        <dt>Root cause</dt><dd>Head plain display prints the diagnostic message and location only; cause[] and hints[] reach the --json envelope only (file:line not independently traced this run)</dd>
+        <dt>Recommended fix</dt><dd>crates/sc-compose/tests/cli.rs: plain render of &#x27;{&quot;a&quot;: {{ a }}\n&#x27; prints &#x27;rendered output failed the checked-render contract&#x27; once</dd>
+      </dl>
+    </article>
+  </section>
+</section>

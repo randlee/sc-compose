@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
+use clap::builder::{OsStringValueParser, TypedValueParser};
 use clap::{Args, Subcommand, ValueEnum};
 
 pub(crate) use crate::commands::reports::{
-    ReportCatalogArgs, ReportRenderManyArgs, ReportsArgs, ReportsSubcommand,
+    ReportRenderManyArgs, ReportsArgs, ReportsSubcommand, RootArgs,
 };
 
 #[derive(Debug, clap::Parser)]
@@ -15,6 +16,12 @@ pub(crate) use crate::commands::reports::{
     after_help = "Detailed feature manuals ship with this CLI — run `sc-compose help` (or `sc-compose help <topic>`) to read them, starting from the exit-code contract."
 )]
 pub(crate) struct Cli {
+    #[arg(skip)]
+    pub(crate) command_name: String,
+    #[arg(skip)]
+    pub(crate) pass_inputs: Vec<super::PassInputArgs>,
+    #[arg(long, global = true, help = "Emit machine-readable JSON")]
+    pub(crate) json: bool,
     #[command(subcommand)]
     pub(crate) command: Command,
 }
@@ -22,23 +29,27 @@ pub(crate) struct Cli {
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
     #[command(about = "Export the CLI reference model")]
-    Reference(ReferenceArgs),
-    #[command(about = "Run an allowlisted sc-lint target and write its report")]
-    Lint(ScLintArgs),
+    Reference,
+    #[command(about = "Lint repository templates")]
+    Lint(LintArgs),
     #[command(about = "Show a feature manual, or list available manual topics")]
     Help(HelpArgs),
     #[command(about = "Render a template or resolved profile")]
+    #[command(arg(pass_arg()))]
     Render(RenderArgs),
     #[command(about = "Resolve a profile name to a concrete template path")]
     Resolve(ResolveArgs),
     #[command(about = "Validate templates without rendering output")]
+    #[command(arg(pass_arg()))]
     Validate(ValidateArgs),
     #[command(about = "Verify deployed output matches a rendered template")]
+    #[command(arg(pass_arg()))]
     Verify(VerifyArgs),
     #[command(about = "Extract variables from a known template and rendered output")]
     Extract(ExtractArgs),
     #[command(name = "template-init")]
     #[command(about = "Convert a concrete file into a template using pass-scoped replacements")]
+    #[command(arg(pass_arg()), arg(variable_arg().hide(true)), arg(variable_file_arg().hide(true)))]
     TemplateInit(TemplateInitArgs),
     #[command(name = "frontmatter-init")]
     #[command(about = "Insert minimal frontmatter for referenced variables")]
@@ -47,7 +58,7 @@ pub(crate) enum Command {
     Init(InitArgs),
     #[command(name = "observability-health")]
     #[command(about = "Report process-local logging health")]
-    ObservabilityHealth(ObservabilityHealthArgs),
+    ObservabilityHealth,
     #[command(about = "List or render bundled example templates")]
     Examples(ExamplesArgs),
     #[command(about = "List, add, or render user template packs")]
@@ -59,16 +70,15 @@ pub(crate) enum Command {
     #[command(hide = true, name = "report-render-many")]
     ReportRenderMany(ReportRenderManyArgs),
     #[command(hide = true, name = "report-catalog")]
-    ReportCatalog(ReportCatalogArgs),
+    ReportCatalog(RootArgs),
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ReferenceArgs {
-    #[arg(
-        long,
-        help = "Emit the reference model in the diagnostic JSON envelope"
-    )]
-    pub(crate) json: bool,
+pub(crate) struct LintArgs {
+    #[arg(value_name = "TEMPLATE")]
+    pub(crate) templates: Vec<PathBuf>,
+    #[arg(long, default_value = ".", help = "Repository root to scan")]
+    pub(crate) root: PathBuf,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -101,43 +111,12 @@ pub(crate) enum BeadSubcommand {
     Repour(BeadRevisionArgs),
 }
 
-#[derive(Debug, Clone)]
-pub(crate) enum ParsedBeadRoot {
-    Valid(sc_composer_beads::BeadId),
-    Invalid(String),
-}
-
-impl ParsedBeadRoot {
-    pub(crate) fn get(
-        &self,
-    ) -> Result<&sc_composer_beads::BeadId, sc_composer_beads::BeadComposeError> {
-        match self {
-            Self::Valid(id) => Ok(id),
-            Self::Invalid(value) => Err(sc_composer_beads::BeadComposeError::GraphIdInvalid {
-                field: sc_composer_beads::GraphIdField::Bead,
-                value: value.clone(),
-            }),
-        }
-    }
-}
-
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "clap value parsers require a Result; invalid ids retain the typed diagnostic"
-)]
-fn parse_bead_root(value: &str) -> Result<ParsedBeadRoot, std::convert::Infallible> {
-    Ok(match sc_composer_beads::BeadId::new(value) {
-        Ok(id) => ParsedBeadRoot::Valid(id),
-        Err(_) => ParsedBeadRoot::Invalid(value.to_owned()),
-    })
-}
-
 #[derive(Debug, Clone, Args)]
 pub(crate) struct BeadPourArgs {
     #[command(flatten)]
     pub(crate) request: BeadRequestArgs,
-    #[arg(long, value_name = "BEAD_ID", value_parser = parse_bead_root, help = "Existing pour root to compare")]
-    pub(crate) root: Option<ParsedBeadRoot>,
+    #[arg(long, value_name = "BEAD_ID", help = "Existing pour root to compare")]
+    pub(crate) root: Option<String>,
     #[arg(long, help = "Preview graph changes without writing beads")]
     pub(crate) dry_run: bool,
 }
@@ -149,10 +128,9 @@ pub(crate) struct BeadRevisionArgs {
     #[arg(
         long,
         value_name = "BEAD_ID",
-        value_parser = parse_bead_root,
         help = "Existing pour root to compare or revise"
     )]
-    pub(crate) root: Option<ParsedBeadRoot>,
+    pub(crate) root: Option<String>,
     #[arg(long, help = "Preview graph changes without writing beads")]
     pub(crate) dry_run: bool,
     #[arg(
@@ -188,11 +166,6 @@ pub(crate) struct BeadRequestArgs {
     pub(crate) render_by: BeadRenderByArg,
     #[arg(long, help = "Enable schema-scoped undeclared-variable validation")]
     pub(crate) strict: bool,
-    #[arg(
-        long,
-        help = "Emit the Beads receipt in the standard diagnostic JSON envelope"
-    )]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -211,34 +184,14 @@ pub(crate) struct HelpArgs {
     pub(crate) topic: Option<String>,
     #[arg(long, conflicts_with = "topic", help = "List available manual topics")]
     pub(crate) list: bool,
-    #[arg(long, help = "Emit the manual response as a diagnostic JSON envelope")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
-pub(crate) struct ScLintArgs {
-    #[arg(long, default_value = "full", help = "Allowlisted sc-lint target")]
-    pub(crate) target: String,
-    #[arg(long, default_value = ".", help = "Repository root passed to sc-lint")]
-    pub(crate) root: PathBuf,
-    #[arg(long, help = "Emit the sc-lint envelope as machine-readable JSON")]
-    pub(crate) json: bool,
-}
-
-#[derive(Debug, Clone, Args)]
+#[command(arg(variable_arg()), arg(variable_file_arg()))]
 pub(crate) struct InputArgs {
-    #[arg(
-        long = "var",
-        value_parser = super::parse_var,
-        action = clap::ArgAction::Append,
-        help = "Provide one explicit input variable as key=value"
-    )]
+    #[arg(skip)]
     pub(crate) vars: Vec<(String, String)>,
-    #[arg(
-        long = "var-file",
-        action = clap::ArgAction::Append,
-        help = "Load input variables from a JSON or YAML object file"
-    )]
+    #[arg(skip)]
     pub(crate) var_file: Vec<String>,
     #[arg(
         long,
@@ -327,19 +280,22 @@ pub(crate) struct RenderBehaviorArgs {
     pub(crate) output: Option<PathBuf>,
     #[arg(long, conflicts_with_all = ["output", "dry_run"], help = "Append one rendered JSON object to a JSON Lines file")]
     pub(crate) append: Option<PathBuf>,
-    #[arg(long, help = "Append a guidance block after the rendered body")]
+    #[arg(
+        long,
+        conflicts_with = "guidance_file",
+        help = "Append a guidance block after the rendered body"
+    )]
     pub(crate) guidance: Option<String>,
     #[arg(long, help = "Read the guidance block from a file or stdin")]
     pub(crate) guidance_file: Option<String>,
     #[arg(
         long,
+        conflicts_with = "prompt_file",
         help = "Append a user prompt block after the rendered body and guidance"
     )]
     pub(crate) prompt: Option<String>,
     #[arg(long, help = "Read the user prompt block from a file or stdin")]
     pub(crate) prompt_file: Option<String>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
     #[arg(long, help = "Report the derived output target without writing files")]
     pub(crate) dry_run: bool,
     #[arg(
@@ -349,12 +305,16 @@ pub(crate) struct RenderBehaviorArgs {
     pub(crate) check_render: bool,
 }
 
+impl RenderBehaviorArgs {
+    pub(crate) fn output_path(&self) -> Option<&std::path::Path> {
+        self.output.as_deref().or(self.append.as_deref())
+    }
+}
+
 #[derive(Debug, Clone, Args)]
 pub(crate) struct ResolveArgs {
     #[command(flatten)]
     pub(crate) common: CommonArgs,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -377,8 +337,6 @@ pub(crate) struct ValidateArgs {
         help = "Render in memory and check the exact output without emitting a body or file"
     )]
     pub(crate) check_render: bool,
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -423,8 +381,6 @@ pub(crate) struct VerifyArgs {
         help = "Override one builtin variable as key=value for deterministic verification"
     )]
     pub(crate) builtin_vars: Vec<(String, String)>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
     #[arg(help = "Concrete deployed file to compare against")]
     pub(crate) deployed: PathBuf,
 }
@@ -456,11 +412,6 @@ pub(crate) struct ExtractArgs {
         help = "Exclude this variable; repeat for multiple names"
     )]
     pub(crate) exclude: Vec<String>,
-    #[arg(
-        long,
-        help = "Emit machine-readable JSON output (format is XML by default)"
-    )]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -470,18 +421,6 @@ pub(crate) enum ExtractFormatArg {
     Yaml,
     Toml,
     Raw,
-}
-
-impl ExtractFormatArg {
-    pub(crate) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Xml => "xml",
-            Self::Json => "json",
-            Self::Yaml => "yaml",
-            Self::Toml => "toml",
-            Self::Raw => "raw",
-        }
-    }
 }
 
 impl From<ExtractFormatArg> for sc_composer::ExtractFormat {
@@ -503,8 +442,6 @@ pub(crate) struct TemplateInitArgs {
     #[arg(long)]
     pub(crate) force: bool,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
@@ -515,8 +452,6 @@ pub(crate) struct FrontmatterInitArgs {
     #[arg(long)]
     pub(crate) force: bool,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
 }
 
@@ -525,15 +460,7 @@ pub(crate) struct InitArgs {
     #[arg(long, default_value = ".")]
     pub(crate) root: PathBuf,
     #[arg(long)]
-    pub(crate) json: bool,
-    #[arg(long)]
     pub(crate) dry_run: bool,
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ObservabilityHealthArgs {
-    #[arg(long)]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -552,7 +479,7 @@ pub(crate) struct ExamplesArgs {
 #[derive(Debug, Clone, Subcommand)]
 pub(crate) enum ExamplesSubcommand {
     #[command(about = "List bundled example packs")]
-    List(ListArgs),
+    List,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -571,15 +498,9 @@ pub(crate) struct TemplatesArgs {
 #[derive(Debug, Clone, Subcommand)]
 pub(crate) enum TemplatesSubcommand {
     #[command(about = "List user template packs")]
-    List(ListArgs),
+    List,
     #[command(about = "Import a file or directory as one user template pack")]
     Add(TemplatesAddArgs),
-}
-
-#[derive(Debug, Clone, Args)]
-pub(crate) struct ListArgs {
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Args)]
@@ -588,8 +509,6 @@ pub(crate) struct TemplatesAddArgs {
     pub(crate) src: PathBuf,
     /// Optional pack name override.
     pub(crate) name: Option<String>,
-    #[arg(long, help = "Emit machine-readable JSON output")]
-    pub(crate) json: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -619,4 +538,38 @@ pub(crate) enum UnknownVarMode {
     Error,
     Warn,
     Ignore,
+}
+
+fn lossy_value_parser() -> impl TypedValueParser<Value = String> {
+    OsStringValueParser::new().map(|value| value.to_string_lossy().into_owned())
+}
+
+fn pass_arg() -> clap::Arg {
+    clap::Arg::new("pass")
+        .long("pass")
+        .action(clap::ArgAction::Append)
+        .value_parser(lossy_value_parser().try_map(|value| {
+            value.parse::<u8>().map_err(|error| {
+                sc_error::fill(crate::messages::INVALID_PASS_NUMBER, &[&value, &error])
+            })
+        }))
+        .hide(true)
+}
+
+fn variable_arg() -> clap::Arg {
+    clap::Arg::new("vars")
+        .long("var")
+        .action(clap::ArgAction::Append)
+        .value_parser(OsStringValueParser::new())
+        .value_name("VARS")
+        .help("Provide one explicit input variable as key=value")
+}
+
+fn variable_file_arg() -> clap::Arg {
+    clap::Arg::new("var_file")
+        .long("var-file")
+        .action(clap::ArgAction::Append)
+        .value_parser(OsStringValueParser::new())
+        .value_name("VAR_FILE")
+        .help("Load input variables from a JSON or YAML object file")
 }

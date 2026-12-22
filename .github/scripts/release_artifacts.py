@@ -10,12 +10,13 @@ import tarfile
 import tomllib
 import zipfile
 from email import message_from_bytes
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from release_manifest import (
     _assert_python_package_version,
     _assert_workspace_inherited_version,
     _channel_config,
+    _channel_credential_rehearsal,
     _channel_contract,
     _channel_names,
     _channel_preflight_result,
@@ -65,29 +66,6 @@ def _channel_dispatch_config(manifest: dict, channel_name: str) -> tuple[str, di
         raise SystemExit(f"[channels.{channel_name}].dispatch_inputs must not override tag")
     return workflow, dispatch_inputs
 
-def _channel_credential_rehearsal(
-    manifest: dict, channel_name: str
-) -> tuple[str, dict[str, str]] | None:
-    """Return a safe channel rehearsal for credentials not safely probed in preflight."""
-    channel = _channel_config(manifest, channel_name)
-    rehearsal_inputs = channel.get("credential_rehearsal_inputs")
-    if rehearsal_inputs is None:
-        return None
-    if not isinstance(rehearsal_inputs, dict) or not all(
-        isinstance(key, str) and isinstance(value, str)
-        for key, value in rehearsal_inputs.items()
-    ):
-        raise SystemExit(
-            f"[channels.{channel_name}].credential_rehearsal_inputs "
-            "must be a string-to-string table"
-        )
-    if "tag" in rehearsal_inputs:
-        raise SystemExit(
-            f"[channels.{channel_name}].credential_rehearsal_inputs must not override tag"
-        )
-    workflow, _ = _channel_dispatch_config(manifest, channel_name)
-    return workflow, rehearsal_inputs
-
 def _post_release_channel_preflight(manifest: dict, channel_name: str) -> dict[str, object]:
     """Return the non-secret readiness contract a channel worker must consume."""
     contract = _channel_contract(manifest, channel_name)
@@ -97,47 +75,32 @@ def _post_release_channel_preflight(manifest: dict, channel_name: str) -> dict[s
     rehearsal = _channel_credential_rehearsal(manifest, channel_name)
     rehearsal_plan = None
     if rehearsal is not None:
+        _channel_dispatch_config(manifest, channel_name)
         workflow, inputs = rehearsal
         rehearsal_plan = {"workflow": workflow, "inputs": inputs}
 
+    return {**_preflight_contract_fields(contract), "credential_rehearsal": rehearsal_plan}
+
+
+def _preflight_contract_fields(contract: dict) -> dict:
     return {
         "agent": contract["agent"],
         "repository_secrets": contract.get("repository_secrets", []),
         "environment_secrets": contract.get("environment_secrets", []),
         "liveness_checks": contract.get("liveness_checks", []),
         "public_registry_checks": contract.get("public_registry_checks", False),
-        "credential_rehearsal": rehearsal_plan,
     }
 
 def _root_channel_preflight(manifest: dict) -> list[dict[str, object]]:
     """Return non-secret requirements for root-workflow publish channels."""
-    channels: list[dict[str, object]] = []
-    if manifest["crates"]:
-        contract = _channel_contract(manifest, "crates_io")
-        channels.append(
-            {
-                "name": "crates_io",
-                "agent": contract["agent"],
-                "repository_secrets": contract.get("repository_secrets", []),
-                "environment_secrets": contract.get("environment_secrets", []),
-                "liveness_checks": contract.get("liveness_checks", []),
-                "public_registry_checks": contract.get("public_registry_checks", False),
-                "credential_rehearsal": None,
-            }
-        )
-    contract = _channel_contract(manifest, "github_release")
-    channels.append(
-        {
-            "name": "github_release",
-            "agent": contract["agent"],
-            "repository_secrets": contract.get("repository_secrets", []),
-            "environment_secrets": contract.get("environment_secrets", []),
-            "liveness_checks": contract.get("liveness_checks", []),
-            "github_actions_permissions": contract.get("github_actions_permissions", []),
-            "public_registry_checks": contract.get("public_registry_checks", False),
-            "credential_rehearsal": None,
-        }
-    )
+    names = (["crates_io"] if manifest["crates"] else []) + ["github_release"]
+    channels = []
+    for name in names:
+        contract = _channel_contract(manifest, name)
+        channel = {"name": name, **_preflight_contract_fields(contract), "credential_rehearsal": None}
+        if name == "github_release":
+            channel["github_actions_permissions"] = contract.get("github_actions_permissions", [])
+        channels.append(channel)
     return channels
 def cmd_channel_preflight_results(args: argparse.Namespace) -> int:
     """Emit one non-secret result for every root and post-release channel."""
@@ -187,10 +150,10 @@ def cmd_public_registry_check_plan(args: argparse.Namespace) -> int:
     manifest = load_manifest(Path(args.manifest), with_channel_contracts=True)
     checks: list[dict[str, str | None]] = []
 
-    for crate in manifest["crates"]:
+    for crate in (entry for entry in manifest["crates"] if entry.get("publish", True)):
         checks.extend(
             _public_registry_checks(
-                manifest["channel_contracts"], "crates_io", crate["package"], args.version
+                manifest["channel_contracts"], "crates_io", crate["package"], crate.get("version", args.version)
             )
         )
 
@@ -533,9 +496,11 @@ def cmd_channel_dispatch_plan(args: argparse.Namespace) -> int:
         rehearsal = preflight["credential_rehearsal"]
         rehearsal_plan = None
         if rehearsal is not None:
+            channel = _channel_config(manifest, channel_name)
+            tag_input = channel.get("credential_rehearsal_tag_input", "tag")
             rehearsal_plan = {
                 "workflow": rehearsal["workflow"],
-                "inputs": {"tag": args.tag, **rehearsal["inputs"]},
+                "inputs": {tag_input: args.tag, **rehearsal["inputs"]},
             }
         channels.append(
             {
@@ -592,7 +557,8 @@ def cmd_preflight_secret_plan(args: argparse.Namespace) -> int:
     # Preflight verifies workflow GitHub environments before release dispatch.
     github_environments: list[str] = []
     contracts = manifest["channel_contracts"]
-    for contract_name in ("crates_io", "github_release", *channel_names):
+    root_contracts = ("crates_io", "github_release") if manifest["crates"] else ("github_release",)
+    for contract_name in (*root_contracts, *channel_names):
         for environment in contracts.get(contract_name, {}).get("environments", []):
             if environment not in github_environments:
                 github_environments.append(environment)
@@ -631,7 +597,13 @@ def _python_distribution_name_from_wheel(path: Path, expected: set[str]) -> str:
 
 def _python_distribution_name_from_sdist(path: Path, expected: set[str]) -> str | None:
     with tarfile.open(path, "r:gz") as archive:
-        metadata = [member for member in archive.getmembers() if member.name.endswith("/PKG-INFO")]
+        # Only <root>/PKG-INFO describes the distribution; setuptools also writes
+        # <root>/<name>.egg-info/PKG-INFO.
+        metadata = [
+            member
+            for member in archive.getmembers()
+            if len(PurePosixPath(member.name).parts) == 2 and member.name.endswith("/PKG-INFO")
+        ]
         if not metadata:
             return None
         if len(metadata) != 1:
@@ -699,10 +671,18 @@ def cmd_verify_version(args: argparse.Namespace) -> int:
             actual = version
         else:
             raise SystemExit(f"{crate['package']}: unsupported version shape: {pkg_version!r}")
-        if actual != version:
-            raise SystemExit(f"{crate['package']}: version mismatch: expected {version}, got {actual}")
+        expected = crate.get("version", version)
+        if actual != expected:
+            raise SystemExit(f"{crate['package']}: version mismatch: expected {expected}, got {actual}")
     print("version verification passed")
     return 0
+
+
+def _assert_explicit_crate_version(workspace_toml: Path, cargo_toml: str, expected: str) -> None:
+    data = tomllib.loads((workspace_toml.parent / cargo_toml).read_text(encoding="utf-8"))
+    actual = data.get("package", {}).get("version")
+    if actual != expected or not isinstance(actual, str):
+        raise SystemExit(f"{cargo_toml}: [package].version must be {expected!r}, got {actual!r}")
 
 
 def cmd_verify_version_lockstep(args: argparse.Namespace) -> int:
@@ -712,11 +692,14 @@ def cmd_verify_version_lockstep(args: argparse.Namespace) -> int:
     checked_cargo_manifests: set[str] = set()
     for crate in manifest["crates"]:
         cargo_toml = crate["cargo_toml"]
-        _assert_workspace_inherited_version(
-            workspace_toml,
-            cargo_toml,
-            allow_literal_base=not crate.get("publish", True),
-        )
+        if "version" in crate:
+            _assert_explicit_crate_version(workspace_toml, cargo_toml, crate["version"])
+        else:
+            _assert_workspace_inherited_version(
+                workspace_toml,
+                cargo_toml,
+                allow_literal_base=not crate.get("publish", True),
+            )
         checked_cargo_manifests.add(cargo_toml)
     for distribution in _python_distribution_entries(manifest):
         cargo_toml = distribution["cargo_manifest"]
@@ -745,7 +728,7 @@ def cmd_verify_python_version(args: argparse.Namespace) -> int:
     if version != args.version:
         raise SystemExit(f"workspace version mismatch: expected {args.version}, got {version}")
     actual = _python_project_version(Path(args.pyproject))
-    if actual != version:
+    if actual not in ("", version):  # "" is dynamic
         raise SystemExit(f"python package version mismatch: expected {version}, got {actual}")
     print("python version verification passed")
     return 0
@@ -769,7 +752,7 @@ def cmd_sync_python_version(args: argparse.Namespace) -> int:
             continue
         output.append(line)
 
-    if not updated:
+    if not updated and _python_project_version(pyproject):  # "" is dynamic
         raise SystemExit(f"{pyproject}: could not find [project].version to rewrite")
 
     pyproject.write_text("\n".join(output) + "\n", encoding="utf-8")
@@ -870,6 +853,7 @@ def main() -> int:
     p = sub.add_parser("list-publish-plan")
     p.add_argument("--include-manifest", action="store_true")
     p.add_argument("--include-visibility", action="store_true", help="Append the consumer-declared registry visibility check flag")
+    p.add_argument("--include-version", action="store_true", help="Append the optional crate version")
     p.add_argument("--manifest", required=True)
     p.set_defaults(func=cmd_list_publish_plan)
 

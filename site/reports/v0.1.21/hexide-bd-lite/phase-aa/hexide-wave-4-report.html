@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-aa wave 4 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-aa wave 4 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-4 hexide-bd-reviewer (launcher, sonnet) for comp-pit42</a></th><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-4 quality-mgr</a></th><td>3</td><td>0</td><td>0</td><td>0</td><td>0</td><td>3</td><td></td><td>2</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-4 arch-comp (hexide-bd-architect)</a></th><td>6</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>3</td><td>0</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer (launcher, sonnet) for comp-pit42 <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer (launcher, sonnet) for comp-pit42&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;crates/sc-compose-reports/src/reporting/output/materialization.rs&quot;,&quot;crates/sc-compose-reports/src/reporting/output.rs&quot;,&quot;crates/sc-compose-reports/src/reporting/render_many.rs&quot;,&quot;crates/sc-compose-reports/tests/public_api.rs&quot;,&quot;CHANGELOG.md&quot;,&quot;crates/sc-compose/tests/error_contract.rs&quot;,&quot;crates/sc-composer/src/codes.rs&quot;,&quot;crates/sc-composer-beads/src/codes.rs&quot;,&quot;crates/sc-compose-config/src/codes.rs&quot;,&quot;docs/errors&quot;,&quot;release/publish-artifacts.toml&quot;,&quot;release/sc-publish-install.json&quot;,&quot;release/sc-publish-pin.toml&quot;,&quot;.github/scripts/tests/test_release_wheel_contract.py&quot;],&quot;frozen_head&quot;:&quot;7f06636bad44e7424e217dae65861496d5327651&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2133,&quot;limit&quot;:2352},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5065,&quot;limit&quot;:5120},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:11888,&quot;limit&quot;:12440},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6537,&quot;limit&quot;:6890},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:659,&quot;limit&quot;:672}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.129&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;release/sc-publish-install.json:289&quot;,&quot;summary&quot;:&quot;sc_publish_pin still names kit revision 39b3436c while release/sc-publish-pin.toml names 5ab71358; the CI pin parity test (test_generate_cli_reference.py) fails&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-aa.130&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/codes.rs:41&quot;,&quot;summary&quot;:&quot;New ERR_RENDER_WRITE (line 41) and ERR_CONFIG_PARSE (line 51) catalog descriptions contradict their raise sites (render output/append/stdout writes; frontmatter and non-syntax refusals)&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>7f06636bad44e7424e217dae65861496d5327651</code> · scope crates/sc-compose-reports/src/reporting/output/materialization.rs, crates/sc-compose-reports/src/reporting/output.rs, crates/sc-compose-reports/src/reporting/render_many.rs, crates/sc-compose-reports/tests/public_api.rs, CHANGELOG.md, crates/sc-compose/tests/error_contract.rs, crates/sc-composer/src/codes.rs, crates/sc-composer-beads/src/codes.rs, crates/sc-compose-config/src/codes.rs, docs/errors, release/publish-artifacts.toml, release/sc-publish-install.json, release/sc-publish-pin.toml, .github/scripts/tests/test_release_wheel_contract.py · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-compose-reports</th><td>2133</td><td>2352</td></tr>
+      <tr><th scope="row">sc-compose</th><td>5065</td><td>5120</td></tr>
+      <tr><th scope="row">sc-composer</th><td>11888</td><td>12440</td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6537</td><td>6890</td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>659</td><td>672</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.129</th><td>blocking</td><td><code>release/sc-publish-install.json:289</code></td><td>sc_publish_pin still names kit revision 39b3436c while release/sc-publish-pin.toml names 5ab71358; the CI pin parity test (test_generate_cli_reference.py) fails</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.130</th><td>important</td><td><code>crates/sc-composer/src/codes.rs:41</code></td><td>New ERR_RENDER_WRITE (line 41) and ERR_CONFIG_PARSE (line 51) catalog descriptions contradict their raise sites (render output/append/stdout writes; frontmatter and non-syntax refusals)</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;wave 4 (conservative): w4_1 reports, w4_2 Windows normalize, w4_3a/b kit revert and re-vendor, w4_4 catalog descriptions&quot;],&quot;frozen_head&quot;:&quot;7f06636bad44e7424e217dae65861496d5327651&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:11888,&quot;limit&quot;:12440},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6537,&quot;limit&quot;:6890},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5065,&quot;limit&quot;:5120},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2133,&quot;limit&quot;:2352},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:577,&quot;limit&quot;:632},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:659,&quot;limit&quot;:672},{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2592,&quot;limit&quot;:2615},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:730,&quot;limit&quot;:733},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:543,&quot;limit&quot;:603}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.131&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/codes.rs:62&quot;,&quot;summary&quot;:&quot;BEADS_POUR_AUTH_INVALID description names create_persistent_beads; only CreatePersistentBeads is accepted&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-aa.132&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/codes.rs:28&quot;,&quot;summary&quot;:&quot;empty descriptions on ERR_VAL_EMPTY/NESTED_ARRAY; four descriptions fit one raise site only&quot;,&quot;net_line_delta&quot;:2,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-aa.133&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/codes.rs:64&quot;,&quot;summary&quot;:&quot;six descriptions incomplete for secondary raise sites&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:2}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>7f06636bad44e7424e217dae65861496d5327651</code> · scope wave 4 (conservative): w4_1 reports, w4_2 Windows normalize, w4_3a/b kit revert and re-vendor, w4_4 catalog descriptions · net line delta 2</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-composer</th><td>11888</td><td>12440</td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6537</td><td>6890</td></tr>
+      <tr><th scope="row">sc-compose</th><td>5065</td><td>5120</td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2133</td><td>2352</td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>577</td><td>632</td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>659</td><td>672</td></tr>
+      <tr><th scope="row">python</th><td>2592</td><td>2615</td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>730</td><td>733</td></tr>
+      <tr><th scope="row">sc-error</th><td>543</td><td>603</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.131</th><td>blocking</td><td><code>crates/sc-composer-beads/src/codes.rs:62</code></td><td>BEADS_POUR_AUTH_INVALID description names create_persistent_beads; only CreatePersistentBeads is accepted</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.132</th><td>important</td><td><code>crates/sc-composer/src/codes.rs:28</code></td><td>empty descriptions on ERR_VAL_EMPTY/NESTED_ARRAY; four descriptions fit one raise site only</td><td>2</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.133</th><td>minor</td><td><code>crates/sc-composer-beads/src/codes.rs:64</code></td><td>six descriptions incomplete for secondary raise sites</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>arch-comp (hexide-bd-architect) <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp (hexide-bd-architect)&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:&quot;phase aa wave 4: conservative review comp-pit42, QA comp-y0tr7, CI on wave/phase-aa-4&quot;,&quot;frozen_head&quot;:&quot;a7b2bea324fc861a1a27bcc86eb1fe7b9139d694&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-aa.129&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;file_line&quot;:&quot;release/sc-publish-install.json:289&quot;,&quot;summary&quot;:&quot;pin revision left at 39b3436c&quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;comp-phase-aa.130&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;file_line&quot;:&quot;sc-composer/src/codes.rs:41,51&quot;,&quot;summary&quot;:&quot;descriptions from one raise site&quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;comp-phase-aa.131&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;file_line&quot;:&quot;sc-composer-beads/src/codes.rs:62&quot;,&quot;summary&quot;:&quot;wrong remedy token&quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;comp-phase-aa.132&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;file_line&quot;:&quot;sc-composer/src/codes.rs:17,28,41-51&quot;,&quot;summary&quot;:&quot;same root cause as .130&quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;comp-phase-aa.133&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;file_line&quot;:&quot;beads/extract codes.rs&quot;,&quot;summary&quot;:&quot;same root cause; three wrong remedies&quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;comp-phase-aa.134&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;file_line&quot;:&quot;sc-compose-reports output.rs:209,276 tests.rs:83 render_many.rs:458&quot;,&quot;summary&quot;:&quot;tests hard-coded &#x27;/&#x27;; production native as at 7ab93a75&quot;,&quot;net_line_delta&quot;:0}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-aa.129&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-sfft5&quot;,&quot;reason&quot;:&quot;pin revision left at 39b3436c&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.130&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-opvkc.docs-w4_4&quot;,&quot;reason&quot;:&quot;descriptions from one raise site&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.131&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-opvkc.docs-w4_4&quot;,&quot;reason&quot;:&quot;wrong remedy token&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.132&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-opvkc.docs-w4_4&quot;,&quot;reason&quot;:&quot;same root cause as .130&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.133&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-opvkc.docs-w4_4&quot;,&quot;reason&quot;:&quot;same root cause; three wrong remedies&quot;},{&quot;finding&quot;:&quot;comp-phase-aa.134&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-cf0up&quot;,&quot;reason&quot;:&quot;tests hard-coded &#x27;/&#x27;; production native as at 7ab93a75&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;wave_rows&quot;:[{&quot;wave&quot;:4,&quot;net_vs_budget&quot;:&quot;all wave-4 beads line_budget 0; production delta 0 (reports fix is a one-call swap; rest tests, catalog rows, vendored kit)&quot;},{&quot;dev_design_questions&quot;:5,&quot;note&quot;:&quot;w4_3a paths, manifest entry, w4_3b scope, consumer test pin, Windows spec-vs-test&quot;}],&quot;summary&quot;:&quot;finding|call|fix bead|reason\ncomp-phase-aa.129|fix|comp-sfft5|pin revision left at 39b3436c\ncomp-phase-aa.130|fix|comp-opvkc.docs-w4_4|descriptions from one raise site\ncomp-phase-aa.131|fix|comp-opvkc.docs-w4_4|wrong remedy token\ncomp-phase-aa.132|fix|comp-opvkc.docs-w4_4|same root cause as .130\ncomp-phase-aa.133|fix|comp-opvkc.docs-w4_4|same root cause; three wrong remedies\ncomp-phase-aa.134|fix|comp-cf0up|tests hard-coded &#x27;/&#x27;; production native as at 7ab93a75\nAll triaged by comp-p9r65. 6 findings, 6 fix calls, 3 fix beads (W4.4 4 findings, w4_3b 1, w4_1 1); no deferrals and no wave 5. Phase aa (waves 1-4) is bugs-clean at a7b2bea3. Critical evaluation: three of the five dev questions came from my own thin beads (w4_3a paths, w4_3b file set, the consumer pin test), and the catalog descriptions needed a second pass because W4.4&#x27;s brief didn&#x27;t require every raise site. Windows runtime errors reach CI only, since local xwin checks just compile. Discrepancies: none 1:1 with more than two findings; no closed finding lacks triage_reason.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a7b2bea324fc861a1a27bcc86eb1fe7b9139d694</code> · scope p, h, a, s, e,  , a, a,  , w, a, v, e,  , 4, :,  , c, o, n, s, e, r, v, a, t, i, v, e,  , r, e, v, i, e, w,  , c, o, m, p, -, p, i, t, 4, 2, ,,  , Q, A,  , c, o, m, p, -, y, 0, t, r, 7, ,,  , C, I,  , o, n,  , w, a, v, e, /, p, h, a, s, e, -, a, a, -, 4 · net line delta 0</p>
+  <p class="section-summary">finding|call|fix bead|reason
+comp-phase-aa.129|fix|comp-sfft5|pin revision left at 39b3436c
+comp-phase-aa.130|fix|comp-opvkc.docs-w4_4|descriptions from one raise site
+comp-phase-aa.131|fix|comp-opvkc.docs-w4_4|wrong remedy token
+comp-phase-aa.132|fix|comp-opvkc.docs-w4_4|same root cause as .130
+comp-phase-aa.133|fix|comp-opvkc.docs-w4_4|same root cause; three wrong remedies
+comp-phase-aa.134|fix|comp-cf0up|tests hard-coded &#x27;/&#x27;; production native as at 7ab93a75
+All triaged by comp-p9r65. 6 findings, 6 fix calls, 3 fix beads (W4.4 4 findings, w4_3b 1, w4_1 1); no deferrals and no wave 5. Phase aa (waves 1-4) is bugs-clean at a7b2bea3. Critical evaluation: three of the five dev questions came from my own thin beads (w4_3a paths, w4_3b file set, the consumer pin test), and the catalog descriptions needed a second pass because W4.4&#x27;s brief didn&#x27;t require every raise site. Windows runtime errors reach CI only, since local xwin checks just compile. Discrepancies: none 1:1 with more than two findings; no closed finding lacks triage_reason.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.129</th><td>blocking</td><td><code></code></td><td>pin revision left at 39b3436c</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.130</th><td>important</td><td><code></code></td><td>descriptions from one raise site</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.131</th><td>blocking</td><td><code></code></td><td>wrong remedy token</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.132</th><td>important</td><td><code></code></td><td>same root cause as .130</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.133</th><td>minor</td><td><code></code></td><td>same root cause; three wrong remedies</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-aa.134</th><td>blocking</td><td><code></code></td><td>tests hard-coded &#x27;/&#x27;; production native as at 7ab93a75</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-aa.129</th><td>fix</td><td>comp-sfft5</td><td>pin revision left at 39b3436c</td></tr>
+      <tr><th scope="row">comp-phase-aa.130</th><td>fix</td><td>comp-opvkc.docs-w4_4</td><td>descriptions from one raise site</td></tr>
+      <tr><th scope="row">comp-phase-aa.131</th><td>fix</td><td>comp-opvkc.docs-w4_4</td><td>wrong remedy token</td></tr>
+      <tr><th scope="row">comp-phase-aa.132</th><td>fix</td><td>comp-opvkc.docs-w4_4</td><td>same root cause as .130</td></tr>
+      <tr><th scope="row">comp-phase-aa.133</th><td>fix</td><td>comp-opvkc.docs-w4_4</td><td>same root cause; three wrong remedies</td></tr>
+      <tr><th scope="row">comp-phase-aa.134</th><td>fix</td><td>comp-cf0up</td><td>tests hard-coded &#x27;/&#x27;; production native as at 7ab93a75</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

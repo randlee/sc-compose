@@ -1,21 +1,17 @@
 //! End-to-end composition orchestration.
 
+use crate::messages::{EXPECTED_RENDER_CONTEXTS, RENDER_CONTEXT_PASS};
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::ComposeError;
-use crate::diagnostics::DiagnosticCode;
-use crate::error::{ConfigError, ValidationError};
 use crate::frontmatter::{Frontmatter, ParsedTemplate};
-use crate::include::expand_includes;
 use crate::observer::{
-    CompositionObserver, IncludeOutcomeEvent, NoopObserver, PassEndEvent, PassStartEvent,
-    RenderOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent, ValidationOutcomeEvent,
+    CompositionObserver, NoopObserver, PassEndEvent, PassStartEvent, RenderOutcomeEvent,
+    ValidationOutcomeEvent,
 };
-use crate::path_utils::to_forward_slash;
 use crate::render_check::{OutputFormat, check_rendered_output};
-use crate::renderer::Renderer;
-use crate::resolver::resolve_template_path;
+use crate::renderer::{Renderer, TemplateEscapeMode};
 use crate::types::{ComposeRequest, ComposeResult, InputValue, PassConfig, VariableName};
 
 /// Compose a request end to end: resolve, expand includes, validate, render,
@@ -40,45 +36,53 @@ pub fn compose_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ComposeResult, ComposeError> {
-    observer.on_resolve_attempt(&ResolveAttemptEvent {
-        template: resolve_attempt_label(request),
-    });
-    let resolve_result = match resolve_template_path(request) {
-        Ok(result) => {
-            observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                resolved_path: Some(result.resolved_path.clone()),
-                attempted_paths: result.attempted_paths.clone(),
-                code: None,
-            });
-            result
-        }
-        Err(error) => {
-            notify_resolve_error(observer, &error);
-            return Err(error);
-        }
-    };
-    let expanded = expand_includes(
-        &resolve_result.resolved_path,
-        &request.root,
-        &request.policy,
-    )
-    .inspect_err(|error| {
-        notify_include_error(observer, error);
-    })?;
-    observer.on_include_outcome(&IncludeOutcomeEvent {
-        resolved_files: expanded.resolved_files.clone(),
-        include_chain: Vec::new(),
-        code: None,
-    });
+    compose_request(request, observer, None, None)
+}
 
-    compose_expanded(request, observer, resolve_result, expanded)
+/// Compose with an explicit all-pass input contract and observer callbacks.
+///
+/// The existing request and policy structs retain their compatibility shape.
+/// # Errors
+/// Returns [`ComposeError`] for operational failures, invalid input counts,
+/// fatal validation, or rendering failures.
+pub fn compose_multi_pass(
+    request: &ComposeRequest,
+    policy: &crate::MultiPassPolicy,
+    observer: &mut dyn CompositionObserver,
+) -> Result<ComposeResult, ComposeError> {
+    compose_request(request, observer, Some(policy), None)
+}
+
+pub(crate) fn compose_request(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    policy: Option<&crate::MultiPassPolicy>,
+    variable_delimiters: Option<(&str, &str)>,
+) -> Result<ComposeResult, ComposeError> {
+    let (resolve_result, expanded) = crate::preflight::resolve_and_expand(request, observer, None)?;
+    let headers = expanded
+        .template
+        .root_passes(&[&resolve_result.resolved_path]);
+    let prepared = policy
+        .map(|policy| policy.bind(request, headers))
+        .transpose()?;
+    compose_expanded(
+        prepared.as_ref().unwrap_or(request),
+        observer,
+        resolve_result,
+        expanded,
+        policy,
+        variable_delimiters,
+    )
 }
 
 /// Compose using a template expansion that was already resolved and read.
 ///
 /// This entry point is for callers that perform a preflight expansion before
 /// rendering. It emits the normal resolve/include observer events and then
-/// reuses the supplied expansion without reading the template files again.
+/// reuses the supplied expansion. Render-error source locations retain the
+/// compatibility fallback in [`crate::ExpandedTemplate::source_location`];
+/// native request entry points instead retain their original include origins.
 ///
 /// # Errors
 ///
@@ -89,31 +93,42 @@ pub fn compose_with_observer_and_expanded(
     resolve_result: crate::ResolveResult,
     expanded: crate::ExpandedTemplate,
 ) -> Result<ComposeResult, ComposeError> {
-    observer.on_resolve_attempt(&ResolveAttemptEvent {
-        template: resolve_attempt_label(request),
-    });
-    observer.on_resolve_outcome(&ResolveOutcomeEvent {
-        resolved_path: Some(resolve_result.resolved_path.clone()),
-        attempted_paths: resolve_result.attempted_paths.clone(),
-        code: None,
-    });
-    observer.on_include_outcome(&IncludeOutcomeEvent {
-        resolved_files: expanded.resolved_files.clone(),
-        include_chain: Vec::new(),
-        code: None,
-    });
+    let (resolve_result, expanded) =
+        crate::preflight::resolve_and_expand(request, observer, Some((resolve_result, expanded)))?;
 
-    compose_expanded(request, observer, resolve_result, expanded)
+    compose_expanded(request, observer, resolve_result, expanded, None, None)
 }
 
 fn compose_expanded(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     resolve_result: crate::ResolveResult,
-    expanded: crate::ExpandedTemplate,
+    source: crate::include::ExpandedSource,
+    policy: Option<&crate::MultiPassPolicy>,
+    variable_delimiters: Option<(&str, &str)>,
 ) -> Result<ComposeResult, ComposeError> {
+    let crate::include::ExpandedSource {
+        template: expanded,
+        origins,
+    } = source;
+    let fallback = crate::multi_pass::check(
+        policy,
+        request,
+        &expanded,
+        &resolve_result.resolved_path,
+        true,
+    )?;
     let (mut validation_report, mut validation_state) =
-        crate::validation::validate_expanded(request, &expanded, resolve_result);
+        crate::validation::validate_expanded_with_delimiters(
+            request,
+            &expanded,
+            resolve_result,
+            variable_delimiters,
+            &origins,
+        );
+    if let Some(warning) = fallback {
+        validation_report.warnings.insert(0, warning);
+    }
     let validation_outcome = ValidationOutcomeEvent {
         warnings: std::mem::take(&mut validation_report.warnings),
         errors: std::mem::take(&mut validation_report.errors),
@@ -121,19 +136,18 @@ fn compose_expanded(
     observer.on_validation_outcome(&validation_outcome);
     fail_if_invalid(validation_outcome.errors)?;
 
+    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
     let (rendered_text, failing_pass) = render_expanded(
         request,
         observer,
         &expanded,
+        &origins,
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
+        (preserve_crlf, variable_delimiters),
     )?;
     report_rendered_bytes(observer, rendered_text.len());
-    let rendered_text = assemble_composed_output(
-        &rendered_text,
-        request,
-        expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n"),
-    );
+    let rendered_text = assemble_composed_output(&rendered_text, request, preserve_crlf);
 
     Ok(ComposeResult {
         rendered_text,
@@ -146,7 +160,7 @@ fn compose_expanded(
     })
 }
 
-fn assemble_composed_output(
+pub(crate) fn assemble_composed_output(
     rendered_text: &str,
     request: &ComposeRequest,
     preserve_crlf: bool,
@@ -173,32 +187,45 @@ fn render_expanded(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
     expanded: &crate::ExpandedTemplate,
+    origins: &crate::include::SourceOrigins,
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
+    options: (bool, Option<(&str, &str)>),
 ) -> Result<(String, Option<u8>), ComposeError> {
-    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
-    let parsed = parsed_root_template(expanded, resolved_path);
+    let (preserve_crlf, variable_delimiters) = options;
+    let root_passes = expanded.root_passes(&[resolved_path]);
+    let json_escape_mode =
+        expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
     let template_name = resolved_template_name(resolved_path);
-    let locate = |error: crate::RenderError| {
-        error.located_in(expanded, resolved_path, &request.root, &request.policy)
+    let locate = |error: crate::ComposeError| {
+        crate::render_error::located(error, expanded, &request.root, |line, column| {
+            if origins.is_retained() {
+                origins.location(line, column)
+            } else {
+                expanded.source_location_at(
+                    resolved_path,
+                    &request.root,
+                    &request.policy,
+                    line,
+                    column,
+                )
+            }
+        })
     };
-    let rendered = if parsed.passes().len() > 1 {
+    let rendered = if variable_delimiters.is_none() && root_passes.len() > 1 {
         let contexts = build_pass_contexts(
-            parsed.passes(),
+            root_passes,
             &request.policy.passes,
             validation_state,
             resolved_path,
         );
         let passes = render_all_with_observer(
-            &parsed,
+            (root_passes, &expanded.text),
             &contexts,
-            &template_name,
+            (&template_name, Some(resolved_path)),
             observer,
             &locate,
-            crate::resolve_json_escape_mode(
-                request.policy.json_escape_mode,
-                parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-            ),
+            json_escape_mode,
             (
                 Some(OutputFormat::from_template_path(resolved_path)),
                 preserve_crlf,
@@ -206,10 +233,11 @@ fn render_expanded(
         )?;
         (passes.body, passes.failing_pass)
     } else {
-        let renderer = Renderer::with_json_escape_mode(crate::resolve_json_escape_mode(
-            request.policy.json_escape_mode,
-            parsed.frontmatter().and_then(Frontmatter::json_escape_mode),
-        ))
+        let renderer = if let Some((open, close)) = variable_delimiters {
+            Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))?
+        } else {
+            Renderer::with_json_escape_mode(json_escape_mode)
+        }
         .preserve_trailing_newline(preserve_crlf);
         (
             renderer
@@ -222,7 +250,7 @@ fn render_expanded(
                 .inspect_err(|error| {
                     observer.on_render_outcome(&RenderOutcomeEvent {
                         rendered_bytes: None,
-                        code: error.code(),
+                        code: Some(error.code()),
                     });
                 })?,
             None,
@@ -238,18 +266,6 @@ fn report_rendered_bytes(observer: &mut dyn CompositionObserver, count: usize) {
     });
 }
 
-fn parsed_root_template(
-    expanded: &crate::ExpandedTemplate,
-    resolved_path: &std::path::Path,
-) -> ParsedTemplate {
-    let root_passes = expanded
-        .frontmatters
-        .iter()
-        .find_map(|(path, passes)| (path == resolved_path).then(|| passes.clone()))
-        .unwrap_or_default();
-    ParsedTemplate::from_parts(root_passes, expanded.text.clone())
-}
-
 /// Render all passes in sequence for a parsed multi-pass template.
 ///
 /// # Errors
@@ -263,9 +279,9 @@ pub fn render_all(
 ) -> Result<String, ComposeError> {
     let mut observer = NoopObserver;
     render_all_with_observer(
-        parsed,
+        (parsed.passes(), parsed.body()),
         contexts,
-        "inline",
+        ("inline", None),
         &mut observer,
         &|error| error,
         crate::JsonEscapeMode::Auto,
@@ -314,13 +330,6 @@ pub fn protect_higher_braces(text: &str, brace_count: usize) -> String {
     result
 }
 
-fn resolve_attempt_label(request: &ComposeRequest) -> String {
-    match &request.mode {
-        crate::types::ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
-        crate::types::ComposeMode::File { template_path } => to_forward_slash(template_path),
-    }
-}
-
 fn resolved_template_name(path: &Path) -> String {
     path.file_name()
         .and_then(|name| name.to_str())
@@ -328,31 +337,11 @@ fn resolved_template_name(path: &Path) -> String {
         .to_owned()
 }
 
-fn notify_resolve_error(observer: &mut dyn CompositionObserver, error: &ComposeError) {
-    if let ComposeError::Resolve(resolve_error) = error {
-        observer.on_resolve_outcome(&ResolveOutcomeEvent {
-            resolved_path: None,
-            attempted_paths: resolve_error.attempted_paths().to_vec(),
-            code: Some(resolve_error.code()),
-        });
-    }
-}
-
-fn notify_include_error(observer: &mut dyn CompositionObserver, error: &ComposeError) {
-    if let ComposeError::Include(include_error) = error {
-        observer.on_include_outcome(&IncludeOutcomeEvent {
-            resolved_files: Vec::new(),
-            include_chain: include_error.include_chain().to_vec(),
-            code: Some(include_error.code()),
-        });
-    }
-}
-
 fn fail_if_invalid(errors: Vec<crate::Diagnostic>) -> Result<(), ComposeError> {
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(ValidationError::from_diagnostics(errors).into())
+        Err(crate::validation::validation_error(errors))
     }
 }
 
@@ -375,93 +364,73 @@ fn build_pass_contexts(
     template_path: &Path,
 ) -> Vec<(u8, BTreeMap<VariableName, InputValue>)> {
     crate::validation::inject_builtin_vars(state, template_path);
-    let frontmatter_defaults = passes
+    let configured = pass_configs
         .iter()
-        .map(|pass| (pass.pass_number(), pass.defaults().clone()))
-        .collect::<BTreeMap<_, _>>();
-
-    if !pass_configs.is_empty() {
-        return pass_configs
-            .iter()
-            .map(|pass| {
-                let mut context = frontmatter_defaults
-                    .get(&pass.pass_number)
-                    .cloned()
-                    .unwrap_or_default();
-                // Multi-pass contexts currently receive the full flattened validation context.
-                // That is intentionally harmless today because each render pass only resolves
-                // its own brace width, so same-name values from other passes stay inert unless
-                // we ever add a cross-pass surface that ignores delimiter isolation.
-                for (name, value) in &state.context {
-                    context.insert(name.clone(), value.clone());
-                }
-                for (name, value) in &pass.defaults {
-                    context.insert(name.clone(), value.clone());
-                }
-                (pass.pass_number, context)
-            })
-            .collect();
-    }
-
-    passes
+        .map(|pass| (pass.pass_number, Some(&pass.defaults)));
+    let unconfigured = passes
         .iter()
-        .map(|pass| {
-            let mut context = pass.defaults().clone();
-            // See note above: whole-context merging is loose, but currently inert because
-            // lower/higher pass delimiters prevent cross-pass names from resolving here.
-            for (name, value) in &state.context {
-                context.insert(name.clone(), value.clone());
+        .filter(|_| pass_configs.is_empty())
+        .map(|pass| (pass.pass_number(), None));
+    configured
+        .chain(unconfigured)
+        .map(|(number, overrides)| {
+            let mut context = state.context.clone();
+            if let Some(overrides) = overrides {
+                context.extend(
+                    overrides
+                        .iter()
+                        .map(|(name, value)| (name.clone(), value.clone())),
+                );
             }
-            (pass.pass_number(), context)
+            (number, context)
         })
         .collect()
 }
 
 fn render_all_with_observer(
-    parsed: &ParsedTemplate,
+    source: (&[Frontmatter], &str),
     contexts: &[(u8, BTreeMap<VariableName, InputValue>)],
-    template_name: &str,
+    template: (&str, Option<&Path>),
     observer: &mut dyn CompositionObserver,
-    locate_first_pass: &dyn Fn(crate::RenderError) -> crate::RenderError,
+    locate_first_pass: &dyn Fn(crate::ComposeError) -> crate::ComposeError,
     json_escape_mode: crate::JsonEscapeMode,
     output_options: (Option<OutputFormat>, bool),
 ) -> Result<PassRenderResult, ComposeError> {
+    let (passes, source_body) = source;
+    let (template_name, template_path) = template;
     let (output_format, preserve_crlf) = output_options;
-    if contexts.len() != parsed.passes().len() {
-        return Err(ConfigError::new(
-            DiagnosticCode::ErrConfigParse,
-            format!(
-                "expected {} render contexts for {} passes, got {}",
-                parsed.passes().len(),
-                parsed.passes().len(),
-                contexts.len()
-            ),
-        )
-        .into());
+    if contexts.len() != passes.len() {
+        return Err(
+            sc_error::Error::argument("contexts", "one context per pass", contexts.len())
+                .with_message(sc_error::fill(
+                    EXPECTED_RENDER_CONTEXTS,
+                    &[&passes.len(), &passes.len(), &contexts.len()],
+                )),
+        );
     }
 
-    let mut body = parsed.body().to_owned();
+    let mut body = source_body.to_owned();
     let mut failing_pass = None;
     let mut first_pass = true;
-    for (frontmatter, (context_pass_number, variables)) in
-        parsed.passes().iter().zip(contexts.iter())
-    {
+    for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
-            return Err(ConfigError::new(
-                DiagnosticCode::ErrConfigParse,
-                format!(
-                    "render context pass {context_pass_number} does not match header pass {header_pass_number}"
-                ),
+            return Err(sc_error::Error::argument(
+                "contexts",
+                "pass numbers equal to the template's",
+                context_pass_number,
             )
-            .into());
+            .with_message(sc_error::fill(
+                RENDER_CONTEXT_PASS,
+                &[&context_pass_number, &header_pass_number],
+            )));
         }
 
         let brace_count = usize::from(header_pass_number) + 1;
         let open = "{".repeat(brace_count);
         let close = "}".repeat(brace_count);
         let renderer =
-            Renderer::with_delimiters_and_json_escape_mode(&open, &close, json_escape_mode)?
+            Renderer::with_delimiters(&open, &close, TemplateEscapeMode::Json(json_escape_mode))?
                 .preserve_trailing_newline(preserve_crlf);
         let protected_body = protect_higher_braces(&body, brace_count);
         let render_context = pass_render_context(frontmatter, variables);
@@ -475,13 +444,13 @@ fn render_all_with_observer(
                 if first_pass {
                     locate_first_pass(error)
                 } else {
-                    error.in_pass_input(header_pass_number)
+                    crate::render_error::in_pass_input(error, header_pass_number, template_path)
                 }
             })
             .inspect_err(|error| {
                 observer.on_render_outcome(&RenderOutcomeEvent {
                     rendered_bytes: None,
-                    code: error.code(),
+                    code: Some(error.code()),
                 });
             })?;
         if failing_pass.is_none()
@@ -536,20 +505,17 @@ pub fn assemble_output(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::PathBuf;
 
     use serde_json::json;
 
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::observer::{
         CompositionObserver, IncludeOutcomeEvent, RenderOutcomeEvent, ResolveAttemptEvent,
         ResolveOutcomeEvent, ValidationOutcomeEvent,
     };
     use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
-    use crate::{
-        ComposeError, DiagnosticCode, VariableName, VariableSource, compose, compose_with_observer,
-    };
+    use crate::{VariableName, VariableSource, compose, compose_with_observer};
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -637,7 +603,7 @@ mod tests {
         })
         .unwrap_err();
 
-        assert_eq!(error.code(), Some(DiagnosticCode::ErrValUnboundVariable));
+        assert_eq!(error.code(), crate::codes::ERR_VAL_UNBOUND_VARIABLE);
     }
 
     #[test]
@@ -811,12 +777,12 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(error, ComposeError::Include(_)));
+        assert_eq!(error.class(), crate::codes::INCLUDE);
         assert_eq!(observer.resolve.len(), 1);
         assert_eq!(observer.include.len(), 1);
         assert_eq!(
             observer.include[0].code,
-            Some(DiagnosticCode::ErrIncludeNotFound)
+            Some(crate::codes::ERR_INCLUDE_NOT_FOUND)
         );
         assert!(observer.validation.is_empty());
         assert!(observer.render.is_empty());
@@ -849,29 +815,11 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(matches!(error, ComposeError::Render(_)));
+        assert_eq!(error.class(), crate::codes::RENDER);
         assert_eq!(observer.resolve.len(), 1);
         assert_eq!(observer.include.len(), 1);
         assert_eq!(observer.validation.len(), 1);
         assert_eq!(observer.render.len(), 1);
         assert_eq!(observer.render[0].rendered_bytes, None);
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

@@ -1,0 +1,18 @@
+{
+  "reviewer": "arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-composer-beads",
+    "crates/sc-compose-reports",
+    "crates/sc-compose"
+  ],
+  "frozen_head": "510fc1422aac4a5c6090fb91d73776d4c2b94c4c",
+  "crates": [],
+  "findings": [],
+  "net_line_delta": 0,
+  "triage": [],
+  "overages": [],
+  "limit_changes": [],
+  "removal_accounting": "Bugs-only triage: no removal findings this wave.",
+  "summary": "Wave 10 fixed the two hosted-CI failures that blocked landing PR #1221: the real-bd tests had lost Bd render mode in the W5.5 test rewrite (restored, test-only), and the Windows clippy-xwin errors (OutputError boxed with source() kept typed; cfg(unix) import). Both the review and QA came back null; crate line counts were not re-measured this wave. Lesson: the local phase-end gate cannot see the real-bd suite or full clippy-xwin, so hosted CI on the landing PR is the real final gate. Phase z lands once #1221 is green."
+}

@@ -81,7 +81,13 @@ defaults:
 
 Missing a required variable? `sc-compose` fails with an actionable diagnostic
 that names the missing variable, the file that declared it, and the include
-chain.
+chain. Custom frontmatter data goes under `metadata:`; any other unknown
+top-level key is ignored with a warning.
+
+A template can also reject inputs itself:
+`{{ raise_exception("channel must be stable or beta") }}` stops the render with
+`ERR_RENDER_RAISED` (exit 2) and your message. See the `release-checklist`
+example.
 
 ### One Profile Across Four Runtimes
 
@@ -214,8 +220,8 @@ result = render_template("Hello {{ name }}", {"name": "world"})
 ```
 
 `compose`, `compose_file`, and `render_loaded_template` check JSON output
-using the same format detection as the CLI. Malformed JSON raises
-`ScRenderError` with code `ERR_RENDER_JSON_MALFORMED`.
+using the same format detection as the CLI. Malformed JSON returns an
+`ScError` with code `ERR_RENDER_JSON_MALFORMED`.
 
 Pre-built wheels for macOS, Linux, Windows (Python 3.9+; Windows ARM64 requires 3.11+).
 
@@ -271,7 +277,7 @@ the CLI or its bundled example files.
 | | |
 |---|---|
 | Version | 1.9.0 (latest release) |
-| MSRV | Rust 1.94.1 |
+| MSRV | Rust 1.98.1 |
 | Rust edition | 2024 |
 | Platforms | macOS, Linux, Windows |
 | Stability | stable 1.7 release line |

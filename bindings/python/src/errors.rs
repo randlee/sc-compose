@@ -1,460 +1,265 @@
-use std::ffi::CString;
-
-use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
-use pyo3::sync::PyOnceLock;
-use pyo3::types::PyType;
-use sc_composer::{
-    ComposeError, ConfigError, DiagnosticCode, ExtractError, IncludeError, OutputCheckError,
-    RecoveryHintKind, RenderError, ResolveError, ValidationError,
-};
 
-#[derive(Default)]
-struct ExceptionDetails {
-    recovery_hints: Vec<String>,
-    diagnostic_kind: Option<String>,
-    diagnostic_message: Option<String>,
-    diagnostic_occurrence: Option<usize>,
+pub(crate) fn serde_failure(
+    what: &str,
+) -> impl FnOnce(serde_json::Error) -> crate::convert::Fail + '_ {
+    move |source| sc_error::Error::internal(what).with_source(source).into()
 }
 
-/// The six exception classes, resolved together so installation is
-/// all-or-nothing: a failure while loading any class caches nothing and the
-/// next call retries from scratch.
-struct ExceptionTypes {
-    compose: Py<PyType>,
-    render: Py<PyType>,
-    validation: Py<PyType>,
-    resolve: Py<PyType>,
-    include: Py<PyType>,
-    config: Py<PyType>,
+/// The canonical Rust error as a frozen Python value: the only sc-compose error.
+#[pyclass(name = "ScError", module = "sc_compose", frozen)]
+pub(crate) struct PyScError {
+    inner: sc_error::Error,
 }
-
-static EXCEPTION_TYPES: PyOnceLock<ExceptionTypes> = PyOnceLock::new();
-
-/// Python source of the classes, kept as a real file so it is reviewed and
-/// linted as Python.
-const EXCEPTION_HELPERS: &str = include_str!("exceptions.py");
-
-impl ExceptionTypes {
-    fn get(py: Python<'_>) -> PyResult<&Self> {
-        EXCEPTION_TYPES.get_or_try_init(py, || Self::load(py))
-    }
-
-    fn load(py: Python<'_>) -> PyResult<Self> {
-        let source = CString::new(EXCEPTION_HELPERS)
-            .map_err(|error| PyException::new_err(format!("exception helper source: {error}")))?;
-        let helpers = PyModule::from_code(
-            py,
-            &source,
-            c"<sc-compose-exceptions>",
-            c"sc_compose._native_exception_helpers",
-        )?;
-        let class = |name: &str| -> PyResult<Py<PyType>> {
-            Ok(helpers.getattr(name)?.cast_into::<PyType>()?.unbind())
-        };
-        Ok(Self {
-            compose: class("ScComposeError")?,
-            render: class("ScRenderError")?,
-            validation: class("ScValidationError")?,
-            resolve: class("ScResolveError")?,
-            include: class("ScIncludeError")?,
-            config: class("ScConfigError")?,
-        })
-    }
-
-    /// Public module names paired with their classes, in registration order.
-    fn named(&self) -> [(&'static str, &Py<PyType>); 6] {
-        [
-            ("ScComposeError", &self.compose),
-            ("ScRenderError", &self.render),
-            ("ScValidationError", &self.validation),
-            ("ScResolveError", &self.resolve),
-            ("ScIncludeError", &self.include),
-            ("ScConfigError", &self.config),
-        ]
+impl From<sc_error::Error> for PyScError {
+    fn from(inner: sc_error::Error) -> Self {
+        Self { inner }
     }
 }
-
-/// Selects one class from the resolved table. Each marker type names a field,
-/// so the compiler checks the mapping instead of a string match.
-trait ExceptionType {
-    fn select(types: &ExceptionTypes) -> &Py<PyType>;
-}
-
-macro_rules! exception_type {
-    ($ty:ident, $field:ident) => {
-        struct $ty;
-        impl ExceptionType for $ty {
-            fn select(types: &ExceptionTypes) -> &Py<PyType> {
-                &types.$field
-            }
-        }
-    };
-}
-exception_type!(ScRenderError, render);
-exception_type!(ScValidationError, validation);
-exception_type!(ScResolveError, resolve);
-exception_type!(ScIncludeError, include);
-exception_type!(ScConfigError, config);
-
-pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let py = module.py();
-    for (name, class) in ExceptionTypes::get(py)?.named() {
-        module.add(name, class.bind(py))?;
+impl PyScError {
+    fn field(&self, py: Python<'_>, key: &str) -> PyResult<Py<PyAny>> {
+        Ok(py
+            .import("json")?
+            .call_method1("loads", (self.inner.to_json(),))?
+            .get_item(key)?
+            .unbind())
     }
-    Ok(())
 }
-
-pub(crate) fn compose_error_to_pyerr(error: ComposeError) -> PyErr {
-    match error {
-        ComposeError::Resolve(error) => resolve_error_to_pyerr(error),
-        ComposeError::Include(error) => include_error_to_pyerr(error),
-        ComposeError::Validation(error) => validation_error_to_pyerr(*error),
-        ComposeError::Render(error) => render_error_to_pyerr(error),
-        ComposeError::Config(error) => config_error_to_pyerr(error),
+#[pymethods]
+impl PyScError {
+    #[getter]
+    fn code(&self) -> &'static str {
+        self.inner.code().wire()
+    }
+    #[getter]
+    fn class_name(&self) -> &'static str {
+        self.inner.class().name()
+    }
+    #[getter]
+    fn severity(&self) -> &'static str {
+        self.inner.severity().as_str()
+    }
+    #[getter]
+    fn message(&self) -> &str {
+        self.inner.message()
+    }
+    #[getter]
+    fn details(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.field(py, "details")
+    }
+    #[getter]
+    fn hints(&self) -> Vec<String> {
+        self.inner.fields().hints
+    }
+    #[getter]
+    fn cause(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.field(py, "cause")
+    }
+    fn to_json(&self) -> String {
+        self.inner.to_json()
+    }
+    fn __str__(&self) -> &str {
+        self.message()
+    }
+    fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
+        let message: String = pyo3::types::PyString::new(py, self.message())
+            .repr()?
+            .extract()?;
+        Ok(format!(
+            "ScError(code='{}', message={message})",
+            self.code()
+        ))
     }
 }
 
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn resolve_error_to_pyerr(error: ResolveError) -> PyErr {
-    exception_with_attrs::<ScResolveError>(error.message(), Some(error.code().as_str()))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn include_error_to_pyerr(error: IncludeError) -> PyErr {
-    exception_with_attrs::<ScIncludeError>(error.message(), Some(error.code().as_str()))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn validation_error_to_pyerr(error: ValidationError) -> PyErr {
-    exception_with_attrs::<ScValidationError>(error.message(), Some(error.code().as_str()))
-}
-
-/// Raise a checked-render rejection with the CLI's diagnostic code
-/// (`ERR_RENDER_JSON_MALFORMED`, ...) and its redacted location message.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn output_check_error_to_pyerr(error: OutputCheckError) -> PyErr {
-    let diagnostic = error.diagnostics.first();
-    let message = diagnostic.map_or_else(
-        || error.to_string(),
-        |diagnostic| format!("{error}: {}", diagnostic.message),
-    );
-    exception_with_attrs::<ScRenderError>(
-        &message,
-        diagnostic.map(|diagnostic| diagnostic.code.as_str()),
-    )
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn render_error_to_pyerr(error: RenderError) -> PyErr {
-    exception_with_attrs::<ScRenderError>(error.message(), error.code().map(DiagnosticCode::as_str))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "These helpers accept owned error values from map_err and enum matching."
-)]
-pub(crate) fn config_error_to_pyerr(error: ConfigError) -> PyErr {
-    exception_with_attrs::<ScConfigError>(error.message(), Some(error.code().as_str()))
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
-)]
-pub(crate) fn validation_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs::<ScValidationError>(&message, code)
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
-)]
-pub(crate) fn config_error(message: String, code: Option<&str>) -> PyErr {
-    exception_with_attrs::<ScConfigError>(&message, code)
-}
-
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Wrapper helpers often build dynamic String messages before constructing Python exceptions."
-)]
-pub(crate) fn config_error_with_recovery_hints(
-    message: String,
-    code: Option<&str>,
-    recovery_hints: Vec<String>,
-) -> PyErr {
-    exception_with_details::<ScConfigError>(
-        &message,
-        code,
-        ExceptionDetails {
-            recovery_hints,
-            ..ExceptionDetails::default()
-        },
-    )
-}
-
-/// Map the pure extraction contract onto the adapter's existing configuration
-/// error family. Extraction is an in-memory input operation, and its stable
-/// Rust diagnostic code remains available through the Python exception.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "This helper accepts the owned error produced by map_err."
-)]
-pub(crate) fn extract_error_to_pyerr(error: ExtractError) -> PyErr {
-    let diagnostic = error.diagnostic();
-    let details = ExceptionDetails {
-        recovery_hints: error
-            .recovery_hints()
-            .iter()
-            .map(recovery_hint_description)
-            .collect(),
-        diagnostic_kind: diagnostic.map(|diagnostic| extraction_diagnostic_kind(diagnostic.kind)),
-        diagnostic_message: diagnostic.map(|diagnostic| diagnostic.message.clone()),
-        diagnostic_occurrence: diagnostic
-            .and_then(|diagnostic| diagnostic.occurrence.map(|index| index.0)),
-    };
-    exception_with_details::<ScConfigError>(
-        &extract_error_message(&error),
-        Some(error.code().as_str()),
-        details,
-    )
-}
-
-fn exception_with_attrs<T: ExceptionType>(message: &str, code: Option<&str>) -> PyErr {
-    exception_with_details::<T>(message, code, ExceptionDetails::default())
-}
-
-fn exception_with_details<T: ExceptionType>(
-    message: &str,
-    code: Option<&str>,
-    details: ExceptionDetails,
-) -> PyErr {
-    Python::attach(|py| {
-        ExceptionTypes::get(py)
-            .and_then(|types| {
-                T::select(types).bind(py).call1((
-                    message,
-                    code.map(str::to_owned),
-                    details.recovery_hints,
-                    details.diagnostic_kind,
-                    details.diagnostic_message,
-                    details.diagnostic_occurrence,
-                ))
-            })
-            .map_or_else(
-                |construction_error| fallback_exception(py, message, code, &construction_error),
-                |instance| PyErr::from_value(instance.into_any()),
-            )
+/// One boundary converts an owned success or canonical failure and catches body panics.
+pub(crate) fn guard<T>(
+    body: impl FnOnce() -> Result<T, crate::convert::Fail>,
+) -> PyResult<Py<PyAny>>
+where
+    T: for<'py> IntoPyObject<'py>,
+{
+    use crate::convert::Fail;
+    use pyo3::IntoPyObjectExt as _;
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body))
+        .unwrap_or_else(|payload| Err(sc_error::Error::from_panic(&*payload).into()));
+    Python::attach(|py| match result {
+        Ok(value) => value.into_py_any(py),
+        Err(Fail::Error(error)) => Py::new(py, PyScError::from(error)).map(Py::into_any),
+        Err(Fail::Raise(error)) => Err(error),
     })
 }
 
-/// The adapter's one fallback when a typed class cannot be loaded or
-/// constructed: a plain `Exception` that still carries the stable `code` and
-/// `message` as attributes and in its text, with the construction failure.
-fn fallback_exception(
-    py: Python<'_>,
-    message: &str,
-    code: Option<&str>,
-    construction_error: &PyErr,
-) -> PyErr {
-    let label = code.map_or_else(String::new, |code| format!(" [{code}]"));
-    let error = PyException::new_err(format!(
-        "{message}{label} (typed exception construction failed: {construction_error})"
-    ));
-    let value = error.value(py);
-    match value
-        .setattr("message", message)
-        .and_then(|()| value.setattr("code", code))
-    {
-        Ok(()) => error,
-        Err(attribute_error) => attribute_error,
-    }
+macro_rules! outcome_fns {
+    ($($(#[$attribute:meta])* $visibility:vis fn $name:ident($($args:tt)*) -> $value:ty { $($body:tt)* })*) => {
+        $(
+            $(#[$attribute])*
+            $visibility fn $name($($args)*) -> pyo3::PyResult<pyo3::Py<pyo3::PyAny>> {
+                $crate::errors::guard(|| -> Result<$value, $crate::convert::Fail> { $($body)* })
+            }
+        )*
+    };
 }
-
-fn extract_error_message(error: &ExtractError) -> String {
-    match error {
-        ExtractError::InvalidRequest { message, .. } => message.clone(),
-        ExtractError::MalformedXml { diagnostic, .. }
-        | ExtractError::UnsupportedSyntax { diagnostic, .. }
-        | ExtractError::AmbiguousStructure { diagnostic, .. }
-        | ExtractError::FormatError { diagnostic, .. } => diagnostic.message.clone(),
-    }
-}
-
-fn extraction_diagnostic_kind(kind: sc_composer::ExtractionDiagnosticKind) -> String {
-    match kind {
-        sc_composer::ExtractionDiagnosticKind::Unsupported => "unsupported",
-        sc_composer::ExtractionDiagnosticKind::Ambiguous => "ambiguous",
-        sc_composer::ExtractionDiagnosticKind::NotObserved => "not_observed",
-        sc_composer::ExtractionDiagnosticKind::Malformed => "malformed",
-    }
-    .to_owned()
-}
-
-fn recovery_hint_description(hint: &sc_composer::RecoveryHint) -> String {
-    match &hint.kind {
-        RecoveryHintKind::RunCommand { command } => format!("run command: {command}"),
-        RecoveryHintKind::InspectPath { path } => format!("inspect path: {}", path.display()),
-        RecoveryHintKind::ProvideVariable { variable } => {
-            format!("provide variable: {variable}")
-        }
-        RecoveryHintKind::ReviewConfiguration { key } => {
-            format!("review configuration: {key}")
-        }
-        RecoveryHintKind::InspectInput { description }
-        | RecoveryHintKind::DisambiguateOccurrences { description }
-        | RecoveryHintKind::UnsupportedConstruct { description } => description.clone(),
-    }
-}
+pub(crate) use outcome_fns;
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeMap;
-    use std::path::PathBuf;
+mod outcome_tests {
+    use super::{PyScError, guard};
+    use crate::convert::Fail;
+    use pyo3::exceptions::{
+        PyAttributeError, PyKeyboardInterrupt, PyMemoryError, PySystemExit, PyTypeError,
+    };
+    use pyo3::prelude::*;
+    use serde_json::Value;
 
-    use sc_composer::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
-
-    use super::*;
-
-    fn unique_missing_template() -> PathBuf {
-        std::env::temp_dir().join(format!("sc-compose-missing-{}.md.j2", std::process::id()))
+    fn as_json(py: Python<'_>, value: &Bound<'_, PyAny>) -> Value {
+        let text: String = py
+            .import("json")
+            .unwrap()
+            .call_method1("dumps", (value,))
+            .unwrap()
+            .extract()
+            .unwrap();
+        serde_json::from_str(&text).unwrap()
     }
 
-    /// A class that cannot be loaded is simulated with a controlled
-    /// construction error; the fallback keeps code and message.
     #[test]
-    fn fallback_exception_keeps_code_and_message() {
+    fn scerror_getters_match_the_canonical_conformance_document() {
         Python::initialize();
         Python::attach(|py| {
-            let cause = pyo3::exceptions::PyImportError::new_err("helper import failed");
-            let error = fallback_exception(py, "bad input", Some("ERR_VAL_EMPTY"), &cause);
-            let value = error.value(py);
-            assert_eq!(value.get_type().name().unwrap(), "Exception");
+            let inner = sc_error::conformance::full_failure();
+            let document = inner.to_json();
+            let expected: Value = serde_json::from_str(&document).unwrap();
+            let error = Py::new(py, PyScError::from(inner)).unwrap();
+            let value = error.bind(py);
+            for (property, key) in [
+                ("code", "code"),
+                ("class_name", "class"),
+                ("severity", "severity"),
+                ("message", "message"),
+            ] {
+                assert_eq!(
+                    value
+                        .getattr(property)
+                        .unwrap()
+                        .extract::<String>()
+                        .unwrap(),
+                    expected[key].as_str().unwrap()
+                );
+            }
+            for property in ["details", "hints", "cause"] {
+                assert_eq!(
+                    as_json(py, &value.getattr(property).unwrap()),
+                    expected[property]
+                );
+            }
+            let actual: String = value.call_method0("to_json").unwrap().extract().unwrap();
+            assert_eq!(actual, sc_error::conformance::full_failure().to_json());
             assert_eq!(
-                value
-                    .getattr("message")
-                    .unwrap()
-                    .extract::<String>()
-                    .unwrap(),
-                "bad input"
+                value.str().unwrap().extract::<String>().unwrap(),
+                "custom-message-marker"
             );
             assert_eq!(
-                value
-                    .getattr("code")
-                    .unwrap()
-                    .extract::<Option<String>>()
-                    .unwrap(),
-                Some("ERR_VAL_EMPTY".to_owned())
+                value.repr().unwrap().extract::<String>().unwrap(),
+                "ScError(code='ERR_CONFORMANCE', message='custom-message-marker')"
             );
-            let text = value.str().unwrap().to_string();
-            assert!(text.starts_with("bad input [ERR_VAL_EMPTY]"), "{text}");
-            assert!(text.contains("helper import failed"), "{text}");
-
-            let error = fallback_exception(py, "no code", None, &cause);
-            let value = error.value(py);
-            assert!(value.getattr("code").unwrap().is_none());
             assert!(
                 value
-                    .str()
-                    .unwrap()
-                    .to_string()
-                    .starts_with("no code (typed")
+                    .setattr("message", "changed")
+                    .unwrap_err()
+                    .is_instance_of::<PyAttributeError>(py)
             );
         });
     }
 
-    /// The table loads all six classes from `exceptions.py` at once; every
-    /// specific class derives from `ScComposeError` and is registered under
-    /// its own name.
     #[test]
-    fn exception_table_registers_six_classes_from_the_python_file() {
+    fn details_and_cause_match_json_on_repeated_reads() {
         Python::initialize();
         Python::attach(|py| {
-            let module = PyModule::new(py, "_native").unwrap();
-            register(&module).unwrap();
-            let types = ExceptionTypes::get(py).unwrap();
-            let base = types.compose.bind(py);
-            for (name, class) in types.named() {
-                let class = class.bind(py);
-                assert_eq!(class.name().unwrap(), name);
-                assert_eq!(class.module().unwrap(), "builtins");
-                assert!(class.is_subclass(base).unwrap(), "{name}");
-                assert!(module.getattr(name).unwrap().is(class), "{name}");
+            let error = PyScError::from(sc_error::conformance::full_failure());
+            let expected: Value = serde_json::from_str(&error.to_json()).unwrap();
+            let first = error.details(py).unwrap();
+            first.bind(py).set_item("text", "changed").unwrap();
+            for _ in 0..2 {
+                assert_eq!(
+                    as_json(py, error.details(py).unwrap().bind(py)),
+                    expected["details"]
+                );
+                assert_eq!(
+                    as_json(py, error.cause(py).unwrap().bind(py)),
+                    expected["cause"]
+                );
             }
-            assert!(EXCEPTION_HELPERS.lines().count() > 1);
         });
     }
 
     #[test]
-    fn helper_errors_expose_message_and_code_attributes() {
+    fn guard_returns_success_and_canonical_errors_and_maps_panics() {
         Python::initialize();
         Python::attach(|py| {
-            let module = PyModule::new(py, "_native").unwrap();
-            register(&module).unwrap();
-            let err = validation_error("bad input".to_owned(), Some("ERR_VAL_EMPTY"));
-            let exc = err.value(py);
-            assert_eq!(exc.get_type().name().unwrap(), "ScValidationError");
             assert_eq!(
-                exc.getattr("message").unwrap().extract::<String>().unwrap(),
-                "bad input"
-            );
-            assert_eq!(
-                exc.getattr("code")
+                guard(|| Ok(7_i32))
                     .unwrap()
-                    .extract::<Option<String>>()
+                    .bind(py)
+                    .extract::<i32>()
                     .unwrap(),
-                Some("ERR_VAL_EMPTY".to_owned())
+                7
             );
+            let failed = guard::<()>(|| Err(sc_error::conformance::full_failure().into())).unwrap();
+            let failed = failed.bind(py).extract::<PyRef<'_, PyScError>>().unwrap();
+            assert_eq!(
+                failed.to_json(),
+                sc_error::conformance::full_failure().to_json()
+            );
+            let panicked = guard::<()>(|| panic!("controlled boundary panic")).unwrap();
+            let panicked = panicked.bind(py).extract::<PyRef<'_, PyScError>>().unwrap();
+            assert_eq!(panicked.code(), "ERR_INTERNAL");
+            assert!(panicked.message().contains("controlled boundary panic"));
+        });
+    }
 
-            let err = config_error("bad config".to_owned(), Some("ERR_CONFIG_PARSE"));
-            let exc = err.value(py);
-            assert_eq!(exc.get_type().name().unwrap(), "ScConfigError");
+    #[test]
+    fn guard_preserves_the_identity_of_raised_python_exceptions() {
+        Python::initialize();
+        Python::attach(|py| {
+            for raised in [
+                PyKeyboardInterrupt::new_err("sentinel"),
+                PySystemExit::new_err("sentinel"),
+                PyMemoryError::new_err("sentinel"),
+                PyTypeError::new_err("sentinel"),
+            ] {
+                let original = raised.value(py).clone().unbind();
+                let actual = guard::<()>(|| Err(Fail::Raise(raised))).unwrap_err();
+                assert!(actual.value(py).is(original.bind(py)));
+            }
+        });
+    }
+
+    outcome_fns! {
+        #[pyfunction]
+        #[pyo3(signature = (value=7))]
+        fn macro_probe(value: i32) -> i32 { Ok(value) }
+    }
+
+    #[test]
+    fn outcome_macro_preserves_pyo3_defaults_and_keyword_calls() {
+        Python::initialize();
+        Python::attach(|py| {
+            let module = PyModule::new(py, "outcome_probe").unwrap();
+            module
+                .add_function(wrap_pyfunction!(macro_probe, &module).unwrap())
+                .unwrap();
+            let function = module.getattr("macro_probe").unwrap();
+            assert_eq!(function.call0().unwrap().extract::<i32>().unwrap(), 7);
+            let kwargs = pyo3::types::PyDict::new(py);
+            kwargs.set_item("value", 11).unwrap();
             assert_eq!(
-                exc.getattr("code")
+                function
+                    .call((), Some(&kwargs))
                     .unwrap()
-                    .extract::<Option<String>>()
+                    .extract::<i32>()
                     .unwrap(),
-                Some("ERR_CONFIG_PARSE".to_owned())
-            );
-            let root_path = std::env::temp_dir();
-            let request = ComposeRequest {
-                runtime: None,
-                mode: ComposeMode::File {
-                    template_path: unique_missing_template(),
-                },
-                root: ConfiningRoot::new(&root_path).unwrap(),
-                vars_input: BTreeMap::new(),
-                vars_env: BTreeMap::new(),
-                vars_defaults: BTreeMap::new(),
-                guidance_block: None,
-                user_prompt: None,
-                policy: ComposePolicy::default(),
-            };
-            let err = sc_composer::resolve_template_path(&request).unwrap_err();
-            let pyerr = compose_error_to_pyerr(err);
-            let exc = pyerr.value(py);
-            assert_eq!(exc.get_type().name().unwrap(), "ScResolveError");
-            assert_eq!(
-                exc.getattr("code")
-                    .unwrap()
-                    .extract::<Option<String>>()
-                    .unwrap(),
-                Some("ERR_RESOLVE_NOT_FOUND".to_owned())
+                11
             );
         });
     }

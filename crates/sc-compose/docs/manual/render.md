@@ -6,6 +6,10 @@ you can use it in a file, a pipeline, or another command. With no `--output`,
 the result goes to standard output. The same manual is available in the
 installed binary with `sc-compose help render`.
 
+On Unix, closed standard output behaves like `/dev/null` and rendering exits
+successfully without output; use `--output PATH` to write to a file and report
+write failures.
+
 ## Basic usage
 
 ```text
@@ -106,18 +110,38 @@ the payload reports `output_path` (the file), `bytes_written` (including the
 final newline) and `appended: true`, and carries no rendered body. Timestamps
 in records come from your inputs; sc-compose adds none.
 
+## Stopping a render from a template
+
+A template can refuse inputs it cannot use by calling `raise_exception(msg)`:
+
+```jinja
+{% if channel not in ["stable", "beta"] %}
+{{ raise_exception("channel must be stable or beta, got: " ~ channel) }}
+{% endif %}
+```
+
+The render stops with `ERR_RENDER_RAISED` and exit `2`, located at the file
+and line of the call, including inside an include. In `--json` output the
+diagnostic `message` is `msg` exactly as written; text mode prints `msg` inside
+the engine's error line. No output is written. `raise_exception` is a known global, so
+`--strict` accepts it, and `validate --check-render` reports the same error.
+The bundled `release-checklist` example shows the pattern
+(`sc-compose examples release-checklist --var version=1.0.0 --var channel=nightly`).
+
 ## Common failures
 
-- `ERR_CONFIG_MODE` means the selected file/profile mode does not match the
+- `ERR_USAGE` means the selected file/profile mode does not match the
   supplied arguments.
 - `ERR_RESOLVE_NOT_FOUND` or `ERR_RESOLVE_AMBIGUOUS` means the template or
   profile could not be resolved uniquely.
 - `ERR_VAL_MISSING_REQUIRED`, `ERR_VAL_UNDECLARED_TOKEN`, and related
-  `ERR_VAL_*` diagnostics identify input or strict-validation failures.
+  validation diagnostics identify input or strict-validation failures.
 - `ERR_RENDER_TEMPLATE` identifies a template syntax or engine evaluation failure.
+- `ERR_RENDER_RAISED` means the template called `raise_exception(msg)`; the
+  message is the template's own text.
 - `ERR_RENDER_WRITE` identifies an output-file, standard-output, append-lock
   or append-write failure. Invalid option combinations and malformed pass groups use
-  `ERR_CONFIG_PARSE`.
+  `ERR_USAGE`.
 - `WARN_JSON_LEGACY_ESCAPE_MODE` identifies a quoted-placeholder shape or
   explicit legacy mode that should be migrated to bare placeholders and
   `auto`. `ERR_JSON_ESCAPE_MODE_NON_JSON` means a JSON mode was selected for a

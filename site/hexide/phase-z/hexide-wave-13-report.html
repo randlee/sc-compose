@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-z wave 13 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-z wave 13 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-13 arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-13 team-lead</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-13 quality-mgr</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>sc-composer, sc-composer-beads</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;scripts&quot;],&quot;frozen_head&quot;:&quot;2f9fcaedba2de1927293452473414654c7c8db86&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;removal_accounting&quot;:&quot;Bugs-only triage: no removal findings this wave.&quot;,&quot;summary&quot;:&quot;Wave 13 fixed the last known defect before landing: the real-bd harness now excludes the embedded-only repour test in server mode (printed, not silent), with a unit test of both modes. Review and QA were null. With this, the pinned bd 1.3.1 server-mode run is 22/22 for graph_bd, and local full lint (15/15 incl. windows) passes. Open observation: unexplained 10s MySQL timeouts in an earlier private-server attempt, with no recurrence in the final run. Landing gate: #1221 fully green at 2f9fcaed.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>2f9fcaedba2de1927293452473414654c7c8db86</code> · scope scripts · net line delta 0</p>
+  <p class="section-summary">Wave 13 fixed the last known defect before landing: the real-bd harness now excludes the embedded-only repour test in server mode (printed, not silent), with a unit test of both modes. Review and QA were null. With this, the pinned bd 1.3.1 server-mode run is 22/22 for graph_bd, and local full lint (15/15 incl. windows) passes. Open observation: unexplained 10s MySQL timeouts in an earlier private-server attempt, with no recurrence in the final run. Landing gate: #1221 fully green at 2f9fcaed.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>team-lead <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;team-lead&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:&quot;wave-13 diff&quot;,&quot;frozen_head&quot;:&quot;2f9fcaedba2de1927293452473414654c7c8db86&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;scripts&quot;,&quot;lines_reviewed&quot;:49}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Null result. scripts/test_real_bd.py now chooses which graph_bd test to exclude from the configured database mode. Embedded mode (CI&#x27;s default run, no SC_COMPOSE_TEST_DOLT_PORT) still drops only repour_clean_dirty_database_mode, exactly as before. Server mode drops the embedded-only repour_unknown_database_refuses_until_explicit_override and keeps the server-only case. The exclusion is printed to stderr. The --database-mode run uses the separate &#x27;database-mode&#x27; suite label, so it is unaffected. The parameter rename database_mode -&gt; database_mode_only avoids shadowing the new database_mode(env) helper, and both callers were updated. The new unit test drives both modes with patched subprocess results and asserts the prepared list and the stderr line; it is deterministic. No production Rust lines changed. Evidence from compl: lint 15/15 with Windows, just test exit 0, pytest 22/22, private server-mode real-bd run graph_bd 22/22. Reviewed directly by the lead given the size (2 files, +44/-5). 2f9fcaed has the same tree as the reviewed 8d236ef9 (message-only amend).&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>2f9fcaedba2de1927293452473414654c7c8db86</code> · scope w, a, v, e, -, 1, 3,  , d, i, f, f · net line delta 0</p>
+  <p class="section-summary">Null result. scripts/test_real_bd.py now chooses which graph_bd test to exclude from the configured database mode. Embedded mode (CI&#x27;s default run, no SC_COMPOSE_TEST_DOLT_PORT) still drops only repour_clean_dirty_database_mode, exactly as before. Server mode drops the embedded-only repour_unknown_database_refuses_until_explicit_override and keeps the server-only case. The exclusion is printed to stderr. The --database-mode run uses the separate &#x27;database-mode&#x27; suite label, so it is unaffected. The parameter rename database_mode -&gt; database_mode_only avoids shadowing the new database_mode(env) helper, and both callers were updated. The new unit test drives both modes with patched subprocess results and asserts the prepared list and the stderr line; it is deterministic. No production Rust lines changed. Evidence from compl: lint 15/15 with Windows, just test exit 0, pytest 22/22, private server-mode real-bd run graph_bd 22/22. Reviewed directly by the lead given the size (2 files, +44/-5). 2f9fcaed has the same tree as the reviewed 8d236ef9 (message-only amend).</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">scripts</th><td></td><td></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;ec1e6860929434d06a335045bf845be2af28fe24...2f9fcaedba2de1927293452473414654c7c8db86&quot;],&quot;frozen_head&quot;:&quot;2f9fcaedba2de1927293452473414654c7c8db86&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2615,&quot;limit&quot;:2778},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5120,&quot;limit&quot;:11977},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12434,&quot;limit&quot;:12076},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6890,&quot;limit&quot;:6688},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:733,&quot;limit&quot;:866},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:340},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:267},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:312}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;No findings. Delta is 2 python files (+44/-5): scripts/test_real_bd.py excludes the embedded-only repour test in server mode (and the server-only one in embedded mode) with a printed exclusion, plus a unit test of both modes. Read by quality-mgr directly; no reviewer agents run. The 22 mocked python harness unit tests passed locally; cargo fmt --check passed; clippy, cargo tests, real-bd server-mode run NOT run.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>2f9fcaedba2de1927293452473414654c7c8db86</code> · scope ec1e6860929434d06a335045bf845be2af28fe24...2f9fcaedba2de1927293452473414654c7c8db86 · net line delta 0</p>
+  <p class="section-summary">No findings. Delta is 2 python files (+44/-5): scripts/test_real_bd.py excludes the embedded-only repour test in server mode (and the server-only one in embedded mode) with a printed exclusion, plus a unit test of both modes. Read by quality-mgr directly; no reviewer agents run. The 22 mocked python harness unit tests passed locally; cargo fmt --check passed; clippy, cargo tests, real-bd server-mode run NOT run.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2615</td><td>2778</td></tr>
+      <tr><th scope="row">sc-compose</th><td>5120</td><td>11977</td></tr>
+      <tr><th scope="row">sc-composer</th><td>12434</td><td><span class="status status-fail">12076</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6890</td><td><span class="status status-fail">6688</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>733</td><td>866</td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td>340</td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td>267</td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td>312</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

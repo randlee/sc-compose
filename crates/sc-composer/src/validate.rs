@@ -2,11 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::observer::{
-    CompositionObserver, IncludeOutcomeEvent, NoopObserver, ResolveAttemptEvent,
-    ResolveOutcomeEvent, ValidationOutcomeEvent,
-};
-use crate::path_utils::to_forward_slash;
+use crate::observer::{CompositionObserver, NoopObserver, ValidationOutcomeEvent};
 use crate::{ComposeError, ComposeRequest, ExpandedTemplate, ValidationReport};
 
 /// Validate a compose request without rendering output.
@@ -28,23 +24,7 @@ pub fn validate_with_observer(
     request: &ComposeRequest,
     observer: &mut dyn CompositionObserver,
 ) -> Result<ValidationReport, ComposeError> {
-    validate_with_observer_and_delimiters(request, observer, None)
-}
-
-/// Validate a compose request using caller-provided variable delimiters.
-///
-/// The delimiters must match those used for the subsequent render operation.
-/// Statement delimiters remain the standard Jinja `{% ... %}` delimiters.
-///
-/// # Errors
-///
-/// Returns [`ComposeError`] when resolution or include expansion fails.
-pub fn validate_with_observer_and_delimiters(
-    request: &ComposeRequest,
-    observer: &mut dyn CompositionObserver,
-    variable_delimiters: Option<(&str, &str)>,
-) -> Result<ValidationReport, ComposeError> {
-    validate_with_observer_and_delimiters_with_expansion(request, observer, variable_delimiters)
+    validate_with_observer_and_delimiters_with_expansion(request, observer, None)
         .map(|(report, _)| report)
 }
 
@@ -61,53 +41,52 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
     observer: &mut dyn CompositionObserver,
     variable_delimiters: Option<(&str, &str)>,
 ) -> Result<(ValidationReport, ExpandedTemplate), ComposeError> {
-    observer.on_resolve_attempt(&ResolveAttemptEvent {
-        template: match &request.mode {
-            crate::types::ComposeMode::Profile { kind, name } => format!("{kind:?}:{name}"),
-            crate::types::ComposeMode::File { template_path } => to_forward_slash(template_path),
-        },
-    });
-    let resolve_result = crate::resolve_template_path(request).inspect_err(|error| {
-        if let ComposeError::Resolve(resolve_error) = &error {
-            observer.on_resolve_outcome(&ResolveOutcomeEvent {
-                resolved_path: None,
-                attempted_paths: resolve_error.attempted_paths().to_vec(),
-                code: Some(resolve_error.code()),
-            });
-        }
-    })?;
-    observer.on_resolve_outcome(&ResolveOutcomeEvent {
-        resolved_path: Some(resolve_result.resolved_path.clone()),
-        attempted_paths: resolve_result.attempted_paths.clone(),
-        code: None,
-    });
+    validate_with_source(request, observer, variable_delimiters, None)
+        .map(|(report, source)| (report, source.template))
+}
 
-    let expanded = crate::expand_includes(
-        &resolve_result.resolved_path,
-        &request.root,
-        &request.policy,
-    )
-    .inspect_err(|error| {
-        if let ComposeError::Include(include_error) = &error {
-            observer.on_include_outcome(&IncludeOutcomeEvent {
-                resolved_files: Vec::new(),
-                include_chain: include_error.include_chain().to_vec(),
-                code: Some(include_error.code()),
-            });
-        }
-    })?;
-    observer.on_include_outcome(&IncludeOutcomeEvent {
-        resolved_files: expanded.resolved_files.clone(),
-        include_chain: Vec::new(),
-        code: None,
-    });
+/// Validate with an explicit all-pass policy, without enforcing render input counts.
+///
+/// # Errors
+/// Returns [`ComposeError`] when resolution or include expansion fails.
+pub fn validate_multi_pass(
+    request: &ComposeRequest,
+    policy: &crate::MultiPassPolicy,
+    observer: &mut dyn CompositionObserver,
+) -> Result<ValidationReport, ComposeError> {
+    validate_with_source(request, observer, None, Some(policy)).map(|(report, _)| report)
+}
 
+pub(crate) fn validate_with_source(
+    request: &ComposeRequest,
+    observer: &mut dyn CompositionObserver,
+    variable_delimiters: Option<(&str, &str)>,
+    policy: Option<&crate::MultiPassPolicy>,
+) -> Result<(ValidationReport, crate::include::ExpandedSource), ComposeError> {
+    let (resolve_result, source) = crate::preflight::resolve_and_expand(request, observer, None)?;
+
+    let expanded = &source.template;
+    let headers = expanded.root_passes(&[&resolve_result.resolved_path]);
+    let prepared = policy
+        .map(|policy| policy.bind(request, headers))
+        .transpose()?;
+    let request = prepared.as_ref().unwrap_or(request);
     let (mut report, _) = crate::validation::validate_expanded_with_delimiters(
         request,
-        &expanded,
+        expanded,
         resolve_result,
         variable_delimiters,
+        &source.origins,
     );
+    if let Some(warning) = crate::multi_pass::check(
+        policy,
+        request,
+        expanded,
+        &report.resolve_result.resolved_path,
+        false,
+    )? {
+        report.warnings.push(warning);
+    }
     let event = ValidationOutcomeEvent {
         warnings: std::mem::take(&mut report.warnings),
         errors: std::mem::take(&mut report.errors),
@@ -116,7 +95,7 @@ pub fn validate_with_observer_and_delimiters_with_expansion(
     report.warnings = event.warnings;
     report.errors = event.errors;
 
-    Ok((report, expanded))
+    Ok((report, source))
 }
 
 /// Validate expanded source with its rendering delimiters and return its context.
@@ -134,6 +113,7 @@ pub fn validate_expanded_with_context(
         expanded,
         resolve_result,
         Some(variable_delimiters),
+        &crate::include::SourceOrigins::default(),
     );
     let context = state
         .context
@@ -146,16 +126,15 @@ pub fn validate_expanded_with_context(
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::path::PathBuf;
 
+    use crate::fs_fixture::{temp_root, write_file};
     use crate::observer::{
         CompositionObserver, IncludeOutcomeEvent, ResolveAttemptEvent, ResolveOutcomeEvent,
         ValidationOutcomeEvent,
     };
     use crate::types::{ComposeMode, ComposePolicy, ComposeRequest, ConfiningRoot};
-    use crate::{DiagnosticCode, validate_with_observer};
+    use crate::validate_with_observer;
 
     #[derive(Default)]
     struct CapturingObserver {
@@ -219,25 +198,7 @@ mod tests {
         assert_eq!(observer.validation.len(), 1);
         assert_eq!(
             observer.validation[0].errors[0].code,
-            DiagnosticCode::ErrValMissingRequired
+            crate::codes::ERR_VAL_MISSING_REQUIRED
         );
-    }
-
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root =
-            std::env::temp_dir().join(format!("sc-compose-{label}-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        root
-    }
-
-    fn write_file(path: &Path, contents: &str) {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
-        }
-        fs::write(path, contents).unwrap();
     }
 }

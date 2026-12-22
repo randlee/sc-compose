@@ -1,8 +1,8 @@
 //! Direct executable invocation without a shell.
 
 use std::io::{self, Read};
-use std::path::PathBuf;
-use std::process::{ChildStderr, ChildStdout, Command, ExitStatus, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -22,6 +22,11 @@ pub const PROCESS_OUTPUT_LIMIT_BYTES: usize = 64 * 1024;
 pub const GRAPH_OUTPUT_LIMIT_BYTES: usize = 16 * 1024 * 1024;
 
 const OUTPUT_LIMIT_ERROR_MARKER: &str = "sc-composer-beads process output limit exceeded";
+pub(crate) const DEFAULT_BD: &str = "bd";
+
+pub(crate) fn excerpt(value: &str) -> String {
+    value.chars().take(16 * 1024).collect()
+}
 
 /// One direct process invocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -57,16 +62,32 @@ pub struct ProcessOutput {
     pub elapsed: Duration,
 }
 
+impl ProcessOutput {
+    /// Stderr, or stdout when stderr is blank: the text that explains a failed run.
+    pub(crate) fn diagnostic(&self) -> &str {
+        if self.stderr.trim().is_empty() {
+            &self.stdout
+        } else {
+            &self.stderr
+        }
+    }
+
+    pub(crate) fn presented(&self, from: &str, to: &str) -> Self {
+        Self {
+            stdout: self.stdout.replace(from, to),
+            stderr: self.stderr.replace(from, to),
+            ..self.clone()
+        }
+    }
+}
+
 /// Executes a direct command for a Beads operation.
 pub trait ProcessRunner {
     /// Run `spec` directly and capture its bounded outcome.
     ///
     /// On a per-stream output-cap breach, the production runner terminates the
     /// contained process tree before returning an error. Unix uses a dedicated
-    /// process group and Windows uses a Job Object. Other platforms retain the
-    /// direct-child behavior because they have no equivalent containment
-    /// primitive in this implementation; they make no descendant-tree cleanup
-    /// guarantee.
+    /// process group and Windows uses a Job Object.
     ///
     /// # Errors
     ///
@@ -103,13 +124,29 @@ impl ProcessRunner for StdProcessRunner {
 
 fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOutput> {
     let started = Instant::now();
-    let mut child = spawn_contained(spec)?;
+    let child = spawn_contained(spec)?;
+    capture_child(child, started, stdout_limit).map_err(|error| {
+        if output_limit_bytes(&error).is_some() {
+            error
+        } else {
+            post_spawn_error(error)
+        }
+    })
+}
+
+fn capture_child(
+    mut child: Box<dyn ChildWrapper>,
+    started: Instant,
+    stdout_limit: usize,
+) -> io::Result<ProcessOutput> {
     let stdout = child
-        .take_stdout()
-        .ok_or_else(|| io::Error::other("child stdout was not captured"))?;
+        .stdout()
+        .take()
+        .ok_or_else(|| io::Error::other(crate::error::messages::CHILD_STDOUT_UNCAPTURED))?;
     let stderr = child
-        .take_stderr()
-        .ok_or_else(|| io::Error::other("child stderr was not captured"))?;
+        .stderr()
+        .take()
+        .ok_or_else(|| io::Error::other(crate::error::messages::CHILD_STDERR_UNCAPTURED))?;
     let (capture_sender, capture_receiver) = mpsc::channel();
     let stdout_reader = spawn_capture(
         stdout,
@@ -126,35 +163,22 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
 
     let mut capture = CaptureTracker::new();
     let mut terminated_for_limit = false;
-    let mut capture_disconnected = false;
     while !capture.is_complete() {
-        match capture_receiver.recv_timeout(Duration::from_millis(10)) {
-            Ok(event) => capture.observe(event),
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                capture_disconnected = true;
-            }
+        if let Ok(event) = capture_receiver.recv() {
+            capture.observe(event);
+        } else {
+            terminate_capture_failure(true, child.as_mut(), &mut terminated_for_limit)?;
+            break;
         }
 
         terminate_capture_failure(
-            capture_disconnected || capture.requires_contained_termination(),
+            capture.requires_contained_termination(),
             child.as_mut(),
             &mut terminated_for_limit,
         )?;
-
-        if capture_disconnected {
-            break;
-        }
     }
 
-    join_capture_readers(stdout_reader, stderr_reader)?;
-    if capture_disconnected {
-        return Err(io::Error::other(
-            "child output capture closed before both streams completed",
-        ));
-    }
-
-    let (stdout, stderr) = capture.finish()?;
+    let (stdout, stderr) = capture.finish(stdout_reader, stderr_reader)?;
     debug_assert!(
         !terminated_for_limit,
         "a contained termination must have a capture failure result"
@@ -167,99 +191,48 @@ fn run_bounded(spec: &CommandSpec, stdout_limit: usize) -> io::Result<ProcessOut
     })
 }
 
-trait ManagedChild {
-    fn take_stdout(&mut self) -> Option<ChildStdout>;
-    fn take_stderr(&mut self) -> Option<ChildStderr>;
-    fn wait(&mut self) -> io::Result<ExitStatus>;
-    fn terminate(&mut self) -> io::Result<ExitStatus>;
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+struct PostSpawnError(#[source] io::Error);
+
+pub(crate) fn post_spawn_error(error: io::Error) -> io::Error {
+    io::Error::new(error.kind(), PostSpawnError(error))
 }
 
-impl ManagedChild for std::process::Child {
-    fn take_stdout(&mut self) -> Option<ChildStdout> {
-        self.stdout.take()
-    }
-
-    fn take_stderr(&mut self) -> Option<ChildStderr> {
-        self.stderr.take()
-    }
-
-    fn wait(&mut self) -> io::Result<ExitStatus> {
-        std::process::Child::wait(self)
-    }
-
-    fn terminate(&mut self) -> io::Result<ExitStatus> {
-        self.kill()?;
-        self.wait()
-    }
-}
-
-#[cfg(any(unix, windows))]
-impl ManagedChild for Box<dyn ChildWrapper> {
-    fn take_stdout(&mut self) -> Option<ChildStdout> {
-        ChildWrapper::stdout(self.as_mut()).take()
-    }
-
-    fn take_stderr(&mut self) -> Option<ChildStderr> {
-        ChildWrapper::stderr(self.as_mut()).take()
-    }
-
-    fn wait(&mut self) -> io::Result<ExitStatus> {
-        ChildWrapper::wait(self.as_mut())
-    }
-
-    fn terminate(&mut self) -> io::Result<ExitStatus> {
-        ChildWrapper::start_kill(self.as_mut())?;
-        ChildWrapper::wait(self.as_mut())
-    }
+pub(crate) fn is_post_spawn_error(error: &io::Error) -> bool {
+    matches!(error.get_ref(), Some(source) if source.is::<PostSpawnError>())
 }
 
 fn configure_command(command: &mut Command, spec: &CommandSpec) {
     command
         .args(&spec.args)
         .current_dir(&spec.working_directory)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 }
 
 fn terminate_capture_failure(
     requires_termination: bool,
-    child: &mut dyn ManagedChild,
+    child: &mut dyn ChildWrapper,
     terminated: &mut bool,
 ) -> io::Result<()> {
     if requires_termination && !*terminated {
-        child.terminate().map(|_status| ())?;
+        child.start_kill()?;
+        child.wait()?;
         *terminated = true;
     }
     Ok(())
 }
 
-#[cfg(unix)]
-fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
+fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ChildWrapper>> {
     let mut command =
         CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
+    #[cfg(unix)]
     command.wrap(ProcessGroup::leader());
-    command
-        .spawn()
-        .map(|child| Box::new(child) as Box<dyn ManagedChild>)
-}
-
-#[cfg(windows)]
-fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
-    let mut command =
-        CommandWrap::with_new(&spec.executable, |command| configure_command(command, spec));
+    #[cfg(windows)]
     command.wrap(JobObject);
-    command
-        .spawn()
-        .map(|child| Box::new(child) as Box<dyn ManagedChild>)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn spawn_contained(spec: &CommandSpec) -> io::Result<Box<dyn ManagedChild>> {
-    let mut command = Command::new(&spec.executable);
-    configure_command(&mut command, spec);
-    command
-        .spawn()
-        .map(|child| Box::new(child) as Box<dyn ManagedChild>)
+    command.spawn()
 }
 
 #[derive(Debug)]
@@ -279,16 +252,8 @@ enum CaptureEvent {
     Completed(StreamKind, io::Result<CapturedStream>),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum CaptureState {
-    Waiting,
-    OutputLimitExceeded,
-    ReaderFailed,
-    Completed,
-}
-
 struct CaptureTracker {
-    state: CaptureState,
+    limit_exceeded: bool,
     limit_bytes: usize,
     stdout: Option<io::Result<CapturedStream>>,
     stderr: Option<io::Result<CapturedStream>>,
@@ -297,7 +262,7 @@ struct CaptureTracker {
 impl CaptureTracker {
     fn new() -> Self {
         Self {
-            state: CaptureState::Waiting,
+            limit_exceeded: false,
             limit_bytes: PROCESS_OUTPUT_LIMIT_BYTES,
             stdout: None,
             stderr: None,
@@ -308,21 +273,13 @@ impl CaptureTracker {
         match event {
             CaptureEvent::ExceededLimit(limit) => {
                 self.limit_bytes = limit;
-                self.state = CaptureState::OutputLimitExceeded;
+                self.limit_exceeded = true;
             }
             CaptureEvent::Completed(stream_kind, captured) => {
-                let is_reader_failure = captured.is_err();
-                let exceeded_limit = captured.as_ref().is_ok_and(|captured| captured.exceeded);
+                self.limit_exceeded |= captured.as_ref().is_ok_and(|stream| stream.exceeded);
                 match stream_kind {
                     StreamKind::Stdout => self.stdout = Some(captured),
                     StreamKind::Stderr => self.stderr = Some(captured),
-                }
-                if exceeded_limit {
-                    self.state = CaptureState::OutputLimitExceeded;
-                } else if is_reader_failure && self.state != CaptureState::OutputLimitExceeded {
-                    self.state = CaptureState::ReaderFailed;
-                } else if self.is_complete() && self.state == CaptureState::Waiting {
-                    self.state = CaptureState::Completed;
                 }
             }
         }
@@ -333,14 +290,22 @@ impl CaptureTracker {
     }
 
     fn requires_contained_termination(&self) -> bool {
-        matches!(
-            self.state,
-            CaptureState::OutputLimitExceeded | CaptureState::ReaderFailed
-        )
+        self.limit_exceeded
+            || self.stdout.as_ref().is_some_and(Result::is_err)
+            || self.stderr.as_ref().is_some_and(Result::is_err)
     }
 
-    fn finish(self) -> io::Result<(CapturedStream, CapturedStream)> {
-        if self.state == CaptureState::OutputLimitExceeded {
+    fn finish(
+        self,
+        stdout_reader: thread::JoinHandle<()>,
+        stderr_reader: thread::JoinHandle<()>,
+    ) -> io::Result<(CapturedStream, CapturedStream)> {
+        // Join both before propagating either panic; neither thread is detached.
+        if stdout_reader.join().is_err() | stderr_reader.join().is_err() {
+            return Err(io::Error::other("child output reader panicked"));
+        }
+
+        if self.limit_exceeded {
             return Err(output_limit_error(self.limit_bytes));
         }
 
@@ -350,9 +315,6 @@ impl CaptureTracker {
         let stderr = self
             .stderr
             .expect("stderr completion checked before capture finalization")?;
-        if stdout.exceeded || stderr.exceeded {
-            return Err(output_limit_error(self.limit_bytes));
-        }
         Ok((stdout, stderr))
     }
 }
@@ -398,21 +360,6 @@ where
     }
 }
 
-fn join_capture(reader: thread::JoinHandle<()>) -> io::Result<()> {
-    reader
-        .join()
-        .map_err(|_panic_payload| io::Error::other("child output reader panicked"))
-}
-
-fn join_capture_readers(
-    stdout_reader: thread::JoinHandle<()>,
-    stderr_reader: thread::JoinHandle<()>,
-) -> io::Result<()> {
-    let stdout_result = join_capture(stdout_reader);
-    let stderr_result = join_capture(stderr_reader);
-    stdout_result.and(stderr_result)
-}
-
 #[derive(Debug)]
 struct OutputLimitError(usize);
 
@@ -444,22 +391,108 @@ pub(crate) fn output_limit_bytes(error: &io::Error) -> Option<usize> {
         })
 }
 
-pub(crate) fn is_process_output_limit_error(error: &io::Error) -> bool {
-    output_limit_bytes(error).is_some()
+pub(crate) fn classify_process_error(
+    error: io::Error,
+    stage: crate::BeadStage,
+    executable: &Path,
+    presented_message: Option<String>,
+) -> crate::BeadComposeError {
+    let executable = executable.display();
+    if let Some(limit_bytes) = output_limit_bytes(&error) {
+        crate::error::process_output_limit(stage, limit_bytes)
+    } else if is_post_spawn_error(&error) {
+        crate::codes::beads_bd_capture_failed(executable).with_source(error)
+    } else if error.kind() == io::ErrorKind::InvalidInput {
+        let message = presented_message.unwrap_or_else(|| error.to_string());
+        crate::codes::beads_process_argument_invalid(executable, message)
+    } else {
+        crate::codes::beads_bd_unavailable(executable)
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn controlled_capture_failure() -> io::Error {
+    post_spawn_error(io::Error::other("controlled capture failure"))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
+    use std::io::{Cursor, Read, Write};
+    use std::process::{Command, Stdio};
     use std::sync::mpsc;
-    use std::thread;
-    use std::time::Duration;
+    use std::{io, thread};
 
     use super::{
-        CaptureEvent, CaptureState, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES,
-        StreamKind, capture_stream, is_process_output_limit_error, join_capture_readers,
-        process_output_limit_error,
+        CaptureEvent, CaptureTracker, CapturedStream, PROCESS_OUTPUT_LIMIT_BYTES, StreamKind,
+        capture_stream, spawn_capture,
     };
+
+    const FAKE_BD_STDIN_MARKER: &str = "FAKE_BD_STDIN=";
+
+    #[test]
+    #[ignore = "invoked as a child executable by production_runner_gives_bd_null_stdin"]
+    fn fake_bd_reads_stdin_and_reports_size() {
+        let mut input = Vec::new();
+        io::stdin()
+            .read_to_end(&mut input)
+            .expect("read fake bd stdin");
+        println!("{FAKE_BD_STDIN_MARKER}{input:?}");
+    }
+
+    #[test]
+    #[ignore = "invoked with an open stdin pipe by production_runner_gives_bd_null_stdin"]
+    fn child_runs_production_runner_with_null_stdin() {
+        use crate::{CommandSpec, ProcessRunner, StdProcessRunner};
+
+        let executable = std::env::current_exe().expect("test executable");
+        let spec = CommandSpec {
+            executable: executable.clone(),
+            args: vec![
+                String::from("--ignored"),
+                String::from("--exact"),
+                String::from("runner::tests::fake_bd_reads_stdin_and_reports_size"),
+                String::from("--nocapture"),
+            ],
+            working_directory: std::env::current_dir().expect("working directory"),
+        };
+        let output = StdProcessRunner.run(&spec).expect("run fake bd");
+        assert_eq!(output.exit_status, Some(0), "{output:?}");
+        assert!(
+            output.stdout.contains(&format!("{FAKE_BD_STDIN_MARKER}[]")),
+            "fake bd did not report empty stdin: {output:?}"
+        );
+        println!("PRODUCTION_RUNNER_NULL_STDIN_COMPLETED");
+    }
+
+    #[test]
+    fn production_runner_gives_bd_null_stdin() {
+        let mut command = Command::new(std::env::current_exe().expect("test executable"));
+        command
+            .args([
+                "--ignored",
+                "--exact",
+                "runner::tests::child_runs_production_runner_with_null_stdin",
+                "--nocapture",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().expect("spawn isolated runner test");
+        let mut held_stdin = child.stdin.take().expect("child stdin pipe");
+        held_stdin
+            .write_all(b"INHERITED")
+            .expect("write controlled parent stdin payload");
+        drop(held_stdin);
+        let output = child
+            .wait_with_output()
+            .expect("collect isolated runner test output");
+        assert!(
+            output.status.success()
+                && String::from_utf8_lossy(&output.stdout)
+                    .contains("PRODUCTION_RUNNER_NULL_STDIN_COMPLETED"),
+            "production runner failed to isolate bd stdin: {output:?}"
+        );
+    }
 
     #[test]
     fn capture_stream_retains_only_the_hard_limit_and_reports_overflow() {
@@ -478,51 +511,21 @@ mod tests {
     }
 
     #[test]
-    fn process_output_limit_error_has_a_distinct_internal_marker() {
-        assert!(is_process_output_limit_error(&process_output_limit_error()));
-    }
-
-    #[test]
-    fn output_completion_waits_for_both_streams() {
-        let mut capture = CaptureTracker::new();
-        capture.observe(CaptureEvent::Completed(
-            StreamKind::Stdout,
-            Ok(CapturedStream {
-                bytes: b"stdout".to_vec(),
-                exceeded: false,
-            }),
-        ));
-
-        assert_eq!(capture.state, CaptureState::Waiting);
-        assert!(!capture.is_complete());
-
-        capture.observe(CaptureEvent::Completed(
-            StreamKind::Stderr,
-            Ok(CapturedStream {
-                bytes: b"stderr".to_vec(),
-                exceeded: false,
-            }),
-        ));
-
-        assert_eq!(capture.state, CaptureState::Completed);
-        assert!(capture.is_complete());
-        assert!(!capture.requires_contained_termination());
-    }
-
-    #[test]
-    fn cap_breach_and_reader_failure_require_contained_termination() {
-        let mut cap_breach = CaptureTracker::new();
-        cap_breach.observe(CaptureEvent::ExceededLimit(PROCESS_OUTPUT_LIMIT_BYTES));
-        assert_eq!(cap_breach.state, CaptureState::OutputLimitExceeded);
-        assert!(cap_breach.requires_contained_termination());
-
-        let mut reader_failure = CaptureTracker::new();
-        reader_failure.observe(CaptureEvent::Completed(
-            StreamKind::Stdout,
-            Err(std::io::Error::other("synthetic read failure")),
-        ));
-        assert_eq!(reader_failure.state, CaptureState::ReaderFailed);
-        assert!(reader_failure.requires_contained_termination());
+    fn bounded_process_output_failure_has_a_distinct_internal_marker() {
+        let limited = super::output_limit_error(123);
+        let ordinary = std::io::Error::other("ordinary failure");
+        assert_eq!(super::output_limit_bytes(&limited), Some(123));
+        assert_eq!(super::output_limit_bytes(&ordinary), None);
+        let classified = super::classify_process_error(
+            limited,
+            crate::BeadStage::Validate,
+            std::path::Path::new("bd"),
+            None,
+        );
+        assert_eq!(
+            classified.message(),
+            crate::error::process_output_limit(crate::BeadStage::Validate, 123).message(),
+        );
     }
 
     #[test]
@@ -537,32 +540,136 @@ mod tests {
     }
 
     #[test]
-    fn reader_join_waits_for_the_second_reader_after_a_first_reader_panic() {
-        let (release_sender, release_receiver) = mpsc::channel();
-        let (join_result_sender, join_result_receiver) = mpsc::channel();
-        let stdout_reader = thread::spawn(|| panic!("synthetic reader panic"));
-        let stderr_reader = thread::spawn(move || {
-            let _ = release_receiver.recv();
-        });
-        let joiner = thread::spawn(move || {
-            let _ = join_result_sender.send(join_capture_readers(stdout_reader, stderr_reader));
-        });
+    fn actual_reader_panic_is_reported_after_both_threads_finish() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+        struct PanickingReader;
+        impl io::Read for PanickingReader {
+            fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
+                panic!("controlled capture reader panic");
+            }
+        }
 
-        let early_result = join_result_receiver
-            .recv_timeout(Duration::from_millis(50))
-            .ok();
-        assert!(
-            early_result.is_none(),
-            "joining must not return while the second reader is blocked"
+        struct GatedReader {
+            release: mpsc::Receiver<()>,
+            started: mpsc::Sender<()>,
+            finished: Arc<AtomicBool>,
+        }
+        impl io::Read for GatedReader {
+            fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
+                self.started
+                    .send(())
+                    .expect("signal controlled reader start");
+                self.release.recv().expect("release controlled reader");
+                self.finished.store(true, Ordering::SeqCst);
+                Ok(0)
+            }
+        }
+
+        let (event_sender, _event_receiver) = mpsc::channel();
+        let stdout_reader = spawn_capture(
+            PanickingReader,
+            StreamKind::Stdout,
+            event_sender.clone(),
+            PROCESS_OUTPUT_LIMIT_BYTES,
         );
+        let finished = Arc::new(AtomicBool::new(false));
+        let (release_sender, release_receiver) = mpsc::channel();
+        let (started_sender, started_receiver) = mpsc::channel();
+        let stderr_reader = spawn_capture(
+            GatedReader {
+                release: release_receiver,
+                started: started_sender,
+                finished: Arc::clone(&finished),
+            },
+            StreamKind::Stderr,
+            event_sender,
+            PROCESS_OUTPUT_LIMIT_BYTES,
+        );
+        let (result_sender, result_receiver) = mpsc::channel();
+        let join_worker = thread::spawn(move || {
+            let result = CaptureTracker::new().finish(stdout_reader, stderr_reader);
+            result_sender.send(result).expect("send joined result");
+        });
 
-        release_sender.send(()).expect("release second reader");
-        let error = join_result_receiver
-            .recv_timeout(Duration::from_secs(1))
-            .expect("join must complete after the second reader exits")
-            .expect_err("reader panic must remain a capture error");
-        joiner.join().expect("joiner thread");
+        // The stderr reader stays blocked on controlled input until the test
+        // explicitly releases it, so completion cannot precede both joins.
+        started_receiver
+            .recv()
+            .expect("controlled stderr reader started");
+        assert!(matches!(
+            result_receiver.try_recv(),
+            Err(mpsc::TryRecvError::Empty)
+        ));
+        release_sender.send(()).expect("release stderr reader");
+        let result = result_receiver.recv().expect("both capture readers joined");
+        join_worker.join().expect("join coordinator");
 
-        assert_eq!(error.to_string(), "child output reader panicked");
+        assert_eq!(
+            result
+                .expect_err("panicking reader must become an io error")
+                .to_string(),
+            "child output reader panicked"
+        );
+        assert!(finished.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn output_completion_waits_for_both_streams() {
+        let mut capture = CaptureTracker::new();
+        capture.observe(CaptureEvent::Completed(
+            StreamKind::Stdout,
+            Ok(CapturedStream {
+                bytes: b"stdout".to_vec(),
+                exceeded: false,
+            }),
+        ));
+
+        assert!(!capture.requires_contained_termination());
+        assert!(!capture.is_complete());
+
+        capture.observe(CaptureEvent::Completed(
+            StreamKind::Stderr,
+            Ok(CapturedStream {
+                bytes: b"stderr".to_vec(),
+                exceeded: false,
+            }),
+        ));
+
+        assert!(capture.is_complete());
+        assert!(!capture.requires_contained_termination());
+    }
+
+    #[test]
+    fn cap_breach_and_reader_failure_require_contained_termination() {
+        let mut cap_breach = CaptureTracker::new();
+        cap_breach.observe(CaptureEvent::ExceededLimit(PROCESS_OUTPUT_LIMIT_BYTES));
+        assert!(cap_breach.limit_exceeded);
+        assert!(cap_breach.requires_contained_termination());
+
+        let mut reader_failure = CaptureTracker::new();
+        reader_failure.observe(CaptureEvent::Completed(
+            StreamKind::Stdout,
+            Err(std::io::Error::other("synthetic read failure")),
+        ));
+        assert!(!reader_failure.limit_exceeded);
+        assert!(reader_failure.requires_contained_termination());
+    }
+
+    #[test]
+    fn diagnostic_prefers_nonblank_stderr() {
+        let mut output = super::ProcessOutput {
+            exit_status: Some(1),
+            stdout: "stdout".into(),
+            stderr: String::new(),
+            elapsed: std::time::Duration::ZERO,
+        };
+        assert_eq!(output.diagnostic(), "stdout");
+        output.stderr = " \n\t".into();
+        assert_eq!(output.diagnostic(), "stdout");
+        output.stderr = "stderr".into();
+        assert_eq!(output.diagnostic(), "stderr");
     }
 }

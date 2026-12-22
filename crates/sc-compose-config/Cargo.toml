@@ -1,0 +1,24 @@
+[package]
+name = "sc-compose-config"
+authors.workspace = true
+homepage.workspace = true
+description = "Layered configuration for the sc-compose toolchain."
+readme = "../../README.md"
+keywords = ["configuration", "template", "compose"]
+categories = ["config", "development-tools"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sc-config = { version = "=0.5.2", features = ["toml"] }
+serde_json.workspace = true
+sc-error.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

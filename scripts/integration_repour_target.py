@@ -55,7 +55,7 @@ def worker(mode: str, source: Path | None, tool_dirs: tuple[str, ...] = ()) -> d
         raise AssertionError('target worker must execute as atmbench')
     root = Path(tempfile.mkdtemp(prefix='sc-repour-target-')).resolve()
     try:
-        for relative in ('scripts', 'examples/beads/release-under-epic', 'site/reports', 'target/debug'):
+        for relative in ('scripts', 'examples/beads/release-under-epic', 'site/reports/integration', 'target/debug'):
             (root / relative).mkdir(parents=True, exist_ok=True)
         for name in ('integration_repour.py', 'integration_repour_fuzz.py'):
             shutil.copy2(ROOT / 'scripts' / name, root / 'scripts' / name)
@@ -63,15 +63,16 @@ def worker(mode: str, source: Path | None, tool_dirs: tuple[str, ...] = ()) -> d
             if path.is_file():
                 shutil.copy2(path, root / 'examples/beads/release-under-epic' / path.name)
         for path in (ROOT / 'site/reports').iterdir():
-            if path.suffix == '.xhtml' or path.name == 'index.html':
+            if path.suffix == '.xhtml':
                 shutil.copy2(path, root / 'site/reports' / path.name)
+        shutil.copy2(ROOT / 'site/reports/integration/index.html', root / 'site/reports/integration/index.html')
         shutil.copy2(ROOT / 'target/debug/sc-compose', root / 'target/debug/sc-compose')
         installation = install_bd(source, root / 'bin')
         env = worker_environment(root, installation, tool_dirs)
         result = subprocess.run([sys.executable, str(root / 'scripts/integration_repour.py'), '--mode', mode, '--fuzz'],
                                 cwd=root, env=env, text=True, capture_output=True, timeout=1800, check=False)
         reports = {path.name: path.read_text(encoding='utf-8') for path in (root / 'site/reports').glob('*-repour-fuzz.xhtml')}
-        reports['index.html'] = (root / 'site/reports/index.html').read_text(encoding='utf-8')
+        reports['index.html'] = (root / 'site/reports/integration/index.html').read_text(encoding='utf-8')
         return {'exit_code': result.returncode, 'installation': installation, 'mode': mode,
                 'target': 'atmbench', 'stdout': result.stdout, 'stderr': result.stderr, 'reports': reports}
     finally:
@@ -108,7 +109,8 @@ def main() -> int:
     for name, content in payload.pop('reports').items():
         if Path(name).name != name or (name != 'index.html' and not name.endswith('-repour-fuzz.xhtml')):
             raise AssertionError(f'invalid target report name: {name}')
-        (ROOT / 'site/reports' / name).write_text(content, encoding='utf-8')
+        destination = ROOT / 'site/reports' / ('integration/index.html' if name == 'index.html' else name)
+        destination.write_text(content, encoding='utf-8')
     print(json.dumps(payload, indent=2))
     return payload['exit_code']
 

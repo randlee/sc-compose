@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>sc-compose 1.10.0 fuzz acceptance run 4 rel-20261220-0004 (PR #1258)</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>sc-compose 1.10.0 fuzz acceptance run 4 rel-20261220-0004 (PR #1258)</h1>
+    <p class="subtitle">Campaign rel-20261220-0004, head a1d18657, baseline v1.9.0</p>
+    <div class="top-status"><span class="status status-fail">FAIL</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+    <p>NOT RELEASE-READY: 1 confirmed bug (FUZZ-012: JSON/YAML integers &gt;= 2^128 load as lossy floats; regression vs v1.9.0). FUZZ-001..011 all fixed. Corpus gate GREEN. KEEP list PASS.</p>
+    <table class="session-summary">
+      <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">boundary-probe: RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors</th>
+          <td>78</td>
+          <td>75/78</td>
+          <td><span class="status status-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <th scope="row">differential-probe: head vs v1.9.0 differential + metamorphic</th>
+          <td>100</td>
+          <td>100/100</td>
+          <td><span class="status status-pass">PASS</span></td>
+        </tr>
+        <tr>
+          <th scope="row">shape-probe: RC1 YAML/JSON integer ingress</th>
+          <td>52</td>
+          <td>51/52</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+        <tr>
+          <th scope="row">template-probe: RC4 include token locations + KEEP render bytes</th>
+          <td>34</td>
+          <td>33/34</td>
+          <td><span class="status status-pass">PASS</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>boundary-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker boundary-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;BP-RC5-001&quot;,
+    &quot;BP-RC3-002&quot;,
+    &quot;BP-RC2-003&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;BP-RC5-001&quot;,
+      &quot;observed_result&quot;: &quot;ERR_CONFIG_READ (missing var-file) carries hint &#x27;inspect path: nope.yaml&#x27; in CLI --json and the wheel although the catalog hint is empty&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none&quot;,
+      &quot;requirement_trace&quot;: &quot;structured RecoveryHintKind::InspectPath (crates/sc-composer/src/error/recovery.rs:63); CLI and wheel agree; extra path hint, nothing lost or repeated&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;BP-RC3-002&quot;,
+      &quot;observed_result&quot;: &quot;PowerShell rule leaves a word starting with &#x27;@&#x27; bare (splat parse). Not reachable: the only caller prints resolved absolute paths (drive letter first on Windows); &#x27;@&#x27; later in the path parses as a literal.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;optional hardening: drop &#x27;@&#x27; from the PowerShell bare list; owner team-lead&quot;,
+      &quot;requirement_trace&quot;: &quot;RC3 allow-list; latent only, no user-visible reproduction&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    },
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;BP-RC2-003&quot;,
+      &quot;observed_result&quot;: &quot;plain text for an error in an included file is &#x27;... (in inc/bad.md:2) | include_chain=t.md -&gt; inc/bad.md&#x27;. Location once, nothing repeated, same suffix on v1.9.0&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;none&quot;,
+      &quot;requirement_trace&quot;: &quot;accepted plain-text wording ruling; FR-3 requires the include chain&quot;,
+      &quot;worker_correlation_id&quot;: &quot;boundary-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 78,
+  &quot;correlation_id&quot;: &quot;boundary-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 3,
+  &quot;finding_ids&quot;: [],
+  &quot;note&quot;: &quot;finished at ~140s, over the 120s budget; result accepted complete&quot;,
+  &quot;passed&quot;: 75,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker boundary-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors. Ran 78 cases, 75 passed, 3 failed. No confirmed bugs. Candidates: BP-RC5-001 (intentional_boundary); BP-RC3-002 (inconclusive); BP-RC2-003 (intentional_boundary).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">boundary-probe: RC2 plain-text errors, RC3 quoting (sh + pwsh parser), RC5 wheel errors</th>
+        <td>78</td>
+        <td>75/78</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">BP-RC5-001</th><td><code>ERR_CONFIG_READ (missing var-file) carries hint &#x27;inspect path: nope.yaml&#x27; in CLI --json and the wheel although the catalog hint is empty</code></td><td>intentional_boundary: ERR_CONFIG_READ (missing var-file) carries hint &#x27;inspect path: nope.yaml&#x27; in CLI --json and the wheel although the catalog hint is empty</td></tr>
+        <tr><th scope="row">BP-RC3-002</th><td><code>PowerShell rule leaves a word starting with &#x27;@&#x27; bare (splat parse). Not reachable: the only caller prints resolved absolute paths (drive letter first on Windows); &#x27;@&#x27; later in the path parses as a literal.</code></td><td>inconclusive: PowerShell rule leaves a word starting with &#x27;@&#x27; bare (splat parse). Not reachable: the only caller prints resolved absolute paths (drive letter first on Windows); &#x27;@&#x27; later in the path parses as a literal.</td></tr>
+        <tr><th scope="row">BP-RC2-003</th><td><code>plain text for an error in an included file is &#x27;... (in inc/bad.md:2) | include_chain=t.md -&gt; inc/bad.md&#x27;. Location once, nothing repeated, same suffix on v1.9.0</code></td><td>intentional_boundary: plain text for an error in an included file is &#x27;... (in inc/bad.md:2) | include_chain=t.md -&gt; inc/bad.md&#x27;. Location once, nothing repeated, same suffix on v1.9.0</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>differential-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker differential-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;differential-probe-001&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;intentional_boundary&quot;,
+      &quot;finding_id&quot;: &quot;differential-probe-001&quot;,
+      &quot;observed_result&quot;: &quot;CLI stdout adds one trailing newline vs wheel rendered_text (println!), head and v1.9.0 CLI identical&quot;,
+      &quot;reproduction_count&quot;: 1,
+      &quot;requirement_follow_up&quot;: &quot;none&quot;,
+      &quot;requirement_trace&quot;: &quot;compose_output.rs:108-110&quot;,
+      &quot;worker_correlation_id&quot;: &quot;differential-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 100,
+  &quot;correlation_id&quot;: &quot;differential-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 0,
+  &quot;finding_ids&quot;: [],
+  &quot;passed&quot;: 100,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;head vs v1.9.0 differential + metamorphic&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker differential-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: head vs v1.9.0 differential + metamorphic. Ran 100 cases, 100 passed, 0 failed. No confirmed bugs. Candidates: differential-probe-001 (intentional_boundary).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">differential-probe: head vs v1.9.0 differential + metamorphic</th>
+        <td>100</td>
+        <td>100/100</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">differential-probe-001</th><td><code>CLI stdout adds one trailing newline vs wheel rendered_text (println!), head and v1.9.0 CLI identical</code></td><td>intentional_boundary: CLI stdout adds one trailing newline vs wheel rendered_text (println!), head and v1.9.0 CLI identical</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-confirmed_bug">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>shape-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker shape-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;SHAPE-RC1-001&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;confirmed_bug&quot;,
+      &quot;command&quot;: &quot;/Users/randlee/github/sc-compose-worktrees/fuzz/pnz27-rerun/target/release/sc-compose render --root . --file t.md --var-file big.json&quot;,
+      &quot;diagnostic_code&quot;: null,
+      &quot;expected_oracle&quot;: &quot;v1.9.0 (baseline_ref) rejects it: &#x27;ERR_CONFIG_VARFILE: JSON integer 340282366920938463463374607431768211456 is outside the representable range&#x27;, exit 3. RC1 contract: out-of-range in every form gives ERR_CONFIG_VARFILE, same as JSON.&quot;,
+      &quot;finding_id&quot;: &quot;FUZZ-012&quot;,
+      &quot;merged_candidates&quot;: [
+        &quot;SHAPE-RC1-001&quot;
+      ],
+      &quot;minimal_input&quot;: &quot;big.json: {\&quot;a\&quot;: 340282366920938463463374607431768211456}  (2^128; any integer of magnitude &gt;= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML &#x27;a: 340282366920938463463374607431768211456&#x27; behaves the same)&quot;,
+      &quot;minimal_template&quot;: &quot;{{ a }}&quot;,
+      &quot;observed_result&quot;: &quot;head exits 0 and renders &#x27;340282366920938500000000000000000000000.0&#x27; (a lossy f64). Wheel load_var_file returns {&#x27;a&#x27;: 3.402823669209385e+38}. 39-digit &#x27;9&#x27;*39 -&gt; &#x27;1000000000000000000000000000000000000000.0&#x27;. Up to 38 digits and up to u128::MAX still give ERR_CONFIG_VARFILE. 3/3 CLI and wheel.&quot;,
+      &quot;recommended_test&quot;: &quot;crates/sc-compose/tests/fuzz_pnz27_fixes.rs: render --json --var-file with {\&quot;a\&quot;: 340282366920938463463374607431768211456} and with YAML &#x27;a: -&#x27; + &#x27;9&#x27;*40 -&gt; ERR_CONFIG_VARFILE, exit 3; wheel test_smoke load_var_file same code&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;no new doc; fix: in IntegerRange, also flag a scalar whose source text is an integer literal (decimal/0x/0o/0b, optional sign, no &#x27;.&#x27;, &#x27;e&#x27; or nan/inf) but that resolved to f64, or restore the JSON digit-run scanner for the JSON branch&quot;,
+      &quot;requirement_trace&quot;: &quot;ERR_CONFIG_VARFILE catalog row (codes.rs) covers &#x27;an integer outside the JSON range&#x27;; v1.9.0 test out_of_range_json_integers_fail_closed&quot;,
+      &quot;root_cause&quot;: &quot;crates/sc-composer/src/var_file/decode.rs:20-37,112-117 (commit 9e5b6f26, RC1). decode_input now detects out-of-range JSON integers with the YAML-based IntegerRange visitor instead of the v1.9.0 text scanner (v1.9.0 crates/sc-compose/src/var_file.rs out_of_range_json_integer scanner). yaml_serde resolves an integer scalar wider than i128/u128 as f64, so the visitor only sees visit_f64 (decode.rs:72, accepts) and serde_json without arbitrary_precision also yields f64. Integers &gt;= 2^128 pass silently as floats, in both JSON (a regression) and YAML (pre-existing).&quot;,
+      &quot;seed&quot;: 20261222,
+      &quot;subsystem&quot;: &quot;var-file&quot;,
+      &quot;worker_correlation_id&quot;: &quot;shape-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 52,
+  &quot;correlation_id&quot;: &quot;shape-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;finding_ids&quot;: [
+    &quot;FUZZ-012&quot;
+  ],
+  &quot;passed&quot;: 51,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;RC1 YAML/JSON integer ingress&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker shape-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: RC1 YAML/JSON integer ingress. Ran 52 cases, 51 passed, 1 failed. Confirmed bugs: FUZZ-012. Candidates: FUZZ-012 (confirmed_bug).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">shape-probe: RC1 YAML/JSON integer ingress</th>
+        <td>52</td>
+        <td>51/52</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">FUZZ-012</th><td><code>template {{ a }} ; input big.json: {&quot;a&quot;: 340282366920938463463374607431768211456}  (2^128; any integer of magnitude &gt;= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML &#x27;a: 340282366920938463463374607431768211456&#x27; behaves the same)</code></td><td>confirmed_bug: head exits 0 and renders &#x27;340282366920938500000000000000000000000.0&#x27; (a lossy f64). Wheel load_var_file returns {&#x27;a&#x27;: 3.402823669209385e+38}. 39-digit &#x27;9&#x27;*39 -&gt; &#x27;1000000000000000000000000000000000000000.0&#x27;. Up to 38 digits and up to u128::MAX still give ERR_CONFIG_VARFILE. 3/3 CLI and wheel.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+    <article class="finding">
+      <h4>FUZZ-012</h4>
+      <dl>
+        <dt>Minimal template / frontmatter</dt><dd><code>{{ a }}</code></dd>
+        <dt>Input</dt><dd><code>big.json: {&quot;a&quot;: 340282366920938463463374607431768211456}  (2^128; any integer of magnitude &gt;= 2^128, e.g. 39+ nines, negative, nested in arrays; YAML &#x27;a: 340282366920938463463374607431768211456&#x27; behaves the same)</code></dd>
+        <dt>Expected</dt><dd>v1.9.0 (baseline_ref) rejects it: &#x27;ERR_CONFIG_VARFILE: JSON integer 340282366920938463463374607431768211456 is outside the representable range&#x27;, exit 3. RC1 contract: out-of-range in every form gives ERR_CONFIG_VARFILE, same as JSON.</dd>
+        <dt>Observed</dt><dd>head exits 0 and renders &#x27;340282366920938500000000000000000000000.0&#x27; (a lossy f64). Wheel load_var_file returns {&#x27;a&#x27;: 3.402823669209385e+38}. 39-digit &#x27;9&#x27;*39 -&gt; &#x27;1000000000000000000000000000000000000000.0&#x27;. Up to 38 digits and up to u128::MAX still give ERR_CONFIG_VARFILE. 3/3 CLI and wheel.</dd>
+        <dt>Requirement / ADR</dt><dd>ERR_CONFIG_VARFILE catalog row (codes.rs) covers &#x27;an integer outside the JSON range&#x27;; v1.9.0 test out_of_range_json_integers_fail_closed</dd>
+        <dt>Requirement / ADR follow-up</dt><dd>no new doc; fix: in IntegerRange, also flag a scalar whose source text is an integer literal (decimal/0x/0o/0b, optional sign, no &#x27;.&#x27;, &#x27;e&#x27; or nan/inf) but that resolved to f64, or restore the JSON digit-run scanner for the JSON branch</dd>
+        <dt>Root cause</dt><dd>crates/sc-composer/src/var_file/decode.rs:20-37,112-117 (commit 9e5b6f26, RC1). decode_input now detects out-of-range JSON integers with the YAML-based IntegerRange visitor instead of the v1.9.0 text scanner (v1.9.0 crates/sc-compose/src/var_file.rs out_of_range_json_integer scanner). yaml_serde resolves an integer scalar wider than i128/u128 as f64, so the visitor only sees visit_f64 (decode.rs:72, accepts) and serde_json without arbitrary_precision also yields f64. Integers &gt;= 2^128 pass silently as floats, in both JSON (a regression) and YAML (pre-existing).</dd>
+        <dt>Recommended fix</dt><dd>no new doc; fix: in IntegerRange, also flag a scalar whose source text is an integer literal (decimal/0x/0o/0b, optional sign, no &#x27;.&#x27;, &#x27;e&#x27; or nan/inf) but that resolved to f64, or restore the JSON digit-run scanner for the JSON branch</dd>
+      </dl>
+    </article>
+  </section>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-pass">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Adversarial fuzz worker</p>
+      <h2>template-probe</h2>
+      <p class="agent-meta">Session rel-20261220-0004 · Worker template-probe</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{
+  &quot;candidate_ids&quot;: [
+    &quot;TP-RC4-001&quot;
+  ],
+  &quot;candidates&quot;: [
+    {
+      &quot;classification&quot;: &quot;inconclusive&quot;,
+      &quot;finding_id&quot;: &quot;TP-RC4-001&quot;,
+      &quot;observed_result&quot;: &quot;ERR_VAL_UNDECLARED_TOKEN for a token in the ROOT template has line=null (include tokens have correct lines). Same on v1.9.0.&quot;,
+      &quot;reproduction_count&quot;: 3,
+      &quot;requirement_follow_up&quot;: &quot;product owner decides whether root-token lines are wanted; not a regression&quot;,
+      &quot;requirement_trace&quot;: &quot;FR-3 (docs/requirements.md:440) requires line+chain for included content only; no requirement for root-template token lines&quot;,
+      &quot;worker_correlation_id&quot;: &quot;template-probe&quot;
+    }
+  ],
+  &quot;cases_run&quot;: 34,
+  &quot;correlation_id&quot;: &quot;template-probe&quot;,
+  &quot;error&quot;: null,
+  &quot;failed&quot;: 1,
+  &quot;finding_ids&quot;: [],
+  &quot;passed&quot;: 33,
+  &quot;status&quot;: &quot;success&quot;,
+  &quot;target&quot;: &quot;RC4 include token locations + KEEP render bytes&quot;
+}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Worker template-probe of campaign rel-20261220-0004 (PR 1258, head a1d18657, baseline v1.9.0). Target: RC4 include token locations + KEEP render bytes. Ran 34 cases, 33 passed, 1 failed. No confirmed bugs. Candidates: TP-RC4-001 (inconclusive).">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-pass">PASS</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Fuzz run description</th><th scope="col">Iterations</th><th scope="col">Pass</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">template-probe: RC4 include token locations + KEEP render bytes</th>
+        <td>34</td>
+        <td>33/34</td>
+        <td>
+          <span class="status status-pass">PASS</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section class="test-inputs">
+    <h3>Inputs exercised</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Template / input</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">TP-RC4-001</th><td><code>ERR_VAL_UNDECLARED_TOKEN for a token in the ROOT template has line=null (include tokens have correct lines). Same on v1.9.0.</code></td><td>inconclusive: ERR_VAL_UNDECLARED_TOKEN for a token in the ROOT template has line=null (include tokens have correct lines). Same on v1.9.0.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+
+
+  <section class="section metadata">
+    <h2>Metadata</h2>
+    <table class="metadata-table"><tbody>
+      <tr><th scope="row">Campaign</th><td>rel-20261220-0004</td></tr>
+      <tr><th scope="row">Head</th><td>a1d18657b3ba27bca1424a775c8f37f6f6ab1a7c</td></tr>
+      <tr><th scope="row">PR</th><td>1258</td></tr>
+      <tr><th scope="row">Baseline</th><td>v1.9.0</td></tr>
+      <tr><th scope="row">Seed</th><td>20261222</td></tr>
+      <tr><th scope="row">Total cases</th><td>264</td></tr>
+    </tbody></table>
+  </section>
+
+  <footer>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

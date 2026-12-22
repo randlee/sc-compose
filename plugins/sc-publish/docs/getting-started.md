@@ -167,6 +167,24 @@ One channel covers both. The `testpypi` release target uploads to TestPyPI as a 
 - **Setup:** create environments `pypi` and `testpypi`. Add environment secret `PYPI_API_TOKEN` to `pypi` and `TEST_PYPI_API_TOKEN` to `testpypi`. A new project needs an account-scoped token for its first upload.
 - **Confirm:** `curl -sf https://pypi.org/pypi/example-py/0.1.0/json` succeeds (`test.pypi.org` for the rehearsal); `pip install example-py==0.1.0`.
 
+To rehearse a candidate before it reaches `main`, dispatch `release.yml` on
+the candidate ref with `target=testpypi` and `rehearsal_dispatch_ref=true`.
+The readiness gate validates that ref and the builds use its validated commit;
+production and rehearsals without the opt-in continue to use `origin/main`.
+When `GITHUB_OUTPUT` is set, the readiness gate writes the validated commit
+as `release_sha`, the same value the release workflow uses as `build_ref`.
+TestPyPI does not replace existing files: uploads use `--skip-existing`, so a
+later run of the same version may skip artifacts from the earlier run. A
+skipped upload is not evidence that the newly built artifact was published.
+
+For any channel, `credential_rehearsal_workflow` may name a workflow installed
+by the kit; omitted, it uses the channel's production workflow.
+`credential_rehearsal_tag_input` selects the workflow input receiving the
+unchanged `vX.Y.Z` tag; omitted, it is `tag`. For a candidate-ref rehearsal,
+set these to `release.yml` and `version`, and include `target=testpypi` and
+`rehearsal_dispatch_ref=true` in `credential_rehearsal_inputs`. Production
+dispatch remains unchanged.
+
 ### Homebrew
 
 **JSON:** `release_targets` must include both macOS targets and the Linux target. `assets` maps exactly `macos_arm`, `macos_intel` and `linux`. `renderer_target` must be an `ubuntu-latest` `tar.gz` target. `test_output` must appear in the output of `<test_binary> <test_command>`.

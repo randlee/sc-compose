@@ -1,18 +1,13 @@
 //! Known-template extraction for unstructured raw text.
 
-use std::collections::BTreeMap;
-
+use crate::messages::RAW_TEXT_TEMPLATE;
 use serde::{Deserialize, Serialize};
 
-use crate::diagnostics::DiagnosticCode;
-use crate::error::RecoveryHintKind;
 use crate::frontmatter::parse_template_document;
-use crate::types::VariableName;
 
-use super::raw_text::RawTextMatchError;
 use super::{
-    ExtractError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind,
-    ExtractionOccurrence, ExtractionReport, raw_text,
+    ComposeError, ExtractRequest, ExtractionDiagnostic, ExtractionDiagnosticKind, ExtractionReport,
+    raw_text,
 };
 
 /// Raw-text byte and line/column evidence for one captured value.
@@ -41,55 +36,69 @@ pub type RawExtractionReport = ExtractionReport<RawPathSegment, RawExtractionSou
 /// Extract values from a known template and rendered unstructured text.
 pub(crate) fn extract_raw(
     request: &ExtractRequest<'_>,
-) -> Result<RawExtractionReport, ExtractError> {
+) -> Result<RawExtractionReport, ComposeError> {
     let parsed_template = parse_template_document(request.template).map_err(|error| {
-        template_error(format!("raw-text template frontmatter is invalid: {error}"))
+        super::error::RAW_PARSE.error(sc_error::fill(RAW_TEXT_TEMPLATE, &[&error]))
     })?;
     let template = parsed_template.body();
     if template.contains("{%") || template.contains("{#") {
-        return Err(template_error(
-            "raw-text extraction does not support Jinja statements or comments",
-        ));
+        return Err(super::error::RAW_PARSE
+            .error("raw-text extraction does not support Jinja statements or comments"));
     }
 
-    let segments = raw_text::parse_raw_text_segments(template).map_err(raw_error)?;
+    let map_raw = |error| {
+        super::error::map_raw_text(
+            error,
+            &super::error::RAW_TEMPLATE,
+            &super::error::RAW_SHAPE,
+            None,
+        )
+    };
+    let segments = raw_text::parse_raw_text_segments(template).map_err(map_raw)?;
     let matched = raw_text::match_raw_text(&raw_text::RawTextMatchInput {
         segments: &segments,
         rendered_candidate: request.rendered,
     })
-    .map_err(raw_error)?;
+    .map_err(map_raw)?;
 
-    let mut values = BTreeMap::new();
-    let mut occurrences = Vec::new();
-    for capture in matched.captures {
-        if !selected_variable(&capture.variable, request) {
-            continue;
-        }
-        values
-            .entry(capture.variable.clone())
-            .or_insert_with(|| capture.rendered_text.clone());
-        let (line, column) = super::line_column(request.rendered, capture.span.start);
-        occurrences.push(ExtractionOccurrence {
-            variable: capture.variable,
-            path: vec![RawPathSegment {
-                byte_start: capture.span.start,
-                byte_end: capture.span.end,
-                line,
-                column,
-            }],
-            source: RawExtractionSource::TextSpan,
-            rendered_text: Some(capture.rendered_text),
-        });
-    }
+    let (values, occurrences) = super::collect_captures(
+        request,
+        matched.captures.into_iter().map(|capture| {
+            let (line, column) = super::line_column(request.rendered, capture.span.start);
+            (
+                capture.variable,
+                vec![RawPathSegment {
+                    byte_start: capture.span.start,
+                    byte_end: capture.span.end,
+                    line,
+                    column,
+                }],
+                RawExtractionSource::TextSpan,
+                capture.rendered_text,
+            )
+        }),
+    );
 
-    let confidence = if matched.static_matches == 0 {
-        0.0
+    let static_evidence = segments
+        .iter()
+        .filter(|segment| matches!(segment, raw_text::RawTextSegment::Static(value) if !value.is_empty()))
+        .count();
+    let variable_evidence = segments
+        .iter()
+        .filter(|segment| matches!(segment, raw_text::RawTextSegment::Variable(_)))
+        .count();
+    let matched_variables = if matched.static_matches == 0 {
+        0
     } else {
-        1.0
+        variable_evidence
     };
+    let confidence = super::confidence::evidence_confidence(
+        matched.static_matches.saturating_add(matched_variables),
+        static_evidence.saturating_add(variable_evidence),
+    );
     let diagnostics = if confidence == 0.0 && !occurrences.is_empty() {
         vec![ExtractionDiagnostic::new(
-            DiagnosticCode::WarnExtractLowConfidence,
+            crate::codes::WARN_EXTRACT_LOW_CONFIDENCE,
             ExtractionDiagnosticKind::NotObserved,
             "raw-text capture has no static anchor; confidence is reduced",
             None,
@@ -101,58 +110,10 @@ pub(crate) fn extract_raw(
     RawExtractionReport::new(values, occurrences, confidence, diagnostics)
 }
 
-fn selected_variable(variable: &VariableName, request: &ExtractRequest<'_>) -> bool {
-    (request.include.is_empty() || request.include.contains(variable))
-        && !request.exclude.contains(variable)
-}
-
-fn template_error(message: impl Into<String>) -> ExtractError {
-    ExtractError::format_error(
-        DiagnosticCode::ErrExtractTemplateUnsupported,
-        ExtractionDiagnosticKind::Unsupported,
-        message,
-        RecoveryHintKind::UnsupportedConstruct {
-            description: "use static text and double-brace scalar placeholders".to_owned(),
-        },
-    )
-}
-
-fn raw_error(error: RawTextMatchError) -> ExtractError {
-    match error {
-        RawTextMatchError::InvalidTemplate { span, message } => ExtractError::format_error(
-            DiagnosticCode::ErrExtractTemplateUnsupported,
-            ExtractionDiagnosticKind::Unsupported,
-            with_span(&message, span),
-            RecoveryHintKind::UnsupportedConstruct {
-                description:
-                    "use static text and double-brace scalar placeholders in the known template"
-                        .to_owned(),
-            },
-        ),
-        RawTextMatchError::StaticMismatch { span, message } => ExtractError::format_error(
-            DiagnosticCode::ErrExtractUnsupported,
-            ExtractionDiagnosticKind::Unsupported,
-            with_span(&message, span),
-            RecoveryHintKind::InspectInput {
-                description: "align rendered static text with the known template".to_owned(),
-            },
-        ),
-        RawTextMatchError::AmbiguousDelimiter { span, message } => {
-            ExtractError::ambiguous_delimiter(with_span(&message, span))
-        }
-    }
-}
-
-fn with_span(message: &str, span: Option<std::ops::Range<usize>>) -> String {
-    span.map_or_else(
-        || message.to_owned(),
-        |span| format!("{message} (candidate bytes {}..{})", span.start, span.end),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::VariableName;
 
     fn request<'a>(template: &'a str, rendered: &'a str) -> ExtractRequest<'a> {
         ExtractRequest::new(
@@ -228,7 +189,7 @@ mod tests {
         assert!(report.confidence.abs() < f64::EPSILON);
         assert_eq!(
             report.diagnostics[0].code,
-            DiagnosticCode::WarnExtractLowConfidence
+            crate::codes::WARN_EXTRACT_LOW_CONFIDENCE
         );
     }
 
@@ -238,17 +199,17 @@ mod tests {
             (
                 "{% for item in items %}{{ item }}{% endfor %}",
                 "one",
-                DiagnosticCode::ErrExtractTemplateUnsupported,
+                crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED,
             ),
             (
                 "Hello {{ name }}",
                 "Goodbye Ada",
-                DiagnosticCode::ErrExtractUnsupported,
+                crate::codes::ERR_EXTRACT_RAW_STATIC_MISMATCH,
             ),
             (
                 "{{ first }}{{ second }}",
                 "AdaJones",
-                DiagnosticCode::ErrExtractAmbiguous,
+                crate::codes::ERR_EXTRACT_AMBIGUOUS,
             ),
         ] {
             assert_eq!(
@@ -264,7 +225,7 @@ mod tests {
                 extract_raw(&request(template, "anything"))
                     .unwrap_err()
                     .code(),
-                DiagnosticCode::ErrExtractTemplateUnsupported
+                crate::codes::ERR_EXTRACT_TEMPLATE_UNSUPPORTED
             );
         }
     }

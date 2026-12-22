@@ -99,7 +99,7 @@ jobs:
           python-version: '3.11'
       - name: Install maturin
         if: ${{ needs.verify-release.outputs.python_upload_tool == 'maturin' }}
-        run: python -m pip install maturin==1.9.4
+        run: python -m pip install maturin==1.16.0
       - name: Install twine
         if: ${{ needs.verify-release.outputs.python_upload_tool == 'twine' }}
         run: python -m pip install twine==6.1.0

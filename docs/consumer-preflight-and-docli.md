@@ -89,6 +89,46 @@ against its evidence and trusted release inputs. File existence alone is not
 verification. The consumer owns obtaining the artifact hashes and the verifier;
 preflight should not rerun the matrix.
 
+## Consumer-declared publish-list check
+
+The manifest lists what is published. To fail preflight when that list differs
+from the repository, declare the kit's comparison as a check:
+
+```json
+{"preflight_checks": [{"id": "publish-list", "description": "Publish list matches the repository", "run": "python3 .github/scripts/check_publish_plan.py --manifest release/publish-artifacts.toml --workspace-toml Cargo.toml"}]}
+```
+
+It reports each publishable crate (`cargo metadata`, `publish` not false) and
+tracked maturin project missing from the list, and each listed crate that is
+not publishable. Mark a maturin project that is never uploaded with the
+`Private :: Do Not Upload` classifier. Nothing runs this unless you declare it.
+
+## Consumer-declared test-evidence check
+
+A repository that commits test reports (for example a long integration run) can
+require that the newest report still covers the release commit:
+
+```json
+{"preflight_checks": [{"id": "integration-evidence", "description": "Committed integration evidence covers the release commit", "run": "python3 .github/scripts/check_test_evidence.py --reports site/reports/integration --inputs src tests Cargo.lock --produce 'just integration-evidence'"}]}
+```
+
+Reports are folders `<reports>/<YYYYMMDDTHHMMSSZ>[-v<version>]-<sha>/` holding
+`results.json` (`commit`, `status`, and `counts` and/or `tests` showing at least
+one passed test), `report.html` and one or more `*.xhtml` panels (one per run)
+anywhere in the folder, all read from git at `--ref` (default `HEAD`).
+`--version` (for example `1.2.3` or `1.2.3-rc.1`) considers only that
+version's folders.
+
+Freshness rule: the newest report passes when its status is `PASS`, its commit
+is an ancestor of `--ref`, and no `--inputs` path (the `--reports` folder
+itself excluded) changed between that commit and `--ref`. A publish-only fix
+(release config, workflows, docs) therefore reuses the evidence; a change to
+any input fails with the changed paths and the `--produce` command to run, and
+an input that matches nothing fails rather than passing unchecked. Evidence
+produced on a branch that is later squash-merged fails as not an ancestor, so
+commit the evidence on the branch whose history is released. Nothing runs this
+unless you declare it.
+
 ## Consumer-owned reusable workflows (optional)
 
 A shell check runs inside the single preflight job, so it cannot schedule jobs
