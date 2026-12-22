@@ -1,0 +1,1517 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Finding replay 20261221-11</title></head><body><h1>Finding replay 20261221-11</h1><p>Serial replay at 89a1fd56de35d8f5758e2ba3f750a286f338ebb7. PASS means mapped deterministic regression test or documented ruling/text check passed; it does not claim the original scratch command was rerun. NOT REPLAYED rows retain their reason in campaign.json.</p><p>Summary: 37 PASS, 0 FAIL, 7 NOT REPLAYED / 44 findings.</p><table><thead><tr><th>Finding</th><th>Status</th><th>Evidence</th><th>Observed</th></tr></thead><tbody><tr><td>FUZZ-001</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test coded_json_errors_carry_the_catalog_hint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.38s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
+</pre></td></tr>
+<tr><td>FUZZ-002</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test plain_text_render_error_does_not_repeat_its_cause ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.33s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
+</pre></td></tr>
+<tr><td>FUZZ-003</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test missing_frontmatter_fix_command_is_shell_safe_as_printed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.44s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
+</pre></td></tr>
+<tr><td>FUZZ-004</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test out_of_range_integer_var_file_code_matches_across_json_and_yaml ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.36s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
+</pre></td></tr>
+<tr><td>FUZZ-005</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-006</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test raised_exception_text_does_not_repeat_the_message ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.26s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-007</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test yaml_out_of_range_integers_use_the_varfile_code ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.85s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-008</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test path_utils::public_display_tests::powershell_doubles_every_single_quote_character_and_quotes_commas ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-009</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test yaml_out_of_range_integers_use_the_varfile_code ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.86s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-010</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test invalid_var_name_is_named_once_with_the_argument_code ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.28s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-011</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test undeclared_token_in_an_included_file_is_reported_at_that_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.42s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-012</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test integer_literals_outside_i64_u64_use_the_varfile_code_in_json_and_yaml ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.92s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-013</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.50s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-014</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test unbound_variable_in_an_included_file_is_reported_at_its_token ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.35s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-015</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test json_causes_never_repeat_the_message_or_the_engine_location ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.49s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-016</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test var_file::tests::an_alias_chain_counts_the_depth_it_pastes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-017</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test mismatched_xml_end_tag_names_the_parser_error_once ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.42s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-018</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test renderer::tests::bad_delimiters_are_an_argument_error_whose_source_is_the_engine_error ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-019</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-020</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test var_file::tests::an_out_of_range_integer_names_its_path_and_line ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-021</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test renderer::tests::word_like_delimiter_pairs_the_engine_renders_are_accepted ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-022</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-023</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-024</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test var_file::tests::a_duplicate_key_is_named_with_its_path_line_and_column ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-025</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-026</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test extract::toml::tests::a_duplicate_key_is_named_from_its_span_and_the_parse_error_is_the_one_cause ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-027</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test renderer::tests::word_like_delimiter_pairs_the_engine_renders_are_accepted ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-028</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test render_failures_print_one_message_and_one_location_in_text_and_json ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.88s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-029</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test renderer::tests::word_like_delimiter_pairs_the_engine_renders_are_accepted ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 58 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 21 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
+     Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
+     Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
+     Running tests/detail_fields.rs (target/debug/deps/detail_fields-b01f48ad9f342052)
+     Running tests/error_catalog.rs (target/debug/deps/error_catalog-85c85cc0f244c92d)
+     Running tests/error_class_contract.rs (target/debug/deps/error_class_contract-1287361456ad0116)
+     Running tests/extract_ambiguity_contract.rs (target/debug/deps/extract_ambiguity_contract-ab048c73c3ff63e2)
+     Running tests/extract_integration.rs (target/debug/deps/extract_integration-87d2b12e8441b7fa)
+     Running tests/extract_structural_parity.rs (target/debug/deps/extract_structural_parity-913f27f4b3a83ae6)
+     Running tests/frontmatter_discovery.rs (target/debug/deps/frontmatter_discovery-31e83404b72ad1bc)
+     Running tests/integration.rs (target/debug/deps/integration-0ffd7f3c91af7c1b)
+     Running tests/library_planning.rs (target/debug/deps/library_planning-a3240f068bd6e760)
+     Running tests/named_lint_findings.rs (target/debug/deps/named_lint_findings-683bd9753800f03b)
+     Running tests/quirk_cleanup.rs (target/debug/deps/quirk_cleanup-4a9d0821d49eaa4e)
+     Running tests/quirk_regressions.rs (target/debug/deps/quirk_regressions-c3227b7feafbae35)
+     Running tests/removal_defects.rs (target/debug/deps/removal_defects-d9098a370c072d84)
+     Running tests/request_policy_regressions.rs (target/debug/deps/request_policy_regressions-dddba3cbbe38c012)
+     Running tests/standard_error_sites.rs (target/debug/deps/standard_error_sites-16e8aebb8c264105)
+     Running tests/template_init.rs (target/debug/deps/template_init-59414e086d4ec1fd)
+     Running tests/typed_arguments.rs (target/debug/deps/typed_arguments-fa4e0b205dea34d6)
+     Running tests/variables.rs (target/debug/deps/variables-197b6a56a56176ec)
+     Running tests/wave2_scanner_regressions.rs (target/debug/deps/wave2_scanner_regressions-920660dbc93c84f3)
+     Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
+     Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
+</pre></td></tr>
+<tr><td>FUZZ-030</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test a_not_renderable_pack_emits_the_catalog_hint_once_in_json ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-031</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test init_of_a_missing_root_names_it_in_the_inspect_path_hint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.28s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-032</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: the mapped test covers the var-file route only; frontmatter and YAML extraction cases remain a known test gap.</pre></td></tr>
+<tr><td>FUZZ-033</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test init_of_a_regular_file_names_the_root_in_the_message ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.25s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-034</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: ERR_CONFIG_PARSE, absolute path is unchanged</pre></td></tr>
+<tr><td>FUZZ-035</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: 2^128, rounded them to floats</pre></td></tr>
+<tr><td>FUZZ-036</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-037</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: raise_exception, flow-collection, pass groups</pre></td></tr>
+<tr><td>FUZZ-038</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 1 test
+test malformed_rendered_json_plain_stderr_names_the_checked_render_contract ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
+</pre></td></tr>
+<tr><td>FUZZ-039</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: Each row is a failure whose code changed from v1.9.0</pre></td></tr>
+<tr><td>FUZZ-040</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 334 filtered out; finished in 0.00s
+
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running tests/cli.rs (target/debug/deps/cli-40538d642af2ccd3)
+</pre></td></tr>
+<tr><td>FUZZ-041</td><td>PASS</td><td>documented intentional ruling</td><td><pre>render manual contains documented closed-stdout limitation: True</pre></td></tr>
+<tr><td>FUZZ-042</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: sc-compose render --var-file, none (exit 0), ERR_CONFIG_PARSE</pre></td></tr>
+<tr><td>FUZZ-043</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: &lt;missing parent directory&gt;, &lt;directory&gt;</pre></td></tr>
+<tr><td>FUZZ-044</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: ERR_RESOLVE_NOT_FOUND, ERR_CONFIG_READONLY, failed to canonicalize root</pre></td></tr></tbody></table></body></html>
