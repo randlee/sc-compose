@@ -68,7 +68,7 @@ fn frontmatter_nonfinite_default_keeps_the_v190_shape_error() {
     assert_eq!(error.code(), codes::ERR_VAL_OBJECT_SHAPE);
     assert_eq!(
         error.message(),
-        "expected a JSON-compatible number at line 1, column 20"
+        "expected a JSON-compatible number at line 2, column 20"
     );
 }
 

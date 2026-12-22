@@ -161,3 +161,6 @@ pub(crate) const CHILD_STDOUT_UNCAPTURED: &str = "child stdout was not captured"
 pub(crate) const CHILD_STDERR_UNCAPTURED: &str = "child stderr was not captured";
 /// Refusal of an unknown `render_by` value.
 pub(crate) const RENDER_BY_INVALID: &str = "render_by must be sc-compose or bd";
+
+/// An integer token that cannot be represented exactly by the request format.
+pub(crate) const INTEGER_OUT_OF_RANGE: &str = "integer {value} is outside the supported range";

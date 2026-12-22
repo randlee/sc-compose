@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::fs_fixture::{TempRoot, temp_root, write_file};
 use crate::types::{ComposePolicy, ConfiningRoot};
+use crate::{ComposeRequest, compose, validate};
 
 use super::{ExpandedTemplate, SourceLocation, expand_includes};
 
@@ -322,5 +323,125 @@ fn changed_sources_are_not_located() {
             2
         ),
         None
+    );
+}
+
+fn request(fixture: &Fixture, template: &Path) -> ComposeRequest {
+    ComposeRequest::file(
+        template.to_path_buf(),
+        fixture.confining_root(),
+        ComposePolicy::default(),
+    )
+}
+
+fn render_error_location(error: &crate::ComposeError) -> crate::RenderLocation {
+    error.detail::<crate::RenderLocation>().unwrap().clone()
+}
+
+#[test]
+fn adjacent_conditional_include_render_error_uses_second_directive_line() {
+    let fixture = Fixture::new("adjacent-bad-condition");
+    let main = fixture.write(
+        "e.md.j2",
+        "@<{{ \"a.md\" if first else \"b.md\" }}>\n@<{{ \"c.md\" if true | missing_filter else \"d.md\" }}>\n",
+    );
+    for name in ["a.md", "b.md", "c.md", "d.md"] {
+        fixture.write(name, "ok\n");
+    }
+    let error = compose(&request(&fixture, &main)).unwrap_err();
+    let location = render_error_location(&error);
+    assert_eq!(location.template_name.as_deref(), Some("e.md.j2"));
+    assert_eq!(location.line, Some(2));
+}
+
+#[test]
+fn three_adjacent_conditional_includes_each_keep_their_directive_line() {
+    for failing_line in 1..=3 {
+        let fixture = Fixture::new("three-adjacent-conditionals");
+        let condition = |line| {
+            if line == failing_line {
+                "true | missing_filter"
+            } else {
+                "true"
+            }
+        };
+        let source = format!(
+            "@<{{{{ \"a.md\" if {} else \"b.md\" }}}}>\n@<{{{{ \"c.md\" if {} else \"d.md\" }}}}>\n@<{{{{ \"e.md\" if {} else \"f.md\" }}}}>\n",
+            condition(1),
+            condition(2),
+            condition(3)
+        );
+        let main = fixture.write("e.md.j2", &source);
+        for name in ["a.md", "b.md", "c.md", "d.md", "e.md", "f.md"] {
+            fixture.write(name, "ok\n");
+        }
+        let error = compose(&request(&fixture, &main)).unwrap_err();
+        let location = render_error_location(&error);
+        assert_eq!(location.template_name.as_deref(), Some("e.md.j2"));
+        assert_eq!(location.line, Some(failing_line));
+    }
+}
+
+#[test]
+fn validation_error_in_second_adjacent_condition_uses_line_two() {
+    let fixture = Fixture::new("validate-adjacent-conditionals");
+    let main = fixture.write(
+        "e.md.j2",
+        "@<{{ \"a.md\" if first else \"b.md\" }}>\n@<{{ \"c.md\" if missing else \"d.md\" }}>\n",
+    );
+    for name in ["a.md", "b.md", "c.md", "d.md"] {
+        fixture.write(name, "ok\n");
+    }
+    let mut request = request(&fixture, &main);
+    request.policy.unbound_variable_policy = Some(crate::UnknownVariablePolicy::Warn);
+    let report = validate(&request).unwrap();
+    assert!(
+        report
+            .errors
+            .iter()
+            .chain(&report.warnings)
+            .any(|entry| entry.line == Some(2)),
+        "{report:#?}"
+    );
+}
+
+#[test]
+fn included_first_line_conditional_error_reports_included_file_line_one() {
+    let fixture = Fixture::new("included-first-line-condition");
+    let main = fixture.write("e.md.j2", "@<child.md>\n");
+    let child_line = "@<{{ \"a.md\" if true | missing_filter else \"b.md\" }}>\n";
+    fixture.write("child.md", child_line);
+    fixture.write("a.md", "ok\n");
+    fixture.write("b.md", "ok\n");
+    let error = compose(&request(&fixture, &main)).unwrap_err();
+    let location = render_error_location(&error);
+    assert_eq!(location.template_name.as_deref(), Some("child.md"));
+    assert_eq!(location.line, Some(1));
+    assert_eq!(location.line_text.as_deref(), Some(child_line));
+}
+
+#[test]
+fn render_error_line_text_comes_from_included_source() {
+    let fixture = Fixture::new("included-error-line-text");
+    let main = fixture.write("e.md.j2", "@<child.md>\n");
+    let source_line = "{{ 1 + }}\n";
+    fixture.write("child.md", source_line);
+    let error = compose(&request(&fixture, &main)).unwrap_err();
+    assert_eq!(
+        render_error_location(&error).line_text.as_deref(),
+        Some(source_line)
+    );
+}
+
+#[test]
+fn included_frontmatter_parse_error_has_include_chain() {
+    let fixture = Fixture::new("included-frontmatter-error");
+    let main = fixture.write("e.md.j2", "@<child.md>\n");
+    fixture.write("child.md", "---\nrequired_variables: [\n---\nbody\n");
+    let error =
+        expand_includes(&main, &fixture.confining_root(), &ComposePolicy::default()).unwrap_err();
+    assert_eq!(
+        crate::details::include_chain(&error),
+        &[main, fixture.root.join("child.md")]
     );
 }

@@ -107,7 +107,7 @@ class BeadComposeRequest:
         working_directory: str | PathLike[str],
         template: str | PathLike[str],
         rendered_formula: str | PathLike[str],
-        compose_variables: Mapping[str, Any],
+        compose_variables: dict[str, Any],
         *,
         operation: str = "render",
         formula_name: str | None = None,

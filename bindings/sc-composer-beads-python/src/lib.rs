@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList, PyTuple, PyType};
+use pyo3::types::{PyDict, PyList, PyMapping, PyTuple, PyType};
 use sc_compose_config::{AllowedRoot, ConfigWarning};
 use sc_composer_beads::{
     BEADS_SCHEMA_V1, BeadComposeReceipt, BeadComposeRequest, BeadDiagnostic, BeadExecutionOptions,
@@ -218,9 +218,11 @@ fn py_to_json(py: Python<'_>, name: &'static str, value: &Bound<'_, PyAny>) -> R
     let serialized = dumps
         .call1((value,))
         .and_then(|text| text.extract::<String>())
-        .and_then(|text| validate_json_input(value).map(|()| text))
         .map_err(|cause| argument(py, name, JSON_COMPATIBLE, type_name(value), cause))?;
-    serde_json::from_str(&serialized).map_err(request_error)
+    let parsed = sc_composer_beads::parse_json_value(&serialized)?;
+    validate_json_input(value)
+        .map_err(|cause| argument(py, name, JSON_COMPATIBLE, type_name(value), cause))?;
+    Ok(parsed)
 }
 
 fn json_to_py(py: Python<'_>, value: &impl serde::Serialize) -> Result<Py<PyAny>, Fail> {
@@ -248,6 +250,9 @@ fn parse_bead_variables(
     let Some(value) = value else {
         return Ok(BTreeMap::new());
     };
+    value
+        .cast::<PyMapping>()
+        .map_err(|cause| argument(py, name, STRING_MAPPING, type_name(value), cause.into()))?;
     let dict = py.import("builtins")?.getattr("dict")?;
     dict.call1((value,))
         .and_then(|mapping| mapping.extract::<BTreeMap<String, String>>())
@@ -327,14 +332,14 @@ struct PyBeadComposeReceipt {
 impl PyBeadComposeReceipt {
     /// Decode a versioned Rust receipt into the Python receipt surface.
     #[classmethod]
-    fn from_json(class: &Bound<'_, PyType>, receipt_json: &str) -> Reply<Self> {
+    fn from_json(class: &Bound<'_, PyType>, receipt_json: Arg<String>) -> Reply<Self> {
         reply(|| {
-            let receipt =
-                serde_json::from_str::<BeadComposeReceipt>(receipt_json).map_err(|source| {
-                    Fail::Error(codes::beads_receipt_deserialization_failed(format!(
-                        "failed to decode receipt: {source}"
-                    )))
-                })?;
+            let text = receipt_json.get(class.py(), "receipt_json", A_STR)?;
+            let receipt = serde_json::from_str::<BeadComposeReceipt>(&text).map_err(|source| {
+                Fail::Error(codes::beads_receipt_deserialization_failed(format!(
+                    "failed to decode receipt: {source}"
+                )))
+            })?;
             Self::from_rust_with_extras(class.py(), receipt, None, &[])
         })
     }

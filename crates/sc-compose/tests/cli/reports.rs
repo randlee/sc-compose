@@ -1179,3 +1179,42 @@ fn family_lookup_rejects_malformed_report_data_with_config_parse_exit() {
     );
     assert!(!root.path().join("out/manifest.json").exists());
 }
+
+#[test]
+fn missing_report_evidence_text_keeps_report_id_and_io_code() {
+    let root = temp_root("reports-evidence-identity");
+    write_report_catalog(
+        &root,
+        r#"[[report]]
+id = "smoke"
+kind = "smoke"
+producer = "just smoke"
+required = true
+entrypoint = "reports/latest/smoke/index.html"
+metadata = "reports/latest/smoke/report.json"
+"#,
+    );
+    let run = |json| {
+        let mut command = sc_compose();
+        command.args(["reports", "verify", "--root"]).arg(&root);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert_eq!(plain.status.code(), Some(3));
+    assert_eq!(json.status.code(), Some(3));
+    let document = parse_stdout(&json);
+    let error = &document["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_IO");
+    assert_eq!(error["details"]["report_id"], "smoke");
+    assert_eq!(error["details"]["path"], "reports/latest/smoke/index.html");
+    let text = String::from_utf8(plain.stderr).unwrap();
+    assert!(
+        text.contains("ERR_IO: missing required report evidence for smoke:"),
+        "{text}"
+    );
+    assert!(text.contains("reports/latest/smoke/index.html"), "{text}");
+}

@@ -1,5 +1,6 @@
 """Raw YAML input uses the same checked decoding boundary as variable files."""
 import json
+import os
 from pathlib import Path
 import pytest
 import sc_compose
@@ -39,6 +40,17 @@ def test_non_unicode_path_reaches_native_filesystem_error(tmp_path: Path) -> Non
     assert error.cause
     assert error.cause[0]["kind"] == "NotFound"
     assert json.loads(error.to_json())["cause"] == error.cause
+
+
+@pytest.mark.skipif(os.name == "nt", reason="undecodable filesystem bytes are Unix-only")
+def test_to_forward_slash_refuses_undecodable_path() -> None:
+    error = expect_error(sc_compose.to_forward_slash(os.fsdecode(bytes([120, 255]))), "ERR_ARGUMENT")
+    assert error.code == "ERR_ARGUMENT"
+    assert error.details["argument"] == {
+        "name": "path",
+        "expected": "a path that is valid Unicode",
+        "given": "a path with undecodable bytes",
+    }
 
 
 def test_render_all_documents_its_own_contract() -> None:

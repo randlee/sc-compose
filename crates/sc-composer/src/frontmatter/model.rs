@@ -254,11 +254,7 @@ fn parse_metadata(value: Yaml) -> Result<BTreeMap<String, MetadataValue>, crate:
     let mut metadata = BTreeMap::new();
     for (key, value) in entries {
         let key = source_text("metadata keys must be strings", key)?;
-        let at = value.location();
-        let value = value.into_metadata().map_err(|_error| {
-            parse_error(&format!("metadata.{key} must be a plain YAML value"), at)
-        })?;
-        metadata.insert(key, MetadataValue::from(value));
+        metadata.insert(key, MetadataValue::from(value.into_metadata()));
     }
     Ok(metadata)
 }
@@ -289,6 +285,7 @@ fn entries(expected: &str, value: Yaml) -> Result<Vec<(Yaml, Yaml)>, crate::Comp
     match value {
         Yaml::Scalar(text, Resolved::Null, _) if text.is_empty() => Ok(Vec::new()),
         Yaml::Map(entries, _) => Ok(entries),
+        Yaml::Tagged(_, value, _) => entries(expected, *value),
         _ => Err(parse_error(expected, value.location())),
     }
 }

@@ -26,7 +26,7 @@ pub(super) struct LineOrigin {
     /// expanded line. Source columns are expanded columns minus this.
     pub(super) column_offset: usize,
     /// Directive line that wrote the synthetic prefix, when there is one.
-    pub(super) directive: Option<(SourceChain, usize)>,
+    pub(super) directives: Vec<(usize, SourceChain, usize)>,
 }
 
 impl LineOrigin {
@@ -35,7 +35,7 @@ impl LineOrigin {
             chain: Arc::clone(chain),
             line,
             column_offset: 0,
-            directive: None,
+            directives: Vec::new(),
         }
     }
 }
@@ -98,13 +98,15 @@ impl ExpandedText {
         if self.at_line_start() {
             let mut origin = LineOrigin::new(chain, line);
             origin.column_offset = width;
-            origin.directive = Some((Arc::clone(chain), line));
+            origin.directives.push((width, Arc::clone(chain), line));
             self.origins.push(origin);
             self.provisional = true;
         } else if self.provisional
             && let Some(last) = self.origins.last_mut()
         {
             last.column_offset += width;
+            last.directives
+                .push((last.column_offset, Arc::clone(chain), line));
         }
         self.text.push_str(text);
     }
@@ -122,9 +124,17 @@ impl ExpandedText {
             && let (Some(origin), Some(last)) = (origin, self.origins.last_mut())
         {
             // Source text continues a line that synthetic text started.
+            let offset = last.column_offset;
+            let mut directives = std::mem::take(&mut last.directives);
+            directives.extend(
+                origin
+                    .directives
+                    .into_iter()
+                    .map(|(end, chain, line)| (offset + end, chain, line)),
+            );
             *last = LineOrigin {
-                column_offset: last.column_offset + origin.column_offset,
-                directive: last.directive.take(),
+                column_offset: offset + origin.column_offset,
+                directives,
                 ..origin
             };
         }
@@ -215,7 +225,8 @@ fn expand_file(
         Some(raw) => raw,
         None => read_and_hash_source(path, root.as_path(), &policy.allowed_roots, stack, state)?,
     };
-    let parsed = parse_template_document(&raw).map_err(|error| error.with_field("path", path))?;
+    let parsed = parse_template_document(&raw)
+        .map_err(|error| include_error(error, stack).with_field("path", path))?;
     // File line of the first body line: the body follows the frontmatter.
     let body_first_line = raw
         .strip_suffix(parsed.body())

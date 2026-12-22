@@ -378,16 +378,23 @@ impl Detail for GraphApplyPartial {
     }
 }
 
-/// An error's message followed by each cause: no message repeats its source, so none is dropped.
+/// An error's message followed by each cause and the template line where it has one.
 pub(crate) fn error_chain(error: &(dyn StdError + 'static)) -> String {
-    let mut text = error.to_string();
-    let mut parent = error.source();
-    while let Some(source) = parent {
-        text.push_str(": ");
-        text.push_str(&source.to_string());
-        parent = source.source();
+    let mut links = Vec::new();
+    let mut current = Some(error);
+    while let Some(link) = current {
+        links.push(
+            match link
+                .downcast_ref::<Error>()
+                .and_then(sc_composer::render_site)
+            {
+                Some(site) => format!("{link} (in {site})"),
+                None => link.to_string(),
+            },
+        );
+        current = link.source();
     }
-    text
+    links.join(": ")
 }
 
 fn with_source_opt(

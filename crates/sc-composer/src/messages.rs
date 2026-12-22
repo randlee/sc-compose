@@ -35,6 +35,8 @@ pub(crate) const INCLUDE_PATH_ESCAPES: &str = "include path escapes confinement 
 pub(crate) const FAILED_TO_READ_5: &str = "failed to read var-file {path}";
 pub(crate) const JSON_INTEGER_IS: &str = "JSON integer {value} is outside the representable range";
 pub(crate) const UNSUPPORTED_YAML_MERGE: &str = "unsupported YAML merge key `<<` at line {line}, column {column}; expand the mapping explicitly to preserve inherited fields";
+/// Invalid scalar value with a forced YAML core tag.
+pub(crate) const TAGGED_SCALAR_INVALID: &str = "`{text}` is not a valid !!{tag} value";
 pub(crate) const INVALID_VAR_FILE_2: &str = "invalid var-file value for `{key}`: {error}";
 pub(crate) const VAR_FILE_AT_LINE: &str = "{message} (line {line}, column {column})";
 pub(crate) const INVALID_VAR_FILE: &str = "invalid var-file key `{key}`: {error}";

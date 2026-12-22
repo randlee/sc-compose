@@ -11,7 +11,8 @@ fn map_entries<K: Ord>(
     dict: &Bound<'_, PyDict>,
     key: impl Fn(&Bound<'_, PyAny>) -> Result<K, Fail>,
 ) -> Result<BTreeMap<K, InputValue>, Fail> {
-    dict.iter()
+    dict.copy()?
+        .iter()
         .map(|(name, value)| Ok((key(&name)?, py_to_json_value_for(None, &value)?)))
         .collect()
 }

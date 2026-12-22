@@ -75,7 +75,7 @@ def test_reports_values_and_library_errors(tmp_path):
     initialized = sc.reports_init(tmp_path)
     assert type(initialized) is sc.ReportsInitResult
     assert initialized.created_paths
-    expect_error(sc.reports_verify(tmp_path), "ERR_ARGUMENT")
+    expect_error(sc.reports_verify(tmp_path), "ERR_IO")
     conflict = expect_error(sc.report_render_many(
         tmp_path, id="report", glob="*.txt", output_dir="out", template="one", family="two"
     ), "ERR_ARGUMENT")

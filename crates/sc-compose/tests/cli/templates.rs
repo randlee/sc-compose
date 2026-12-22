@@ -1140,7 +1140,7 @@ fn init_dry_run_text_reports_recommendations() {
 
 #[cfg(unix)]
 #[test]
-fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
+fn init_symlink_escape_prints_only_enforced_roots() {
     use std::os::unix::fs::symlink;
     let root = temp_root("init-symlink-escape");
     let outside = temp_root("init-symlink-outside");
@@ -1153,7 +1153,7 @@ fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
     write_file(&outside.join("target.md"), "hello\n");
     symlink(outside.join("target.md"), root.join("link.md")).unwrap();
     for command in ["template-init", "frontmatter-init"] {
-        for json in [false, true] {
+        let run = |json| {
             let mut cli = sc_compose();
             cli.current_dir(&root).arg(command);
             if command == "frontmatter-init" {
@@ -1165,15 +1165,48 @@ fn init_symlink_escape_does_not_report_unrelated_allowed_roots() {
             if json {
                 cli.arg("--json");
             }
-            let output = cli.run();
-            assert!(!output.status.success(), "{command}: {output:?}");
-            let text = if json {
-                String::from_utf8_lossy(&output.stdout)
-            } else {
-                String::from_utf8_lossy(&output.stderr)
-            };
-            assert!(text.contains("ERR_RESOLVE_ESCAPE"), "{command}: {text}");
-            assert!(!text.contains("Allowed roots:"), "{command}: {text}");
-        }
+            cli.run()
+        };
+        let json = run(true);
+        let plain = run(false);
+        assert!(!plain.status.success(), "{command}: {plain:?}");
+        assert!(!json.status.success(), "{command}: {json:?}");
+        assert_eq!(plain.status.code(), json.status.code());
+        let document = parse_stdout(&json);
+        let error = &document["diagnostics"][0];
+        assert_eq!(error["code"], "ERR_RESOLVE_ESCAPE");
+        let roots = error["details"]["allowed_roots"].as_array().unwrap();
+        assert!(!roots.is_empty());
+        let text = String::from_utf8(plain.stderr).unwrap();
+        assert!(text.contains("ERR_RESOLVE_ESCAPE"), "{command}: {text}");
+        let expected: Vec<_> = roots
+            .iter()
+            .map(|root| {
+                let name = root["name"]
+                    .as_str()
+                    .map(|name| format!("{name}: "))
+                    .unwrap_or_default();
+                let source = root["source"]
+                    .as_str()
+                    .map(|source| format!(" ({source})"))
+                    .unwrap_or_default();
+                format!("{name}{}{source}", root["path"].as_str().unwrap())
+            })
+            .collect();
+        let block = text
+            .split_once("Allowed roots:\n")
+            .expect("enforced roots block")
+            .1;
+        assert_eq!(
+            block.lines().take(expected.len()).collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(text.matches("Allowed roots:").count(), 1);
+        let unrelated = root.join("allowed").display().to_string();
+        assert!(!text.contains(&unrelated), "{command}: {text}");
+        assert!(
+            !String::from_utf8_lossy(&json.stdout).contains(&unrelated),
+            "{command}: {document}"
+        );
     }
 }

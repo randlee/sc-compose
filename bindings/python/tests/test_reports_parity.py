@@ -108,11 +108,11 @@ def test_reports_cli_parity(tmp_path: Path, operation: str, sc_compose_cli: Path
 
 def test_report_failures_keep_cli_codes(tmp_path: Path, sc_compose_cli: Path) -> None:
     _cli_payload(sc_compose_cli, "reports", "init", "--root", str(tmp_path), "--json")
-    caught = expect_error(sc_compose.reports_verify(tmp_path), "ERR_ARGUMENT")
-    assert caught.class_name == "ARGUMENT"
+    caught = expect_error(sc_compose.reports_verify(tmp_path), "ERR_IO")
+    assert caught.class_name == "IO"
     output = _cli_run(sc_compose_cli, "reports", "verify", "--root", str(tmp_path), "--json")
     assert output.returncode != 0
-    assert caught.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_ARGUMENT"
+    assert caught.code == json.loads(output.stdout)["diagnostics"][0]["code"] == "ERR_IO"
     missing = expect_error(sc_compose.report_render_many(tmp_path, id="none", glob="*.txt", output_dir="out"), "ERR_ARGUMENT")
     assert missing.code == "ERR_ARGUMENT"
     hints = ["Pass `template selector` as a non-empty selector."]

@@ -219,6 +219,18 @@ mod tests {
     }
 
     #[test]
+    fn nested_null_metadata_key_becomes_text() {
+        let raw = "/*\na: {~: x}\n*/\nbody\n";
+        let (metadata, sets, body) = parse_metadata(Path::new("query.sql"), raw).unwrap();
+        assert_eq!(
+            serde_json::to_value(metadata).unwrap(),
+            serde_json::json!({"a": {"null": "x"}})
+        );
+        assert!(sets.is_none());
+        assert_eq!(body, "body\n");
+    }
+
+    #[test]
     fn metadata_bytes_match_the_v190_decoder_output() {
         let cases = [
             (
@@ -261,8 +273,7 @@ mod tests {
         }
 
         for (yaml, expected_source) in [
-            ("a: {~: x}", "key must be a string"),
-            ("a: {~: x}\n1: v", "key must be a string"),
+            ("a: {~: x}\n1: v", "metadata keys must be strings"),
             ("1: v", "metadata keys must be strings"),
         ] {
             let raw = format!("/*\n{yaml}\n*/\nbody\n");

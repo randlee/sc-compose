@@ -65,6 +65,57 @@ mod tests {
     use super::*;
 
     #[test]
+    fn json_emoji_escape_errors_keep_key_and_original_column() {
+        let error = parse_var_file_contents(r#"{"s": "\uD83D\uDE00", "v": 18446744073709551616}"#)
+            .unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert!(
+            error.message().contains("line 1, column 28"),
+            "{}",
+            error.message()
+        );
+        let error = parse_var_file_contents(r#"{"s":"\uD83D\uDE00","v":18446744073709551616}"#)
+            .unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        assert!(error.message().contains("`v`"), "{}", error.message());
+        assert!(
+            error.message().contains("line 1, column 25"),
+            "{}",
+            error.message()
+        );
+        let error = parse_var_file_contents(r#"{"s":"\uD83D\uDE00","v":1,"v":2}"#).unwrap_err();
+        assert!(error.message().contains("`v`"), "{}", error.message());
+        assert!(error.message().contains("column 27"), "{}", error.message());
+        let error =
+            parse_var_file_contents(r#"{"\\ud83d":1,"v":18446744073709551616}"#).unwrap_err();
+        assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
+        let error =
+            parse_var_file_contents(r#"{"\uD83D\uDE00":18446744073709551616}"#).unwrap_err();
+        assert!(error.message().contains("😀"), "{}", error.message());
+        assert!(error.message().contains("column 17"), "{}", error.message());
+        let error =
+            parse_var_file_contents(r#"{"a":["\uD83D\uDE00\uD83D\uDE00",18446744073709551616]}"#)
+                .unwrap_err();
+        assert!(error.message().contains("`a[1]`"), "{}", error.message());
+        assert!(error.message().contains("column 34"), "{}", error.message());
+    }
+
+    #[test]
+    fn var_file_parser_causes_preserve_the_reason() {
+        use std::error::Error as _;
+        for (source, expected) in [
+            ("a: 1\n---\nb: 2\n", "multiple YAML documents"),
+            ("a: *missing\n", "unknown anchor"),
+            ("a: [\n", "expected node content"),
+            ("a: !!int abc\n", "`abc` is not a valid !!int value"),
+        ] {
+            let error = parse_var_file_contents(source).unwrap_err();
+            let cause = error.source().unwrap().to_string();
+            assert!(cause.contains(expected), "{source}: {cause}");
+        }
+    }
+
+    #[test]
     fn json_checked_values_preserve_types_without_yaml_scalar_coercion() {
         let source = r#"{"strings":["012","true","null","1e400"],"numbers":[-9223372036854775808,18446744073709551615,-0.0,1.25e100],"nested":{"true":false,"123":[null,{"kept":"value"}]}}"#;
         let values = parse_var_file_contents(source).unwrap();

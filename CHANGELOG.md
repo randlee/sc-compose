@@ -66,6 +66,13 @@ All notable changes to this project will be documented in this file.
 
 ### Behavior changes
 
+- YAML integers of 2^128 and above and frontmatter defaults outside the i64 and u64 ranges are refused; v1.9.0 rounded them to floats.
+- Normal terminal execution now writes command logs and INFO lines to stderr for `help` and `bead render`, like other commands.
+- Multi-pass `template-init` indents list items by two spaces and may quote with double quotes; the YAML has the same meaning.
+- The reference model lists `--json` as a global option.
+
+- Beads requests refuse integers outside the i64 and u64 ranges instead of rounding them.
+
 - A lone `-` as a YAML flow-collection entry (`[-]`, `{a: -}`) in a `--var-file` is invalid YAML 1.2 and now fails with `ERR_CONFIG_PARSE` (a configuration-class code, exit 3 from `render --var-file`). v1.9.0 and earlier accepted it. Frontmatter also rejects it with `ERR_CONFIG_PARSE` (exit 3); YAML extraction rejects a template containing it with `ERR_EXTRACT_TEMPLATE_UNSUPPORTED` (exit 2).
 
 ### Error code changes
@@ -74,6 +81,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 
 | Command or call | Old code | New code |
 |---|---|---|
+| `sc-compose bead render` with an invalid `ref` | `BEADS_REQUEST_DESERIALIZATION_FAILED` | `BEADS_GRAPH_ID_INVALID` |
+| `sc-compose reports verify` and `reports publish-manifest` with missing required evidence | `ERR_CONFIG_PARSE` | `ERR_IO` |
 | `sc-compose templates add <missing source>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
 | `sc-compose frontmatter-init --file <missing file>` with a bare relative filename such as `nofile.md` | `ERR_CONFIG_PARSE` | `ERR_RESOLVE_NOT_FOUND` |
 | `sc-compose frontmatter-init --file <missing parent directory>` | `ERR_CONFIG_PARSE` | `ERR_IO` |
@@ -89,6 +98,18 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 | `sc-compose render --var-file` with `v: [-]` | none (exit 0) | `ERR_CONFIG_PARSE` |
 
 ### Fixed
+
+- `BeadComposeReceipt.from_json` returns `ScError` for a wrong-typed argument; deeply nested compose variables no longer crash Python, and `bead_variables` refuses lists of pairs.
+
+- A huge brace count no longer aborts Python discovery; `to_forward_slash` refuses an undecodable path.
+
+- Beads render failures name the template file and line.
+
+- Frontmatter errors report file lines, var-file syntax errors retain parser reasons, and JSON var-file errors after escaped emoji identify the real problem.
+
+- Errors in adjacent or nested conditional includes name the right file and line; `details.location.line_text` is source text; frontmatter errors in an included file carry the include chain.
+
+- Core YAML tags in verbatim form are honoured; frontmatter and report source metadata accept null and complex nested keys.
 
 - Beads diagnostics retain the complete error document without panicking when deeply nested details exceed the JSON parser depth limit.
 
@@ -112,6 +133,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 - `templates add` and `add_template` reject non-regular files during import instead of blocking while copying them.
 
 ### Changed
+
+- Plain error text prints `details.path` and every `details.attempted_paths` entry, and template-init prints the allowed roots carried by an error. `extract` and `verify` print their warnings with recovery lines.
 
 - Removed ConfigError, IncludeError, ResolveError, ValidationError, RenderError, ExtractError; replacement: `sc_composer::ComposeError` (= `sc_error::Error`); construct with `codes::err_*`.
 - Removed ComposeError variants (Config/Include/Resolve/Validation/Render/Extract); replacement: `Error::class()` against `codes::CONFIG` etc.

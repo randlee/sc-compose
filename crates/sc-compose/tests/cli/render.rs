@@ -3038,3 +3038,151 @@ fn plain_config_warning_prints_the_catalog_hint_json_carries() {
         );
     }
 }
+
+#[test]
+fn ambiguous_profile_text_lists_every_json_attempted_path() {
+    let root = temp_root("ambiguous-profile-paths");
+    write_file(&root.join(".claude/agents/example.md"), "one");
+    write_file(&root.join(".claude/agents/example.md.j2"), "two");
+    let run = |json| {
+        let mut command = sc_compose();
+        command.current_dir(&root).args([
+            "render", "--mode", "profile", "--agent", "example", "--root", ".",
+        ]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert_eq!(plain.status.code(), json.status.code());
+    assert!(!plain.status.success());
+    let document = parse_stdout(&json);
+    let error = &document["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_RESOLVE_AMBIGUOUS");
+    let paths = error["details"]["attempted_paths"].as_array().unwrap();
+    assert!(paths.len() >= 2);
+    let text = String::from_utf8(plain.stderr).unwrap();
+    let (_, block) = text
+        .split_once("Attempted paths:\n")
+        .expect("attempted paths block");
+    let actual: Vec<_> = block.lines().take(paths.len()).collect();
+    let expected: Vec<_> = paths
+        .iter()
+        .map(|path| sc_composer::escape_human_text(path.as_str().unwrap()))
+        .collect();
+    assert_eq!(actual, expected);
+    // This safety assertion already passes at the base: a message path is not repeated.
+    let missing = root.join("missing-vars.json");
+    let io = sc_compose()
+        .current_dir(&root)
+        .args([
+            "render",
+            "--file",
+            ".claude/agents/example.md",
+            "--var-file",
+        ])
+        .arg(&missing)
+        .run();
+    assert!(!io.status.success());
+    let text = String::from_utf8(io.stderr).unwrap();
+    assert!(text.starts_with("ERR_IO:"), "{text}");
+    let diagnostic = text.split("\nrecovery: ").next().unwrap();
+    assert_eq!(
+        diagnostic.matches(&missing.display().to_string()).count(),
+        1,
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("recovery: inspect {}", missing.display())),
+        "{text}"
+    );
+}
+
+#[test]
+fn malformed_second_variable_file_is_named_in_plain_error() {
+    let root = temp_root("second-varfile-path");
+    write_file(&root.join("t.md.j2"), "{{ name }}");
+    write_file(&root.join("first.json"), "{\"name\":\"Ada\"}");
+    write_file(&root.join("second.json"), "{");
+    let run = |json| {
+        let mut command = sc_compose();
+        command.current_dir(&root).args([
+            "render",
+            "--file",
+            "t.md.j2",
+            "--var-file",
+            "first.json",
+            "--var-file",
+            "second.json",
+        ]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert!(!plain.status.success());
+    assert_eq!(plain.status.code(), json.status.code());
+    let document = parse_stdout(&json);
+    let path = document["diagnostics"][0]["details"]["path"]
+        .as_str()
+        .unwrap();
+    assert!(path.ends_with("second.json"));
+    let text = String::from_utf8(plain.stderr).unwrap();
+    assert!(
+        text.contains(&format!("path: {}", sc_composer::escape_human_text(path))),
+        "{text}"
+    );
+}
+
+#[test]
+fn verify_text_prints_unknown_frontmatter_warning_code_and_recovery() {
+    let root = temp_root("verify-frontmatter-warning");
+    write_file(
+        &root.join("t.md.j2"),
+        "---\nunknown_setting: true\n---\nhello",
+    );
+    write_file(&root.join("deployed.md"), "hello");
+    let run = |json| {
+        let mut command = sc_compose();
+        command.current_dir(&root).args([
+            "verify",
+            "--mode",
+            "file",
+            "--against",
+            "t.md.j2",
+            "deployed.md",
+        ]);
+        if json {
+            command.arg("--json");
+        }
+        command.run()
+    };
+    let json = run(true);
+    let plain = run(false);
+    assert!(json.status.success(), "{json:?}");
+    assert!(plain.status.success(), "{plain:?}");
+    let document = parse_stdout(&json);
+    let warning = document["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|warning| warning["code"] == "WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY")
+        .expect("unknown key warning");
+    let text = String::from_utf8(plain.stdout).unwrap();
+    assert!(
+        text.contains("WARN_CONFIG_UNKNOWN_FRONTMATTER_KEY"),
+        "{text}"
+    );
+    let hints = warning["hints"].as_array().unwrap();
+    assert!(!hints.is_empty());
+    for hint in hints {
+        assert!(
+            text.contains(&format!("recovery: {}", hint.as_str().unwrap())),
+            "{text}"
+        );
+    }
+}

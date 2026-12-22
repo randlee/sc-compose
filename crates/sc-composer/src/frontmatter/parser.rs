@@ -27,18 +27,19 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
     let mut passes = Vec::with_capacity(frontmatter_texts.len());
     for (frontmatter_text, block_line) in frontmatter_texts {
         let parsed =
-            crate::yaml_events::parse(frontmatter_text, Policy::FRONTMATTER).map_err(|error| {
-                let duplicate = matches!(
-                    error.kind,
-                    crate::yaml_events::YamlErrorKind::DuplicateKey(_)
-                );
-                let message = if duplicate {
-                    sc_error::fill(FAILED_TO_PARSE_2, &[&block_line])
-                } else {
-                    FRONTMATTER_PARSE_MESSAGE.to_owned()
-                };
-                frontmatter_error(message, error)
-            })?;
+            crate::yaml_events::parse_at(frontmatter_text, Policy::FRONTMATTER, block_line)
+                .map_err(|error| {
+                    let duplicate = matches!(
+                        error.kind,
+                        crate::yaml_events::YamlErrorKind::DuplicateKey(_)
+                    );
+                    let message = if duplicate {
+                        sc_error::fill(FAILED_TO_PARSE_2, &[&block_line])
+                    } else {
+                        FRONTMATTER_PARSE_MESSAGE.to_owned()
+                    };
+                    frontmatter_error(message, error)
+                })?;
         let mut unknown_keys = Vec::new();
         let raw = RawFrontmatter::from_yaml(parsed, &mut unknown_keys)?.unwrap_or_default();
         let mut frontmatter = super::normalizer::normalize_frontmatter(raw)?;
@@ -66,14 +67,16 @@ pub(crate) fn required_variable_location(
     input: &str,
     name: &VariableName,
 ) -> Option<(usize, usize)> {
+    let input = input.strip_prefix('\u{feff}').unwrap_or(input);
     let parsed = parse_template_document(input).ok()?;
     let (blocks, _) = split_frontmatter(input).ok()??;
     for ((text, first_line), header) in blocks.into_iter().zip(parsed.passes()) {
         if header.required_variables().contains(name)
-            && let Ok(Some(value)) = crate::yaml_events::parse(text, Policy::FRONTMATTER)
+            && let Ok(Some(value)) =
+                crate::yaml_events::parse_at(text, Policy::FRONTMATTER, first_line)
             && let Some(at) = required_item(&value, name.as_str())
         {
-            return Some((first_line + at.line - 1, at.column));
+            return Some((at.line, at.column));
         }
     }
     None
@@ -325,6 +328,32 @@ mod declaration_location_tests {
     }
 
     #[test]
+    fn frontmatter_errors_name_file_lines() {
+        for (source, line) in [
+            ("---\ndefaults:\n  a: .inf\n---\nbody", 3),
+            ("---\nmetadata:\n  a: [1,\n  b: }\n---\nbody", 4),
+            ("---\npass: 1\n---\n---\ndefaults:\n  a: .inf\n---\nbody", 6),
+        ] {
+            let error = parse_template_document(source).unwrap_err();
+            let cause = error
+                .source()
+                .map_or_else(|| error.message().to_owned(), ToString::to_string);
+            assert!(cause.contains(&format!("line {line}, column")), "{cause}");
+        }
+    }
+
+    #[test]
+    fn bom_preserves_required_variable_file_location() {
+        assert_eq!(
+            location(
+                "\u{feff}---\nrequired_variables: [missing]\n---\n",
+                "missing"
+            ),
+            Some((2, 22))
+        );
+    }
+
+    #[test]
     fn real_header_error_keeps_native_location_and_never_leaks_the_sentinel() {
         let source = "---\nrequired_variables: [missing]\ndefaults: [}\n---\n{{ missing }}";
         let name = crate::VariableName::new("missing").unwrap();
@@ -336,7 +365,7 @@ mod declaration_location_tests {
             .unwrap()
             .downcast_ref::<crate::yaml_events::YamlError>()
             .unwrap();
-        assert_eq!((native.line, native.column), (2, 12));
+        assert_eq!((native.line, native.column), (3, 12));
     }
 
     #[test]
@@ -392,72 +421,98 @@ mod shape_error_tests {
     use std::error::Error as _;
 
     #[test]
+    fn nested_metadata_accepts_null_key() {
+        let parsed = parse_template_document("---\nmetadata: {a: {~: 1}}\n---\nbody").unwrap();
+        let metadata = parsed.frontmatter().unwrap().metadata();
+        assert_eq!(
+            serde_json::to_value(metadata).unwrap(),
+            serde_json::json!({"a": {"null": 1}})
+        );
+    }
+
+    #[test]
+    fn nested_metadata_accepts_complex_key() {
+        let parsed = parse_template_document("---\nmetadata: {a: {? [x] : 1}}\n---\nbody").unwrap();
+        let metadata = parsed.frontmatter().unwrap().metadata();
+        assert_eq!(
+            serde_json::to_value(metadata).unwrap(),
+            serde_json::json!({"a": {"[\"x\"]": 1}})
+        );
+    }
+
+    #[test]
+    fn custom_tagged_defaults_mapping_is_accepted() {
+        let parsed = parse_template_document("---\ndefaults: !custom {a: 1}\n---\nbody").unwrap();
+        let defaults = parsed.frontmatter().unwrap().defaults();
+        assert_eq!(
+            serde_json::to_value(defaults).unwrap(),
+            serde_json::json!({"a": 1})
+        );
+    }
+
+    #[test]
     fn every_shape_error_cause_names_the_key_and_position() {
         let cases = [
-            ("- 1", "frontmatter must be a mapping at line 1, column 1"),
+            ("- 1", "frontmatter must be a mapping at line 2, column 1"),
             (
                 "pass: x",
-                "pass must be an integer from 0 to 255 at line 1, column 7",
+                "pass must be an integer from 0 to 255 at line 2, column 7",
             ),
             (
                 "pass: 300",
-                "pass must be an integer from 0 to 255 at line 1, column 7",
+                "pass must be an integer from 0 to 255 at line 2, column 7",
             ),
             (
                 "required_variables: 3",
-                "required_variables must be a list of strings at line 1, column 21",
+                "required_variables must be a list of strings at line 2, column 21",
             ),
             (
                 "required_variables: [[a]]",
-                "required_variables must be a list of strings at line 1, column 22",
+                "required_variables must be a list of strings at line 2, column 22",
             ),
             (
                 "variables: 3",
-                "variables must be a mapping at line 1, column 12",
+                "variables must be a mapping at line 2, column 12",
             ),
             (
                 "variables: {[k]: {}}",
-                "variables keys must be strings at line 1, column 13",
+                "variables keys must be strings at line 2, column 13",
             ),
             (
                 "variables: {a: 1}",
-                "variables.a must be a mapping at line 1, column 16",
+                "variables.a must be a mapping at line 2, column 16",
             ),
             (
                 "variables: {a: {required: 1}}",
-                "variables.a.required must be a boolean at line 1, column 27",
+                "variables.a.required must be a boolean at line 2, column 27",
             ),
             (
                 "defaults: [1]",
-                "defaults must be a mapping at line 1, column 11",
+                "defaults must be a mapping at line 2, column 11",
             ),
             (
                 "defaults: {[k]: 1}",
-                "defaults keys must be strings at line 1, column 12",
+                "defaults keys must be strings at line 2, column 12",
             ),
             (
                 "input_defaults: 1",
-                "input_defaults must be a mapping at line 1, column 17",
+                "input_defaults must be a mapping at line 2, column 17",
             ),
             (
                 "metadata: 1",
-                "metadata must be a mapping at line 1, column 11",
+                "metadata must be a mapping at line 2, column 11",
             ),
             (
                 "metadata: {[k]: 1}",
-                "metadata keys must be strings at line 1, column 12",
-            ),
-            (
-                "metadata: {a: {~: 1}}",
-                "metadata.a must be a plain YAML value at line 1, column 15",
+                "metadata keys must be strings at line 2, column 12",
             ),
             (
                 "json_escape_mode: x",
-                "json_escape_mode must be `legacy` or `auto` at line 1, column 19",
+                "json_escape_mode must be `legacy` or `auto` at line 2, column 19",
             ),
             (
                 "metadata: {}\njson_escape_mode: [auto]",
-                "json_escape_mode must be `legacy` or `auto` at line 2, column 19",
+                "json_escape_mode must be `legacy` or `auto` at line 3, column 19",
             ),
         ];
         for (block, cause) in cases {
