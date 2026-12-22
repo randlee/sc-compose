@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -38,6 +37,18 @@ def native_target(target):
     return matches[0]
 
 
+def rust_llvm_tools():
+    """Install the pinned toolchain's prebuilt LLVM tools and return their directory."""
+    run(["rustup", "component", "add", "llvm-tools"])
+    host = next(line.removeprefix("host: ") for line in run(["rustc", "-vV"]).splitlines() if line.startswith("host: "))
+    tools = Path(run(["rustc", "--print", "sysroot"])) / "lib/rustlib" / host / "bin"
+    suffix = ".exe" if "windows" in host else ""
+    for name in ("llvm-ar", "llvm-objcopy", "llvm-readobj"):
+        if not (tools / (name + suffix)).is_file():
+            raise ValueError(f"Rust llvm-tools is missing {name}")
+    return tools
+
+
 def prepare(target):
     row = native_target(target)
     if target == "aarch64-pc-windows-gnullvm":
@@ -54,22 +65,8 @@ def prepare(target):
         append_env("GITHUB_PATH", str(tools / name / "bin"))
         append_env("GITHUB_ENV", "CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=aarch64-w64-mingw32-clang")
         append_env("GITHUB_ENV", "CC=aarch64-w64-mingw32-clang")
-    elif row["goos"] == "windows":
-        tools = Path(r"C:\Program Files\LLVM\bin")
-        if not (tools / "llvm-readobj.exe").is_file():
-            run(["choco", "install", "llvm", "-y", "--no-progress"])
-        append_env("GITHUB_PATH", str(tools))
-    elif row["goos"] == "darwin":
-        probe = subprocess.run(["brew", "list", "--versions", "llvm"], check=False, text=True, capture_output=True)
-        if probe.returncode:
-            run(["brew", "install", "llvm"])
-        tools = Path(run(["brew", "--prefix", "llvm"])) / "bin"
-        if not (tools / "llvm-objcopy").is_file():
-            raise ValueError("installed LLVM is missing llvm-objcopy")
-        append_env("GITHUB_PATH", str(tools))
-    elif not shutil.which("llvm-objcopy"):
-        run(["sudo", "apt-get", "update"])
-        run(["sudo", "apt-get", "install", "-y", "llvm"])
+    else:
+        append_env("GITHUB_PATH", str(rust_llvm_tools()))
 
 
 def build(target):
