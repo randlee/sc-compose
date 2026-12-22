@@ -3,10 +3,17 @@ from __future__ import annotations
 
 import json
 import random
-import sys
 from typing import Optional
 
 from harness import Case, Result
+
+
+def _toml_parser_available() -> bool:
+    try:
+        import tomllib  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def _request(template: str, output: str, variables: dict) -> str:
@@ -53,7 +60,8 @@ def _json_oracle(output: str, expected: dict):
 
 
 def _case(case_id: str, template: str, source: str, variables: dict,
-          expected: dict, suffix: str = "toml", candidate: bool = False) -> Case:
+          expected: dict, suffix: str = "toml", candidate: bool = False,
+          skip_reason: Optional[str] = None) -> Case:
     output = f"out.formula.{suffix}"
     request = _request(template, output, variables)
     oracle = _json_oracle(output, expected) if suffix == "json" else _toml_oracle(output, expected)
@@ -65,23 +73,22 @@ def _case(case_id: str, template: str, source: str, variables: dict,
         oracle = candidate_oracle
     return Case(case_id, {template: source, "r.json": request},
                 ["bead", "render", "--request", "@DIR/r.json", "--json"],
-                baseline=False, oracle=oracle)
+                baseline=False, oracle=oracle, skip_reason=skip_reason)
 
 
 def cases(seed: int, count: int) -> list[Case]:
     if count < 0:
         raise ValueError("count must be nonnegative")
-    result: list[Case] = []
-    if sys.version_info >= (3, 11):
-        result.extend([
-            _case("toml-plain", "x.formula.toml.j2", 'formula = "{{ name }}"\n', {"name": "plain"}, {"formula": "plain"}),
-            _case("toml-hostile-single", "x.formula.toml.j2", 'formula = "{{ value }}"\n', {"value": 'quote " slash \\ line\none\ttab'}, {"formula": 'quote " slash \\ line\none\ttab'}),
-            _case("toml-hostile-multiline", "x.formula.toml.j2", 'description = """{{ value }}"""\n', {"value": "line one\nline two — 雪"}, {"description": "line one\nline two — 雪"}),
-            _case("toml-block-set-candidate", "x.formula.toml.j2", '{% set value %}block value{% endset %}\nformula = "{{ value }}"\n', {}, {"formula": "block value"}, candidate=True),
-            _case("toml-macro-candidate", "x.formula.toml.j2", '{% macro value() %}macro value{% endmacro %}\nformula = "{{ value() }}"\n', {}, {"formula": "macro value"}, candidate=True),
-            _case("toml-tojson-candidate", "x.formula.toml.j2", 'value = {{ value|tojson }}\n', {"value": "json"}, {"value": "json"}, candidate=True),
-            _case("toml-loop-list", "x.formula.toml.j2", '{% for item in items %}[[steps]]\nid = "{{ item }}"\n{% endfor %}', {"items": ["one", "two"]}, {"steps": [{"id": "one"}, {"id": "two"}]}),
-        ])
+    toml_skip = None if _toml_parser_available() else "Python has no tomllib parser"
+    result: list[Case] = [
+        _case("toml-plain", "x.formula.toml.j2", 'formula = "{{ name }}"\n', {"name": "plain"}, {"formula": "plain"}, skip_reason=toml_skip),
+        _case("toml-hostile-single", "x.formula.toml.j2", 'formula = "{{ value }}"\n', {"value": 'quote " slash \\ line\none\ttab'}, {"formula": 'quote " slash \\ line\none\ttab'}, skip_reason=toml_skip),
+        _case("toml-hostile-multiline", "x.formula.toml.j2", 'description = """{{ value }}"""\n', {"value": "line one\nline two — 雪"}, {"description": "line one\nline two — 雪"}, skip_reason=toml_skip),
+        _case("toml-block-set-candidate", "x.formula.toml.j2", '{% set value %}\n[embedded]\ntext = "{{ text }}"\nother = "fixed"\n{% endset %}{{ value }}', {"text": 'quote " slash \\ line\none'}, {"embedded": {"text": 'quote " slash \\ line\none', "other": "fixed"}}, candidate=True, skip_reason=toml_skip),
+        _case("toml-macro-candidate", "x.formula.toml.j2", '{% macro value(text) %}\n[embedded]\ntext = "{{ text }}"\nother = "fixed"\n{% endmacro %}{{ value(text) }}', {"text": 'quote " slash \\ line\none'}, {"embedded": {"text": 'quote " slash \\ line\none', "other": "fixed"}}, candidate=True, skip_reason=toml_skip),
+        _case("toml-tojson-candidate", "x.formula.toml.j2", 'text = {{ text|tojson }}\n', {"text": 'quote " slash \\ line\none'}, {"text": 'quote " slash \\ line\none'}, candidate=True, skip_reason=toml_skip),
+        _case("toml-loop-list", "x.formula.toml.j2", '{% for item in items %}[[steps]]\nid = "{{ item }}"\n{% endfor %}', {"items": ["one", "two"]}, {"steps": [{"id": "one"}, {"id": "two"}]}, skip_reason=toml_skip),
+    ]
     result.extend([
         _case("json-plain", "x.formula.json.j2", '{"value": "{{ value }}"}', {"value": "plain"}, {"value": "plain"}, "json"),
         _case("json-hostile", "x.formula.json.j2", '{"value": "{{ value }}"}', {"value": 'quote " slash \\\n雪'}, {"value": 'quote " slash \\\n雪'}, "json"),
@@ -89,6 +96,7 @@ def cases(seed: int, count: int) -> list[Case]:
     rng = random.Random(seed)
     alphabet = 'abcXYZ09 "\\\n\t雪é'
     for index in range(count):
-        value = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 40)))
+        value = f"seed-{seed}-" + "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 40)))
+        result.append(_case(f"toml-generated-{index:03d}", "x.formula.toml.j2", 'value = "{{ value }}"\n', {"value": value}, {"value": value}, skip_reason=toml_skip))
         result.append(_case(f"json-generated-{index:03d}", "x.formula.json.j2", '{"value": "{{ value }}"}', {"value": value}, {"value": value}, "json"))
     return result

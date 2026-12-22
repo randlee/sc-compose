@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import random
 import re
 import subprocess
 from pathlib import Path
@@ -52,23 +53,39 @@ def _placeholder_oracle(expect_success: bool) -> callable:
     return check
 
 
-def cases(seed: int, count: int) -> list[Case]:
-    """Return fixed quoted-placeholder compatibility cases."""
-    del count
+def fixed_cases() -> list[Case]:
+    """Return quoted-placeholder compatibility cases independent of roots."""
     template = '{"value": "{{ value }}"}'
     args = ["render", "--json", "--root", ".", "--file", "x.json.j2", "--var", 'value=a"b']
     return [
-        Case(f"quoted-placeholder-auto-{seed}", {"x.json.j2": template}, args,
+        Case("quoted-placeholder-auto", {"x.json.j2": template}, args,
              baseline=False, oracle=_placeholder_oracle(False)),
-        Case(f"quoted-placeholder-legacy-{seed}", {"x.json.j2": template},
+        Case("quoted-placeholder-legacy", {"x.json.j2": template},
              [*args, "--json-escape-mode", "legacy"], baseline=False,
              oracle=_placeholder_oracle(True)),
     ]
 
 
+def cases(seed: int, count: int) -> list[Case]:
+    """Return fixed checks and seeded JSON templates for corpus replay."""
+    if count < 0:
+        raise ValueError("count must be nonnegative")
+    result = fixed_cases()
+    rng = random.Random(seed)
+    alphabet = 'abcXYZ09 "\\\n\t雪é'
+    for index in range(count):
+        value = f"seed-{seed}-" + "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 40)))
+        argument = "value=" + json.dumps(value, ensure_ascii=False)
+        result.append(Case(f"json-generated-{index:03d}",
+                           {"generated.json.j2": '{"value": {{ value | tojson }}}'},
+                           ["render", "--root", ".", "--file", "generated.json.j2", "--var", argument],
+                           baseline=True, oracle=_render_oracle()))
+    return result
+
+
 def cases_from_roots(seed: int, count: int, roots: list[dict]) -> list[Case]:
     """Build cases from pinned commits using git read operations only."""
-    cases = globals()["cases"](seed, count)
+    result = cases(seed, count)
     for root in roots:
         path = Path(root["path"])
         commit = root["commit"]
@@ -78,7 +95,7 @@ def cases_from_roots(seed: int, count: int, roots: list[dict]) -> list[Case]:
             is_repository = subprocess.run(["git", "-C", str(path), "rev-parse", "--git-dir"],
                                            capture_output=True, check=False).returncode == 0
             if not is_repository:
-                continue
+                raise ValueError(f"corpus root {root['name']} is not a Git repository")
             raise ValueError(f"pinned corpus commit is unavailable for {root['name']}")
         listing = subprocess.run(["git", "-C", str(path), "ls-tree", "-r", "--name-only", commit],
                                  capture_output=True, text=True, check=True).stdout.splitlines()
@@ -88,7 +105,7 @@ def cases_from_roots(seed: int, count: int, roots: list[dict]) -> list[Case]:
             content = subprocess.run(["git", "-C", str(path), "show", f"{commit}:{name}"],
                                      capture_output=True, check=True).stdout
             case_id = "corpus-" + re.sub(r"[^A-Za-z0-9_-]+", "-", f"{root['name']}-{name}").strip("-")
-            cases.append(Case(case_id, {name: content},
-                              ["render", "--root", ".", "--file", name],
-                              baseline=True, oracle=_render_oracle()))
-    return cases
+            result.append(Case(case_id, {name: content},
+                               ["render", "--root", ".", "--file", name],
+                               baseline=True, oracle=_render_oracle()))
+    return result

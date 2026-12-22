@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -14,13 +15,21 @@ import run  # noqa: E402
 
 
 def _case_snapshot(cases):
-    return [(case.id, case.files, case.args, case.python, case.baseline) for case in cases]
+    return [(case.id, case.files, case.args, case.python, case.baseline, case.skip_reason) for case in cases]
 
 
 def test_all_installed_probes_are_seed_deterministic(tmp_path):
     for number in range(12):
         (tmp_path / f"template-{number}.md.j2").write_text(f"Hello {number}: {{{{ name }}}}\n")
-    roots = [{"name": "fixture", "path": str(tmp_path), "commit": "fixture"}]
+    (tmp_path / "fixture.json.j2").write_text('{"value": {{ value | tojson }}}')
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.email", "tester@example.invalid"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "Fuzz Fixture"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-qm", "fixture"], check=True)
+    commit = subprocess.run(["git", "-C", str(tmp_path), "rev-parse", "HEAD"], check=True,
+                            capture_output=True, text=True).stdout.strip()
+    roots = [{"name": "fixture", "path": str(tmp_path), "commit": commit}]
     for name in run.modules():
         module = importlib.import_module(f"probes.{name}")
         make = (lambda seed: module.cases_from_roots(seed, 8, roots)) if name == "corpus" else (lambda seed: module.cases(seed, 8))
@@ -33,6 +42,22 @@ def _fake_cli(path: Path, code: int, text: str):
     path.write_text(f"#!{sys.executable}\nimport sys\nif '--version' in sys.argv: print('fake 1'); sys.exit(0)\nprint({text!r})\nsys.exit({code})\n")
     path.chmod(0o755)
     return path
+
+
+def test_missing_corpus_git_root_is_a_blocking_error(tmp_path):
+    cli = _fake_cli(tmp_path / "cli", 0, "ok")
+    root = tmp_path / "not-git"
+    root.mkdir()
+    roots_file = tmp_path / "roots.json"
+    roots_file.write_text(json.dumps([{"name": "missing-root", "path": str(root), "commit": "deadbeef"}]))
+    out = tmp_path / "out"
+    status = run.main(["--head-cli", str(cli), "--base-cli", str(cli), "--seed", "7",
+                       "--cases", "0", "--probe", "corpus", "--roots", str(roots_file),
+                       "--out", str(out)])
+    report = json.loads((out / "corpus.json").read_text())
+    assert status == 2
+    assert report["data"]["status"] == "not run"
+    assert "missing-root" in report["error"]
 
 
 def _run_with_probe(tmp_path, monkeypatch, case, head_code=0, head_text="head", base_code=0, base_text="base"):
@@ -95,6 +120,7 @@ def test_corpus_without_roots_is_not_run(tmp_path):
     assert status == 2
     assert report["data"]["status"] == "not run"
     assert report["data"]["cases_run"] == 0
+    assert report["data"]["fixed_oracles"]["cases_run"] == 2
 
 
 def test_python_without_interpreter_is_skipped(tmp_path):
@@ -105,6 +131,17 @@ def test_python_without_interpreter_is_skipped(tmp_path):
     assert report["data"]["summary"]["skipped"] == 1
 
 
+def test_toml_cases_are_counted_as_skipped_without_tomllib(tmp_path, monkeypatch):
+    beads = importlib.import_module("probes.beads")
+    monkeypatch.setattr(beads, "_toml_parser_available", lambda: False)
+    cases = [case for case in beads.cases(7, 0) if case.id.startswith("toml-")]
+    target = harness.Target(Path("head"), tmp_path)
+    report = harness.run_probe("beads", cases, 7, target, target,
+                               runner=lambda *_: (_ for _ in ()).throw(AssertionError("TOML case ran")))
+    assert report["data"]["summary"]["skipped"] == len(cases) == 7
+    assert report["data"]["cases_run"] == 0
+
+
 def test_normalizes_timestamps_and_directories_for_reproduction(tmp_path):
     case = harness.Case("panic", {}, [], baseline=False)
     target = harness.Target(Path("head"), tmp_path)
@@ -112,6 +149,14 @@ def test_normalizes_timestamps_and_directories_for_reproduction(tmp_path):
     report = harness.run_probe("shape", [case], 7, target, target, runner=lambda *_: next(results))
     assert report["data"]["summary"]["candidates"] == 1
     assert report["data"]["findings"][0]["reproduction_count"] == 3
+
+
+def test_normalizes_elapsed_receipt_time_without_hiding_other_changes(tmp_path):
+    first = b'{"elapsed_ms": 11, "exit_status": 0}'
+    different_time = b'{"elapsed_ms": 927, "exit_status": 0}'
+    different_result = b'{"elapsed_ms": 927, "exit_status": 1}'
+    assert harness.normalize(first, tmp_path) == harness.normalize(different_time, tmp_path)
+    assert harness.normalize(first, tmp_path) != harness.normalize(different_result, tmp_path)
 
 
 def test_each_execution_has_isolated_files_and_home(tmp_path):

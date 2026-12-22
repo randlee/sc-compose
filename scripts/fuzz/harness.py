@@ -27,6 +27,7 @@ class Case:
     python: Optional[str] = None
     baseline: bool = True
     oracle: Callable[[Result], Optional[str]] = field(default=lambda _result: None)
+    skip_reason: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -65,13 +66,15 @@ def execute(case: Case, target: Target, timeout: float) -> Result:
 
 
 _TIMESTAMP = re.compile(rb"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\b")
+_ELAPSED_MS = re.compile(rb'("elapsed_ms"\s*:\s*)-?\d+(?:\.\d+)?')
 
 
 def normalize(data: bytes, directory: Path) -> bytes:
-    """Remove only run-specific directory and ISO timestamp values."""
+    """Remove run-specific paths, timestamps, and elapsed-time receipt fields."""
     for path in {str(directory), str(directory.resolve())}:
         data = data.replace(os.fsencode(path), b"<DIR>")
-    return _TIMESTAMP.sub(b"<TIMESTAMP>", data)
+    data = _TIMESTAMP.sub(b"<TIMESTAMP>", data)
+    return _ELAPSED_MS.sub(rb'\g<1>"<ELAPSED_MS>"', data)
 
 
 def _signature(result: Result) -> tuple:
@@ -103,6 +106,9 @@ def run_probe(name: str, cases: list[Case], seed: int, head: Target, base: Targe
         if not case.id or case.id in seen:
             raise ValueError(f"duplicate or empty case id: {case.id!r}")
         seen.add(case.id)
+        if case.skip_reason is not None:
+            summary["skipped"] += 1
+            continue
         if case.python is not None and head_python is None:
             summary["skipped"] += 1
             continue

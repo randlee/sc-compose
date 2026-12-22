@@ -107,6 +107,10 @@ def main(argv: list[str] | None = None) -> int:
         for name in selected:
             if name == "corpus" and roots is None:
                 report = not_run(name, "--roots is required for the corpus probe")
+                module = importlib.import_module("probes.corpus")
+                fixed = harness.run_probe(name, module.fixed_cases(), args.seed, head, base,
+                                          head_python, args.timeout)
+                report["data"]["fixed_oracles"] = fixed["data"]
             elif name not in available:
                 report = not_run(name, "probe module is not installed")
             else:
