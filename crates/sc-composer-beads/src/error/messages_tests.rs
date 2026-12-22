@@ -37,6 +37,11 @@ fn templates_render_their_former_format_output() {
         ),
         (m::PUBLISH_OUTPUT, &["m"], "cannot publish output: m"),
         (m::DUPLICATE_FIELD, &["k"], "duplicate field `k`"),
+        (
+            m::INTEGER_OUT_OF_RANGE,
+            &["42"],
+            "integer 42 is outside the supported range",
+        ),
         (m::UNKNOWN_OPTION, &["o"], "unknown option `o`"),
         (m::VARIABLE_MISSING, &["n"], "missing variable `n`"),
         (

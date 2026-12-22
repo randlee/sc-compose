@@ -82,6 +82,21 @@ fn request_error(error: &serde_json::Error) -> BeadComposeError {
     codes::beads_request_deserialization_failed(error)
 }
 
+/// Parse JSON without rounding integers outside the supported i64/u64 range.
+///
+/// # Errors
+/// Returns a request deserialization error for invalid JSON or an out-of-range integer.
+pub fn parse_json_value(input: &str) -> Result<Value, BeadComposeError> {
+    let value = serde_json::from_str(input).map_err(|error| request_error(&error))?;
+    if let Some(token) = sc_composer::out_of_range_json_integer(input) {
+        return Err(codes::beads_request_deserialization_failed(sc_error::fill(
+            messages::INTEGER_OUT_OF_RANGE,
+            &[&token],
+        )));
+    }
+    Ok(value)
+}
+
 fn duplicate_top_level_key(input: &str) -> Result<Option<String>, BeadComposeError> {
     let mut deserializer = serde_json::Deserializer::from_str(input);
     deserializer
@@ -118,6 +133,7 @@ pub(crate) fn parse_request_as(
                 &[&key],
             )));
         }
+        parse_json_value(input)?;
         let preflight: RequestPreflight =
             serde_json::from_str(input).map_err(|error| request_error(&error))?;
         if let Some(key) = preflight.bead_variables.duplicate {
@@ -132,12 +148,11 @@ pub(crate) fn parse_request_as(
         }
         // Request shape and authorization take precedence over identifier grammar.
         let shape = request_shape(input, operation)?;
-        let attach_family = crate::graph::is_attach(shape.operation);
         let identifiers = (|| {
             if let Some(parent) = preflight.parent.as_str() {
                 BeadId::new(parent)?;
             }
-            if attach_family && let Some(reference) = preflight.reference.as_str() {
+            if let Some(reference) = preflight.reference.as_str() {
                 GraphRef::new(reference)?;
             }
             validate_endpoint_prefixes(&preflight.relations)

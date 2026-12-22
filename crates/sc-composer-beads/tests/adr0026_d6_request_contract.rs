@@ -72,3 +72,36 @@ fn request_template_suffix_is_not_enforced_when_rendered_extension_is_supported(
         "title = \"suffix is caller-owned\""
     );
 }
+
+#[test]
+fn request_json_refuses_out_of_range_integer_without_rounding() {
+    let request = |value: &str| {
+        format!(
+            r#"{{"schema":"sc-compose/beads/v1","operation":"render","working_directory":".","template":"a.j2","rendered_formula":"a.toml","compose_variables":{{"n":{value}}},"bead_variables":{{}}}}"#
+        )
+    };
+    let error = parse_request(&request("1180591620717411303424")).unwrap_err();
+    assert_eq!(
+        error.code(),
+        sc_composer_beads::codes::BEADS_REQUEST_DESERIALIZATION_FAILED
+    );
+    assert!(
+        error.message().contains("1180591620717411303424"),
+        "{error}"
+    );
+    for value in ["18446744073709551615", "1e30"] {
+        assert!(parse_request(&request(value)).is_ok(), "{value}");
+    }
+}
+
+#[test]
+fn render_request_bad_ref_reports_graph_id_field() {
+    let request = r#"{"schema":"sc-compose/beads/v1","operation":"render","working_directory":".","template":"a.j2","rendered_formula":"a.toml","compose_variables":{},"bead_variables":{},"ref":"bad ref"}"#;
+    let error = parse_request(request).unwrap_err();
+    assert_eq!(
+        error.code(),
+        sc_composer_beads::codes::BEADS_GRAPH_ID_INVALID
+    );
+    let doc: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(doc["details"]["field"], "ref");
+}
