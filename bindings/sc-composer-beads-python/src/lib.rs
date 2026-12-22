@@ -218,7 +218,13 @@ fn py_to_json(py: Python<'_>, name: &'static str, value: &Bound<'_, PyAny>) -> R
     let serialized = dumps
         .call1((value,))
         .and_then(|text| text.extract::<String>())
-        .map_err(|cause| argument(py, name, JSON_COMPATIBLE, type_name(value), cause))?;
+        .map_err(|cause| {
+            if cause.is_instance_of::<pyo3::exceptions::PyRecursionError>(py) {
+                request_error(format_args!("{name} is nested too deeply"))
+            } else {
+                argument(py, name, JSON_COMPATIBLE, type_name(value), cause)
+            }
+        })?;
     let parsed = sc_composer_beads::parse_json_value(&serialized)?;
     validate_json_input(value)
         .map_err(|cause| argument(py, name, JSON_COMPATIBLE, type_name(value), cause))?;

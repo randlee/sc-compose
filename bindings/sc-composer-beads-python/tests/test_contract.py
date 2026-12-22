@@ -1498,6 +1498,41 @@ print(json.dumps({'code': result.code, 'stage': result.details['stage']}))
     }
 
 
+@pytest.mark.parametrize("field", ["compose_variables", "relations"])
+def test_json_dumps_recursion_error_is_a_request_error_in_child(field: str) -> None:
+    script = f"""\
+import json
+import sc_composer_beads as beads
+field = {field!r}
+real_dumps = json.dumps
+calls = 0
+def fail_dumps(*args, **kwargs):
+    global calls
+    calls += 1
+    if field == 'compose_variables' or calls == 2:
+        raise RecursionError('controlled serialization recursion failure')
+    return real_dumps(*args, **kwargs)
+json.dumps = fail_dumps
+kwargs = {{'relations': [{{'from': 'step:child', 'to': 'bead:dependency', 'type': 'blocks'}}]}} if field == 'relations' else {{}}
+result = beads.BeadComposeRequest.create('.', '.', '.', {{}}, **kwargs)
+assert type(result) is beads.ScError, result
+assert result.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED', result.to_json()
+assert result.details['stage'] == 'request', result.to_json()
+assert field in result.message, result.to_json()
+print(field)
+"""
+    completed = _run_cli_with_failure_output(
+        [sys.executable, "-c", script], purpose=f"forced {field} recursion child",
+        cwd=REPOSITORY_ROOT, capture_output=True, text=True, check=False,
+        timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS,
+    )
+    assert completed.returncode == 0, (
+        f"{field} recursion child exited {completed.returncode}; "
+        f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+    )
+    assert completed.stdout.strip() == field
+
+
 def test_compose_variable_integer_outside_json_range_is_refused(tmp_path: Path) -> None:
     result = beads.BeadComposeRequest.create(
         tmp_path, tmp_path / "t.j2", tmp_path / "o.toml",
