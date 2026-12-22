@@ -1,17 +1,17 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Finding replay 20261221-11</title></head><body><h1>Finding replay 20261221-11</h1><p>Serial replay at 89a1fd56de35d8f5758e2ba3f750a286f338ebb7. PASS means mapped deterministic regression test or documented ruling/text check passed; it does not claim the original scratch command was rerun. NOT REPLAYED rows retain their reason in campaign.json.</p><p>Summary: 37 PASS, 0 FAIL, 7 NOT REPLAYED / 44 findings.</p><table><thead><tr><th>Finding</th><th>Status</th><th>Evidence</th><th>Observed</th></tr></thead><tbody><tr><td>FUZZ-001</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Finding replay 20261221-11</title></head><body><h1>Finding replay 20261221-11</h1><p>Serial replay at f1b3a187a0050826c34092061e92a3b5fe867817. Evidence kinds distinguish direct isolated Python/CLI runs, committed regression tests, and CHANGELOG/ruling checks. See campaign.json for original commands, inputs, updated oracle, and exact replay command.</p><p>Summary: 44 PASS, 0 FAIL, 0 NOT REPLAYED / 44 findings.</p><table><thead><tr><th>Finding</th><th>Status</th><th>Evidence</th><th>Observed</th></tr></thead><tbody><tr><td>FUZZ-001</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test coded_json_errors_carry_the_catalog_hint ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.38s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.42s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
 </pre></td></tr>
 <tr><td>FUZZ-002</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test plain_text_render_error_does_not_repeat_its_cause ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.33s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.29s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
@@ -20,7 +20,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; fin
 running 1 test
 test missing_frontmatter_fix_command_is_shell_safe_as_printed ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.44s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.45s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
@@ -29,28 +29,29 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; fin
 running 1 test
 test out_of_range_integer_var_file_code_matches_across_json_and_yaml ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.36s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.43s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running tests/fuzz_regressions.rs (target/debug/deps/fuzz_regressions-317a1cab036f1636)
 </pre></td></tr>
-<tr><td>FUZZ-005</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-005</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout={&quot;include&quot;: &quot;ERR_INCLUDE_ESCAPE&quot;, &quot;resolve&quot;: &quot;ERR_RESOLVE_ESCAPE&quot;, &quot;json&quot;: &quot;ERR_RENDER_JSON_MALFORMED&quot;, &quot;hints&quot;: [[&quot;Keep the include inside a configured root, or add its directory as an allowed root.&quot;], [&quot;Keep the template inside a configured root, or add its directory as an allowed root.&quot;], [&quot;Fix the template or its variables so the rendered output is valid JSON.&quot;]]}
+; stderr=</pre></td></tr>
 <tr><td>FUZZ-006</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test raised_exception_text_does_not_repeat_the_message ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.26s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
 <tr><td>FUZZ-007</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test yaml_out_of_range_integers_use_the_varfile_code ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.85s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.79s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
 <tr><td>FUZZ-008</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
@@ -174,7 +175,7 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
      Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
      Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
@@ -204,7 +205,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
 running 1 test
 test yaml_out_of_range_integers_use_the_varfile_code ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.86s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.83s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -213,16 +214,16 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; fin
 running 1 test
 test invalid_var_name_is_named_once_with_the_argument_code ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.28s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
 <tr><td>FUZZ-011</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test undeclared_token_in_an_included_file_is_reported_at_that_file ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.42s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.44s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -231,16 +232,16 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; fin
 running 1 test
 test integer_literals_outside_i64_u64_use_the_varfile_code_in_json_and_yaml ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.92s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.93s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
 <tr><td>FUZZ-013</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test a_lone_dash_flow_entry_in_a_var_file_is_a_parse_error ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.50s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.52s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -249,7 +250,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; fin
 running 1 test
 test unbound_variable_in_an_included_file_is_reported_at_its_token ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.35s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.31s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -258,9 +259,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; fin
 running 1 test
 test json_causes_never_repeat_the_message_or_the_engine_location ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.49s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.59s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
 <tr><td>FUZZ-016</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
@@ -384,7 +385,7 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
      Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
      Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
@@ -414,7 +415,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
 running 1 test
 test mismatched_xml_end_tag_names_the_parser_error_once ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.42s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.41s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -566,7 +567,8 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
      Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
      Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
 </pre></td></tr>
-<tr><td>FUZZ-019</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-019</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout={&quot;type&quot;: &quot;ScError&quot;, &quot;code&quot;: &quot;ERR_ARGUMENT&quot;, &quot;message&quot;: &quot;argument `include` must be strings or VariableName instances; got int&quot;}
+; stderr=</pre></td></tr>
 <tr><td>FUZZ-020</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test var_file::tests::an_out_of_range_integer_names_its_path_and_line ... ok
@@ -861,8 +863,10 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
      Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
      Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
 </pre></td></tr>
-<tr><td>FUZZ-022</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
-<tr><td>FUZZ-023</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-022</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout={&quot;type&quot;: &quot;ScError&quot;, &quot;code&quot;: &quot;ERR_ARGUMENT&quot;, &quot;message&quot;: &quot;argument `include` must be an iterable of strings or VariableName instances; got str&quot;}
+; stderr=</pre></td></tr>
+<tr><td>FUZZ-023</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout=[{&quot;command&quot;: [&quot;/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose&quot;, &quot;extract&quot;, &quot;--json&quot;, &quot;--format&quot;, &quot;raw&quot;, &quot;m.tpl&quot;, &quot;m.out&quot;], &quot;exit&quot;: 2, &quot;code&quot;: &quot;ERR_EXTRACT_RAW_STATIC_MISMATCH&quot;, &quot;stdout&quot;: &quot;{\n  \&quot;schema_version\&quot;: \&quot;1\&quot;,\n  \&quot;payload\&quot;: {},\n  \&quot;diagnostics\&quot;: [\n    {\&quot;schema\&quot;:\&quot;sc-error/1\&quot;,\&quot;code\&quot;:\&quot;ERR_EXTRACT_RAW_STATIC_MISMATCH\&quot;,\&quot;class\&quot;:\&quot;EXTRACT\&quot;,\&quot;severity\&quot;:\&quot;error\&quot;,\&quot;message\&quot;:\&quot;rendered static content does not match the known template (candidate bytes 0..2)\&quot;,\&quot;details\&quot;:{\&quot;extraction\&quot;:{\&quot;code\&quot;:\&quot;ERR_EXTRACT_RAW_STATIC_MISMATCH\&quot;,\&quot;kind\&quot;:\&quot;unsupported\&quot;,\&quot;message\&quot;:\&quot;rendered static content does not match the known template (candidate bytes 0..2)\&quot;,\&quot;occurrence\&quot;:null}},\&quot;hints\&quot;:[\&quot;Align the rendered static text with the known template.\&quot;],\&quot;cause\&quot;:[]}\n  ]\n}\n&quot;, &quot;stderr&quot;: &quot;&quot;}, {&quot;command&quot;: [&quot;/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose&quot;, &quot;extract&quot;, &quot;--json&quot;, &quot;t.md&quot;, &quot;r.txt&quot;], &quot;exit&quot;: 2, &quot;code&quot;: &quot;ERR_EXTRACT_MALFORMED&quot;, &quot;stdout&quot;: &quot;{\n  \&quot;schema_version\&quot;: \&quot;1\&quot;,\n  \&quot;payload\&quot;: {},\n  \&quot;diagnostics\&quot;: [\n    {\&quot;schema\&quot;:\&quot;sc-error/1\&quot;,\&quot;code\&quot;:\&quot;ERR_EXTRACT_MALFORMED\&quot;,\&quot;class\&quot;:\&quot;EXTRACT\&quot;,\&quot;severity\&quot;:\&quot;error\&quot;,\&quot;message\&quot;:\&quot;XML parser rejected input\&quot;,\&quot;details\&quot;:{\&quot;extraction\&quot;:{\&quot;code\&quot;:\&quot;ERR_EXTRACT_MALFORMED\&quot;,\&quot;kind\&quot;:\&quot;malformed\&quot;,\&quot;message\&quot;:\&quot;XML parser rejected input\&quot;,\&quot;occurrence\&quot;:null}},\&quot;hints\&quot;:[\&quot;Inspect the rendered XML for one well-formed document.\&quot;],\&quot;cause\&quot;:[{\&quot;message\&quot;:\&quot;expected `&lt;/a&gt;`, but `&lt;/b&gt;` was found\&quot;}]}\n  ]\n}\n&quot;, &quot;stderr&quot;: &quot;&quot;}]
+; stderr=</pre></td></tr>
 <tr><td>FUZZ-024</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test var_file::tests::a_duplicate_key_is_named_with_its_path_line_and_column ... ok
@@ -1010,7 +1014,8 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
      Running tests/wave3_walker_causes.rs (target/debug/deps/wave3_walker_causes-0ce74e166375f074)
      Running tests/yaml_differential.rs (target/debug/deps/yaml_differential-2f2c1e2275c1bdfe)
 </pre></td></tr>
-<tr><td>FUZZ-025</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-025</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout={&quot;type&quot;: &quot;ScError&quot;, &quot;code&quot;: &quot;ERR_ARGUMENT&quot;, &quot;hints&quot;: [&quot;Pass `exclude` as variables absent from include.&quot;]}
+; stderr=</pre></td></tr>
 <tr><td>FUZZ-026</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test extract::toml::tests::a_duplicate_key_is_named_from_its_span_and_the_parse_error_is_the_one_cause ... ok
@@ -1279,7 +1284,7 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
      Running unittests src/lib.rs (target/debug/deps/sc_composer-aa29b2c0c445b62e)
      Running tests/custom_delimiter_unification.rs (target/debug/deps/custom_delimiter_unification-6462d62225becc73)
      Running tests/custom_render.rs (target/debug/deps/custom_render-9d718338237d2e0b)
@@ -1309,7 +1314,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
 running 1 test
 test render_failures_print_one_message_and_one_location_in_text_and_json ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.88s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.96s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -1465,7 +1470,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; fini
 running 1 test
 test a_not_renderable_pack_emits_the_catalog_hint_once_in_json ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.33s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.27s
 
 ; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
@@ -1474,24 +1479,26 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; fin
 running 1 test
 test init_of_a_missing_root_names_it_in_the_inspect_path_hint ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.28s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.27s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
-<tr><td>FUZZ-032</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: the mapped test covers the var-file route only; frontmatter and YAML extraction cases remain a known test gap.</pre></td></tr>
+<tr><td>FUZZ-032</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout=[{&quot;command&quot;: [&quot;/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose&quot;, &quot;render&quot;, &quot;--json&quot;, &quot;--root&quot;, &quot;.&quot;, &quot;--file&quot;, &quot;d.md&quot;], &quot;exit&quot;: 3, &quot;code&quot;: &quot;ERR_CONFIG_PARSE&quot;, &quot;stdout&quot;: &quot;{\n  \&quot;schema_version\&quot;: \&quot;1\&quot;,\n  \&quot;payload\&quot;: {},\n  \&quot;diagnostics\&quot;: [\n    {\&quot;schema\&quot;:\&quot;sc-error/1\&quot;,\&quot;code\&quot;:\&quot;ERR_CONFIG_PARSE\&quot;,\&quot;class\&quot;:\&quot;CONFIG\&quot;,\&quot;severity\&quot;:\&quot;error\&quot;,\&quot;message\&quot;:\&quot;failed to parse YAML frontmatter\&quot;,\&quot;details\&quot;:{\&quot;hint_kinds\&quot;:[{\&quot;kind\&quot;:\&quot;review_configuration\&quot;,\&quot;key\&quot;:\&quot;frontmatter\&quot;}],\&quot;include_chain\&quot;:[\&quot;/private/var/folders/3q/0f7c3v_j6ps28gtz8xfz99km0000gn/T/tmpkg0ocuem/d.md\&quot;],\&quot;path\&quot;:\&quot;/private/var/folders/3q/0f7c3v_j6ps28gtz8xfz99km0000gn/T/tmpkg0ocuem/d.md\&quot;},\&quot;hints\&quot;:[\&quot;review configuration: frontmatter\&quot;,\&quot;Fix the syntax of the input. details.path names the file when the input came from one.\&quot;],\&quot;cause\&quot;:[{\&quot;message\&quot;:\&quot;plain scalar cannot start with &#x27;-&#x27; followed by ,[]{} at line 3, column 7\&quot;}]}\n  ]\n}\n&quot;, &quot;stderr&quot;: &quot;&quot;}, {&quot;command&quot;: [&quot;/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose&quot;, &quot;render&quot;, &quot;--json&quot;, &quot;--root&quot;, &quot;.&quot;, &quot;--file&quot;, &quot;missing.md&quot;, &quot;--var-file&quot;, &quot;v.yaml&quot;], &quot;exit&quot;: 3, &quot;code&quot;: &quot;ERR_CONFIG_PARSE&quot;, &quot;stdout&quot;: &quot;{\n  \&quot;schema_version\&quot;: \&quot;1\&quot;,\n  \&quot;payload\&quot;: {},\n  \&quot;diagnostics\&quot;: [\n    {\&quot;schema\&quot;:\&quot;sc-error/1\&quot;,\&quot;code\&quot;:\&quot;ERR_CONFIG_PARSE\&quot;,\&quot;class\&quot;:\&quot;CONFIG\&quot;,\&quot;severity\&quot;:\&quot;error\&quot;,\&quot;message\&quot;:\&quot;invalid var-file value for `v[0]`: var-file must be valid JSON or YAML (line 1, column 5)\&quot;,\&quot;details\&quot;:{\&quot;path\&quot;:\&quot;v.yaml\&quot;},\&quot;hints\&quot;:[\&quot;Fix the syntax of the input. details.path names the file when the input came from one.\&quot;],\&quot;cause\&quot;:[{\&quot;message\&quot;:\&quot;plain scalar cannot start with &#x27;-&#x27; followed by ,[]{}\&quot;}]}\n  ]\n}\n&quot;, &quot;stderr&quot;: &quot;&quot;}, {&quot;command&quot;: [&quot;/private/tmp/fuzz-replay-20261221-11/target/debug/sc-compose&quot;, &quot;extract&quot;, &quot;--json&quot;, &quot;--format&quot;, &quot;yaml&quot;, &quot;t1.yaml&quot;, &quot;r1.yaml&quot;], &quot;exit&quot;: 2, &quot;code&quot;: &quot;ERR_EXTRACT_TEMPLATE_UNSUPPORTED&quot;, &quot;stdout&quot;: &quot;{\n  \&quot;schema_version\&quot;: \&quot;1\&quot;,\n  \&quot;payload\&quot;: {},\n  \&quot;diagnostics\&quot;: [\n    {\&quot;schema\&quot;:\&quot;sc-error/1\&quot;,\&quot;code\&quot;:\&quot;ERR_EXTRACT_TEMPLATE_UNSUPPORTED\&quot;,\&quot;class\&quot;:\&quot;EXTRACT\&quot;,\&quot;severity\&quot;:\&quot;error\&quot;,\&quot;message\&quot;:\&quot;YAML template is not a supported known document: YAML key is not a string at line 1, column 9\&quot;,\&quot;details\&quot;:{\&quot;extraction\&quot;:{\&quot;code\&quot;:\&quot;ERR_EXTRACT_TEMPLATE_UNSUPPORTED\&quot;,\&quot;kind\&quot;:\&quot;unsupported\&quot;,\&quot;message\&quot;:\&quot;YAML template is not a supported known document: YAML key is not a string at line 1, column 9\&quot;,\&quot;occurrence\&quot;:null}},\&quot;hints\&quot;:[\&quot;Use static text with scalar placeholders in the known template.\&quot;],\&quot;cause\&quot;:[]}\n  ]\n}\n&quot;, &quot;stderr&quot;: &quot;&quot;}]
+; stderr=</pre></td></tr>
 <tr><td>FUZZ-033</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
 test init_of_a_regular_file_names_the_root_in_the_message ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.25s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.34s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
      Running tests/fuzz_pnz27_fixes.rs (target/debug/deps/fuzz_pnz27_fixes-f9e4722e9ebd27f3)
 </pre></td></tr>
 <tr><td>FUZZ-034</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: ERR_CONFIG_PARSE, absolute path is unchanged</pre></td></tr>
 <tr><td>FUZZ-035</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: 2^128, rounded them to floats</pre></td></tr>
-<tr><td>FUZZ-036</td><td>NOT REPLAYED</td><td>none</td><td><pre>NOT REPLAYED: wheel/route-specific input has no available deterministic standalone driver (pytest is not installed).</pre></td></tr>
+<tr><td>FUZZ-036</td><td>PASS</td><td>direct isolated Python/wheel-to-CLI replay</td><td><pre>exit=0; stdout={&quot;type&quot;: &quot;ScError&quot;, &quot;code&quot;: &quot;ERR_ARGUMENT&quot;, &quot;message&quot;: &quot;argument `passes` must be a list of (pass_number, variable-map) pairs; got str&quot;}
+; stderr=</pre></td></tr>
 <tr><td>FUZZ-037</td><td>PASS</td><td>CHANGELOG text check; original behavior not executed</td><td><pre>all required phrases present: raise_exception, flow-collection, pass groups</pre></td></tr>
 <tr><td>FUZZ-038</td><td>PASS</td><td>deterministic committed regression test</td><td><pre>exit=0; stdout=
 running 1 test
@@ -1508,7 +1515,7 @@ running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 334 filtered out; finished in 0.00s
 
-; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+; stderr=    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
      Running tests/cli.rs (target/debug/deps/cli-40538d642af2ccd3)
 </pre></td></tr>
 <tr><td>FUZZ-041</td><td>PASS</td><td>documented intentional ruling</td><td><pre>render manual contains documented closed-stdout limitation: True</pre></td></tr>
