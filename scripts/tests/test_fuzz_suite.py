@@ -142,3 +142,38 @@ def test_changed_oracle_result_is_inconclusive_even_if_output_matches(tmp_path):
                                runner=lambda *_: harness.Result(0, b"same", b"", tmp_path))
     assert report["data"]["summary"]["inconclusive"] == 1
     assert report["data"]["findings"][0]["reproduction_count"] == 2
+
+
+def test_python_interpreter_symlink_is_preserved(tmp_path, monkeypatch):
+    import pytest
+    cli = _fake_cli(tmp_path / "cli", 0, "ok")
+    interpreter = tmp_path / "interpreter"
+    interpreter.write_text('#!/bin/sh\nprintf "%s\\n" "$0"\n')
+    interpreter.chmod(0o755)
+    link = tmp_path / "python-link"
+    try:
+        link.symlink_to(interpreter)
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable: {error}")
+    monkeypatch.setattr(run, "modules", lambda: ["shape"])
+    original = run.importlib.import_module
+    monkeypatch.setattr(run.importlib, "import_module", lambda name: SimpleNamespace(cases=lambda _seed, _count: []) if name == "probes.shape" else original(name))
+    out = tmp_path / "out"
+    status = run.main(["--head-cli", str(cli), "--base-cli", str(cli), "--head-python", str(link),
+                       "--seed", "7", "--cases", "0", "--probe", "shape", "--out", str(out)])
+    assert status == 0
+    assert json.loads((out / "suite.json").read_text())["head_python"]["version"] == str(link.absolute())
+
+
+def test_unavailable_python_wheel_stops_before_probes(tmp_path, monkeypatch, capsys):
+    cli = _fake_cli(tmp_path / "cli", 0, "ok")
+    interpreter = tmp_path / "bad-python"
+    interpreter.write_text(f"#!{sys.executable}\nimport sys\nprint('wheel missing', file=sys.stderr)\nsys.exit(1)\n")
+    interpreter.chmod(0o755)
+    monkeypatch.setattr(run, "modules", lambda: ["shape"])
+    out = tmp_path / "out"
+    status = run.main(["--head-cli", str(cli), "--base-cli", str(cli), "--head-python", str(interpreter),
+                       "--seed", "7", "--cases", "0", "--probe", "shape", "--out", str(out)])
+    assert status == 2
+    assert "--head-python cannot import sc_compose: wheel missing" in capsys.readouterr().err
+    assert not (out / "shape.json").exists()
