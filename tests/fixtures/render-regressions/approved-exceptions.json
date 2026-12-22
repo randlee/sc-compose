@@ -112,11 +112,11 @@
     },
     {
       "id": "Z2.1-PASS-INPUTS",
-      "decision": "Pass groups without --all, global inputs before --pass without --all, and global inputs mixed with --all fail with exit 3 and ERR_CONFIG_PARSE.",
+      "decision": "Pass groups without --all, global inputs before --pass without --all, and global inputs mixed with --all fail with exit 3 and ERR_USAGE.",
       "issue": "https://github.com/randlee/sc-compose/issues/1203",
       "approval": {
         "kind": "explicit-user",
-        "reference": "Rand comp-phase-z.14 option A (issue #1203), relayed by team-lead in ATM 01M9TRP5WN2SEABG0FW0AXDA3P; initial Z2.1 approval relayed in ATM 01M9T0VNKBTB7385B321TBBY1N",
+        "reference": "Rand comp-phase-z.14 option A (issue #1203), relayed by team-lead in ATM 01M9TRP5WN2SEABG0FW0AXDA3P; initial Z2.1 approval relayed in ATM 01M9T0VNKBTB7385B321TBBY1N; code renamed from ERR_CONFIG_PARSE to ERR_USAGE, exit unchanged, Rand 2026-12-21 'both approved' to arch-comp (comp-phase-ab.258)",
         "date": "2026-12-14"
       },
       "reproduction": {
@@ -135,7 +135,7 @@
           },
           "after": {
             "exit": 3,
-            "code": "ERR_CONFIG_PARSE"
+            "code": "ERR_USAGE"
           },
           "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_input_before_pass_without_all"
         },
@@ -149,7 +149,7 @@
           },
           "after": {
             "exit": 3,
-            "code": "ERR_CONFIG_PARSE"
+            "code": "ERR_USAGE"
           },
           "regression_test": "crates/sc-compose/tests/cli/render.rs::render_validate_and_verify_reject_pass_groups_without_all"
         },
@@ -163,7 +163,7 @@
           },
           "after": {
             "exit": 3,
-            "code": "ERR_CONFIG_PARSE"
+            "code": "ERR_USAGE"
           },
           "regression_test": "crates/sc-compose/tests/cli/render.rs::render_rejects_global_vars_mixed_with_all_pass_inputs"
         }
@@ -514,11 +514,11 @@
     },
     {
       "id": "PNZ27-FUZZ-013-LONE-DASH-FLOW-ENTRY",
-      "decision": "A lone '-' as a YAML flow-collection entry ([-], {a: -}) is invalid YAML 1.2 and is rejected with ERR_CONFIG_PARSE in a --var-file (var-files only; frontmatter and YAML extraction use another parser and still accept it). It is not a quirk to preserve; v1.7.0 and v1.9.0 accepted it.",
+      "decision": "A lone '-' as a YAML flow-collection entry ([-], {a: -}) is invalid YAML 1.2 and is rejected in a --var-file and in frontmatter with ERR_CONFIG_PARSE, and in a YAML extraction template with ERR_EXTRACT_TEMPLATE_UNSUPPORTED. It is not a quirk to preserve; v1.7.0 and v1.9.0 accepted it.",
       "issue": "comp-pnz27 FUZZ-013; PR https://github.com/randlee/sc-compose/pull/1258",
       "approval": {
         "kind": "explicit-user",
-        "reference": "Rand 2026-12-20 'y/y/y' item 3, relayed by arch-comp via team-lead (a var-file can feed a schema-less template, so v1.7.0's acceptance is an FR-24.2-visible difference)",
+        "reference": "Rand 2026-12-20 'y/y/y' item 3, relayed by arch-comp via team-lead (a var-file can feed a schema-less template, so v1.7.0's acceptance is an FR-24.2-visible difference); extended to frontmatter and YAML extraction, Rand 2026-12-21 'both approved' to arch-comp (comp-phase-ab.258)",
         "date": "2026-12-20"
       },
       "case": "sc-compose render --var-file <YAML with a lone '-' flow entry: [-], v: [-], v: {a: -}>",
