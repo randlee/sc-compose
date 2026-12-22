@@ -90,6 +90,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 
 ### Fixed
 
+- Core YAML tags in verbatim form are honoured; frontmatter and report source metadata accept null and complex nested keys.
+
 - Beads diagnostics retain the complete error document without panicking when deeply nested details exceed the JSON parser depth limit.
 
 - `frontmatter-init` on a valid file succeeds when it is given as a relative path. v1.9.0 failed a bare relative filename such as `ok.md` with `ERR_CONFIG_PARSE` (`failed to canonicalize root`), and a relative path with a directory component such as `fm2/ok.md` with `ERR_RESOLVE_NOT_FOUND`.

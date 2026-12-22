@@ -19,7 +19,6 @@ pub(crate) struct Policy {
     pub(crate) merge_key: MergeKey,
     /// Refuse what JSON cannot express: non-string keys, anchors, aliases and tags.
     pub(crate) json_subset: bool,
-    pub(crate) tagged_empty: bool,
     pub(crate) root_only_duplicates: bool,
     pub(crate) max_open: usize,
     pub(crate) max_leaf: usize,
@@ -29,7 +28,6 @@ impl Policy {
     pub(crate) const VAR_FILE: Self = Self {
         merge_key: MergeKey::Reject,
         json_subset: false,
-        tagged_empty: false,
         root_only_duplicates: false,
         max_open: 128,
         max_leaf: 128,
@@ -37,7 +35,6 @@ impl Policy {
     pub(crate) const FRONTMATTER: Self = Self {
         merge_key: MergeKey::Plain,
         json_subset: false,
-        tagged_empty: true,
         root_only_duplicates: false,
         max_open: 128,
         max_leaf: 128,
@@ -49,7 +46,6 @@ impl Policy {
     pub(crate) const EXTRACT: Self = Self {
         merge_key: MergeKey::Plain,
         json_subset: true,
-        tagged_empty: false,
         root_only_duplicates: false,
         max_open: 65,
         max_leaf: 64,
@@ -195,32 +191,29 @@ impl Yaml {
     }
 
     /// Convert a YAML value to JSON metadata using `serde_json` key conversion rules.
-    pub(crate) fn into_metadata(self) -> Result<serde_json::Value, YamlErrorKind> {
+    pub(crate) fn into_metadata(self) -> serde_json::Value {
         match self {
-            Self::Scalar(_, Resolved::Null, _) => Ok(serde_json::Value::Null),
-            Self::Scalar(_, Resolved::Bool(value), _) => Ok(serde_json::Value::Bool(value)),
-            Self::Scalar(_, Resolved::Int(value), _) => Ok(serde_json::Value::Number(value)),
+            Self::Scalar(_, Resolved::Null, _) => serde_json::Value::Null,
+            Self::Scalar(_, Resolved::Bool(value), _) => serde_json::Value::Bool(value),
+            Self::Scalar(_, Resolved::Int(value), _) => serde_json::Value::Number(value),
             Self::Scalar(_, Resolved::Float(value), _) => {
-                Ok(Number::from_f64(value)
-                    .map_or(serde_json::Value::Null, serde_json::Value::Number))
+                Number::from_f64(value).map_or(serde_json::Value::Null, serde_json::Value::Number)
             }
-            Self::Scalar(text, Resolved::Str, _) => Ok(serde_json::Value::String(text)),
-            Self::Seq(items, _) => items
-                .into_iter()
-                .map(Yaml::into_metadata)
-                .collect::<Result<Vec<_>, _>>()
-                .map(serde_json::Value::Array),
+            Self::Scalar(text, Resolved::Str, _) => serde_json::Value::String(text),
+            Self::Seq(items, _) => {
+                serde_json::Value::Array(items.into_iter().map(Yaml::into_metadata).collect())
+            }
             Self::Map(entries, _) => {
                 let mut object = serde_json::Map::new();
                 for (key, value) in entries {
-                    object.insert(metadata_key(&key)?, value.into_metadata()?);
+                    object.insert(metadata_key(&key), value.into_metadata());
                 }
-                Ok(serde_json::Value::Object(object))
+                serde_json::Value::Object(object)
             }
             Self::Tagged(tag, value, _) => {
                 let mut object = serde_json::Map::new();
-                object.insert(format!("!{tag}"), value.into_metadata()?);
-                Ok(serde_json::Value::Object(object))
+                object.insert(format!("!{tag}"), value.into_metadata());
+                serde_json::Value::Object(object)
             }
         }
     }
@@ -237,13 +230,12 @@ impl Yaml {
     }
 }
 
-fn metadata_key(key: &Yaml) -> Result<String, YamlErrorKind> {
-    match &key {
-        Yaml::Scalar(_, Resolved::Null, _) | Yaml::Seq(_, _) | Yaml::Map(_, _) => {
-            Err(YamlErrorKind::NonStringKey)
-        }
+fn metadata_key(key: &Yaml) -> String {
+    match key {
+        Yaml::Scalar(_, Resolved::Null, _) => "null".to_owned(),
+        Yaml::Seq(_, _) | Yaml::Map(_, _) => key.clone().into_metadata().to_string(),
         Yaml::Tagged(_, value, _) => metadata_key(value),
-        Yaml::Scalar(..) => Ok(key_text(key)),
+        Yaml::Scalar(..) => key_text(key),
     }
 }
 
@@ -428,7 +420,7 @@ impl Builder {
                     }
                     None => return Err(self.error(YamlErrorKind::Syntax, line, column)),
                 };
-                let value = self.wrap_collection(value, tag, line, column)?;
+                let value = Self::wrap_collection(value, tag);
                 self.place(value, height + 1, anchor, line, column)?;
             }
             Event::Nothing | Event::StreamStart | Event::StreamEnd | Event::DocumentEnd => {}
@@ -508,30 +500,16 @@ impl Builder {
         if self.stack.len() > self.policy.max_leaf {
             return Err(self.error(YamlErrorKind::TooDeep, line, column));
         }
-        let forced = tag
-            .filter(|tag| tag.is_yaml_core_schema())
-            .map(|tag| tag.suffix.as_str());
-        if self.policy.tagged_empty
-            && tag.is_some()
-            && text.is_empty()
-            && style == ScalarStyle::Plain
-        {
-            return Err(self.error(YamlErrorKind::Syntax, line, column));
-        }
+        let forced = tag.and_then(core_tag);
         let resolved = match forced {
             Some("bool") => bool_literal(text).map(Resolved::Bool),
             Some("int") => int_value(text).map_err(|kind| self.error(kind, line, column))?,
             Some("float") => float_literal(text).map(Resolved::Float),
             Some("null") => (!text.is_empty() && is_null(text)).then_some(Resolved::Null),
-            Some("str" | "binary") => Some(Resolved::Str),
-            Some("map" | "seq" | "set") => {
-                return Err(self.error(YamlErrorKind::Syntax, line, column));
-            }
-            Some(_) => None,
             None if style == ScalarStyle::Plain => {
                 Some(resolve_plain(text).map_err(|kind| self.error(kind, line, column))?)
             }
-            None => Some(Resolved::Str),
+            Some(_) | None => Some(Resolved::Str),
         };
         let Some(resolved) = resolved else {
             return Err(self.error(YamlErrorKind::Syntax, line, column));
@@ -541,28 +519,14 @@ impl Builder {
         Ok(wrap_tag(value, tag, location))
     }
 
-    fn wrap_collection(
-        &self,
-        value: Yaml,
-        tag: Option<Tag>,
-        line: usize,
-        column: usize,
-    ) -> Result<Yaml, YamlError> {
-        let Some(tag) = tag else { return Ok(value) };
-        if tag.is_yaml_core_schema() {
-            let valid = matches!(
-                (&value, tag.suffix.as_str()),
-                (Yaml::Map(_, _), "map" | "set") | (Yaml::Seq(_, _), "seq")
-            );
-            return valid
-                .then_some(value)
-                .ok_or_else(|| self.error(YamlErrorKind::Syntax, line, column));
+    fn wrap_collection(value: Yaml, tag: Option<Tag>) -> Yaml {
+        let Some(tag) = tag else { return value };
+        if core_tag(&tag).is_some() {
+            value
+        } else {
+            let location = value.location();
+            Yaml::Tagged(tag.suffix, Box::new(value), location)
         }
-        Ok(Yaml::Tagged(
-            tag.suffix,
-            Box::new(value),
-            SourceLocation { line, column },
-        ))
     }
 }
 
@@ -576,9 +540,19 @@ fn has_anchor_alias_or_tag(event: &Event<'_>) -> bool {
     }
 }
 
+fn core_tag(tag: &Tag) -> Option<&str> {
+    if tag.is_yaml_core_schema() {
+        Some(&tag.suffix)
+    } else if tag.handle.is_empty() {
+        tag.suffix.strip_prefix("tag:yaml.org,2002:")
+    } else {
+        None
+    }
+}
+
 fn wrap_tag(value: Yaml, tag: Option<&Tag>, location: SourceLocation) -> Yaml {
     let Some(tag) = tag else { return value };
-    if tag.is_yaml_core_schema() {
+    if core_tag(tag).is_some() {
         value
     } else {
         Yaml::Tagged(tag.suffix.clone(), Box::new(value), location)
@@ -650,7 +624,7 @@ fn push_key(path: &mut String, key: &str) {
 
 /// Parse one YAML mapping into JSON values; merge keys are ordinary, aliases expand, tags wrap, and non-finite floats are null.
 /// # Errors
-/// `Ok(None)` for a document that is invalid or has a non-mapping root (checked before keys); an error message for a non-string top-level key or a nested null or complex key.
+/// `Ok(None)` for a document that is invalid or has a non-mapping root (checked before keys); an error message for a non-string top-level key only.
 pub fn parse_yaml_mapping(
     text: &str,
 ) -> Result<Option<serde_json::Map<String, serde_json::Value>>, &'static str> {
@@ -663,8 +637,7 @@ pub fn parse_yaml_mapping(
             let Yaml::Scalar(key, Resolved::Str, _) = key else {
                 return Err("metadata keys must be strings");
             };
-            let value = value.into_metadata().map_err(|_e| "key must be a string")?;
-            mapping.insert(key, value);
+            mapping.insert(key, value.into_metadata());
             Ok(mapping)
         })
         .map(Some)
@@ -861,14 +834,45 @@ mod tests {
     }
 
     #[test]
-    fn tagged_empty_plain_scalar_is_frontmatter_only_error() {
-        assert!(matches!(
-            parse("value: !custom\n", Policy::FRONTMATTER)
-                .unwrap_err()
-                .kind,
-            YamlErrorKind::Syntax
-        ));
-        parse("value: !custom\n", Policy::VAR_FILE).unwrap();
+    fn core_tags_match_legacy_scalar_and_collection_values() {
+        let cases = [
+            ("!!str", serde_json::json!("")),
+            ("!c", serde_json::Value::Null),
+            ("!!timestamp 2020-01-01", serde_json::json!("2020-01-01")),
+            ("!!foo 5", serde_json::json!("5")),
+            ("!!map [1]", serde_json::json!([1])),
+            ("!!seq {a: 1}", serde_json::json!({"a": 1})),
+            ("!!omap [x: 1]", serde_json::json!([{"x": 1}])),
+            ("!<tag:yaml.org,2002:str> 012.0", serde_json::json!("012.0")),
+            ("!<tag:yaml.org,2002:int> \"7\"", serde_json::json!(7)),
+        ];
+        for policy in [Policy::VAR_FILE, Policy::FRONTMATTER] {
+            for (source, expected) in &cases {
+                let value = parse(source, policy).unwrap_or_else(|e| panic!("{source}: {e}"));
+                assert_eq!(
+                    value.unwrap().into_input("").unwrap(),
+                    *expected,
+                    "{source}"
+                );
+            }
+            for source in ["!!int x", "!!bool x", "!!null x", "!!null"] {
+                assert!(parse(source, policy).is_err(), "{source}");
+            }
+        }
+    }
+
+    #[test]
+    fn custom_tagged_collection_keeps_its_start_location() {
+        let value = parse("item: !custom [1, 2]\n", Policy::VAR_FILE)
+            .unwrap()
+            .unwrap();
+        let Yaml::Map(entries, _) = value else {
+            panic!("expected map")
+        };
+        let Yaml::Tagged(_, _, location) = &entries[0].1 else {
+            panic!("expected tag")
+        };
+        assert_eq!((location.line, location.column), (1, 7));
     }
 
     #[test]
@@ -909,7 +913,12 @@ mod tests {
         assert_eq!(super::parse_yaml_mapping("a: 1\n---\nb: 2\n"), Ok(None));
         assert_eq!(
             super::parse_yaml_mapping("a: {~: x}\n"),
-            Err("key must be a string")
+            Ok(Some(
+                serde_json::json!({"a": {"null": "x"}})
+                    .as_object()
+                    .unwrap()
+                    .clone()
+            ))
         );
     }
 

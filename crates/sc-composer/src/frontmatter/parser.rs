@@ -392,6 +392,36 @@ mod shape_error_tests {
     use std::error::Error as _;
 
     #[test]
+    fn nested_metadata_accepts_null_key() {
+        let parsed = parse_template_document("---\nmetadata: {a: {~: 1}}\n---\nbody").unwrap();
+        let metadata = parsed.frontmatter().unwrap().metadata();
+        assert_eq!(
+            serde_json::to_value(metadata).unwrap(),
+            serde_json::json!({"a": {"null": 1}})
+        );
+    }
+
+    #[test]
+    fn nested_metadata_accepts_complex_key() {
+        let parsed = parse_template_document("---\nmetadata: {a: {? [x] : 1}}\n---\nbody").unwrap();
+        let metadata = parsed.frontmatter().unwrap().metadata();
+        assert_eq!(
+            serde_json::to_value(metadata).unwrap(),
+            serde_json::json!({"a": {"[\"x\"]": 1}})
+        );
+    }
+
+    #[test]
+    fn custom_tagged_defaults_mapping_is_accepted() {
+        let parsed = parse_template_document("---\ndefaults: !custom {a: 1}\n---\nbody").unwrap();
+        let defaults = parsed.frontmatter().unwrap().defaults();
+        assert_eq!(
+            serde_json::to_value(defaults).unwrap(),
+            serde_json::json!({"a": 1})
+        );
+    }
+
+    #[test]
     fn every_shape_error_cause_names_the_key_and_position() {
         let cases = [
             ("- 1", "frontmatter must be a mapping at line 1, column 1"),
@@ -446,10 +476,6 @@ mod shape_error_tests {
             (
                 "metadata: {[k]: 1}",
                 "metadata keys must be strings at line 1, column 12",
-            ),
-            (
-                "metadata: {a: {~: 1}}",
-                "metadata.a must be a plain YAML value at line 1, column 15",
             ),
             (
                 "json_escape_mode: x",
