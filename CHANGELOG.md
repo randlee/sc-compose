@@ -99,6 +99,8 @@ Codes are contract. Each row is a failure whose code changed from v1.9.0 (the ol
 
 ### Fixed
 
+- `BeadComposeReceipt.from_json` returns `ScError` for a wrong-typed argument; deeply nested compose variables no longer crash Python, and `bead_variables` refuses lists of pairs.
+
 - A huge brace count no longer aborts Python discovery; `to_forward_slash` refuses an undecodable path.
 
 - Beads render failures name the template file and line.

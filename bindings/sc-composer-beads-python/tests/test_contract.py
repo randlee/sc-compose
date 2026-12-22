@@ -1094,7 +1094,7 @@ def test_compose_variables_reject_non_finite_floats(tmp_path: Path, value: float
     "BD_EXECUTABLE" not in os.environ,
     reason="the pinned Beads executable is configured by the CI wheel job",
 )
-def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_installed_wheel_runs_the_pinned_beads_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_home: Path) -> None:
     """Exercise the installed wheel with the same canonical fixture as R.1/R.2."""
     if os.environ.get(PINNED_FIXTURE_CHILD_ENV) != "1":
         environment = os.environ.copy()
@@ -1437,3 +1437,74 @@ def test_missing_working_directory_uses_template_path_error(tmp_path: Path) -> N
     assert type(caught) is beads.ScError
     assert caught.code == "BEADS_TEMPLATE_PATH_INVALID"
     assert str(missing) in caught.message
+
+
+@pytest.mark.parametrize("value", [None, 1, b"{}", {}, "\ud800"], ids=["none", "integer", "bytes", "dict", "surrogate"])
+def test_receipt_from_json_bad_argument_returns_coded_error(value: object) -> None:
+    result = beads.BeadComposeReceipt.from_json(value)
+    _assert_argument(result, "receipt_json", "a str", type(value).__name__)
+    assert result.cause
+    assert result.hints == ["Pass `receipt_json` as a str."]
+
+
+@pytest.mark.parametrize("value", [["ab"], [["a", "b"]]], ids=["string-pair", "list-pair"])
+def test_bead_variables_refuses_pair_lists_and_keeps_mapping_proxy(
+    tmp_path: Path, value: object
+) -> None:
+    from collections import UserDict
+    from types import MappingProxyType
+
+    # Mapping acceptance is already-green safety coverage; list refusal is the regression.
+    for mapping in [MappingProxyType({"a": "b"}), UserDict({"a": "b"})]:
+        accepted = beads.BeadComposeRequest.create(
+            tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", {}, bead_variables=mapping,
+        )
+        assert type(accepted) is beads.BeadComposeRequest
+        assert accepted.bead_variables == {"a": "b"}
+    result = beads.BeadComposeRequest.create(
+        tmp_path, tmp_path / "t.j2", tmp_path / "o.toml", {}, bead_variables=value,
+    )
+    _assert_argument(result, "bead_variables", "a mapping of strings to strings", "list")
+    assert result.cause
+    assert result.hints == ["Pass `bead_variables` as a mapping of strings to strings."]
+
+
+def test_ten_thousand_level_compose_variable_returns_refusal_without_crashing() -> None:
+    script = """\
+import json
+import sys
+import sc_composer_beads as beads
+sys.setrecursionlimit(50000)
+value = None
+for _ in range(10000):
+    value = [value]
+result = beads.BeadComposeRequest.create('.', '.', '.', {'deep': value})
+assert type(result) is beads.ScError, type(result)
+assert result.code == 'BEADS_REQUEST_DESERIALIZATION_FAILED', result.to_json()
+assert result.details['stage'] == 'request', result.to_json()
+print(json.dumps({'code': result.code, 'stage': result.details['stage']}))
+"""
+    completed = _run_cli_with_failure_output(
+        [sys.executable, "-c", script], purpose="deep compose variable child",
+        cwd=REPOSITORY_ROOT, capture_output=True, text=True, check=False,
+        timeout=PINNED_FIXTURE_HANG_GUARD_SECONDS,
+    )
+    assert completed.returncode == 0, (
+        f"deep input child exited {completed.returncode}; "
+        f"stdout={completed.stdout!r}; stderr={completed.stderr!r}"
+    )
+    assert json.loads(completed.stdout) == {
+        "code": "BEADS_REQUEST_DESERIALIZATION_FAILED", "stage": "request",
+    }
+
+
+def test_compose_variable_integer_outside_json_range_is_refused(tmp_path: Path) -> None:
+    result = beads.BeadComposeRequest.create(
+        tmp_path, tmp_path / "t.j2", tmp_path / "o.toml",
+        {"value": 1180591620717411303424},
+    )
+    assert type(result) is beads.ScError
+    assert result.code == "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    assert result.details["stage"] == "request"
+    assert "1180591620717411303424" in result.message
+    assert result.hints

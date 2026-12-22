@@ -99,7 +99,7 @@ def test_attach_rejects_invalid_render_by_with_typed_request_error(
     assert raised.details["stage"] == "request"
 
 
-def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(tmp_path: Path) -> None:
+def test_installed_wheel_attach_and_repeat_preserve_ids_and_existing_beads(tmp_path: Path, isolated_home: Path) -> None:
     bd = os.environ.get("BD_EXECUTABLE")
     if bd is None:
         pytest.skip("BD_EXECUTABLE is not configured")
