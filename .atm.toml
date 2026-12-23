@@ -24,7 +24,6 @@ all = ["Your role is the hexide-bd-lite phase lead: read .atm-bd/hexide-bd-lite/
 
 [startup.quality-mgr]
 all = ["Your role is quality-mgr for hexide-bd-lite: read .atm-bd/hexide-bd-lite/roles/quality-mgr.hexide-bd-lite.md, then .atm-bd/hexide-bd-lite/roles/quality-mgr.hexide-bd-lite.repo.md (reread both after every compaction)",
-       "Your role is quality-mgr under atm-bd-orchestration: read .claude/skills/atm-bd-orchestration/roles/quality-mgr.md now (again after every compaction); where it and quality-mgr.md differ, the role file wins",
        "Use native atm send or atm ack for messages to team-lead, comp, compl, comps, or comp-sanity",
        "Use native atm read to read messages from team-members" ]
 
