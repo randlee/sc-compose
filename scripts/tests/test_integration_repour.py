@@ -168,21 +168,25 @@ class IntegrationRunnerTests(unittest.TestCase):
         installation = {"installed": False, "source": "controlled fixture bd"}
         with tempfile.TemporaryDirectory() as tmp:
             reports = Path(tmp)
-            (reports / "index.html").write_text("<html><body>\n    <ul>\n    </ul>\n</body></html>")
+            index = reports / "integration" / "index.html"
+            index.parent.mkdir()
+            index.write_text('<html><body>\n    <ul class="list">\n    </ul>\n</body></html>')
             with patch.object(MODULE, "REPORTS", reports), patch.dict(MODULE.os.environ, {"SC_COMPOSE_TEST_INSTALLATION": "malformed JSON", "PATH": ""}):
                 report = MODULE.write_report("bd <version>", "abc", "dolt 2", [("scenario", "FAIL", "a < b\x1b")], installation=installation)
                 MODULE.write_report("bd other", "def", "dolt 2", [("other", "PASS", "")], installation=installation)
             tree = ET.parse(report)
             self.assertIn("a < b", "".join(tree.getroot().itertext()))
             self.assertEqual(len(list(tree.getroot().iter("{http://www.w3.org/1999/xhtml}section"))), 2)
-            self.assertIn(report.name, (reports / "index.html").read_text())
+            self.assertIn(report.name, index.read_text())
+            self.assertFalse((reports / "index.html").exists())
 
     def test_report_migrates_legacy_html_and_preserves_other_panels(self) -> None:
         installation = {"installed": False, "source": "controlled fixture bd"}
         with tempfile.TemporaryDirectory() as tmp:
             reports = Path(tmp)
-            index = reports / "index.html"
-            index.write_text("<html><body>\n    <ul>\n    </ul>\n</body></html>")
+            index = reports / "integration" / "index.html"
+            index.parent.mkdir()
+            index.write_text('<html><body>\n    <ul class="list">\n    </ul>\n</body></html>')
             with patch.object(MODULE, "REPORTS", reports), patch.dict(MODULE.os.environ, {"SC_COMPOSE_TEST_INSTALLATION": "malformed JSON", "PATH": ""}):
                 report = MODULE.write_report("bd first", "abc", "dolt 2", [("first", "PASS", "")], installation=installation)
                 legacy = report.with_suffix(".html")
