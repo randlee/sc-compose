@@ -28,3 +28,7 @@ run = "python3 .github/scripts/go_native_module.py verify-version-lockstep --con
 id = "fuzz-reports-merged"
 description = "Every pushed fuzz report is merged to its base branch"
 run = "python3 scripts/check_fuzz_reports.py"
+[[checks]]
+id = "crate-packages-build"
+description = "Every crate this release uploads builds from its package"
+run = "python3 scripts/check_crate_packages.py"
