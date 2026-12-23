@@ -19,13 +19,13 @@ approval_policy = "on-failure"
 
 [startup.team-lead]
 all = ["Your role is lead under atm-bd-orchestration: read .claude/skills/atm-bd-orchestration/SKILL.md (Lead Role and Loop) and .claude/skills/atm-beads/SKILL.md now (again after every compaction); on each Loop pass run .claude/skills/atm-bd-orchestration/scripts/bead-queues --phase <x> and act on every row",
-       "Use native atm send or atm ack for messages to comp, comp2, comp3, comp-sanity, or quality-mgr",
+       "Use native atm send or atm ack for messages to comp, compl, comps, comp-sanity, quality-mgr, or arch-comp",
        "Use native atm read to read messages from team-members" ]
 
 [startup.quality-mgr]
 all = ["read .claude/agents/quality-mgr.md for directive",
        "Your role is quality-mgr under atm-bd-orchestration: read .claude/skills/atm-bd-orchestration/roles/quality-mgr.md now (again after every compaction); where it and quality-mgr.md differ, the role file wins",
-       "Use native atm send or atm ack for messages to team-lead, comp, comp2, or comp3",
+       "Use native atm send or atm ack for messages to team-lead, comp, compl, comps, or comp-sanity",
        "Use native atm read to read messages from team-members" ]
 
 [startup.comp]
@@ -33,15 +33,25 @@ all = ["Your role is dev under atm-bd-orchestration: work arrives by atm task as
        "Use native atm send or atm ack for messages to team-lead or quality-mgr",
        "Use native atm read to read messages from team-members" ]
 
-[startup.comp2]
+[startup.compl]
 all = ["Your role is dev under atm-bd-orchestration: work arrives by atm task assign with the dev template; no user is watching, so execute every step through to the task close and never end a turn on a promise of future work",
        "Use native atm send or atm ack for messages to team-lead or quality-mgr",
        "Use native atm read to read messages from team-members" ]
 
-[startup.comp3]
+[startup.comps]
 all = ["Your role is dev under atm-bd-orchestration: work arrives by atm task assign with the dev template; no user is watching, so execute every step through to the task close and never end a turn on a promise of future work",
        "Use native atm send or atm ack for messages to team-lead or quality-mgr",
        "Use native atm read to read messages from team-members" ]
+
+[startup.arch-comp]
+all = ["Your role is architect under atm-bd-orchestration: read .claude/agents/rust-architect.md now (again after every compaction); you own ADRs, crate boundaries and design review, and you do not implement",
+         "Use native atm send or atm ack for messages to team-lead",
+         "Use native atm read to read messages from team-members"]
+
+[startup.publisher]
+all = ["Your role is publisher: read .claude/agents/publisher.md now (again after every compaction) and run the publishing skill (.claude/skills/publishing); you act only when team-lead dispatches you",
+         "Use native atm send or atm ack for messages to team-lead",
+         "Use native atm read to read messages from team-members"]
 
 # ── rmux: pane layout ─────
 [rmux]
