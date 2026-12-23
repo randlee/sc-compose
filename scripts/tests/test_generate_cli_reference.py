@@ -178,7 +178,7 @@ class ConsumerPreflightTests(unittest.TestCase):
     # Every configured consumer preflight check, in declaration order: the docli
     # wrapper first, then the four checks PR941 restored from the pre-PR866
     # release preflight (also pinned by test_publish_preflight_checks.py), then
-    # the unmerged fuzz report check.
+    # the fuzz report and packaged crate build checks.
     EXPECTED_CHECKS = [
         ("cli-reference-fresh", WRAPPER_CHECK),
         ("workspace-fmt", "rustup component add rustfmt && cargo fmt --all --check"),
@@ -190,6 +190,7 @@ class ConsumerPreflightTests(unittest.TestCase):
             "--config release/go-native-module.toml --workspace-toml Cargo.toml",
         ),
         ("fuzz-reports-merged", "python3 scripts/check_fuzz_reports.py"),
+        ("crate-packages-build", "python3 scripts/check_crate_packages.py"),
     ]
 
     def test_publish_families_and_consumer_preflight_entrypoint(self):
