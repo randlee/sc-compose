@@ -163,8 +163,8 @@ artifact = {{ package.artifact }}
 package = {{ package.package }}
 manifest = {{ package.manifest }}
 module = {{ package.module }}
-publish = {{ package.publish }}
-{% endfor %}
+{% if package.publish is defined %}publish = {{ package.publish }}
+{% endif %}{% endfor %}
 
 {% for distribution in python_distributions %}
 [[python_distributions]]

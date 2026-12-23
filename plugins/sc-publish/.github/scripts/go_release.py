@@ -245,7 +245,7 @@ def read_manifest(path, source_ref=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["plan", "prepare", "build", "verify", "publish", "release-tag"])
+    parser.add_argument("command", choices=["plan", "prepare", "build", "verify", "publish"])
     parser.add_argument("--manifest", default="release/publish-artifacts.toml")
     parser.add_argument("--source-ref", help="read-only committed manifest lookup for plan")
     parser.add_argument("--artifact")
@@ -267,10 +267,6 @@ def main():
             verify_bundles(manifest, args.directory)
         elif args.command == "publish":
             publish(manifest, args.directory, args.version, args.commit)
-        elif rows:
-            validate_version(args.version)
-            verify_bundles(manifest, args.directory)
-            ensure_tag("v" + args.version.removeprefix("v"), args.commit)
         return 0
     except (ValueError, OSError, KeyError, TypeError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
         print(f"Go release failed: {error}", file=sys.stderr)

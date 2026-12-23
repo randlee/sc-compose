@@ -315,10 +315,14 @@ def cmd_validate_manifest(args: argparse.Namespace) -> int:
         _validate_scoop_channel(manifest)
     seen = set()
     if manifest["crates"]:
-        members = workspace_members(Path(args.workspace_toml))
+        workspace_toml = Path(args.workspace_toml)
+        members = workspace_members(workspace_toml)
         missing = []
         for crate in manifest["crates"]:
-            if crate["cargo_toml"].removesuffix("/Cargo.toml") not in members and "workspace" not in tomllib.loads(Path(crate["cargo_toml"]).read_text()):
+            cargo_path = (workspace_toml.parent / crate["cargo_toml"]).resolve()
+            if cargo_path == workspace_toml.resolve():
+                continue
+            if crate["cargo_toml"].removesuffix("/Cargo.toml") not in members and "workspace" not in tomllib.loads(Path(crate["cargo_toml"]).read_text(encoding="utf-8")):
                 missing.append(crate["cargo_toml"])
         if missing:
             raise SystemExit(f"manifest references non-member crates: {', '.join(missing)}")
@@ -334,7 +338,7 @@ def cmd_validate_manifest(args: argparse.Namespace) -> int:
     python_packages_by_name: dict[str, dict] = {}
     python_distributions_by_name = {entry["name"]: entry for entry in manifest["python_distributions"]}
     for index, package in enumerate(manifest["python_packages"], start=1):
-        _require_keys(package, ("artifact", "package", "manifest", "module", "publish"), f"[[python_packages]] #{index}")
+        _require_keys(package, ("artifact", "package", "manifest", "module"), f"[[python_packages]] #{index}")
         artifact = package["artifact"]
         if artifact in seen or artifact in python_artifacts:
             raise SystemExit(f"duplicate artifact: {artifact}")

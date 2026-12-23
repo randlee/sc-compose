@@ -160,21 +160,9 @@ jobs:
           RELEASE_SHA: ${{ steps.release_gate.outputs.release_sha }}
         run: python3 .github/scripts/publication_continuity.py --manifest "$RELEASE_ARTIFACT_MANIFEST" --version "$RELEASE_VERSION" --source-ref "$RELEASE_SHA"
 
-      - name: Read Go declaration at the resolved release commit
-        id: go_declaration
-        shell: bash
-        env:
-          RELEASE_SHA: ${{ steps.release_gate.outputs.release_sha }}
-        run: |
-          set -euo pipefail
-          plan="$(python3 .github/scripts/go_release.py plan --manifest "$RELEASE_ARTIFACT_MANIFEST" --source-ref "$RELEASE_SHA")"
-          echo "enabled=$(jq -r '.enabled' <<<"$plan")" >> "$GITHUB_OUTPUT"
-
       - name: Refuse an existing release tag at another commit
         id: release-ref
         shell: bash
-        env:
-          GO_ENABLED: ${{ steps.go_declaration.outputs.enabled }}
         run: |
           set -euo pipefail
           git fetch origin --prune --tags
@@ -183,7 +171,7 @@ jobs:
           main_sha='${{ steps.release_gate.outputs.release_sha }}'
           git rev-parse --verify "${main_sha}^{commit}" >/dev/null
           # Nothing is tagged here: tag-release pushes the tag after the builds.
-          if [[ "${GO_ENABLED:-false}" != "true" && "$target" == "production" ]]; then
+          if [[ "$target" == "production" ]]; then
             if git ls-remote --exit-code --refs origin "refs/tags/${tag}" >/dev/null; then
               tag_sha="$(git rev-parse "refs/tags/${tag}^{commit}")"
               if [[ "$tag_sha" != "$main_sha" ]]; then
@@ -268,13 +256,6 @@ jobs:
           path: go-bundles
       - name: Verify exact declared native Go bundle set
         run: python3 .github/scripts/go_release.py verify
-      - name: Create production release tag only after Go verification
-        if: ${{ needs.go-plan.outputs.enabled == 'true' && needs.gate-and-tag.outputs.release_target == 'production' }}
-        env:
-          RELEASE_VERSION: ${{ needs.gate-and-tag.outputs.release_version }}
-          RELEASE_COMMIT: ${{ needs.gate-and-tag.outputs.build_ref }}
-        run: python3 .github/scripts/go_release.py release-tag --version "$RELEASE_VERSION" --commit "$RELEASE_COMMIT"
-
   build:
     if: ${{ needs.release-plan.outputs.has_release_binaries == 'true' }}
     needs: [gate-and-tag, release-plan]
@@ -664,8 +645,8 @@ jobs:
         run: python -m twine upload --repository testpypi --skip-existing dist/*.whl dist/*.tar.gz
 
   tag-release:
-    # The release tag is created only once every build has succeeded, and only
-    # ever names the built commit. Go releases tag in go_release.py publish.
+    # The production release tag is created only after every build succeeds.
+    # Go module source tags are created separately by go_release.py publish.
     if: >-
       ${{ !failure() && !cancelled() &&
           needs.release-plan.result == 'success' &&
@@ -681,7 +662,6 @@ jobs:
 
       - name: Create the release tag at the built commit
         id: release-tag
-        if: ${{ needs.go-verified.outputs.enabled != 'true' }}
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.gate-and-tag.outputs.release_tag }}

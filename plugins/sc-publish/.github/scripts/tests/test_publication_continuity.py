@@ -411,3 +411,22 @@ def test_source_ref_refuses_absolute_manifest_path(tmp_path):
                              "--source-ref", "HEAD"], capture_output=True, text=True, timeout=10)
     assert result.returncode == 1
     assert "repository-relative" in result.stderr
+
+
+@pytest.mark.parametrize("platform", [
+    "manylinux_2_17_aarch64.manylinux2014_aarch64",
+    "manylinux2014_aarch64.manylinux_2_17_aarch64",
+])
+def test_check_preserves_compound_wheel_platform_in_either_order(platform):
+    values = {"publication_continuity": {}, "python_distributions": [{
+        "name": "example", "sdist": False, "wheels": [{
+            "id": "linux-arm64", "os": "ubuntu-24.04-arm", "target": "aarch64-unknown-linux-gnu",
+            "platform": "manylinux_2_17_aarch64.manylinux2014_aarch64", "manylinux": "2_17",
+        }],
+    }]}
+    asset = "example-1.2.3-cp39-abi3-" + platform + ".whl"
+    inventory = {"tag": "v1.2.3", "assets": [asset], "publications": []}
+    result = check(values, inventory)
+    assert result["status"] == "pass"
+    assert result["deprecated"] == []
+    assert result["published"] == ["asset:example-{version}-cp39-abi3-" + platform + ".whl"]

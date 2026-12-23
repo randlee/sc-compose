@@ -149,16 +149,28 @@ def test_liveness_workflow_records_every_channel_outcome(tmp_path, kind, exit_co
     assert json.loads(output.read_text().split("=", 1)[1]) == {"crates_io": "success" if exit_code == 0 else "failure"}
 
 
-def cargo_run(root, env, *args):
-    return subprocess.run(["cargo", *args], cwd=root, env=env, text=True, capture_output=True, timeout=30)
+# Failure-only backstop; the test is driven by child completion.
+HANG_GUARD = 300
+# What a child needs to start: tool lookup, the rustup toolchain and the Windows system directories.
+CHILD_ENVIRONMENT = ("PATH", "HOME", "RUSTUP_HOME", "USERPROFILE", "SYSTEMROOT", "TEMP", "TMP")
+
+
+def packaging_run(root, env, *command):
+    return subprocess.run(command, cwd=root, env=env, text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=HANG_GUARD)
 
 
 @pytest.mark.parametrize("broken", [None, "compile", "manifest", "plan"])
-def test_package_workflow_checks_unpublished_and_standalone_dependencies(tmp_path, broken):
+def test_package_workflow_checks_unpublished_and_standalone_dependencies(tmp_path, monkeypatch, broken):
     if shutil.which("cargo") is None:
         pytest.skip("Cargo is required for the real offline packaging regression")
+    # The caller's Cargo settings must not reach the children: each of these would change the result.
+    monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "caller-target"))
+    monkeypatch.setenv("RUSTFLAGS", "--not-a-rustc-flag")
+    env = {name: os.environ[name] for name in CHILD_ENVIRONMENT if name in os.environ}
+    # The workflow calls python3; use the test environment's TOML-capable Python.
+    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
     # An isolated Cargo home and offline mode make registry access impossible.
-    env = {**os.environ, "CARGO_HOME": str(tmp_path / "cargo-home"), "CARGO_NET_OFFLINE": "true"}
+    env |= {"CARGO_HOME": str(tmp_path / "cargo-home"), "CARGO_NET_OFFLINE": "true"}
     (tmp_path / "Cargo.toml").write_text('[workspace]\nmembers=["dep","app"]\nresolver="2"\n[workspace.package]\nversion="999.0.0"\n')
     manifest = tmp_path / "publish-artifacts.toml"
     manifest.write_text("")
@@ -176,9 +188,9 @@ def test_package_workflow_checks_unpublished_and_standalone_dependencies(tmp_pat
         with manifest.open("a") as output:
             output.write(f'[[crates]]\nartifact="{name}"\npackage="sc-publish-qa-{name}"\ncargo_toml="{name}/Cargo.toml"\npublish=true\npublish_order={order}\n')
     for target in ["Cargo.toml", "standalone/Cargo.toml"]:
-        result = cargo_run(tmp_path, env, "generate-lockfile", "--manifest-path", target)
+        result = packaging_run(tmp_path, env, "cargo", "generate-lockfile", "--manifest-path", target)
         assert result.returncode == 0, result.stderr
-    old = cargo_run(tmp_path, env, "package", "--manifest-path", "app/Cargo.toml", "--locked", "--allow-dirty", "--no-verify")
+    old = packaging_run(tmp_path, env, "cargo", "package", "--manifest-path", "app/Cargo.toml", "--locked", "--allow-dirty", "--no-verify")
     assert old.returncode != 0
     assert "no matching package" in old.stderr and "sc-publish-qa-dep" in old.stderr
     if broken == "compile":
@@ -193,7 +205,7 @@ def test_package_workflow_checks_unpublished_and_standalone_dependencies(tmp_pat
     for source in (ROOT / ".github/scripts").glob("*.py"):
         shutil.copy2(source, scripts / source.name)
     body = step("package_checks")["run"].replace("${{ steps.build_plan.outputs.workspace_toml }}", "Cargo.toml")
-    result = subprocess.run(["bash", "-c", body], cwd=tmp_path, env={**env, "RELEASE_ARTIFACT_MANIFEST": str(manifest)}, text=True, capture_output=True, timeout=30)
+    result = packaging_run(tmp_path, {**env, "RELEASE_ARTIFACT_MANIFEST": str(manifest)}, "bash", "-c", body)
     if broken:
         assert result.returncode != 0, result.stdout
         return
