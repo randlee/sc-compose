@@ -152,9 +152,9 @@ Changes to this skill always go through a PR.
    ```
 
    Add `--roots <roots-json>` when the approved corpus inventory is available.
-   Without it, corpus is explicitly not run; never present it as a pass. An
-   exit of 1 means candidates and 2 means bad input or a probe did not run;
-   preserve the distinction in the report. Use `suite.json` and the per-probe
+   Without it, corpus is explicitly not run; never present it as a pass. Exit 0 means no candidates, 1 means candidates, and 2 means bad input or
+   a probe that failed. Missing roots do not change the exit of `--probe all`;
+   check the corpus status in `suite.json` and report it. Use `suite.json` and the per-probe
    JSON files as the workers' starting evidence, then attack freely.
 3. Use the Agent Runner to invoke the registered
    `sc-adversarial-fuzz-coordinator` agent as the primary coordinator with the

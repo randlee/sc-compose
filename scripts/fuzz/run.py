@@ -107,10 +107,13 @@ def main(argv: list[str] | None = None) -> int:
         for name in selected:
             if name == "corpus" and roots is None:
                 report = not_run(name, "--roots is required for the corpus probe")
-                module = importlib.import_module("probes.corpus")
-                fixed = harness.run_probe(name, module.fixed_cases(), args.seed, head, base,
-                                          head_python, args.timeout)
-                report["data"]["fixed_oracles"] = fixed["data"]
+                try:
+                    module = importlib.import_module("probes.corpus")
+                    fixed = harness.run_probe(name, module.fixed_cases(), args.seed, head, base,
+                                              head_python, args.timeout)
+                    report["data"]["fixed_oracles"] = fixed["data"]
+                except Exception as error:
+                    report = not_run(name, f"{type(error).__name__}: {error}")
             elif name not in available:
                 report = not_run(name, "probe module is not installed")
             else:
@@ -121,10 +124,15 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as error:
                     report = not_run(name, f"{type(error).__name__}: {error}")
             write_json(out / f"{name}.json", report)
-            suite["probes"][name] = report["data"]["summary"]
-            if not report["success"]:
+            data = report["data"]
+            fixed = data.get("fixed_oracles")
+            suite["probes"][name] = {**data["summary"], "status": "ran" if report["success"] else "not run"}
+            if fixed:
+                suite["probes"][name]["fixed_oracles"] = fixed["summary"]
+            candidates = data["summary"]["candidates"] + (fixed["summary"]["candidates"] if fixed else 0)
+            if not report["success"] and not (fixed and args.probe == "all"):
                 exit_code = 2
-            elif report["data"]["summary"]["candidates"] and exit_code == 0:
+            elif candidates and exit_code == 0:
                 exit_code = 1
         write_json(out / "suite.json", suite)
         return exit_code

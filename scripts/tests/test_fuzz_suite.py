@@ -146,6 +146,53 @@ def test_corpus_without_roots_is_not_run(tmp_path):
     assert report["data"]["fixed_oracles"]["cases_run"] == 2
 
 
+def test_all_without_roots_reports_missing_corpus_and_correct_exit_codes(tmp_path, monkeypatch):
+    head = _fake_cli(tmp_path / "head", 0, "head")
+    base = _fake_cli(tmp_path / "base", 0, "base")
+    monkeypatch.setattr(run, "modules", lambda: ["corpus", "shape", "template"])
+    fixed = []
+    shape = []
+    fail = False
+
+    def cases(_seed, _count):
+        if fail:
+            raise RuntimeError("probe failed")
+        return shape
+
+    original = run.importlib.import_module
+    def module(name):
+        if name == "probes.corpus":
+            return SimpleNamespace(fixed_cases=lambda: fixed)
+        if name == "probes.shape":
+            return SimpleNamespace(cases=cases)
+        if name == "probes.template":
+            return SimpleNamespace(cases=lambda _seed, _count: shape if fail else [])
+        return original(name)
+
+    monkeypatch.setattr(run.importlib, "import_module", module)
+    def execute():
+        out = tmp_path / "out"
+        code = run.main(["--head-cli", str(head), "--base-cli", str(base), "--seed", "7",
+                         "--cases", "0", "--probe", "all", "--out", str(out)])
+        return code, json.loads((out / "suite.json").read_text())
+
+    code, suite = execute()
+    assert code == 0
+    assert suite["probes"]["corpus"]["status"] == "not run"
+    assert suite["probes"]["corpus"]["fixed_oracles"]["candidates"] == 0
+    shape.append(harness.Case("different", {}, []))
+    assert execute()[0] == 1
+    fail = True
+    assert execute()[0] == 2
+    shape.clear()
+    assert execute()[0] == 2
+    fail = False
+    fixed.append(harness.Case("fixed-failure", {}, [], baseline=False, oracle=lambda _: "bad"))
+    code, suite = execute()
+    assert code == 1
+    assert suite["probes"]["corpus"]["fixed_oracles"]["candidates"] == 1
+
+
 def test_python_without_interpreter_is_skipped(tmp_path):
     target = harness.Target(Path("head"), tmp_path)
     report = harness.run_probe("boundary", [harness.Case("python", {}, [], python="print(1)")], 1, target, target,
