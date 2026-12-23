@@ -160,9 +160,10 @@ def test_rehearsal_channel_override_and_default(tmp_path):
     output = tmp_path / "manifest.toml"
     INSTALL.render_template(Path("release/publish-artifacts.toml.j2"), loaded, output)
     default_text = output.read_text()
-    # SHA-256 of the same fixture rendered by the unmodified 759f071 installer.
+    # SHA-256 of the same fixture rendered by the unmodified 759f071 installer,
+    # which wrote the same text without its final newline.
     assert (
-        hashlib.sha256(output.read_bytes()).hexdigest()
+        hashlib.sha256(output.read_bytes().removesuffix(b"\n")).hexdigest()
         == "25c9d6d9895f8b82cc2d3697215e0d445e3c3419b27553d0f958959f02301173"
     )
     assert "credential_rehearsal_workflow" not in default_text

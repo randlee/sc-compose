@@ -146,10 +146,16 @@ def test_existing_workflows_gate_irreversible_publication_on_go_verification():
     for job in ("publish", "publish-testpypi", "release"):
         assert "go-verified" in release[job]["needs"]
     assert "build-go-modules" in release["go-verified"]["needs"]
-    # Go adopters' tag comes from the Go build, so the kit's tag step is skipped for them.
+    go_verified = release["go-verified"]
+    assert all("release-tag" not in step.get("run", "") and "git push" not in step.get("run", "")
+               for step in go_verified["steps"])
+    # Every release uses the shared tag step after all artifact builds and Go verification.
     tag_step = next(step for step in release["tag-release"]["steps"] if step.get("id") == "release-tag")
-    assert tag_step["if"] == "${{ needs.go-verified.outputs.enabled != 'true' }}"
+    assert "if" not in tag_step
     assert "go-verified" in release["tag-release"]["needs"]
+    release_ref = next(step for step in release["gate-and-tag"]["steps"] if step.get("id") == "release-ref")
+    assert "GO_ENABLED" not in release_ref.get("env", {})
+    assert 'if [[ "$target" == "production" ]]; then' in release_ref["run"]
     preflight = yaml.safe_load((workflows / "release-preflight.yml").read_text())["jobs"]
     assert "go-verified" in preflight
     assert preflight["build-go-modules"]["if"] == "${{ needs.go-plan.outputs.enabled == 'true' }}"
@@ -207,7 +213,8 @@ def test_installer_roundtrips_go_only_when_declared(tmp_path):
 
 
 
-def test_go_adopter_tag_step_defers_all_mutation_and_preserves_build_ref(tmp_path):
+@pytest.mark.parametrize("tag_commit", [None, "b" * 40])
+def test_go_adopter_tag_step_defers_all_mutation_and_preserves_build_ref(tmp_path, tag_commit):
     import os
     workflow = Path(__file__).parents[2] / "workflows/release.yml"
     steps = yaml.safe_load(workflow.read_text())["jobs"]["gate-and-tag"]["steps"]
@@ -217,18 +224,32 @@ def test_go_adopter_tag_step_defers_all_mutation_and_preserves_build_ref(tmp_pat
     script = script.replace("${{ steps.release_gate.outputs.release_sha }}", "a" * 40)
     tools = tmp_path / "bin"; tools.mkdir()
     git = tools / "git"
-    git.write_text('#!/bin/sh\ncase "$1" in\nfetch|rev-parse) exit 0 ;;\n*) echo "unexpected mutation $*" >&2; exit 22 ;;\nesac\n')
+    git.write_text(
+        '#!/bin/sh\ncase "$1" in\n'
+        'fetch) exit 0 ;;\n'
+        'rev-parse) if [ "${2:-}" = "--verify" ]; then exit 0; fi; '
+        'printf "%s\\n" "$TAG_COMMIT" ;;\n'
+        'ls-remote) if [ -n "$TAG_COMMIT" ]; then '
+        'printf "%s\\trefs/tags/v1.3.0\\n" "$TAG_COMMIT"; exit 0; '
+        'else exit 2; fi ;;\n'
+        '*) echo "unexpected mutation $*" >&2; exit 22 ;;\nesac\n'
+    )
     git.chmod(0o755)
     output = tmp_path / "output"
     env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
-               GO_ENABLED="true", GITHUB_OUTPUT=str(output))
+               GO_ENABLED="true", TAG_COMMIT=tag_commit or "", GITHUB_OUTPUT=str(output))
     result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=10)
-    assert result.returncode == 0, result.stderr
-    assert output.read_text() == "build_ref=" + "a" * 40 + "\n"
+    if tag_commit:
+        assert result.returncode != 0
+        assert "Tag v1.3.0 exists at" in result.stderr
+        assert not output.exists()
+    else:
+        assert result.returncode == 0, result.stderr
+        assert output.read_text() == "build_ref=" + "a" * 40 + "\n"
 
 
 
-@pytest.mark.parametrize("command", ["plan", "verify", "release-tag"])
+@pytest.mark.parametrize("command", ["plan", "verify"])
 def test_non_go_cli_noops_without_go_git_or_bundle_directory(tmp_path, command):
     import json
     import os

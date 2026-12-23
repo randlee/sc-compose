@@ -277,11 +277,14 @@ def load_install_values(path: Path) -> dict[str, object]:
         if set(selectors) != {"darwin", "linux", "windows"}:
             raise argparse.ArgumentTypeError("prerelease.selector_dir must declare darwin, linux, and windows")
 
-    _require_entries(
+    python_packages = _require_entries(
         values.get("python_packages"),
         "python_packages",
-        ("artifact", "package", "manifest", "module", "publish"),
+        ("artifact", "package", "manifest", "module"),
     )
+    for position, package in enumerate(python_packages, start=1):
+        if "publish" in package:
+            _require_string(package["publish"], f"python_packages[{position}].publish")
     distributions = _require_entries(
         values.get("python_distributions"),
         "python_distributions",
@@ -849,7 +852,8 @@ def render_template(template: Path, values: dict[str, object], output: Path) -> 
     ))
     rendered = checked(sc_compose.compose_file(compose_request)).rendered_text
     tomllib.loads(rendered)
-    output.write_text(rendered, encoding="utf-8")
+    # The binding omits the final newline that the sc-compose CLI prints.
+    output.write_text(rendered if rendered.endswith("\n") else rendered + "\n", encoding="utf-8")
 
 
 def main() -> int:

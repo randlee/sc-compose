@@ -251,19 +251,23 @@ def workspace_version(workspace_toml: Path) -> str:
 
     [project].workspace_toml names the single version source for a consumer:
     a Cargo workspace manifest ([workspace.package].version) for Rust
-    consumers, or a PEP 621 pyproject.toml ([project].version) for
+    consumers, a root Cargo package ([package].version) for a single-crate
+    consumer, or a PEP 621 pyproject.toml ([project].version) for
     pure-Python consumers with no Cargo workspace.
     """
     data = tomllib.loads(workspace_toml.read_text(encoding="utf-8"))
     cargo_version = data.get("workspace", {}).get("package", {}).get("version")
     if isinstance(cargo_version, str) and cargo_version:
         return cargo_version
+    package_version = data.get("package", {}).get("version")
+    if "workspace" not in data and isinstance(package_version, str) and package_version:
+        return package_version
     project_version = data.get("project", {}).get("version")
     if isinstance(project_version, str) and project_version:
         return project_version
     raise SystemExit(
         f"{workspace_toml}: version source must declare [workspace.package].version "
-        "(Cargo workspace) or [project].version (pyproject)"
+        "(Cargo workspace), [package].version (single-crate Cargo.toml), or [project].version (pyproject)"
     )
 
 
@@ -275,6 +279,8 @@ def _assert_workspace_inherited_version(workspace_toml: Path, relative_path: str
     path = _resolve_workspace_path(workspace_toml, relative_path)
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     value = data.get("package", {}).get("version")
+    if path.resolve() == workspace_toml.resolve() and "workspace" not in data:
+        return
     if "workspace" in data and path.resolve() != workspace_toml.resolve():
         actual = data["workspace"].get("package", {}).get("version") if isinstance(value, dict) else value
         if actual != workspace_version(workspace_toml):

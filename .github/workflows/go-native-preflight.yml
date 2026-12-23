@@ -301,6 +301,12 @@ jobs:
         run: >-
           maturin build --release --locked --manifest-path ${{ matrix.dist.cargo_manifest }} --out dist
           --compatibility manylinux2014 --zig
+      - name: Verify the declared ARM64 Linux wheel platform
+        if: ${{ matrix.coordinate.zig }}
+        run: >-
+          python3 .github/scripts/release_python.py --asset-dir dist
+          --platform manylinux_2_17_aarch64.manylinux2014_aarch64
+          --manifest release/publish-artifacts.toml
       # Python 3.11 (setup-python-release-build) installs every abi3-cp39 wheel and is the
       # interpreter ADR-0025 requires for the Windows ARM64 cp311 exception.
       - name: Install the exact wheel in a clean environment and run the binding regression

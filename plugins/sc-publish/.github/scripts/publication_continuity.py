@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tomllib
 
-from release_python import wheel_targets
+from release_python import platform_pattern, wheel_targets
 
 CHANNELS = {"pypi", "npm", "homebrew", "scoop", "winget"}
 KINDS = {"asset", "crate", "pypi", "npm", "go", "homebrew", "scoop", "winget"}
@@ -121,7 +121,7 @@ def planned_asset_patterns(manifest):
 
 def wheel_platform_pattern(manifest, distribution, wheel):
     if wheel["platform"]:
-        return re.escape(wheel["platform"])
+        return platform_pattern(wheel["platform"])
     if distribution.get("build_system") == "setuptools":
         return "any"
     raise ContinuityError("continuity requires explicit platform wheel declarations")
