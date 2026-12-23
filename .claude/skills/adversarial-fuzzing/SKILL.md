@@ -1,6 +1,6 @@
 ---
 name: adversarial-fuzzing
-version: 1.2.0
+version: 1.3.0
 description: Generate and triage adversarial templates, var-files, and rendering inputs against sc-compose by coordinating bounded background agents, differential and metamorphic checks, minimization, and regression-test promotion. Use when trying to break a rendering subsystem, validating a risky change, hunting parser/validator/rendering edge cases, or turning a confirmed fuzz failure into a unit or CLI test.
 ---
 
@@ -62,12 +62,13 @@ one PR is merged to its base branch that contains:
 - the campaign aggregation, `site/reports/<stem>/campaign.json`, in the shape
   under First-Campaign Checklist And Evidence;
 - its line in `site/reports/fuzz/index.html`;
-- every regression test the campaign promoted.
+- every regression test the campaign promoted;
+- any useful new or improved cases and drivers identified under `scripts/fuzz/probes/`.
 
 The base branch is the one that has the fuzzed code:
 
-- code already on `develop`: the PR targets `develop`, and may contain only the
-  report;
+- code already on `develop`: the PR targets `develop` and contains the report, promoted tests, and any
+  useful probe changes;
 - code not on `develop` yet: the PR targets the `integrate/phase-x` branch that
   has the code. The report reaches `develop` when that branch lands.
 
@@ -141,15 +142,28 @@ Changes to this skill always go through a PR.
 
 1. Verify the CLI dependencies above.
 2. Inspect the target subsystem, current tests, repository boundary rules, and
-   the requested baseline. Keep the user's existing changes intact.
+   the requested baseline. Keep the user's existing changes intact. Run the
+   central suite first, using already-built binaries and the campaign seed:
+
+   ```bash
+   python3 scripts/fuzz/run.py --head-cli <head-cli> --base-cli <base-cli> \
+     --head-python <head-python> --seed <seed> --cases <cases-per-worker> \
+     --probe all --out <campaign-dir>/suite
+   ```
+
+   Add `--roots <roots-json>` when the approved corpus inventory is available.
+   Without it, corpus is explicitly not run; never present it as a pass. Exit 0 means no candidates, 1 means candidates, and 2 means bad input or
+   a probe that failed. Missing roots do not change the exit of `--probe all`;
+   check the corpus status in `suite.json` and report it. Use `suite.json` and the per-probe
+   JSON files as the workers' starting evidence, then attack freely.
 3. Use the Agent Runner to invoke the registered
    `sc-adversarial-fuzz-coordinator` agent as the primary coordinator with the
    campaign contract. Do not invoke an unregistered agent path. End the prompt
-   with this instruction: "Commit the report package and promoted tests on a
+   with this instruction: "Commit the report package, promoted tests, and useful probe changes on a
    campaign branch, push it, and open a PR to `<base branch>`, the branch that
    holds the fuzzed code. Return only the rendered final report."
-4. Have the primary coordinator spawn a swarm of focused workers in the
-   background with `run_in_background: true`. Each worker gets a distinct fuzz
+4. Give workers the matching suite evidence, then have the primary coordinator
+   spawn focused workers in the background with `run_in_background: true`. Each worker gets a distinct fuzz
    task, runs one bounded fuzz test, and returns exactly one structured JSON
    result with its test inputs, iteration count, pass/fail counts, and any
    candidate finding.
@@ -201,8 +215,10 @@ Changes to this skill always go through a PR.
     never edit `site/reports/index.html` and never put hashes, paths or
     versions in the list. See `html-report/fuzz-run-agent-contract.md`,
     Report index.
-11. Write `campaign.json`, commit, push and open the PR, then return the rendered final report, as
-    described under Completion.
+11. Copy the `suite.json` object into `campaign.json` under `suite`. Add useful
+    new drivers or cases to `scripts/fuzz/probes/`. Commit them with the report
+    package and promoted tests, push and open the PR, then return the rendered
+    final report as described under Completion.
 
 ## Release-corpus gate (O.5)
 
@@ -216,9 +232,9 @@ owner and handoff action.
 For every usable root, enumerate hidden files with `rg --files --hidden
 -g '!.git'`, count the supported JSON-template suffixes, and record every
 path-level result. Search literal-quoted placeholders separately from bare
-complete-value placeholders. Keep the repository name, root, pinned commit,
-path, mode/annotation, diagnostic code, and migration owner in the durable
-evidence. External repositories are read-only; fixes are separate owner
+complete-value placeholders. Keep mode/annotation, diagnostic code, and migration owner in durable
+evidence, using public-safe labels. Keep private repository names, paths and
+pins only in the local inventory; never commit them in reports or probes. External repositories are read-only; fixes are separate owner
 worktrees and PRs.
 
 The release oracle has two independent assertions:
@@ -235,13 +251,14 @@ The release oracle has two independent assertions:
 
 The release report must distinguish `clean`, `intentional_boundary`, and
 `owned_actionable` findings. A root with owned findings may pass campaign
-execution only when each finding has a named owner, exact path, minimal
+execution only when each finding has a named owner, public-safe case identifier, minimal
 reproducer, expected oracle, observed result, reproduction count, and
 follow-up commit/PR requirement; it cannot produce an unconditional release
 recommendation. The release gate is green only when all pinned roots are
 available, parser-backed campaign cases pass, and no owned actionable finding
-remains. Keep the actual scanned count and root inventory in the report; do
-not repeat an estimated repository count as evidence.
+remains. Keep the actual scanned count and public-safe root labels in the report; retain
+private root paths in the local inventory only. Do not repeat an estimated
+repository count as evidence.
 
 ## Worker portfolio
 
@@ -381,6 +398,7 @@ The durable report must be a JSON object matching this contract:
     "per_worker_timeout_s": 120,
     "promote_regressions": true
   },
+  "suite": {"commit": "suite revision", "seed": 157, "cases": 100, "head": {}, "base": {}, "head_python": null, "probes": {}},
   "workers": [
     {
       "correlation_id": "shape-probe",
@@ -427,7 +445,8 @@ The durable report must be a JSON object matching this contract:
 }
 ```
 
-Order workers and findings deterministically by correlation ID and finding ID.
+The `suite` object is the actual suite.json object, not a fabricated summary.
+A campaign without it is incomplete. Order workers and findings deterministically by correlation ID and finding ID.
 `all_successful` is false for any worker failure or timeout. A report with no
 findings but incomplete execution is not a passing no-finding campaign.
 
@@ -441,5 +460,6 @@ findings but incomplete execution is not a passing no-finding campaign.
 - Never reset, clean, or overwrite the user's existing changes.
 - Remove temporary inputs and the campaign worktree only after the report PR is
   merged.
-- Commit only the report package, its index line and promoted tests. Never
-  commit production fixes in a campaign.
+- Commit the report package, its index line, promoted tests, and useful new
+  probe cases or drivers under `scripts/fuzz/probes/`. Never commit production
+  fixes, private repository names or paths, or home paths in a campaign.

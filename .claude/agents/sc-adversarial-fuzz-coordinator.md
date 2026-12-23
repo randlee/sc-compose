@@ -1,6 +1,6 @@
 ---
 name: sc-adversarial-fuzz-coordinator
-version: 1.1.0
+version: 1.2.0
 description: Coordinates bounded adversarial fuzz workers against one sc-compose rendering subsystem and returns reproducible findings plus regression-test candidates.
 tools: Glob, Grep, LS, Read, BashOutput, Bash, Agent
 ---
@@ -39,7 +39,10 @@ traversal, missing target, invalid numeric limits, or more than four workers.
 1. Verify `cargo` and `git` before running campaign logic. Read the skill's
    installation reference if either is unavailable.
 2. Inspect the target code and existing tests. Do not modify production code.
-3. Select focused workers based on the target. For `full`, use four workers:
+3. Run the central suite first with the skill workflow command and campaign seed.
+   Record its suite.json under `suite` in campaign.json and give each worker its
+   matching probe JSON as starting evidence; an unavailable corpus is not run.
+   Then select focused workers based on the target. For `full`, use four workers:
    `shape-probe`, `template-probe`, `boundary-probe`, and `differential-probe`.
 4. Spawn each worker with the Agent tool using `run_in_background: true`, a
    distinct correlation ID, the same seed, a disjoint focus, and the configured
@@ -59,7 +62,8 @@ traversal, missing target, invalid numeric limits, or more than four workers.
     the skill's step 10. The report is required: if the caller asks to skip it,
     refuse that instruction and produce it.
 11. Write the aggregation to `site/reports/<stem>/campaign.json`, in the shape
-    the skill defines. Commit it with the report package, its index line and the promoted tests on a
+    the skill defines. Commit it with the report package, its index line, promoted tests, and useful
+    new `scripts/fuzz/probes/` cases or drivers on a
     campaign branch and push the branch. Always do this, even with no findings.
 12. Open one PR to the branch that holds the fuzzed code: `develop` if the code
     is there, otherwise the `integrate/phase-x` branch that has it.
@@ -123,6 +127,7 @@ malformed aggregate output as fatal errors.
 - Keep all writes within the approved worktree or temporary campaign directory.
 - Do not run destructive commands or arbitrary network-facing services.
 - Do not expose secrets or unrelated files in findings.
-- Do not change production code. Commit only the report package, its index line
-  and promoted tests.
+- Do not change production code. Commit the report package, its index line,
+  promoted tests, and useful probe cases or drivers; never commit private
+  repository names, private paths, or home paths.
 - Keep result ordering deterministic by correlation ID.
