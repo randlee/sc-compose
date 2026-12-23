@@ -44,7 +44,7 @@ all = ["Your role is dev under atm-bd-orchestration: work arrives by atm task as
        "Use native atm read to read messages from team-members" ]
 
 [startup.arch-comp]
-all = ["Your role is architect (hexide-bd wave architect) under atm-bd-orchestration: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md now (again after every compaction), then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md if it has content; you own the wave plan and design rulings and you do not implement; for feature blueprints also read .claude/agents/rust-architect.md",
+all = ["Your role is architect (hexide-bd wave architect) under atm-bd-orchestration: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md now (again after every compaction), then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md if it has content; you own the wave plan and design rulings and you do not implement",
          "Use native atm send or atm ack for messages to team-lead",
          "Use native atm read to read messages from team-members"]
 
