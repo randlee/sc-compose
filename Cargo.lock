@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "clap",
  "clap_lex",
@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-config"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "sc-config",
  "sc-error",
@@ -757,7 +757,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-packs"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "sc-compose-config",
  "sc-composer",
@@ -770,7 +770,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-py"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "pyo3",
  "sc-compose-config",
@@ -785,7 +785,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-reports"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "glob",
  "sc-composer",
@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "sc-composer"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "minijinja",
  "quick-xml",
@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "process-wrap",
  "sc-composer",
@@ -831,7 +831,7 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads-python"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "pyo3",
  "sc-compose-config",
@@ -906,14 +906,14 @@ dependencies = [
 
 [[package]]
 name = "sc-sha"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "sc-sha-go"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "sc-sha",
  "serde",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "sc-sha-python"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "pyo3",
  "sc-sha",
