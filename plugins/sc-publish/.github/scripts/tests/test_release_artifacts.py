@@ -17,6 +17,7 @@ from threading import Thread
 from unittest.mock import patch
 
 import pytest
+from sc_compose_render import render_text
 from test_fail_closed_probes import extract_run_block
 
 
@@ -750,6 +751,20 @@ def test_validate_manifest_accepts_matching_python_release_shape(tmp_path: Path)
     result = run_validate_manifest(
         tmp_path,
         manifest_wheels=["ubuntu-latest", "macos-latest", "windows-latest"],
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "manifest validation passed" in result.stdout
+
+
+def test_validate_manifest_accepts_python_package_without_publish_label(tmp_path: Path) -> None:
+    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=["ubuntu-latest"])
+    declared = manifest.read_text(encoding="utf-8")
+    assert declared.count('publish = "pypi"\n') == 1
+    manifest.write_text(declared.replace('publish = "pypi"\n', ""), encoding="utf-8")
+
+    result = run_fixture_command(
+        tmp_path, "validate-manifest", "--workspace-toml", str(workspace), manifest=manifest
     )
 
     assert result.returncode == 0, result.stderr
@@ -2873,17 +2888,7 @@ def test_channel_recovery_workflows_require_a_published_release() -> None:
 def render_release_template(
     tmp_path: Path, template: str, variables: dict[str, object]
 ) -> str:
-    import sc_compose
-
-    request = sc_compose.ComposeRequest.create(
-        root=repo_root(),
-        mode=sc_compose.ComposeMode.file(template),
-        vars_input=variables,
-        policy=sc_compose.ComposePolicy.create(strict_undeclared_variables=False),
-    )
-    result = sc_compose.compose_file(request)
-    assert not isinstance(result, sc_compose.ScError), result
-    return result.rendered_text
+    return render_text(repo_root(), template, variables, strict=False)
 
 
 def assert_homebrew_formula_install_executes(formula: str) -> None:
@@ -3337,7 +3342,8 @@ def test_release_workflow_collects_wheels_without_redundant_zip_sweep() -> None:
 def test_release_workflow_rehearsal_mode_avoids_production_side_effects() -> None:
     text = release_workflow_text()
 
-    assert 'if [[ "${GO_ENABLED:-false}" != "true" && "$target" == "production" ]]; then' in text
+    assert 'if [[ "$target" == "production" ]]; then' in text
+    assert "          GO_ENABLED: ${{" not in text
     assert text.count("echo \"build_ref=$main_sha\" >> \"$GITHUB_OUTPUT\"") == 1
     assert "needs.gate-and-tag.outputs.release_target == 'production'" in text
 
@@ -4187,3 +4193,58 @@ cargo() { echo "cargo:$*"; }
     assert result.stdout.count("lookup:second:1.4.2") == 2
     assert "cargo:publish --manifest-path second.toml --locked" in result.stdout
     assert "--include-version" in text
+
+
+def test_single_crate_manifest_validates_and_checks_version(tmp_path: Path) -> None:
+    workspace, manifest = write_repo_fixture(tmp_path, manifest_wheels=[], include_python=False)
+    workspace.write_text('[package]\nname = "sc-composer"\nversion = "1.1.0"\n', encoding="utf-8")
+    content = manifest.read_text(encoding="utf-8")
+    content = content.replace('cargo_toml = "crates/sc-composer/Cargo.toml"', 'cargo_toml = "Cargo.toml"')
+    start = content.index('[[crates]]', content.index('[[crates]]') + 1)
+    end_match = re.search(r'(?m)^\[', content[start + 2:])
+    end = start + 2 + end_match.start() if end_match else len(content)
+    content = content[:start] + content[end:]
+    manifest.write_text(content, encoding="utf-8")
+    for command in ("validate-manifest", "verify-version-lockstep"):
+        result = subprocess.run(
+            [sys.executable, str(scripts_root() / "release_artifacts.py"), command,
+             "--manifest", str(manifest), "--workspace-toml", str(workspace)],
+            cwd=tmp_path, text=True, capture_output=True, check=False,
+            timeout=TEST_COMMAND_TIMEOUT_SECONDS,
+        )
+        assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("package_version", ["1.1.0", "1.2.0"])
+def test_workspace_root_package_literal_version_is_rejected(
+    tmp_path: Path, package_version: str
+) -> None:
+    workspace = tmp_path / "Cargo.toml"
+    workspace.write_text(
+        '[workspace]\n[workspace.package]\nversion = "1.1.0"\n'
+        f'[package]\nname = "root"\nversion = "{package_version}"\n',
+        encoding="utf-8",
+    )
+    manifest = tmp_path / "publish-artifacts.toml"
+    manifest.write_text(
+        '[[crates]]\nartifact = "root"\npackage = "root"\n'
+        'cargo_toml = "Cargo.toml"\npublish_order = 1\nwait_after_publish_seconds = 0\n',
+        encoding="utf-8",
+    )
+    result = run_verify_version_lockstep(workspace, manifest)
+    assert result.returncode != 0
+    assert "[package].version must inherit workspace.package.version" in result.stderr
+
+
+def test_workspace_root_without_workspace_version_is_rejected(tmp_path: Path) -> None:
+    workspace = tmp_path / "Cargo.toml"
+    workspace.write_text('[workspace]\n[package]\nname = "root"\nversion = "1.1.0"\n', encoding="utf-8")
+    manifest = tmp_path / "publish-artifacts.toml"
+    manifest.write_text(
+        '[[crates]]\nartifact = "root"\npackage = "root"\n'
+        'cargo_toml = "Cargo.toml"\npublish_order = 1\nwait_after_publish_seconds = 0\n',
+        encoding="utf-8",
+    )
+    result = run_verify_version_lockstep(workspace, manifest)
+    assert result.returncode != 0
+    assert "version source must declare [workspace.package].version" in result.stderr

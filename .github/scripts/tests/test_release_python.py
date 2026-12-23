@@ -242,3 +242,61 @@ def test_every_release_maturin_pin_meets_the_consumer_floor():
                              (root / name).read_text()) for name in sources}
     assert all(pins.values()), pins
     assert {version for found in pins.values() for version in found} == {"1.16.0"}, pins
+
+
+_COMPOUND_PLATFORM = "manylinux_2_17_aarch64.manylinux2014_aarch64"
+_PLATFORM_CASES = [
+    (_COMPOUND_PLATFORM, True),
+    ("manylinux2014_aarch64.manylinux_2_17_aarch64", True),
+    ("manylinux_2_17_aarch64", False),
+    ("manylinux2014_aarch64", False),
+    (_COMPOUND_PLATFORM + ".linux_aarch64", False),
+    ("manylinux_2_17_x86_64.manylinux2014_x86_64", False),
+]
+
+
+def _compound_distribution():
+    return {"name": "example", "sdist": False, "wheels": [
+        {**TARGETS[1], "platform": _COMPOUND_PLATFORM, "manylinux": "2_17"},
+    ]}
+
+
+@pytest.mark.parametrize("built,accepted", _PLATFORM_CASES)
+def test_continuity_main_matches_platform_tag_sets(tmp_path, monkeypatch, built, accepted):
+    import release_python
+    manifest = tmp_path / "manifest.toml"
+    manifest.write_text("[publication_continuity]\n")
+    (tmp_path / ("example-1.2.3-cp39-abi3-" + built + ".whl")).touch()
+    monkeypatch.setattr(sys, "argv", ["release_python", "--asset-dir", str(tmp_path),
+                        "--platform", _COMPOUND_PLATFORM, "--manifest", str(manifest)])
+    if accepted:
+        release_python.main()
+    else:
+        with pytest.raises(SystemExit, match="built wheel does not match declared platform"):
+            release_python.main()
+
+
+@pytest.mark.parametrize("built,accepted", _PLATFORM_CASES)
+def test_continuity_verify_platforms_matches_exact_tag_sets(built, accepted):
+    wheel = Path("example-1.2.3-cp39-abi3-" + built + ".whl")
+    if accepted:
+        verify_platforms(_compound_distribution(), [wheel], continuity=True)
+    else:
+        with pytest.raises(ValueError, match="unique targets"):
+            verify_platforms(_compound_distribution(), [wheel], continuity=True)
+
+
+@pytest.mark.parametrize("built,accepted", _PLATFORM_CASES)
+def test_explicit_asset_pattern_matches_tag_orders_with_grep_ere(built, accepted):
+    import re
+    import subprocess
+    from release_python import explicit_asset_patterns
+    manifest = {"publication_continuity": {}, "python_distributions": [_compound_distribution()]}
+    pattern, = explicit_asset_patterns(manifest)
+    assert "(?:" not in pattern
+    name = "example-1.2.3-cp39-abi3-" + built + ".whl"
+    assert bool(re.fullmatch(pattern, name)) is accepted
+    matched = subprocess.run(["grep", "-E", "--", pattern], input=name + "\n",
+                             text=True, capture_output=True, check=False)
+    assert matched.returncode == (0 if accepted else 1), matched.stderr
+    assert matched.stdout == (name + "\n" if accepted else "")

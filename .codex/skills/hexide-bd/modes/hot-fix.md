@@ -18,7 +18,7 @@ Routed from `../SKILL.md` (`/hexide-bd hot-fix`). An expedited phase for one or 
 
 0. **Phase start.** Render `.atm-bd/phase-<next>.toml` from `<harness>/skills/hexide-bd-lite/references/phase.toml.j2` with sc-compose and run `atm-bd start --phase <next>` (`../../hexide-bd-planning/references/start-and-transition.md`, step 6) before pouring.
 <!-- Profile-local role path awaits https://github.com/randlee/atm-bd/issues/490; migrate to the base and remove this comment when the fixing release lands. -->
-1. **Pour.** The lead pours `hexide-hotfix` (`.atm-bd/hexide-bd-lite/roles/lead.md`, Hot-fix pour) with `issues` (`id`, `title`, `description`, `dev`, `path`).
+1. **Pour.** The lead pours `hexide-hotfix` (`.atm-bd/hexide-bd-lite/roles/lead.md`, Hot-fix pour) with `issues` (`id`, `title`, `description`, `dev`, `path`, `line_budget`, `paths`, `commands`).
 2. **Clear issues: devs start at once.** Each clear issue gets a dev bead: reproduce, fix with a regression test, on the phase branch (`<harness>/skills/hexide-bd-lite/references/dev-assignment.xml.j2`).
 3. **Architect plan, in parallel** (`<harness>/skills/hexide-bd-lite/references/architect-hotfix-plan-assignment.xml.j2`). Pre-emptively, the architect deploys a `hexide-bd-reviewer` sub-agent to look for overlap in design with current or past work, including resurrecting work recently eliminated. Then the architect analyzes the proposed solution against the current architecture and repo goals, and accepts, reshapes or rejects each issue.
 4. **QA reviews the plan** (`<harness>/skills/hexide-bd-lite/references/qa-plan-review-assignment.xml.j2`); findings are beads under the phase root.

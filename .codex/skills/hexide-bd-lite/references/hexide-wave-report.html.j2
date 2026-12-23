@@ -69,6 +69,7 @@ defaults:
       <div class="card"><div class="big">{{ ph.headline.prod_delta | e }}</div>production lines ({{ ph.headline.prod_base | e }} &rarr; {{ ph.headline.prod_final | e }}, sc-lint)</div>
 {% endif %}
       <div class="card"><div class="big">{{ ph.headline.dev_hours | e }} h</div>agent dev/fix time</div>
+{% if ph.headline.history | default('') %}<p>history unavailable: blocked hours omitted</p>{% endif %}
 {% if 'start' in ph and 'end' in ph and 'wall_h' in ph %}
       <div class="card"><div class="big">{{ ph.wall_h | e }} h</div>wall time ({{ ph.start | e }} &rarr; {{ ph.end | e }})</div>
 {% endif %}
@@ -110,7 +111,9 @@ defaults:
       <tbody><tr>{% for a in ph.agents %}<td>{{ a.dev_h | e }} h</td>{% endfor %}</tr></tbody>
     </table>
 {% if ph.phase_report is defined %}
+{% if ph.phase_report[:12] == 'unavailable:' %}<p>Phase report {{ ph.phase_report | e }}</p>{% else %}
     <p><a href="{{ ph.phase_report | e }}">Phase timeline and report</a></p>
+{% endif %}
 {% endif %}
   </section>
 

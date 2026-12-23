@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from itertools import permutations
 from pathlib import Path
 import re
 import tomllib
@@ -81,6 +82,16 @@ def cmd_python_wheel_matrix(args):
     return 0
 
 
+def platform_pattern(platform):
+    """Match a declared platform in any order: compressed wheel tags are a set."""
+    return "(" + "|".join(re.escape(".".join(tags)) for tags in permutations(platform.split("."))) + ")"
+
+
+def platform_matches(platform, path, *, continuity=False):
+    declared, built = set(platform.split(".")), set(path.stem.rsplit("-", 1)[-1].split("."))
+    return built == declared if continuity else declared <= built
+
+
 def explicit_asset_patterns(manifest):
     for distribution in manifest.get("python_distributions", []):
         targets = [item for item in wheel_targets(distribution, continuity="publication_continuity" in manifest) if item["platform"]]
@@ -88,7 +99,7 @@ def explicit_asset_patterns(manifest):
             continue
         name = re.escape(distribution["name"].replace("-", "_"))
         for item in targets:
-            yield "^" + name + r"-.*-" + re.escape(item["platform"]) + r"\.whl$"
+            yield "^" + name + r"-.*-" + platform_pattern(item["platform"]) + r"\.whl$"
         if distribution["sdist"]:
             yield "^" + re.escape(distribution["name"]).replace(r"\-", "[-_]") + r"-.*\.tar\.gz$"
 
@@ -99,8 +110,7 @@ def verify_platforms(distribution, paths, *, continuity=False):
         return
     found = set()
     for path in paths:
-        tags = {path.stem.rsplit("-", 1)[-1]} if continuity else set(path.stem.rsplit("-", 1)[-1].split("."))
-        matched = expected & tags
+        matched = {platform for platform in expected if platform_matches(platform, path, continuity=continuity)}
         if len(matched) != 1 or found & matched:
             raise ValueError("Python wheel platforms do not match declared unique targets")
         found |= matched
@@ -116,8 +126,7 @@ def main():
     args = parser.parse_args()
     continuity = bool(args.manifest and "publication_continuity" in tomllib.loads(Path(args.manifest).read_text()))
     paths = list(args.asset_dir.glob("*.whl"))
-    tags = ({paths[0].stem.rsplit("-", 1)[-1]} if continuity else set(paths[0].stem.rsplit("-", 1)[-1].split("."))) if len(paths) == 1 else set()
-    if len(paths) != 1 or args.platform not in tags:
+    if len(paths) != 1 or not platform_matches(args.platform, paths[0], continuity=continuity):
         raise SystemExit("built wheel does not match declared platform")
 
 

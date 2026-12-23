@@ -4,10 +4,25 @@
 import configparser
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 
+# ADR-ABD-0001: use the primary checkout; on failure return the directory itself, like the global hook
+def repo_root(path, primary=True):
+    git = ["git", "-C", str(path), "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]
+    try:
+        out = subprocess.run(git, check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    except Exception:  # noqa: BLE001 - git lookup failure falls back to the supplied directory
+        return Path(path).resolve()
+    lines = out.stdout.splitlines()
+    if out.returncode or len(lines) != 2:
+        return Path(path).resolve()
+    return Path(lines[1]).parent if primary and lines[1].endswith("/.git") else Path(lines[0])
+
+
+# REQ-ABD-0081: the version-specific virtual environment named by the profile's SKILL.md version
 def selected(repo, profile=None):
     profile = profile or os.environ.get("ATM_BD_PROFILE")
     if not profile:
@@ -53,7 +68,8 @@ def selected(repo, profile=None):
 
 if __name__ == "__main__":
     try:
-        print(selected(Path.cwd(), sys.argv[1] if len(sys.argv) > 1 else None))
+        # ADR-ABD-0001: select the environment from the primary checkout
+        print(selected(repo_root(Path.cwd()), sys.argv[1] if len(sys.argv) > 1 else None))
     except (OSError, ValueError, configparser.Error) as error:
         print(str(error), file=sys.stderr)
         sys.exit(2)

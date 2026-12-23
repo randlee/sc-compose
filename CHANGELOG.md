@@ -5,7 +5,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.10.0] - 2026-12-21
+## [1.10.1] - 2026-12-23
+
+First published release of the 1.10 line. It contains everything listed
+under 1.10.0. Upgrading from 1.9: follow the 1.10.0 upgrade notes below.
+
+### Fixed
+
+- The release check accepts Linux ARM64 wheels whichever way the build tool orders their two platform tags.
+- The release tag is created only after every build has passed.
+
+## [1.10.0] - Not released
+
+Tag v1.10.0 exists, but nothing was published: the release run stopped
+because its check rejected the Linux ARM64 wheel names. Use 1.10.1.
 
 ### Upgrading from 1.9
 

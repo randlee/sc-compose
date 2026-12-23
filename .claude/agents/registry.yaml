@@ -149,6 +149,9 @@ agents:
     path: agents/hexide-bd-churn.md
     generated_by: atm-bd
     version: 0.1.0
+  hexide-bd-records-reader:
+    version: 0.1.0
+    path: agents/hexide-bd-records-reader.md
 skills:
   team-lead:
     version: 0.2.0

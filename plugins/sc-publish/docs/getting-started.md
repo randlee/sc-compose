@@ -52,9 +52,9 @@ Commit the installed files. Release workflows run the kit from the release tag, 
 
 ## Cargo layout
 
-- `workspace_toml` names the root `Cargo.toml`. It needs a `[workspace]` table and `[workspace.package].version`. That is the release version. A single-crate `Cargo.toml` without `[workspace]` fails.
-- List every `cargo_toml` directory literally in `[workspace].members`. A glob such as `"crates/*"` fails `validate-manifest`.
-- Every `"publish": true` crate sets `version.workspace = true`. A literal version passes `validate-manifest` but fails `verify-version-lockstep`.
+- `workspace_toml` names the root `Cargo.toml`. A workspace uses `[workspace.package].version` as its release version. A single-crate project may instead use `[package].version` in that root manifest.
+- List every non-root `cargo_toml` directory literally in `[workspace].members`. A glob such as `"crates/*"` fails `validate-manifest`; a root package needs no members entry.
+- Every `"publish": true` workspace member sets `version.workspace = true`. A root package with no `[workspace]` may declare the release version directly in `[package].version`; a root package with `[workspace]` must use `version.workspace = true`.
 - Commit `Cargo.lock`. Preflight runs `cargo package --locked` and releases run `cargo publish --locked`.
 
 ```toml
@@ -141,12 +141,12 @@ Each block merges into the minimum JSON. `project` and `channels` blocks add key
 
 One channel covers both. The `testpypi` release target uploads to TestPyPI as a rehearsal. Production PyPI publishes from `pypi-publish.yml` after the immutable Release exists.
 
-**JSON:** each distribution needs a `python_packages` entry with the same `package` name. Use `cargo_manifest` for maturin, or `"build_system": "setuptools"` instead. `wheels` lists GitHub runner labels. A wheels-only project sets `"release_binaries": []`.
+**JSON:** each distribution needs a `python_packages` entry with the same `package` name. Declaring `channels.pypi` is what publishes to PyPI; the optional `publish` string on a package is a label the kit does not read. Use `cargo_manifest` for maturin, or `"build_system": "setuptools"` instead. `wheels` lists GitHub runner labels. A wheels-only project sets `"release_binaries": []`.
 
 ```json
 {
   "python_packages": [
-    {"artifact": "example-py-wheel", "package": "example-py", "manifest": "crates/example-py/pyproject.toml", "module": "example_py", "publish": "pypi"}
+    {"artifact": "example-py-wheel", "package": "example-py", "manifest": "crates/example-py/pyproject.toml", "module": "example_py"}
   ],
   "python_distributions": [
     {"name": "example-py", "source": "crates/example-py", "cargo_manifest": "crates/example-py/Cargo.toml", "module_path": "crates/example-py", "sdist": true, "wheels": ["ubuntu-latest", "macos-latest", "windows-latest"]}

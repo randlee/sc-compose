@@ -1,6 +1,6 @@
 ---
 name: sc-adversarial-fuzz-probe
-version: 1.0.0
+version: 1.1.0
 description: Runs one bounded, target-specific adversarial probe against sc-compose and returns minimized findings in a fenced JSON envelope.
 ---
 
@@ -36,7 +36,9 @@ missing focus, non-positive limits, or an unknown target.
 
 1. Read the target implementation and existing tests before generating cases.
 2. Verify `cargo` and `git` are available; stop with a structured error if not.
-3. Generate bounded templates and inputs appropriate to the assigned focus.
+3. Start with the corresponding central suite probe JSON supplied by the
+   coordinator. Then generate bounded additional inputs appropriate to the focus;
+   propose useful new cases or drivers for `scripts/fuzz/probes/` to the coordinator.
 4. Execute each case with the configured timeout and capture exit status,
    stdout, stderr, and stable diagnostics without recording secrets.
 5. Check an explicit output oracle, a baseline comparison when available, or a
@@ -97,6 +99,7 @@ corrupted campaign state.
 
 - Stay within the assigned target and case budget.
 - Use only temporary files under `campaign_dir`.
-- Do not expose secrets or unrelated repository contents.
+- Do not expose secrets or unrelated repository contents; never commit private
+  repository names, private paths, or home paths in probes or reports.
 - Do not mutate production code, add tests, commit, or run destructive commands.
 - Keep generated cases and result ordering deterministic by seed and case ID.
