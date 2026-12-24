@@ -1,0 +1,16 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": [
+  "phase ac, c34ef15d..a3cc8279"
+ ],
+ "frozen_head": "a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e",
+ "crates": [],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [],
+ "summary": "PASS for landing on develop. No finding is open: comp-phase-ac.1 to .8 are closed, and this review adds none. Decider: arch-comp, comp-phase-ac.phase_end-architect_final_review.\n\nChecked at a3cc8279: the whole production diff; every changed and removed test line; the record changes (ADR-0026 D10 and D13, FR-7, FR-8b, FR-14, FR-24.2); CI 20 of 20 successful; a clean trial merge with develop. No test was removed: test_render_template_bytes_equal_the_cli_render_of_a_newline_terminated_template was renamed and now states D13. Changed expected values differ by the final line break, apart from one JSON error column that moves by the one-location rule (D10). No ignored test, sleep or lint exception was added. The v1.7.0 goldens are unchanged; the comparison adds the one approved line break.\n\nProbed with the built CLI: LF, CRLF, no final newline and a final block tag follow D13; the CDATA warning inside an included file names that file, its line and the include chain; 50,000 tags in one value render in 0.02 s.\n\nAccepted, no bead: the one-location change made validation of many different unbound variables slower. Debug build, before and after the phase: 4,000 variables 0.63 s and 1.70 s; 20,000 variables 23.1 s and 52.5 s. The released 1.9.0 needs 4.5 s for 20,000. The position function alone, optimized, takes 0.5 s for 20,000 positions in a 400 KB text, so I expect roughly a tenth more in a release build; I did not measure the phase head as a release build. Validation was already quadratic there from other code, and a real template has far fewer variables.\n\nDecisions made in the phase: line breaks (D13), one location function (D10), warning design for #607, CDATA rule (FR-8b), all approved by Rand on 2026-12-24; refused the fix proposed in comp-phase-ac.8; added wave 4 for one fix.\n\nRemoval table: no removal findings. 1.11.0 must not be published until the reporting team accepts sc-error (Rand, 2026-12-24)."
+}
