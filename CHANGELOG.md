@@ -27,6 +27,7 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 ### Changed
 
 - `sc-error`, `sc-composer`, `sc-composer-beads`, `sc-compose-reports` and `sc-sha` build with Rust 1.94.1, down from 1.98.1. `sc-compose`, `sc-compose-config`, `sc-compose-packs` and the two template wheels still need 1.98.1, because `sc-config` declares it.
+- Release binaries, wheels and the Go native libraries are built with Rust 1.101.0.
 
 ### Fixed
 

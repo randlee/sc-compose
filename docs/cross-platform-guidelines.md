@@ -13,7 +13,7 @@
    is cfg-gated accordingly.
 7. Keep the documented Rust toolchain floor consistent across workspace files.
    The workspace minimum is Rust `1.94.1`, the oldest version its library
-   consumers build with. Development and CI use `1.98.1`; CI also checks the
+   consumers build with. Development and CI use `1.101.0`; CI also checks the
    workspace with the minimum. The crates that link `sc-config`, including the
    CLI and the Python wheels, need `1.98.1`, because `sc-config` declares it.
 

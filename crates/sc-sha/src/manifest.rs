@@ -120,6 +120,37 @@ impl TryFrom<&str> for ManifestSchemaVersion {
     }
 }
 
+/// One unique source node and its already-calculated file identity.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct ResolvedTemplateNode {
+    /// Tagged canonical source identity.
+    pub source: CanonicalSource,
+    /// Per-file normalized text identity.
+    pub content_hash: crate::TemplateSha256,
+}
+
+/// One ordered include occurrence in a resolved manifest.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct ResolvedIncludeEdge {
+    /// The including source.
+    pub parent: CanonicalSource,
+    /// The included source.
+    pub child: CanonicalSource,
+    /// Stable occurrence ordinal supplied by the resolver.
+    pub occurrence: u32,
+}
+
+/// A caller-supplied, ordered, de-duplicated resolved template manifest.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct ResolvedTemplateManifest {
+    /// Manifest framing schema.
+    pub schema: ManifestSchemaVersion,
+    /// Unique nodes in resolver-defined canonical order.
+    pub nodes: Vec<ResolvedTemplateNode>,
+    /// Include occurrences in resolver-defined order.
+    pub edges: Vec<ResolvedIncludeEdge>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -164,35 +195,4 @@ mod tests {
             Err(CanonicalSourceError::InvalidRepresentation)
         );
     }
-}
-
-/// One unique source node and its already-calculated file identity.
-#[derive(Debug, Clone, Eq, PartialEq)]
-pub struct ResolvedTemplateNode {
-    /// Tagged canonical source identity.
-    pub source: CanonicalSource,
-    /// Per-file normalized text identity.
-    pub content_hash: crate::TemplateSha256,
-}
-
-/// One ordered include occurrence in a resolved manifest.
-#[derive(Debug, Clone, Eq, PartialEq)]
-pub struct ResolvedIncludeEdge {
-    /// The including source.
-    pub parent: CanonicalSource,
-    /// The included source.
-    pub child: CanonicalSource,
-    /// Stable occurrence ordinal supplied by the resolver.
-    pub occurrence: u32,
-}
-
-/// A caller-supplied, ordered, de-duplicated resolved template manifest.
-#[derive(Debug, Clone, Eq, PartialEq)]
-pub struct ResolvedTemplateManifest {
-    /// Manifest framing schema.
-    pub schema: ManifestSchemaVersion,
-    /// Unique nodes in resolver-defined canonical order.
-    pub nodes: Vec<ResolvedTemplateNode>,
-    /// Include occurrences in resolver-defined order.
-    pub edges: Vec<ResolvedIncludeEdge>,
 }
