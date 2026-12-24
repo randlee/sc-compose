@@ -163,11 +163,13 @@ An include target that cannot be read as valid text fails with
 Added 2026-12-24 (issue #1144). It supersedes the trimming clause recorded with
 the D8 line-endings exception, for the final line break only.
 
-- When the rendered body ends with a line break, the output ends with exactly
-  one line break of the same kind: LF stays LF, CRLF stays CRLF. Further
-  trailing whitespace and blank lines are still removed.
-- When the rendered body does not end with a line break, none is added to a
+- When the template text ends with a line break, the output ends with exactly
+  one line break of the same kind: LF stays LF, CRLF stays CRLF. This holds
+  also when the last line is a block tag, whose own line break the engine
+  removes. Further trailing whitespace and blank lines are still removed.
+- When the template text does not end with a line break, none is added to a
   file or to a returned body.
+- Output that is empty after trimming stays empty.
 - This applies to `--output` files, the `--json` body and the text returned by
   the library and the wheel, with or without frontmatter and includes.
 - Terminal output still ends with one line break. One is added only when the
