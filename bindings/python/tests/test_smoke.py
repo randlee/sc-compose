@@ -1675,3 +1675,15 @@ def test_scerror_hints_preserve_copy_isolation() -> None:
     another_copy = error.hints
     another_copy.clear()
     assert error.hints == expected
+
+
+def test_compose_reports_escaped_markup_warning(tmp_path: Path) -> None:
+    write(tmp_path / "markup.html.j2", "<p>{{ value }}</p>")
+    request = make_file_request(tmp_path, "markup.html.j2", vars_input={"value": "<b>x</b>"})
+    result = sc_compose.compose(request)
+    assert result.rendered_text == "<p>&lt;b&gt;x&lt;/b&gt;</p>"
+    warnings = [item for item in result.warnings if item.code == "WARN_RENDER_ESCAPED_MARKUP"]
+    assert len(warnings) == 1
+    assert warnings[0].message == "`value` contains markup and was escaped"
+    assert warnings[0].line == 1
+    assert warnings[0].column == 7

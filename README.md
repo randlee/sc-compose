@@ -54,6 +54,10 @@ sc-compose render --file hello.txt.j2 --var name=World
 
 ## Feature Highlights
 
+.html, .htm, .xml and .xhtml templates automatically escape markup values. Use
+`| safe` for trusted markup or `| e` to explicitly keep escaping and silence
+the escaped-markup warning.
+
 ### Compose Templates from Shared Fragments
 
 Place shared conventions in one file. Reference them from everywhere. Edit

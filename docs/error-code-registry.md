@@ -40,6 +40,7 @@ table is kept as history; do not emit these codes.
 | `ERR_VAL_DUPLICATE` | `VALIDATION` | error | duplicate frontmatter variable declaration | frontmatter normalization, validation pipeline |
 | `WARN_VAL_CONFLICTING_DEFAULT_SECTIONS` | `NOTICE` | warning | frontmatter declared both `defaults` and `input_defaults`; `input_defaults` overrides overlaps | frontmatter normalization, validation pipeline |
 | `WARN_LINT_REDUNDANT_FILTER_CHAIN` | `NOTICE` | warning | template applies the redundant `frontmatter_safe | yaml_safe` filter chain | CLI `validate --lint` |
+| `WARN_RENDER_ESCAPED_MARKUP` | `NOTICE` | warning | a markup value was escaped in an HTML or XML template | CLI `render` |
 | `WARN_JSON_LEGACY_ESCAPE_MODE` | `NOTICE` | warning | explicit legacy mode or a quoted JSON placeholder needs migration guidance | validation and CLI `validate --lint` |
 | `WARN_JSON_QUOTED_PLACEHOLDER` | `NOTICE` | warning | a quoted JSON expression is too complex to classify safely | CLI `validate --lint`, `template-contracts` |
 | `ERR_JSON_MODE_CONTRACT` | `VALIDATION` | error | an auto-mode quoted scalar placeholder is incompatible with complete-value JSON interpolation | CLI `validate --lint`, `template-contracts` |

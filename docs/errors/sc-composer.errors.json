@@ -325,6 +325,22 @@
     },
     {
       "class": "NOTICE",
+      "code": "WARN_RENDER_ESCAPED_MARKUP",
+      "crate": "sc-composer",
+      "description": "A value containing markup was inserted into an HTML or XML template and escaped, so readers see the tags as text. Add the safe filter for trusted markup, or the e filter to state that escaping is intended.",
+      "hint": "If the value is trusted markup, add `| safe`. If it should appear as text, add `| e`; that also stops this warning.",
+      "message": "`{expression}` contains markup and was escaped",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "expression"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
       "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
       "crate": "sc-composer",
       "description": "The template uses legacy JSON escape mode. Migrate to bare placeholders in auto mode.",

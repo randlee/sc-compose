@@ -34,7 +34,10 @@ pub(crate) enum Command {
     Lint(LintArgs),
     #[command(about = "Show a feature manual, or list available manual topics")]
     Help(HelpArgs),
-    #[command(about = "Render a template or resolved profile")]
+    #[command(
+        about = "Render a template or resolved profile",
+        long_about = "Render a template or resolved profile. .html, .htm, .xml and .xhtml templates escape markup. Use | safe for trusted markup or | e for intended escaping."
+    )]
     #[command(arg(pass_arg()))]
     Render(RenderArgs),
     #[command(about = "Resolve a profile name to a concrete template path")]

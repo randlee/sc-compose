@@ -62,8 +62,13 @@ pub(super) fn finish_render(
         || {
             if args.dry_run {
                 emit_render_dry_run(resolved_path, rendered_text, &output, warnings)?;
-            } else if output_path.is_none() {
-                emit_stdout(&checked, add_stdout_newline)?;
+            } else {
+                if output_path.is_none() {
+                    emit_stdout(&checked, add_stdout_newline)?;
+                }
+                for warning in warnings {
+                    eprintln!("{}", diagnostic_text(warning));
+                }
             }
             Ok(())
         },

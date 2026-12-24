@@ -136,7 +136,7 @@ fn compose_expanded(
     observer.on_validation_outcome(&validation_outcome);
     fail_if_invalid(validation_outcome.errors)?;
 
-    let (rendered_text, failing_pass) = render_expanded(
+    let rendered = render_expanded(
         request,
         observer,
         &expanded,
@@ -145,6 +145,11 @@ fn compose_expanded(
         &validation_report.resolve_result.resolved_path,
         variable_delimiters,
     )?;
+    let PassRenderResult {
+        body: rendered_text,
+        failing_pass,
+        warnings: render_warnings,
+    } = rendered;
     report_rendered_bytes(observer, rendered_text.len());
     let rendered_text = assemble_composed_output(&rendered_text, request, &expanded.text);
 
@@ -154,7 +159,11 @@ fn compose_expanded(
         resolved_files: expanded.resolved_files,
         resolve_result: validation_report.resolve_result,
         variable_sources: validation_state.variable_sources,
-        warnings: validation_outcome.warnings,
+        warnings: validation_outcome
+            .warnings
+            .into_iter()
+            .chain(render_warnings)
+            .collect(),
         composition_fingerprint: expanded.composition_fingerprint,
     })
 }
@@ -188,7 +197,7 @@ fn render_expanded(
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
     variable_delimiters: Option<(&str, &str)>,
-) -> Result<(String, Option<u8>), ComposeError> {
+) -> Result<PassRenderResult, ComposeError> {
     let root_passes = expanded.root_passes(&[resolved_path]);
     let json_escape_mode =
         expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
@@ -215,7 +224,7 @@ fn render_expanded(
             validation_state,
             resolved_path,
         );
-        let passes = render_all_with_observer(
+        render_all_with_observer(
             (root_passes, &expanded.text),
             &contexts,
             (&template_name, Some(resolved_path)),
@@ -223,30 +232,27 @@ fn render_expanded(
             &locate,
             json_escape_mode,
             Some(OutputFormat::from_template_path(resolved_path)),
-        )?;
-        (passes.body, passes.failing_pass)
+        )?
     } else {
         let renderer = if let Some((open, close)) = variable_delimiters {
             Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)
         };
-        (
-            renderer
-                .render_named(
-                    &template_name,
-                    &expanded.text,
-                    build_render_context(validation_state, resolved_path),
-                )
-                .map_err(locate)
-                .inspect_err(|error| {
-                    observer.on_render_outcome(&RenderOutcomeEvent {
-                        rendered_bytes: None,
-                        code: Some(error.code()),
-                    });
-                })?,
-            None,
-        )
+        let context = build_render_context(validation_state, resolved_path);
+        let (body, warnings) = renderer
+            .render_warned(&template_name, &expanded.text, &context, &locate)
+            .inspect_err(|error| {
+                observer.on_render_outcome(&RenderOutcomeEvent {
+                    rendered_bytes: None,
+                    code: Some(error.code()),
+                });
+            })?;
+        PassRenderResult {
+            body,
+            failing_pass: None,
+            warnings,
+        }
     };
     Ok(rendered)
 }
@@ -403,6 +409,7 @@ fn render_all_with_observer(
     let mut body = source_body.to_owned();
     let mut failing_pass = None;
     let mut first_pass = true;
+    let mut warnings = Vec::new();
     for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
@@ -426,23 +433,25 @@ fn render_all_with_observer(
         let render_context = pass_render_context(frontmatter, variables);
 
         observer.on_pass_start(&PassStartEvent::new(header_pass_number));
-        body = renderer
-            .render_named(template_name, &protected_body, render_context)
-            .map_err(|error| {
-                // Only the first pass renders the expanded source text; later
-                // passes render the previous pass's output.
-                if first_pass {
-                    locate_first_pass(error)
-                } else {
-                    crate::render_error::in_pass_input(error, header_pass_number, template_path)
-                }
-            })
+        let locate = |error| {
+            // Only the first pass renders the expanded source text; later
+            // passes render the previous pass's output.
+            if first_pass {
+                locate_first_pass(error)
+            } else {
+                crate::render_error::in_pass_input(error, header_pass_number, template_path)
+            }
+        };
+        let (pass_body, pass_warnings) = renderer
+            .render_warned(template_name, &protected_body, &render_context, &locate)
             .inspect_err(|error| {
                 observer.on_render_outcome(&RenderOutcomeEvent {
                     rendered_bytes: None,
                     code: Some(error.code()),
                 });
             })?;
+        body = pass_body;
+        warnings.extend(pass_warnings);
         if failing_pass.is_none()
             && output_format == Some(OutputFormat::Json)
             && check_rendered_output(OutputFormat::Json, Path::new(template_name), &body).is_err()
@@ -453,7 +462,11 @@ fn render_all_with_observer(
         first_pass = false;
     }
 
-    Ok(PassRenderResult { body, failing_pass })
+    Ok(PassRenderResult {
+        body,
+        failing_pass,
+        warnings,
+    })
 }
 
 fn pass_render_context(
@@ -473,6 +486,7 @@ fn pass_render_context(
 struct PassRenderResult {
     body: String,
     failing_pass: Option<u8>,
+    warnings: Vec<crate::Diagnostic>,
 }
 
 /// Combine rendered content with optional guidance and user-prompt blocks.

@@ -409,6 +409,9 @@
     "WARN_LINT_REDUNDANT_FILTER_CHAIN": {
       "exit_status": 0
     },
+    "WARN_RENDER_ESCAPED_MARKUP": {
+      "exit_status": 0
+    },
     "WARN_VAL_CONFLICTING_DEFAULT_SECTIONS": {
       "exit_status": 0
     }
