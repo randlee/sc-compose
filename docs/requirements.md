@@ -428,7 +428,9 @@ Referenced-but-unbound tokens are a separate axis from undeclared tokens:
   2. path relative to the configured root.
 - `@<path>` is the only file include. A Jinja `{% include %}` never reads a file;
   it finds only templates the caller supplied in memory. Its not-found error
-  must point the author to `@<path>` (issue #1228).
+  must point the author to `@<path>` (issue #1228). Owner decision: on
+  2026-12-24 Rand was offered this rule or a file loader for `{% include %}`
+  and answered "approved" to this rule.
 - Nested includes must support:
   - cycle detection,
   - bounded maximum depth,
@@ -2168,6 +2170,9 @@ Implemented in Phase HTML-Report.
   the escaping. There is no
   frontmatter key, option or configuration entry for it, and the message must
   not recommend an `{% autoescape %}` block.
+- These rules cover the warning only. The `html_escape_mode` setting that issue
+  #607 also asks for is neither built nor declined by the owner; #607 stays
+  open for it.
 - Dry-run, diagnostics, validation, and output-path rules apply to HTML
   templates the same way they apply to other file-mode templates.
 
