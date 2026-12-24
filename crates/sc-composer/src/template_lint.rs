@@ -168,6 +168,8 @@ fn analyze_template_source(
 struct CdataScan {
     /// The warning for the open section; empty once reported or outside CDATA.
     section: Option<sc_error::Code>,
+    /// Where that section ends; an opener before it is text of the section.
+    section_end: usize,
     escaping_off: bool,
 }
 
@@ -182,21 +184,24 @@ impl CdataScan {
         if let Some(at) = gap.rfind("autoescape") {
             self.escaping_off = gap[at..].starts_with("autoescape false");
         }
-        let start = gap.rfind("<![CDATA[");
-        if start.is_some() || gap.contains("]]>") {
-            self.section = start.map(|at| at + 9).and_then(|at| {
-                (!gap[at..].contains("]]>")).then(|| {
-                    let body = &source[from + at..];
-                    let body = &body[..body.find("]]>").unwrap_or(body.len())];
-                    if crate::template_scanner::literal_text(body)
-                        .any(|text| text.contains(['<', '&']))
-                    {
-                        crate::codes::WARN_LINT_CDATA_ESCAPED_VALUE
-                    } else {
-                        crate::codes::WARN_LINT_CDATA_UNNEEDED
-                    }
-                })
+        while let Some(start) = source
+            .get(from.max(self.section_end)..span.open)
+            .and_then(|rest| rest.find("<![CDATA["))
+            .map(|at| from.max(self.section_end) + at + 9)
+        {
+            let body = &source[start..];
+            let body = &body[..body.find("]]>").unwrap_or(body.len())];
+            self.section_end = start + body.len();
+            let needed =
+                crate::template_scanner::literal_text(body).any(|text| text.contains(['<', '&']));
+            self.section = Some(if needed {
+                crate::codes::WARN_LINT_CDATA_ESCAPED_VALUE
+            } else {
+                crate::codes::WARN_LINT_CDATA_UNNEEDED
             });
+        }
+        if self.section_end <= span.open {
+            self.section = None;
         }
         if self.escaping_off || states_escaping(&source[span.expression_start..span.close]) {
             return None;
@@ -453,6 +458,13 @@ mod tests {
             ("<a><![CDATA[{{ v | tojson(indent=2) }}]]></a>", None),
             ("<a><![CDATA[{{ v | e -}}]]></a>", None),
             ("<a><![CDATA[a < b]]>{{ v }}</a>", None),
+            (
+                "<a><![CDATA[{{ v }} <![CDATA[ a < b {{ x }}]]></a>",
+                Some(ADD),
+            ),
+            ("<a><![CDATA[a <![CDATA[{{ v }}]]></a>", Some(ADD)),
+            ("<a><![CDATA[a < b]]><![CDATA[{{ v }}]]></a>", Some(DROP)),
+            (&"<![CDATA[{{ v }}".repeat(20_000), Some(ADD)),
             (
                 "{% autoescape false %}<a><![CDATA[{{ v }}]]></a>{% endautoescape %}",
                 None,
