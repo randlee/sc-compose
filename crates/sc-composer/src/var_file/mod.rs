@@ -156,7 +156,8 @@ mod tests {
     fn out_of_range(contents: &str) -> Option<String> {
         let error = decode::decode_input(contents).err()?;
         assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
-        let (_, rest) = error.message().split_once("JSON integer ")?;
+        let message = error.message();
+        let (_, rest) = message.split_once("JSON integer ")?;
         let (value, _) = rest.split_once(" is outside the representable range")?;
         Some(value.to_owned())
     }

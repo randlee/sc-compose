@@ -12,11 +12,11 @@ mod generated {
 /// Hand-written copy of the macro expansion (doc attributes omitted).
 mod by_hand {
     pub const GRAPH: sc_error::Class = {
-        static ROW: sc_error::ClassRow = sc_error::ClassRow { name: "GRAPH" };
-        sc_error::Class::new(&ROW)
+        static ROW: sc_error::__private::ClassRow = sc_error::__private::ClassRow { name: "GRAPH" };
+        sc_error::__private::class(&ROW)
     };
     pub const GRAPH_CYCLE: sc_error::Code = {
-        static ROW: sc_error::CodeRow = sc_error::CodeRow {
+        static ROW: sc_error::__private::CodeRow = sc_error::__private::CodeRow {
             wire: "GRAPH_CYCLE",
             class: GRAPH,
             severity: sc_error::Severity::Error,
@@ -26,7 +26,7 @@ mod by_hand {
             details: &[],
             shares_wire: false,
         };
-        sc_error::Code::new(&ROW)
+        sc_error::__private::code(&ROW)
     };
     const _: () = assert!(
         sc_error::__private::ctor_matches("GRAPH_CYCLE", "graph_cycle"),
@@ -42,37 +42,26 @@ mod by_hand {
     ) -> sc_error::Error {
         sc_error::Error::new(
             GRAPH_CYCLE,
-            &[
-                &node as &dyn ::core::fmt::Display,
-                &edge as &dyn ::core::fmt::Display,
-            ],
+            [sc_error::Arg::display(node), sc_error::Arg::display(edge)],
         )
     }
     pub const ALL: &[sc_error::Code] = &[GRAPH_CYCLE];
     pub const CLASSES: &[sc_error::Class] = &[GRAPH];
-    pub const CATALOG: sc_error::Catalog = sc_error::Catalog {
-        crate_name: env!("CARGO_PKG_NAME"),
-        version: env!("CARGO_PKG_VERSION"),
-        classes: CLASSES,
-        class_descriptions: &["Graph rows."],
-        errors: &[sc_error::CatalogEntry {
-            code: GRAPH_CYCLE,
-            module: module_path!(),
-            description: "Raised when the pour graph contains a cycle.",
-            placeholders: &[
-                sc_error::PlaceholderDoc {
-                    name: "node",
-                    kind: "text",
-                    description: "The graph node.",
-                },
-                sc_error::PlaceholderDoc {
-                    name: "edge",
-                    kind: "",
-                    description: "",
-                },
+    pub const CATALOG: sc_error::Catalog = sc_error::__private::catalog(
+        env!("CARGO_PKG_NAME"),
+        env!("CARGO_PKG_VERSION"),
+        CLASSES,
+        &["Graph rows."],
+        &[sc_error::__private::entry(
+            GRAPH_CYCLE,
+            module_path!(),
+            "Raised when the pour graph contains a cycle.",
+            &[
+                sc_error::__private::placeholder("node", "text", "The graph node."),
+                sc_error::__private::placeholder("edge", "", ""),
             ],
-        }],
-    };
+        )],
+    );
 }
 
 #[test]

@@ -17,3 +17,6 @@ workspace = true
 
 [features]
 conformance = []
+
+[dev-dependencies]
+allocation-counter = "0.8"

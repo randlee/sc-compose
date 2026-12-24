@@ -54,7 +54,7 @@ const _: () = assert_send_sync::<Code>();
 
 #[test]
 fn new_binds_args_in_param_order() {
-    let err = Error::new(codes::T_MISSING, &[&"a.txt"]);
+    let err = Error::new(codes::T_MISSING, ["a.txt".into()]);
     assert_eq!(err.message(), "cannot find a.txt");
     assert_eq!(err.fields().hints.pop().unwrap_or_default(), "check a.txt");
     assert_eq!(err.code(), codes::T_MISSING);
@@ -65,14 +65,17 @@ fn new_binds_args_in_param_order() {
 #[test]
 fn new_with_wrong_arg_count_never_panics() {
     assert_eq!(
-        Error::new(codes::T_MISSING, &[]).message(),
+        Error::new(codes::T_MISSING, []).message(),
         "cannot find <missing:path>"
     );
     assert_eq!(
-        Error::new(codes::T_MISSING, &[&1, &2, &3]).message(),
+        Error::new(codes::T_MISSING, [1_i64, 2, 3].map(Into::into)).message(),
         "cannot find 1"
     );
-    assert_eq!(Error::new(codes::T_FAMILY, &[&1]).message(), "family code");
+    assert_eq!(
+        Error::new(codes::T_FAMILY, [1_i64.into()]).message(),
+        "family code"
+    );
 }
 
 #[test]
@@ -226,14 +229,10 @@ fn details_of_different_types_coexist_and_survive_clone() {
 }
 
 #[test]
-fn message_is_borrowed_and_fixed_at_construction() {
+fn message_is_the_same_on_each_read() {
     let err = codes::t_missing("a");
-    let first: &str = err.message();
+    let first = err.message();
     assert_eq!(first, "cannot find a");
-    assert!(
-        core::ptr::eq(first, err.message()),
-        "same buffer on every call"
-    );
     assert_eq!(err.fields().message, "cannot find a");
 }
 

@@ -426,7 +426,7 @@ pub fn request_read_failed(path: &Path, source: std::io::Error) -> Error {
 #[must_use]
 pub fn direct_failure(code: Code, path: &Path, source: Box<dyn StdError + Send + Sync>) -> Error {
     let cause = source.to_string();
-    Error::new(code, &[&path.display()])
+    Error::new(code, [sc_error::Arg::display(path.display())])
         .with_field("path", path)
         .with_field("cause", cause)
         .with_source(source)

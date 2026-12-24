@@ -27,6 +27,7 @@
 
 #![deny(missing_docs)]
 
+mod arg;
 mod check;
 #[cfg(feature = "conformance")]
 pub mod conformance;
@@ -38,12 +39,16 @@ mod row;
 /// Standard cross-product codes and constructors.
 pub mod standard;
 
-pub use check::{duplicate_wires, empty_hints, uncovered_classes};
+pub use arg::{Arg, Ulid};
+pub use check::{conflicting_classes, duplicate_wires, empty_hints, uncovered_classes};
 pub use error::{Cause, Error, ErrorFields};
 pub use field::{Detail, Field, Finite};
 pub use fill::fill;
 pub use macros::{Catalog, CatalogEntry, PlaceholderDoc};
-pub use row::{Class, ClassRow, Code, CodeRow, Severity};
+pub use row::{Class, Code, Severity};
 
+/// Support for the macro expansions; not public API and free to change.
 #[doc(hidden)]
-pub use macros::private as __private;
+pub mod __private {
+    pub use crate::macros::private::*;
+}

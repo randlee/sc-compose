@@ -38,7 +38,7 @@ impl crate::BeadDiagnostic {
             .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()));
         Self {
             code: error.code().wire().to_owned(),
-            message: error.message().to_owned(),
+            message: error.message().into_owned(),
             details,
             recovery: error_recovery(error),
             error: Some(document),

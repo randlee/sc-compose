@@ -1,78 +1,63 @@
-//! Pointer-identity equality and hashing of `Class` and `Code`.
+//! Codes and classes are compared and hashed by their text.
 
-use sc_error::{Class, ClassRow, Code, CodeRow, Severity};
+use sc_error::{Severity, conflicting_classes, duplicate_wires};
 use std::collections::HashMap;
 
-static ROW_A: ClassRow = ClassRow { name: "SAME" };
-static ROW_B: ClassRow = ClassRow { name: "SAME" };
-static CODE_A: CodeRow = CodeRow {
-    wire: "SAME_CODE",
-    class: Class::new(&ROW_A),
-    severity: Severity::Error,
-    message: "m",
-    hint: "",
-    params: &[],
-    details: &[],
-    shares_wire: false,
-};
-static CODE_B: CodeRow = CodeRow {
-    wire: "SAME_CODE",
-    class: Class::new(&ROW_A),
-    severity: Severity::Error,
-    message: "m",
-    hint: "",
-    params: &[],
-    details: &[],
-    shares_wire: false,
-};
-const CLASS_CONST: Class = Class::new(&ROW_A);
-const CODE_CONST: Code = Code::new(&CODE_A);
+/// The same declaration twice, as two versions of one library in a build.
+macro_rules! library {
+    ($name:ident, $meaning:literal, $message:literal) => {
+        mod $name {
+            sc_error::error_codes! {
+                classes { SAME = $meaning, ONLY_NAMED }
+                SAME_CODE as same_code() wire "SAME.CODE" => SAME, Error, $message, "";
+                VARIANT as variant() shares SAME_CODE => ONLY_NAMED, Warning, "variant", "";
+            }
+        }
+    };
+}
+library!(old, "What failed.", "old message");
+library!(new, "What failed.", "new message");
+library!(other, "Something else.", "other message");
 
 #[test]
-fn copies_of_a_class_are_equal() {
-    let first = Class::new(&ROW_A);
-    let copy = first;
-    assert_eq!(first, copy);
-    assert_eq!(first, CLASS_CONST);
-    assert_eq!(CLASS_CONST, CLASS_CONST);
+fn codes_and_classes_with_one_text_are_equal_across_copies() {
+    assert!(!old::SAME_CODE.same_row(new::SAME_CODE), "separate rows");
+    assert_eq!(old::SAME_CODE, new::SAME_CODE);
+    assert_eq!(old::SAME, new::SAME);
+    assert_ne!(old::SAME, old::ONLY_NAMED);
+    assert_ne!(old::SAME_CODE, sc_error::standard::ERR_IO);
+    assert_eq!(old::same_code().code(), new::same_code().code());
 }
 
 #[test]
-fn classes_with_the_same_name_but_different_rows_differ() {
-    assert_ne!(Class::new(&ROW_A), Class::new(&ROW_B));
-    assert_eq!(Class::new(&ROW_A).name(), Class::new(&ROW_B).name());
-}
-
-#[test]
-fn copies_of_a_code_are_equal_and_distinct_rows_differ() {
-    assert_eq!(Code::new(&CODE_A), CODE_CONST);
-    assert_ne!(Code::new(&CODE_A), Code::new(&CODE_B));
-    assert_eq!(Code::new(&CODE_A).wire(), Code::new(&CODE_B).wire());
-}
-
-#[test]
-fn hash_follows_identity() {
-    let mut classes = HashMap::new();
-    classes.insert(Class::new(&ROW_A), 1);
-    classes.insert(Class::new(&ROW_B), 2);
-    classes.insert(CLASS_CONST, 3);
+fn hashes_follow_the_text() {
+    let mut classes = HashMap::from([(old::SAME, 1), (old::ONLY_NAMED, 2)]);
+    assert_eq!(classes.insert(new::SAME, 3), Some(1));
     assert_eq!(classes.len(), 2);
-    assert_eq!(classes[&Class::new(&ROW_A)], 3);
+    let mut codes = HashMap::from([(old::SAME_CODE, "old")]);
+    assert_eq!(codes.insert(new::SAME_CODE, "new"), Some("old"));
+    assert_eq!(codes.len(), 1);
+}
 
-    let mut codes = HashMap::new();
-    codes.insert(Code::new(&CODE_A), "a");
-    codes.insert(Code::new(&CODE_B), "b");
-    codes.insert(CODE_CONST, "c");
-    assert_eq!(codes.len(), 2);
-    assert_eq!(codes[&Code::new(&CODE_A)], "c");
+#[test]
+fn a_variant_equals_its_base_and_only_same_row_tells_them_apart() {
+    assert_eq!(old::VARIANT, old::SAME_CODE);
+    assert_eq!(
+        old::VARIANT.wire(),
+        "SAME.CODE",
+        "a dotted base is shared too"
+    );
+    assert!(!old::VARIANT.same_row(old::SAME_CODE));
+    assert!(old::VARIANT.same_row(old::variant().code()));
+    assert_eq!(old::variant().class(), old::ONLY_NAMED);
 }
 
 #[test]
 fn debug_and_display_name_the_row() {
-    assert_eq!(format!("{CLASS_CONST:?}"), "Class(SAME)");
-    assert_eq!(CLASS_CONST.to_string(), "SAME");
-    assert_eq!(format!("{CODE_CONST:?}"), "Code(SAME_CODE)");
-    assert_eq!(CODE_CONST.to_string(), "SAME_CODE");
+    assert_eq!(format!("{:?}", old::SAME), "Class(SAME)");
+    assert_eq!(old::SAME.to_string(), "SAME");
+    assert_eq!(format!("{:?}", old::SAME_CODE), "Code(SAME.CODE)");
+    assert_eq!(old::SAME_CODE.to_string(), "SAME.CODE");
 }
 
 #[test]
@@ -83,9 +68,30 @@ fn severity_spellings() {
 }
 
 #[test]
-fn duplicate_wires_flags_undeclared_repeats_for_hand_built_rows() {
-    let (a, b) = (Code::new(&CODE_A), Code::new(&CODE_B));
-    assert_eq!(sc_error::duplicate_wires(&[&[a, b]]), ["SAME_CODE"]);
-    assert_eq!(sc_error::duplicate_wires(&[&[a], &[b]]), ["SAME_CODE"]);
-    assert!(sc_error::duplicate_wires(&[&[a]]).is_empty());
+fn duplicate_wires_flags_undeclared_repeats() {
+    assert_eq!(
+        duplicate_wires(&[&[old::SAME_CODE, new::SAME_CODE]]),
+        ["SAME.CODE"]
+    );
+    assert_eq!(
+        duplicate_wires(&[&[old::SAME_CODE], &[new::SAME_CODE]]),
+        ["SAME.CODE"]
+    );
+    assert!(duplicate_wires(&[old::ALL]).is_empty());
+}
+
+#[test]
+fn conflicting_classes_accepts_one_shared_meaning_only() {
+    assert!(conflicting_classes(&[old::CATALOG]).is_empty());
+    assert_eq!(
+        conflicting_classes(&[old::CATALOG, new::CATALOG]),
+        ["ONLY_NAMED"],
+        "the same meaning passes; a missing one cannot be compared",
+    );
+    assert_eq!(
+        conflicting_classes(&[old::CATALOG, other::CATALOG, new::CATALOG]),
+        ["SAME", "ONLY_NAMED"],
+        "each name is reported once",
+    );
+    assert_eq!(old::CLASSES.len() + new::ALL.len() + other::ALL.len(), 6);
 }

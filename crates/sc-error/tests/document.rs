@@ -265,6 +265,20 @@ fn full_failure_document_is_stable_and_keeps_each_marker_under_its_key() {
     }
 }
 
+/// Adapters compare this document, so a new key here changes their contract.
+#[cfg(feature = "conformance")]
+#[test]
+fn full_failure_has_exactly_these_details() {
+    let error = sc_error::conformance::full_failure();
+    let keys: Vec<_> = error.fields().details.iter().map(|(key, _)| *key).collect();
+    assert_eq!(
+        keys,
+        [
+            "null", "text", "int", "uint", "float", "bool", "list", "object", "probe"
+        ]
+    );
+}
+
 #[test]
 fn io_cause_document_with_and_without_os_error() {
     let with = Error::internal("x").with_source(std::io::Error::from_raw_os_error(2));
