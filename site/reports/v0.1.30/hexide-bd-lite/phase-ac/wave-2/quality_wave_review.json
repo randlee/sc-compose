@@ -1,0 +1,11 @@
+{
+  "reviewer": "quality-mgr@sc-compose",
+  "mode": "conservative",
+  "frozen_head": "a948e340bd53bc3298ff44a59c40acdce97ed056",
+  "scope": [
+    "phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340"
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": []
+}
