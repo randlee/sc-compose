@@ -1,0 +1,25 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-composer/src/template_lint.rs, 7db5e8c1..a3cc8279"
+ ],
+ "frozen_head": "a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e",
+ "crates": [],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [
+  {
+   "wave": 4,
+   "net_vs_budget": "+5 production lines against 5; the budget was raised from 2 to 5 by arch-comp before the commit, for a gap in the first design"
+  },
+  {
+   "wave": 4,
+   "dev_design_questions": "1, from comps: two openers before the first value; the design was wrong and was corrected"
+  }
+ ],
+ "summary": "finding|call|fix bead|reason\n(none)\nDecider: arch-comp, comp-phase-ac.wave4_end-hexide_wave_triage. Both wave 4 reviews filed no finding. Findings triaged 0, fix calls 0, fix beads 0. Phase wave-ends: 5 triaged, 3 fix calls, 2 fix beads. No removal findings, so the removal table is empty. comp-phase-ac.7 is closed as fixed at a3cc8279. Critical evaluation: the lint output is identical to wave 3 except for a second <![CDATA[ inside an open section, which no longer starts a section; that follows FR-8b and is tested. Both performance defects of this phase came from my designs, which I had not measured with malformed or very long input. No accepted finding is open, so the phase can land when CI on the head of PR #1312 is green. Discrepancies: plan findings comp-phase-ac.1 to .3 had no triage metadata; added now."
+}

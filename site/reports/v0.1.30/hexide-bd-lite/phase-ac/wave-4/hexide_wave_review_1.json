@@ -1,0 +1,26 @@
+{
+  "reviewer": "hexide-bd-reviewer (deployed by team-lead@sc-compose)",
+  "mode": "conservative",
+  "frozen_head": "a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e",
+  "scope": [
+    "crates/sc-composer/src/template_lint.rs, 7db5e8c1..a3cc8279"
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": [],
+  "area_verdicts": {
+    "linear_work": "PASS by inspection",
+    "behaviour_identical": "PASS except nested openers inside an open section (spec-aligned, tested)",
+    "fr_8b_conformance": "PASS",
+    "tests": "PASS, deterministic",
+    "budget": "+5 vs +2, lead ruled accept: cached section_end field and reset are the fix"
+  },
+  "lines_removable_by_crate": {
+    "sc-composer": 0
+  },
+  "not_reviewed": [
+    "wall-clock timing",
+    "workspace suite and just lint"
+  ],
+  "rh1_gate_edit_audit": "only template_lint.rs touched; no gate edits"
+}
