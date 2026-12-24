@@ -1,0 +1,94 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "retrospective",
+ "scope": [
+  "c34ef15dd3c4dd167cf778acb4f52ea65264c9d3...a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e"
+ ],
+ "frozen_head": "a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2693,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5117,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 695,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12845,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6669,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 803,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 912,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 340,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 267,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 312,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase ac fixed seven GitHub issues and added the CDATA lint rule in 3.2 hours, with no open finding and green CI. Its weak point was my own design work: both performance defects and the one CI failure came from my briefs, not from the developers.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | 33,125 to 33,329: +204, against budgets that add up to 233 |\n| by wave | hot-fix beads and wave 1 +22, wave 2 +96, wave 3 +82, wave 4 +4 |\n| findings | 8: 3 on the plan, 5 on the code; 3 brief corrections, 2 performance defects (one reported twice), 1 record correction and 1 stale generated file |\n| fix beads | 2 |\n\nHow this was checked: from my own phase review, the wave reports, the beads and the sc-lint figures. I did not run separate background reviews, because the phase is small and I had read the whole diff. Nobody else checked this evaluation.",
+ "retrospective": {
+  "went_sideways": "1. My design for #607 searched the rest of the text for every `&` and `<`. One value of a million `&` took 14 s. It needed a fix in wave 3 (comp-phase-ac.4).\n2. My CDATA lint design made the same kind of mistake in the next wave: 20,000 unclosed sections took 29 s (comp-phase-ac.7). My trial had used 1,116 real templates, all well formed.\n3. My first patch for that fix was also wrong when two openers came before the first value. comps found it before any code landed.\n4. The #607 brief left out the generated CLI reference, and CI failed on it (comp-phase-ac.6).\n5. The phase was planned with fewer waves. Wave 3 took in the CDATA rule, and wave 4 exists only for its fix.",
+  "helped": "1. A review after each wave found both performance defects within minutes of the freeze.\n2. comps read the supplied patch critically and asked before coding.\n3. Trying each design in a scratch copy first gave the developers exact patches and expected test failures. Most beads landed in under 15 minutes.\n4. Small one-topic beads with a line budget kept the phase under its total budget.\n5. Records were written and merged before the code that needed them.",
+  "real_issues": "1. Rendered files lost the template's final line break (#1144).\n2. Markup in a value was escaped without any warning (#607), and values inside CDATA are escaped although readers never undo it there (new lint rule).\n3. Line and column were calculated in several places, with different results for JSON errors. There is one function now.\n4. Validation with thousands of different unbound variables was already quadratic and is somewhat slower now. Accepted: real templates have far fewer.",
+  "recommendations": "1. Try every design that searches text on one long input that never closes, and put that input in the brief as a test (hxd-am8j).\n2. List in the code registry every place a new code must be added (comp-jklod).\n3. Give the developer the reason with the patch, and expect it to be challenged. That is what caught item 3 above; no bead needed.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-am8j"
+    ]
+   },
+   {
+    "repo": ".",
+    "ids": [
+     "comp-jklod"
+    ]
+   }
+  ],
+  "cancelled": []
+ }
+}
