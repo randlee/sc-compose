@@ -328,7 +328,7 @@ Usage: sc-compose reference [OPTIONS]
 
 ### `sc-compose render`
 
-Render a template or resolved profile
+Render a template or resolved profile. .html, .htm, .xml and .xhtml templates escape markup. Use | safe for trusted markup or | e for intended escaping.
 
 ```text
 Usage: sc-compose render [OPTIONS]

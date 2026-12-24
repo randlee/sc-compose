@@ -303,20 +303,20 @@ fn markup_hits(state: &State<'_, '_>) -> usize {
 
 /// A closing tag, a self-closing tag or a character reference; `<path>` placeholders are text.
 fn contains_markup(text: &str) -> bool {
-    let name = |rest: &str| rest.starts_with(|c: char| c.is_ascii_alphabetic());
-    text.match_indices("</")
-        .any(|(at, _)| name(&text[at + 2..]) && text[at + 2..].contains('>'))
-        || text.match_indices('<').any(|(at, _)| {
-            name(&text[at + 1..])
-                && text[at..]
-                    .find('>')
-                    .is_some_and(|end| text[at..at + end].ends_with('/'))
-        })
-        || text.match_indices('&').any(|(at, _)| {
-            text[at + 1..].find(';').is_some_and(|end| {
-                let body = text[at + 1..at + 1 + end].trim_start_matches('#');
-                !body.is_empty() && body.chars().all(|c| c.is_ascii_alphanumeric())
-            })
+    let opens = |part: &str, open: &str| {
+        part.split(open)
+            .skip(1)
+            .any(|rest| rest.starts_with(|c: char| c.is_ascii_alphabetic()))
+    };
+    let closed = text.rsplit_once('>').map_or("", |(before, _)| before);
+    opens(closed, "</")
+        || closed
+            .split('>')
+            .any(|tag| tag.ends_with('/') && opens(tag, "<"))
+        || text.split('&').skip(1).any(|rest| {
+            let body = rest.trim_start_matches('#');
+            let end = body.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+            end.len() < body.len() && end.starts_with(';')
         })
 }
 
@@ -710,6 +710,30 @@ mod tests {
         JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, Renderer, XML_REPLACEMENT_NCR,
         render_loaded_template, resolve_json_escape_mode, turtle_escape_filter,
     };
+
+    #[test]
+    fn markup_scan_handles_boundaries_and_long_non_markup_values() {
+        for (text, expected) in [
+            ("<a/", false),
+            ("<a <b/>", true),
+            ("<a> /", false),
+            ("</a", false),
+            ("</a <b>", true),
+            ("&#x3c;", true),
+            ("&;", false),
+            ("&a b;", false),
+            ("& &amp;", true),
+        ] {
+            assert_eq!(super::contains_markup(text), expected, "{text:?}");
+        }
+        for text in [
+            "&".repeat(200_000),
+            "<a".repeat(100_000),
+            "</a".repeat(70_000),
+        ] {
+            assert!(!super::contains_markup(&text));
+        }
+    }
 
     #[test]
     fn markup_probe_caps_extra_renders_and_skips_them_without_hits() {
