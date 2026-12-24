@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Upgrading to `sc-error` 0.2
+
+This affects Rust callers only. The CLI, its JSON output and exit statuses, and the Python wheels are unchanged. Every library in one build must move together: an `Error` from 0.1 and one from 0.2 are different types.
+
+- `Error::message()` returns `Cow<'_, str>`, not `&str`. Replace `.to_owned()` with `.into_owned()`. `ErrorFields::message` is also a `Cow`.
+- `Error::new` takes any sequence of `Arg`, not `&[&dyn Display]`. Replace `&[&value]` with `[Arg::display(value)]`, or `[Arg::from(value)]` for a typed value.
+- `Code` and `Class` are equal when their text is equal, not when they are the same declaration. A `shares` code therefore equals the code it shares; use the new `Code::same_row` to tell them apart inside the crate that declares both.
+- `ClassRow`, `CodeRow`, `Class::new` and `Code::new` are no longer public. Declare rows with `error_codes!`.
+- `ErrorFields`, `Cause`, `Catalog`, `CatalogEntry` and `PlaceholderDoc` are `#[non_exhaustive]`: add `..` to patterns and a `_` arm to a `match` on `Cause`.
+- A code's text must be upper-case segments that start with a letter. A constant such as `_X` no longer compiles as a code.
+- `code` in both JSON schemas may contain dots. A reader that copied the old pattern must update it before it sees such a code. No sc-compose code has a dot.
+
+### Added
+
+- `sc-error` 0.2.0. An `Error` is at most 64 bytes on 64-bit targets, and one with up to two typed parameters and nothing attached never allocates.
+- `error_codes!` accepts typed parameters (`i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`, `ulid`), which also appear in `details`, and a `wire "DEVICE.LOST"` clause.
+- `error_group!` declares an enum over codes from any crates, for exhaustive matching.
+- `sc_error::Arg`, `sc_error::Ulid`, `Code::same_row` and `conflicting_classes`, which reports a class name that two libraries use for different things.
+
+### Changed
+
+- `sc-error`, `sc-composer`, `sc-composer-beads`, `sc-compose-reports` and `sc-sha` build with Rust 1.94.1, down from 1.98.1. `sc-compose`, `sc-compose-config`, `sc-compose-packs` and the two template wheels still need 1.98.1, because `sc-config` declares it.
+
 ### Fixed
 
 - Beads TOML formulas write block-set captures, macro results and safe values once instead of escaping them again (#1290). A template that puts such a value inside a quoted TOML string now writes it as is.

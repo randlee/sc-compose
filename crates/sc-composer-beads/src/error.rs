@@ -938,7 +938,10 @@ mod detail_field_tests {
     fn document_schema_declares_product_neutral_code_pattern() {
         let schema: Value =
             serde_json::from_str(include_str!("../../sc-error/schema/error-1.json")).unwrap();
-        assert_eq!(schema["properties"]["code"]["pattern"], "^[A-Z][A-Z0-9_]*$");
+        assert_eq!(
+            schema["properties"]["code"]["pattern"],
+            "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$"
+        );
         let document: Value = serde_json::from_str(&codes::beads_graph_dirty().to_json()).unwrap();
         let code = document["code"].as_str().unwrap();
         assert_eq!(code, "BEADS_GRAPH_DIRTY");

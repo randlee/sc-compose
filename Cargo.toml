@@ -7,8 +7,11 @@ version = "1.10.1"
 authors = ["Randlee"]
 edition = "2024"
 license = "MIT"
-# Rust 1.98.1 is the workspace floor, chosen for planned sc-config integration.
-rust-version = "1.98.1"
+# The oldest Rust our library consumers build with; rust-toolchain.toml pins
+# the newer one used for development. CI checks both.
+# sc-config itself declares 1.98.1, so Cargo refuses the crates that link it on
+# an older toolchain, although their code compiles there.
+rust-version = "1.94.1"
 repository = "https://github.com/randlee/sc-compose"
 homepage = "https://randlee.github.io/sc-compose"
 
@@ -23,7 +26,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 saphyr-parser = "=0.4.1"
 quick-xml = "0.41"
-sc-error = { path = "crates/sc-error", version = "0.1" }
+sc-error = { path = "crates/sc-error", version = "0.2" }
 sc-sha = { path = "crates/sc-sha", version = "=1.10.1" }
 sc-compose-reports = { path = "crates/sc-compose-reports", version = "=1.10.1" }
 sc-compose-packs = { path = "crates/sc-compose-packs", version = "=1.10.1" }

@@ -5,7 +5,7 @@
   "required": ["schema", "code", "class", "severity", "message", "details", "hints", "cause"],
   "properties": {
     "schema": {"const": "sc-error/1"},
-    "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+    "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$"},
     "class": {"type": "string"},
     "severity": {"enum": ["error", "warning", "info"]},
     "message": {"type": "string"},

@@ -93,6 +93,15 @@ jobs:
       - name: Run clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
+      - name: Check the minimum supported Rust version
+        run: |
+          rustup toolchain install 1.94.1 --profile minimal
+          cargo +1.94.1 check --locked --all-targets \
+            -p sc-error -p sc-composer -p sc-composer-beads -p sc-compose-reports \
+            -p sc-sha -p sc-sha-python -p sc-sha-go
+          # The other crates link sc-config, which declares 1.98.1 but compiles here.
+          cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version
+
       - name: Show sccache stats
         if: always()
         shell: bash
@@ -116,7 +125,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install consumer test dependencies
-        run: python3 -m pip install maturin==1.9.4 pytest PyYAML==6.0.3
+        run: python3 -m pip install jsonschema==4.26.0 maturin==1.9.4 pytest PyYAML==6.0.3
 
       - name: Install Rust toolchain for renderer bindings
         uses: dtolnay/rust-toolchain@master
