@@ -22,6 +22,7 @@ Each message is cited by its uuid and UTC time.
 | D8 trailing line break | explicit user approval | session `9ec5e645`, message `370d1803-5f65-4489-bbf6-6d66d8d435e3`, 2026-11-06T22:58:33.362Z: "D8 yes" |
 | D9 | explicit user approval | `610cd975`: "bug --> Multi-pass" |
 | D4 FR-24.2 exception | explicit user approval | `5986cdba`, 2026-11-06T23:05:52Z: "I will approve all", after the impact analysis identified D4 as a breaking output change |
+| D13 and its FR-24.2 exception | explicit user approval | Rand, 2026-12-24, on the #1144 options in the arch-comp session: "update ADR to keep newline" |
 | Initial contract decision for D2, D4, D5, D6, D10, D11, D12, and the D8 points other than line endings | delegated contract decision | `8251bf87`: "We need to make appropriate decisions, create req/adr to cover any ambiguity and fix any issues"; `7bf5ef58`, 2026-11-06T22:06:35Z: "There should be no inconclusive results" |
 
 Approval of the FR-24.2 exceptions:
@@ -157,6 +158,27 @@ the line in the expanded parent.
 An include target that cannot be read as valid text fails with
 `ERR_CONFIG_READ`, as the architecture taxonomy already defines.
 
+### D13. Rendered output keeps the template's final line break
+
+Added 2026-12-24 (issue #1144). It supersedes the trimming clause recorded with
+the D8 line-endings exception, for the final line break only.
+
+- When the rendered body ends with a line break, the output ends with exactly
+  one line break of the same kind: LF stays LF, CRLF stays CRLF. Further
+  trailing whitespace and blank lines are still removed.
+- When the rendered body does not end with a line break, none is added to a
+  file or to a returned body.
+- This applies to `--output` files, the `--json` body and the text returned by
+  the library and the wheel, with or without frontmatter and includes.
+- Terminal output still ends with one line break. One is added only when the
+  text has none, so it is never doubled.
+- When a guidance or user-prompt block follows the body, the body is still
+  trimmed and the blocks are still joined with one blank line.
+- Beads formula rendering has its own output path and is unchanged, so existing
+  graph revisions do not change.
+
+**Output change.** *(user approved)*
+
 ## Exception receipt format
 
 The Phase V plan names the shared file as
@@ -204,7 +226,7 @@ order.
 - D1, D2: two new registry codes, `ERR_RESOLVE_ESCAPE` and
   `ERR_RENDER_TEMPLATE`. Callers matching `ERR_RESOLVE_NOT_FOUND` or
   `ERR_RENDER_WRITE` for these causes must update. Release notes list both.
-- D4, D7, D8 and D9 change schema-less output. Each fix PR adds an
+- D4, D7, D8, D9 and D13 change schema-less output. Each fix PR adds an
   `approved-exceptions.json` entry in the format above, with its linked issue,
   and a regression test with controlled inputs. D4's explicit approval is
   recorded above; the D8 trailing-line-break point still requires explicit
