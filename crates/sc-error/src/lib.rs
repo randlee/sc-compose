@@ -8,6 +8,7 @@
 //! [`Catalog`].
 //!
 //! The crate has no dependencies and names nothing from any one project.
+//! The [`strategies`] page says how to use it well.
 //!
 //! # Examples
 //!
@@ -37,6 +38,9 @@ mod fill;
 mod group;
 mod macros;
 mod row;
+#[cfg(any(doc, doctest))]
+#[doc = include_str!("../docs/strategies.md")]
+pub mod strategies {}
 /// Standard cross-product codes and constructors.
 pub mod standard;
 
@@ -54,3 +58,7 @@ pub mod __private {
     pub use crate::group::private::*;
     pub use crate::macros::private::*;
 }
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
