@@ -34,6 +34,7 @@ pub mod conformance;
 mod error;
 mod field;
 mod fill;
+mod group;
 mod macros;
 mod row;
 /// Standard cross-product codes and constructors.
@@ -50,5 +51,6 @@ pub use row::{Class, Code, Severity};
 /// Support for the macro expansions; not public API and free to change.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::group::private::*;
     pub use crate::macros::private::*;
 }
