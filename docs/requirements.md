@@ -874,6 +874,8 @@ rules. An expression at the end of a line keeps its line break in every pass
   - line and column when available,
   - include stack when applicable,
   - severity.
+- A successful `render` without `--json` prints its warnings to stderr. They
+  change neither stdout nor the exit status.
 - JSON diagnostics must use a stable, versioned schema suitable for machine
   consumers.
 - Checked rendering must expose a state-shaped result with the states
@@ -2137,6 +2139,17 @@ Implemented in Phase HTML-Report.
   NCR `&#xfffd;`; template authors do not need to opt in.
 - Self-contained output, XHTML shape, inline CSS, and browser-viewability are
   template-author responsibilities rather than core-engine enforcement.
+- When automatic escaping changes a value that contains markup, the render
+  succeeds with the same bytes and reports `WARN_RENDER_ESCAPED_MARKUP` once
+  for each template expression, at its source location (ADR-0026 D10). Markup
+  means a closing tag, a self-closing tag, or a character reference such as
+  `&amp;`. A lone `<word>` is ordinary text. The warning names the expression
+  and never echoes the value (issue #607).
+- The warning recommends the shortest correct form: `{{ value | safe }}` for
+  trusted markup, or `{{ value | e }}` when the escaping is intended. `| e`
+  gives the same bytes and is the only way to silence the warning. There is no
+  frontmatter key, option or configuration entry for it, and the message must
+  not recommend an `{% autoescape %}` block.
 - Dry-run, diagnostics, validation, and output-path rules apply to HTML
   templates the same way they apply to other file-mode templates.
 
