@@ -66,6 +66,20 @@ fn frontmatter_init_relative_path_edits_that_file() {
 }
 
 #[test]
+fn frontmatter_init_bare_filename_edits_that_file() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("file.md");
+    write_file(&file, "original\n");
+    let output = sc_compose()
+        .arg("frontmatter-init")
+        .args(["--file", "file.md"])
+        .current_dir(root.path())
+        .run();
+    assert!(output.status.success(), "{output:?}");
+    assert!(fs::read_to_string(file).unwrap().starts_with("---\n"));
+}
+
+#[test]
 fn template_init_relative_path_edits_that_file() {
     let root = tempfile::tempdir().unwrap();
     let file = root.path().join("sub/file.md");
