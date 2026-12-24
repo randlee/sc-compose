@@ -1,0 +1,47 @@
+{
+  "reviewer": "hexide-bd-reviewer (deployed by team-lead@sc-compose)",
+  "mode": "conservative",
+  "frozen_head": "a948e340bd53bc3298ff44a59c40acdce97ed056",
+  "scope": [
+    "phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340"
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": [
+    {
+      "id": "B-1",
+      "severity": "important",
+      "file": "crates/sc-composer/src/renderer.rs",
+      "line": "305-323",
+      "evidence": "contains_markup scans forward to string end for each & / <x / </x with no terminator",
+      "rule": "Hardening: bounded work on untrusted values",
+      "fix": "single forward scan; tests with long &&& and <a<a values",
+      "bead": "comp-phase-ac.4"
+    },
+    {
+      "id": "A-1",
+      "severity": "minor",
+      "file": "docs/adrs/0026-fuzz-contract-decisions.md",
+      "line": "D13",
+      "evidence": "D13 says wheel text keeps final newline; standalone render_template does not (test_packs_parity.py:266)",
+      "rule": "Record gap",
+      "fix": "record the exemption in D13/FR-24.2 or apply D13",
+      "bead": "comp-phase-ac.5"
+    }
+  ],
+  "area_verdicts": {
+    "D13": "clean",
+    "#240": "clean",
+    "#1228": "clean",
+    "#1253": "clean",
+    "#607": "clean except B-1"
+  },
+  "lines_removable_by_crate": {
+    "sc-composer": 0
+  },
+  "not_reviewed": [
+    "builds and test runs (read-only)",
+    "README +38 lines"
+  ],
+  "rh1_gate_edit_audit": "no gate or test weakening found"
+}
