@@ -452,9 +452,7 @@ pub fn check_rendered_output_with_meta(
         if let Some(byte_offset) = excessive_json_depth(rendered, MAX_JSON_NESTING_DEPTH)
             && syntax_offset.is_none_or(|offset| byte_offset <= offset)
         {
-            let prefix = &rendered[..byte_offset];
-            let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
-            let column = prefix.rsplit('\n').next().map_or(0, str::len) + 1;
+            let (line, column) = crate::template_scanner::line_column(rendered, byte_offset);
             return Err(OutputCheckError {
                 reason: OutputCheckReason::JsonDepthLimit {
                     limit: MAX_JSON_NESTING_DEPTH,
@@ -480,9 +478,9 @@ pub fn check_rendered_output_with_meta(
             });
         }
         if let Some(error) = parse_error {
-            let line = error.line();
-            let column = error.column();
-            let byte_offset = byte_offset_at(rendered, line, column, error.classify());
+            let byte_offset =
+                byte_offset_at(rendered, error.line(), error.column(), error.classify());
+            let (line, column) = crate::template_scanner::line_column(rendered, byte_offset);
 
             let diagnostic = Diagnostic::new(
                 DiagnosticSeverity::Error,
@@ -522,11 +520,7 @@ fn byte_offset_at(
     column: usize,
     category: serde_json::error::Category,
 ) -> usize {
-    let line_start = text
-        .split_inclusive('\n')
-        .take(line.saturating_sub(1))
-        .map(str::len)
-        .sum::<usize>();
+    let line_start = crate::template_scanner::line_start(text, line);
     // serde_json derives its column from byte indices. For a syntax error it
     // has already consumed the offending byte, making the public column
     // one-based. EOF is reported at the byte position immediately after the
@@ -612,7 +606,7 @@ mod tests {
             check_rendered_output(OutputFormat::Json, Path::new("message.json"), "{").unwrap_err();
         assert_eq!(
             error.diagnostics[0].message,
-            "the rendered output failed its checked-render contract: rendered JSON is invalid at line 1, column 1, byte offset 1"
+            "the rendered output failed its checked-render contract: rendered JSON is invalid at line 1, column 2, byte offset 1"
         );
     }
 

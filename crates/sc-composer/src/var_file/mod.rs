@@ -484,6 +484,56 @@ mod tests {
     }
 
     #[test]
+    fn json_array_and_object_nesting_is_bounded_without_overflowing_the_stack() {
+        fn arrays(depth: usize) -> String {
+            format!("{{\"v\":{}0{}}}", "[".repeat(depth), "]".repeat(depth))
+        }
+        fn objects(depth: usize) -> String {
+            format!(
+                "{{\"v\":{}0{}}}",
+                "{\"k\":".repeat(depth),
+                "}".repeat(depth)
+            )
+        }
+
+        for (shape, make, deep_column) in [
+            ("bracketed arrays", arrays as fn(usize) -> String, 260),
+            ("braced objects", objects, 1276),
+        ] {
+            assert!(
+                parse_var_file_contents(&make(4)).is_ok(),
+                "small {shape} nesting should parse"
+            );
+            assert!(
+                parse_var_file_contents(&make(127)).is_ok(),
+                "last accepted {shape} depth"
+            );
+            let first_refused = parse_var_file_contents(&make(128)).unwrap_err();
+            assert_eq!(
+                first_refused.code(),
+                crate::codes::ERR_CONFIG_VARFILE,
+                "first refused {shape} depth"
+            );
+            assert!(
+                first_refused.message().contains("recursion limit"),
+                "first refused {shape} depth: {}",
+                first_refused.message()
+            );
+            let very_deep = parse_var_file_contents(&make(100_000)).unwrap_err();
+            assert_eq!(
+                very_deep.code(),
+                crate::codes::ERR_CONFIG_PARSE,
+                "100000-deep {shape}"
+            );
+            assert_eq!(
+                very_deep.message(),
+                format!("var-file must be valid JSON or YAML (line 1, column {deep_column})"),
+                "100000-deep {shape}"
+            );
+        }
+    }
+
+    #[test]
     fn yaml_out_of_range_integer_has_the_json_varfile_code() {
         for contents in ["n: -9223372036854775809\n", "n: 18446744073709551616\n"] {
             let error = parse_var_file_contents(contents).unwrap_err();

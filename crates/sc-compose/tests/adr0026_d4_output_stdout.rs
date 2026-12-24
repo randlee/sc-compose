@@ -37,7 +37,7 @@ fn output_file_suppresses_text_stdout_without_changing_file_bytes() {
         "unexpected stdout: {:?}",
         output.stdout
     );
-    assert_eq!(fs::read(output_path).unwrap(), b"out a");
+    assert_eq!(fs::read(output_path).unwrap(), b"out a\n");
 }
 
 #[test]
@@ -62,9 +62,19 @@ fn append_file_suppresses_text_stdout_and_preserves_appended_bytes() {
         "unexpected stdout: {:?}",
         output.stdout
     );
+    let bytes = fs::read(append_path).unwrap();
+    assert_eq!(bytes, b"{\"old\":true}\n{\"new\":true}\n");
+    let records: Vec<Value> = std::str::from_utf8(&bytes)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
     assert_eq!(
-        fs::read(append_path).unwrap(),
-        b"{\"old\":true}\n{\"new\":true}\n"
+        records,
+        vec![
+            serde_json::json!({"old": true}),
+            serde_json::json!({"new": true})
+        ]
     );
 }
 
@@ -109,5 +119,5 @@ fn json_output_keeps_its_stdout_envelope_when_writing_a_file() {
     let expected_output_path = output_path.to_string_lossy().replace('\\', "/");
     assert_eq!(envelope["payload"]["output_path"], expected_output_path);
     assert!(envelope["payload"].get("body").is_none());
-    assert_eq!(fs::read(output_path).unwrap(), b"out a");
+    assert_eq!(fs::read(output_path).unwrap(), b"out a\n");
 }

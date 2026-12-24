@@ -129,7 +129,7 @@ fn unrelated_noninclude_and_variable_crlf_keep_existing_stdout_behavior() {
     write_file(&root.join("vars.json"), "{\"v\": \"end\\r\\n\"}");
     write_file(&root.join("child.md"), "child\n");
     for (name, body, expected) in [
-        ("no-include", "A\r\nB\r\n", "A\r\nB\n"),
+        ("no-include", "A\r\nB\r\n", "A\r\nB\r\n"),
         ("variable", "@<child.md>\n{{ v }}", "child\nend\n"),
     ] {
         write_file(&root.join("template.j2"), body);

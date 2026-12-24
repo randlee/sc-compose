@@ -131,6 +131,24 @@ fn next_tag(source: &str, cursor: usize) -> Option<(usize, u8)> {
     }
 }
 
+/// The literal text of `source`: everything outside comments, statements and expressions.
+pub(crate) fn literal_text(source: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(source);
+    std::iter::from_fn(move || {
+        let text = rest?;
+        let Some((at, tag)) = next_tag(text, 0) else {
+            return rest.take();
+        };
+        let close = match tag {
+            COMMENT_TAG => "#}",
+            EXPRESSION_TAG => "}}",
+            _ => "%}",
+        };
+        rest = text[at + 2..].split_once(close).map(|(_, after)| after);
+        Some(&text[..at])
+    })
+}
+
 /// Find the next statement outside comments, expressions, and raw blocks.
 pub(crate) fn next_statement(source: &str, mut cursor: usize) -> Option<(usize, usize, &str)> {
     while cursor < source.len() {
@@ -343,8 +361,30 @@ pub(crate) fn line_column(source: &str, offset: usize) -> (usize, usize) {
     (line, column)
 }
 
+pub(crate) fn line_start(source: &str, line: usize) -> usize {
+    source
+        .split_inclusive('\n')
+        .take(line.saturating_sub(1))
+        .map(str::len)
+        .sum()
+}
+
 #[cfg(test)]
 mod location_tests {
+    #[test]
+    fn line_starts_round_trip_for_lf_crlf_and_unicode() {
+        for source in [
+            "first\nsecond\nthird",
+            "first\r\nsecond\r\nthird",
+            "é🙂\nλ\n終",
+        ] {
+            for line in 1..=3 {
+                let offset = super::line_start(source, line);
+                assert_eq!(super::line_column(source, offset), (line, 1));
+            }
+        }
+    }
+
     #[test]
     fn single_pass_tag_search_matches_earliest_delimiter_at_character_boundaries() {
         for source in [

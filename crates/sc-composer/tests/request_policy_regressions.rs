@@ -264,7 +264,7 @@ fn all_with_matching_groups_renders_stacked_headers() {
         &mut sc_composer::NoopObserver,
     )
     .unwrap();
-    assert_eq!(result.rendered_text, "hello");
+    assert_eq!(result.rendered_text, "hello\n");
     assert!(
         !result
             .warnings

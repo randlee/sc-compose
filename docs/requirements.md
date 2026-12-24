@@ -426,6 +426,9 @@ Referenced-but-unbound tokens are a separate axis from undeclared tokens:
 - Include resolution order must be:
   1. path relative to the containing file,
   2. path relative to the configured root.
+- `@<path>` is the only file include. A Jinja `{% include %}` never reads a file;
+  it finds only templates the caller supplied in memory. Its not-found error
+  must point the author to `@<path>` (issue #1228).
 - Nested includes must support:
   - cycle detection,
   - bounded maximum depth,
@@ -871,6 +874,9 @@ rules. An expression at the end of a line keeps its line break in every pass
   - line and column when available,
   - include stack when applicable,
   - severity.
+- A successful `render` without `--json` prints its warnings to stderr. They
+  change neither stdout nor the exit status. `--dry-run` keeps listing its
+  warnings in its stdout report and does not repeat them on stderr.
 - JSON diagnostics must use a stable, versioned schema suitable for machine
   consumers.
 - Checked rendering must expose a state-shaped result with the states
@@ -1050,11 +1056,26 @@ Schema rules:
   exists (Rand 2026-12-13: "template linting, if it exists, would be 'sc-compose lint'; if it does not exist do not expand scope"). `sc-compose lint <template>...` runs the analyzer
   behind `validate --lint` on the named templates; `sc-compose lint` with no
   template runs the existing repository template-contracts sweep under
-  `--root`. No new lint logic is added. Findings carry effective mode,
+  `--root`. Apart from the CDATA rule below, no new lint logic is added. Findings carry effective mode,
   template path, source location, diagnostic code and migration
   recommendation; `--json` emits them as fields; exit status follows FR-7b.
   Missing roots, unreadable templates and include failures are failures,
   never green passes. `validate --lint` stays (shipped; same library call).
+- CDATA rule (Rand 2026-12-24 (approved), for 1.11.0). In a template whose name
+  gets markup escaping (FR-14), a value inside a CDATA section is still escaped,
+  so readers see entities as text. Lint reports one warning for each such
+  section, at its first affected value, and recommends the simplest fix:
+  - `WARN_LINT_CDATA_UNNEEDED` when the section's own text has no `<` or `&`:
+    remove the CDATA markers, or keep them for JSON or long text and add
+    `| cdata_escape`.
+  - `WARN_LINT_CDATA_ESCAPED_VALUE` when the section's own text has one: add
+    `| cdata_escape`.
+
+  There is no warning when the value's last filter is `cdata_escape`, `safe`,
+  `tojson`, `xml_char_safe`, `frontmatter_safe`, `e` or `escape`, inside
+  `{% autoescape false %}`, or for a section without values. These warnings
+  come only from `lint` and `validate --lint`, never from `render`, and do not
+  change the exit status.
 - The sc-lint runner form (`lint --target`, descriptors) is removed (Rand
   2026-12-13: "We don't add sc-lint to product.").
 - Wheel: `sc_compose.lint_templates(templates=(), *, root=".")` mirrors the
@@ -1734,7 +1755,7 @@ Approved carve-outs (Rand 2026-12-13 (approved)):
 
 #### FR-24.2 — Approved item 14
 
-Schema-less template rendered output (stdout and `--output` bytes) matches v1.7.0 byte for byte. Messages, diagnostics and `--json` envelopes are not covered; their codes, exit status and `--json` field names, types and presence remain contract. Approved exceptions (Rand 2026-12-13 (approved)), recorded in `approved-exceptions.json` by the bead that lands each: global `--var`/`--var-file` before `--pass` without `--all` exits 3 `ERR_USAGE` (if v1.7.0 dropped it silently; code renamed from `ERR_CONFIG_PARSE`, Rand 2026-12-21 (approved)); non-UTF-8 path arguments to wheel functions are accepted instead of raising `UnicodeEncodeError` (rendered bytes unchanged); `--json` error envelopes may carry optional `cause` and `hints[]`. Rand 2026-12-21 (approved): a template syntax or template-not-found failure that v1.7.0 reported as `ERR_RENDER_WRITE` reports `ERR_RENDER_TEMPLATE` (same exit 2, with path, line and column), for the five v1.7.0 corpus cases named in `approved-exceptions.json`. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
+Schema-less template rendered output (stdout and `--output` bytes) matches v1.7.0 byte for byte. Messages, diagnostics and `--json` envelopes are not covered; their codes, exit status and `--json` field names, types and presence remain contract. Approved exceptions (Rand 2026-12-13 (approved)), recorded in `approved-exceptions.json` by the bead that lands each: global `--var`/`--var-file` before `--pass` without `--all` exits 3 `ERR_USAGE` (if v1.7.0 dropped it silently; code renamed from `ERR_CONFIG_PARSE`, Rand 2026-12-21 (approved)); non-UTF-8 path arguments to wheel functions are accepted instead of raising `UnicodeEncodeError` (rendered bytes unchanged); `--json` error envelopes may carry optional `cause` and `hints[]`. Rand 2026-12-21 (approved): a template syntax or template-not-found failure that v1.7.0 reported as `ERR_RENDER_WRITE` reports `ERR_RENDER_TEMPLATE` (same exit 2, with path, line and column), for the five v1.7.0 corpus cases named in `approved-exceptions.json`. Rand 2026-12-24 (approved): output keeps the template's final line break (ADR-0026 D13, issue #1144); every v1.7.0 golden still holds apart from that one line break. A difference is allowed only if the user has approved it as a genuine bug fix, and it is recorded with its linked issue in `approved-exceptions.json`. Goldens are generated once from v1.7.0 and are never regenerated from candidate output. Any unlisted difference fails CI. Adding an entry requires user approval.
 
 #### FR-24.25 — Approved item 15
 
@@ -2134,6 +2155,19 @@ Implemented in Phase HTML-Report.
   NCR `&#xfffd;`; template authors do not need to opt in.
 - Self-contained output, XHTML shape, inline CSS, and browser-viewability are
   template-author responsibilities rather than core-engine enforcement.
+- When automatic escaping changes a value that contains markup, the render
+  succeeds with the same bytes and reports `WARN_RENDER_ESCAPED_MARKUP` at the
+  source location (ADR-0026 D10) of each distinct template expression among the
+  first 20 such values in each pass. Markup
+  means a closing tag, a self-closing tag, or a character reference such as
+  `&amp;`. A lone `<word>` is ordinary text. The warning names the expression
+  and never echoes the value (issue #607).
+- The warning recommends the shortest correct form: `{{ value | safe }}` for
+  trusted markup, or `{{ value | e }}` when the escaping is intended. `| e`
+  gives the same bytes and is the only way to silence the warning while keeping
+  the escaping. There is no
+  frontmatter key, option or configuration entry for it, and the message must
+  not recommend an `{% autoescape %}` block.
 - Dry-run, diagnostics, validation, and output-path rules apply to HTML
   templates the same way they apply to other file-mode templates.
 
