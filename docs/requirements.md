@@ -1056,11 +1056,26 @@ Schema rules:
   exists (Rand 2026-12-13: "template linting, if it exists, would be 'sc-compose lint'; if it does not exist do not expand scope"). `sc-compose lint <template>...` runs the analyzer
   behind `validate --lint` on the named templates; `sc-compose lint` with no
   template runs the existing repository template-contracts sweep under
-  `--root`. No new lint logic is added. Findings carry effective mode,
+  `--root`. Apart from the CDATA rule below, no new lint logic is added. Findings carry effective mode,
   template path, source location, diagnostic code and migration
   recommendation; `--json` emits them as fields; exit status follows FR-7b.
   Missing roots, unreadable templates and include failures are failures,
   never green passes. `validate --lint` stays (shipped; same library call).
+- CDATA rule (Rand 2026-12-24 (approved), for 1.11.0). In a template whose name
+  gets markup escaping (FR-14), a value inside a CDATA section is still escaped,
+  so readers see entities as text. Lint reports one warning for each such
+  section, at its first affected value, and recommends the simplest fix:
+  - `WARN_LINT_CDATA_UNNEEDED` when the section's own text has no `<` or `&`:
+    remove the CDATA markers, or keep them for JSON or long text and add
+    `| cdata_escape`.
+  - `WARN_LINT_CDATA_ESCAPED_VALUE` when the section's own text has one: add
+    `| cdata_escape`.
+
+  There is no warning when the value's last filter is `cdata_escape`, `safe`,
+  `tojson`, `xml_char_safe`, `frontmatter_safe`, `e` or `escape`, inside
+  `{% autoescape false %}`, or for a section without values. These warnings
+  come only from `lint` and `validate --lint`, never from `render`, and do not
+  change the exit status.
 - The sc-lint runner form (`lint --target`, descriptors) is removed (Rand
   2026-12-13: "We don't add sc-lint to product.").
 - Wheel: `sc_compose.lint_templates(templates=(), *, root=".")` mirrors the
