@@ -1,7 +1,8 @@
 # Phase ad: sc-error 0.2 design
 
 Status: **P1 to P5 accepted by the reporting team**, with one fix required; the fix and its smaller points are in this
-revision ([review](https://github.com/randlee/sc-compose/pull/1316#issuecomment-8049043403), answers in section 1.1). No product code exists yet.
+revision ([review](https://github.com/randlee/sc-compose/pull/1316#issuecomment-8049043403), answers in section 1.1). The code is complete on branch
+`scratch/phase-ad-sc-error` and has not landed.
 **The release is 0.2.0, not 1.0** (owner decision D1, 2026-12-24). The reporting team reviewed this text when it said 1.0; section 8
 says what that changes for it.
 Covers issues [#1303](https://github.com/randlee/sc-compose/issues/1303) to
@@ -59,8 +60,8 @@ their text, and any crate can declare a named group of codes to match exhaustive
 Goal: a library can use one error type everywhere, including code that may not allocate, and an application can
 handle errors from many libraries without translating them.
 
-The core of this design was built as a throwaway prototype, so the numbers and signatures below come from
-compiled code. The prototype is not the implementation and will not be merged.
+The whole design is implemented on `scratch/phase-ad-sc-error`, so the numbers and signatures below come from compiled
+code. An independent review found no blocking defect. Wave 1 lands the code with that review's findings fixed.
 
 | Check | Result |
 |---|---|
@@ -69,18 +70,14 @@ compiled code. The prototype is not the implementation and will not be merged.
 | Allocations: create, clone, drop with two integers | 0 |
 | Allocations: one or two `&'static str`; `i32` and `usize`; two `f64`; `&'static str` and `usize` | 0 |
 | Allocations: writing a two-integer message to a `fmt::Write` | 0 |
-| Allocations: three scalars / one text and one integer / no parameters plus one hint | 2 / 3 / 3 |
-| Wrong uses rejected by the compiler (section 5.3) | 7 of 7 tried |
+| Allocations: three typed values / one text and one integer / no parameters plus one hint | 2 / 1 / 3 |
+| Wrong uses rejected by the compiler (section 5.3) | All 17 tried |
 | All workspace code compiled on Rust 1.94.1, ignoring declared versions; `sc-error` also on 1.87 | Both pass |
-| The seven crates that do not use `sc-config`, on 1.94.1 with declared versions enforced | Pass; the other five are refused (10.2 item 5) |
-| sc-compose tests against the prototype | 2,258 pass, 6 fail |
-| sc-compose lines changed outside `sc-error` to compile | 27, in 16 files |
+| The seven crates that do not link `sc-config`, on 1.94.1 with declared versions enforced | Pass (10.2 item 5) |
+| All workspace tests on macOS, at commit 2bded49e | 2,349 pass, 0 fail |
+| sc-compose lines changed outside `sc-error` to compile | 28, in 17 files |
 
-The allocation counts are the same in debug and release builds. Five of the six failures are `sc-error`'s own
-tests that state the old comparison rule; the sixth is explained in section 10.2.
-
-**Not built in the prototype:** the hidden row constructors and `#[non_exhaustive]` types (5.5), the schema
-changes (7), the guide (9), and any run on Linux or Windows.
+**Not run:** any test on Linux or Windows. CI runs them there when the wave is pushed.
 
 ## 3. What changes, in one example
 
@@ -126,11 +123,11 @@ match OpenError::of(&error) {
 ```rust
 pub struct Error {                     // 64 bytes on 64-bit targets
     code: Code,
-    inline: [Scalar; 2],               // i64, u64, f64, bool, &'static str, Ulid, or empty
+    inline: [Option<Arg>; 2],          // the first two arguments; an Arg is 24 bytes
     context: Option<Box<Context>>,     // None unless something below is present
 }
 struct Context {                       // private
-    args: Vec<Arg>,                    // used when an argument is text or there are more than two
+    args: Vec<Arg>,                    // the third argument and later ones
     class: Option<Class>,              // with_class
     message: Option<String>,           // with_message
     source: Option<Arc<dyn StdError + Send + Sync>>,
@@ -140,15 +137,15 @@ struct Context {                       // private
 ```
 
 - The layout is private. The size is documented, and a test holds it at 64 bytes or less on 64-bit targets.
-- If any argument is owned text, or there are more than two, all arguments go to `Context`. There is one
-  place to look, never a split.
+- The first two arguments are inline, whatever their type; text itself is on the heap, so it costs one allocation.
+  Further arguments go to `Context`.
 - `Error` stays `Clone + Send + Sync + 'static` and takes no type parameter.
 
 ### 4.2 Signatures
 
 ```rust
 impl Error {
-    pub fn new(code: Code, args: impl AsRef<[Arg]> + Into<Vec<Arg>>) -> Self;   // was &[&dyn Display]
+    pub fn new(code: Code, args: impl IntoIterator<Item = Arg>) -> Self;        // was &[&dyn Display]
     pub fn from_code(code: Code, detail: impl Display) -> Self;                 // unchanged
     pub fn message(&self) -> Cow<'_, str>;                                      // was &str
     pub fn code(&self) -> Code;             // never allocates
@@ -163,7 +160,8 @@ pub struct Ulid(/* private */);             // new; From<u128>, Display as 26 ch
 // ErrorFields::message: Cow<'a, str>  (was &'a str)
 ```
 
-- `Error::new` accepts an array or a `Vec`, so table tests that build every row keep working.
+- `Error::new` accepts an array, a `Vec` or any sequence, so table tests that build every row keep working. A value made
+  with `Arg::from` appears in `details`; one made with `Arg::display` does not.
 - `message()` borrows for a row without placeholders and for a replaced message, and allocates otherwise.
   `Display` writes straight to the formatter and does not allocate.
 - Argument values are captured when the error is created, so a later read never shows a changed value. Only
@@ -368,7 +366,7 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 
 ### 10.2 What changes in our code
 
-1. **Callers of `message()`.** 27 lines in 16 files, almost all `.to_owned()` to `.into_owned()`. They change in the
+1. **Callers of `message()`.** 28 lines in 17 files, almost all `.to_owned()` to `.into_owned()`. They change in the
    same commit as the error value, because the workspace does not compile in between.
 2. **Two places rely on telling a `shares` variant from its base**, and would change behaviour silently:
    - `crates/sc-composer-beads/src/graph.rs:107`, `POLICY_ERRORS`: for a request with a revision policy, an ordinary
@@ -385,13 +383,15 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 4. **Class tables.** sc-composer and sc-compose-config both declare `NOTICE`. They become one class, and both already
    mean exit 0, so one row of `CLASS_EXIT` is removed. No other class name repeats. Their descriptions are already the same text, so
    `conflicting_classes` passes; a test asserts it over all our catalogs.
-5. **Minimum Rust version.** The workspace declares 1.94.1. Five crates keep 1.98.1 because they use `sc-config`, whose
-   releases since 0.3.0 all declare 1.98.1: `sc-compose-config`, `sc-compose-packs`, `sc-compose` and the two Python
-   wheels that read configuration. Their code compiles on 1.94.1 today, so they can follow when `sc-config` lowers its
-   number. No library that atm-core uses is among them. An existing CI job gains two checks on 1.94.1: all code, ignoring
-   declared versions, and the seven other crates with them enforced.
+5. **Minimum Rust version.** Every crate declares the workspace value, 1.94.1; the lint rule `SCB-MANIFEST-001` requires one
+   value. `sc-config` declares 1.98.1 in every release since 0.3.0, so on an older toolchain Cargo refuses the five crates
+   that link it and names it as the reason: `sc-compose-config`, `sc-compose-packs`, `sc-compose` and two Python
+   wheels. Their own code compiles on 1.94.1, and no library that atm-core uses is among them. An existing CI job checks
+   both: all code with declared versions ignored, and the seven other crates with them enforced.
 6. **Release toolchain.** The CLI, the wheels and the other binaries are built with the latest stable Rust, 1.101.0 today;
    1.98.1 is pinned now. The pin stays an exact number, so builds are repeatable, and is raised as part of preparing each release.
+   Two style lints that are new in 1.101 stay off: `assert_is_empty` (188 places, nearly all tests) and
+   `try_from_instead_of_from_str` (its fix would change public types). The other new findings are fixed.
 
 ### 10.3 What sc-compose does not do
 
@@ -401,30 +401,23 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 - It does not add groups to its own code. Its few `code() ==` checks each handle one case. The examples and
   tests in `sc-error` exercise groups.
 
-### 10.4 Records to amend
+### 10.4 Records amended
 
 ADR-0029 D1 (signatures, identity, minimum Rust version), D2 (grammar) and D7 (code pattern), as one dated
-amendment; ADR-0027 D7 (Rust floor, now only for crates that use `sc-config`); requirements section 6 (release rule, D2 below); architecture 3.10; `boundaries/sc-error/shared-library.toml`;
+amendment; ADR-0027 D7 (Rust floor); requirements section 6 (release rule, D2 below); architecture 3.10; `boundaries/sc-error/shared-library.toml`;
 `docs/error-document.md`; both schemas; `sc-error`'s README and changelog.
 
 ## 11. Delivery
 
-Each wave gets the normal reviews. Line figures are production lines, estimated from the prototype, which grew
-`sc-error/src` by about 300 lines including documentation.
+The code is written and reviewed, so the waves land it instead of building it again.
 
-| Wave | Work | Issues | Owns | Needs |
-|---|---|---|---|---|
-| 1 | a. Tests for the two `shares` behaviours in 10.2 | #1308 | `sc-composer-beads` tests | none |
-| 1 | b. Error value, `Arg`, typed parameters, message on read; the 27 caller lines | #1303, #1304 | `sc-error` `arg.rs`, `error.rs`, `fill.rs`, macro constructors; the 16 files | none |
-| 2 | a. Text identity, `same_row`, `wire` clause, hidden rows, `#[non_exhaustive]`; the two beads sites | #1305, #1308 | `row.rs`, `macros.rs`, `check.rs`, `sc-composer-beads` | 1a, 1b |
-| 2 | b. `error_group!` in a new `group.rs` | #1306, #1307 | `group.rs`, its tests | 2a |
-| 3 | a. Schemas, catalogs, minimum Rust version, 0.2.0 | #1305, #1310 | schemas, manifests, one existing CI job | 2a |
-| 3 | b. Strategies guide, README, compatibility statement | #1309, #1310 | `sc-error/docs`, README | 2b |
-| 3 | c. Latest stable Rust for development, CI and release builds | none | toolchain pins and their test | 3a |
+| Wave | Work | Issues |
+|---|---|---|
+| 1 | Merge `scratch/phase-ad-sc-error` into the wave: one commit each for the `shares` tests, the error value with identity, groups, schemas and versions, the guide, and the latest stable Rust. CI runs it on Linux and Windows for the first time. Ends with an aggressive review | #1303 to #1310 |
+| 2 | Only if that review or CI finds something: the fixes | as found |
 
-**Trial before release.** After wave 3, the reporting team points its build at the phase branch
-(`sc-error = { git = ..., branch = ... }`) and tries it. Nothing is published until it accepts. The phase then lands,
-and `sc-error` 0.2.0 is published with sc-compose 1.11.0.
+**Trial before release.** The reporting team points its build at `integrate/phase-ad` (`sc-error = { git = ..., branch = ... }`)
+and tries it. Nothing is published until it accepts. `sc-error` 0.2.0 is then published with sc-compose 1.11.0.
 
 ### Done when
 
