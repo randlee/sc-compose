@@ -156,11 +156,7 @@ fn split_frontmatter(input: &str) -> Result<Option<FrontmatterSplit<'_>>, Compos
             break;
         }
 
-        let block_line = input[..content_start]
-            .bytes()
-            .filter(|byte| *byte == b'\n')
-            .count()
-            + 1;
+        let block_line = crate::template_scanner::line_column(input, content_start).0;
         headers.push((candidate, block_line));
         cursor = after_close;
     }

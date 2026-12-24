@@ -43,15 +43,11 @@ pub(crate) fn coded_engine_error(
             .and_then(|index| source.split_inclusive('\n').nth(index))
             .map(|text| (line, text))
     }) {
-        let line_start = source
-            .split_inclusive('\n')
-            .take(line - 1)
-            .map(str::len)
-            .sum::<usize>();
         let column = offset
-            .and_then(|offset| offset.checked_sub(line_start))
-            .and_then(|within| line_text.get(..within))
-            .map(|prefix| prefix.chars().count() + 1);
+            .filter(|offset| source.get(..*offset).is_some())
+            .map(|offset| crate::template_scanner::line_column(source, offset))
+            .filter(|(offset_line, _)| *offset_line == line)
+            .map(|(_, column)| column);
         let error = error.with_detail(RenderLocation {
             template_name: Some(template_name.to_owned()),
             line: Some(line),

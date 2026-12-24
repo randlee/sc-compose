@@ -50,10 +50,6 @@ pub(super) fn collect_policy_diagnostics(
     warnings.extend(default_usage_diagnostics(state));
     errors.extend(super::required_paths::required_path_diagnostics(state));
 
-    // Byte offset of each line start in the expanded text, computed once.
-    let line_starts: Vec<usize> = std::iter::once(0)
-        .chain(expanded.text.match_indices('\n').map(|(at, _)| at + 1))
-        .collect();
     for variable in undeclared_referenced_variables(state) {
         let diagnostic = Diagnostic::new(
             if request.policy.strict_undeclared_variables {
@@ -64,14 +60,7 @@ pub(super) fn collect_policy_diagnostics(
             crate::codes::ERR_VAL_UNDECLARED_TOKEN,
             crate::codes::err_val_undeclared_token(&variable).message(),
         );
-        let diagnostic = place(
-            diagnostic,
-            &variable,
-            state,
-            expanded,
-            &line_starts,
-            origins,
-        );
+        let diagnostic = place(diagnostic, &variable, state, expanded, origins);
 
         if request.policy.strict_undeclared_variables {
             errors.push(diagnostic);
@@ -84,7 +73,7 @@ pub(super) fn collect_policy_diagnostics(
     push_unbound_variable_diagnostics(
         request,
         state,
-        (expanded, &line_starts, origins),
+        (expanded, origins),
         &mut warnings,
         &mut errors,
     );
@@ -213,7 +202,7 @@ fn policy_target<'a>(
 fn push_unbound_variable_diagnostics(
     request: &ComposeRequest,
     state: &ValidationState,
-    (expanded, line_starts, origins): (&ExpandedTemplate, &[usize], &crate::include::SourceOrigins),
+    (expanded, origins): (&ExpandedTemplate, &crate::include::SourceOrigins),
     warnings: &mut Vec<Diagnostic>,
     errors: &mut Vec<Diagnostic>,
 ) {
@@ -238,14 +227,7 @@ fn push_unbound_variable_diagnostics(
             format!("unbound variable: {variable}"),
         );
 
-        target.push(place(
-            diagnostic,
-            variable,
-            state,
-            expanded,
-            line_starts,
-            origins,
-        ));
+        target.push(place(diagnostic, variable, state, expanded, origins));
     }
 }
 
@@ -331,15 +313,10 @@ fn place(
     variable: &crate::VariableName,
     state: &ValidationState,
     expanded: &ExpandedTemplate,
-    line_starts: &[usize],
     origins: &crate::include::SourceOrigins,
 ) -> Diagnostic {
     let located = state.reference_offsets.get(variable).and_then(|offset| {
-        let line = line_starts.partition_point(|start| start <= offset);
-        let column = expanded.text[line_starts[line - 1]..*offset]
-            .chars()
-            .count()
-            + 1;
+        let (line, column) = crate::template_scanner::line_column(&expanded.text, *offset);
         origins.location(line, Some(column))
     });
     match located {
