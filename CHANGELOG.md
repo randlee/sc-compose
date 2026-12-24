@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Beads TOML formulas write block-set captures, macro results and safe values once instead of escaping them again (#1290). A template that puts such a value inside a quoted TOML string now writes it as is.
+
 ## [1.10.1] - 2026-12-23
 
 First published release of the 1.10 line. It contains everything listed
