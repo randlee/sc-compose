@@ -250,6 +250,11 @@ fn format_sc_compose_markup(
                 .map_err(Error::from);
         }
         if state.auto_escape() == AutoEscape::Custom("sc-compose-toml") {
+            if value.is_safe() {
+                return out
+                    .write_str(value.as_str().unwrap_or_default())
+                    .map_err(Error::from);
+            }
             return out
                 .write_str(&toml_string_contents(value))
                 .map_err(Error::from);
