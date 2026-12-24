@@ -19,11 +19,11 @@
     "dev": "",
     "module": "crates/sc-error",
     "id": "release_surface",
-    "title": "Schemas, Rust 1.94.1 minimum and version 1.0.0 (#1305, #1310)",
+    "title": "Schemas, Rust 1.94.1 minimum and version 0.2.0 (#1305, #1310)",
     "line_budget": 0,
-    "description": "Sections 7, 8 and 10.2 item 5. (1) error-1.json code pattern and the catalog schema code pattern become ^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$ and stay at version 1. The catalog fixture gains one dotted code, one integer and one f64 parameter. Update docs/error-document.md. (2) Workspace rust-version is 1.94.1; the development toolchain stays 1.98.1; add a cargo check of the workspace with 1.94.1 as a step of an existing CI job. Add no job or workflow. (3) sc-error is 1.0.0 with the requirement 1 in the workspace, and its entry in release/publish-artifacts.toml follows. Do not publish. Regenerate docs/errors/sc-error.errors.json with the documented command. (4) CHANGELOG: name each changed public item with its replacement. Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
+    "description": "Sections 7, 8 and 10.2 item 5. (1) error-1.json code pattern and the catalog schema code pattern become ^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$ and stay at version 1. The catalog fixture gains one dotted code, one integer and one f64 parameter. Update docs/error-document.md. (2) Workspace rust-version is 1.94.1; sc-compose-config, sc-compose-packs, sc-compose, sc-compose-py and sc-composer-beads-python set 1.98.1 themselves, with a comment that sc-config requires it. Add two cargo checks on 1.94.1 as a step of an existing CI job: the workspace with --ignore-rust-version, and the seven other crates without it. Add no job or workflow. State both numbers in README, docs/index.md and docs/cross-platform-guidelines.md. (3) sc-error is 0.2.0 with the requirement 0.2 in the workspace, and its entry in release/publish-artifacts.toml follows. Do not publish. Regenerate docs/errors/sc-error.errors.json with the documented command. (4) CHANGELOG: name each changed public item with its replacement. Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
     "paths": "crates/sc-error/schema, schemas/catalog-1.json, crates/sc-error/tests, crates/sc-error/docs/error-document.md, docs/errors, Cargo.toml, Cargo.lock, crates/sc-error/Cargo.toml, release/publish-artifacts.toml, release/sc-publish-install.json, .github/workflows, CHANGELOG.md",
-    "commands": "cargo test -p sc-error; cargo test --workspace; just lint; cargo +1.94.1 check --workspace"
+    "commands": "cargo test -p sc-error; cargo test --workspace; just lint; cargo +1.94.1 check --workspace --ignore-rust-version"
    },
    {
     "dev": "",
@@ -34,6 +34,16 @@
     "description": "Sections 8 and 9. Write crates/sc-error/docs/strategies.md with the nine sections of the table in section 9; each has the recommended strategy, the alternative, the trade-off and a short example. Include the file in rustdoc so every Rust example is a doctest. Section 3 shows both an exhaustive group and an open one and what each costs when a code is added. Section 6 carries the situation table of design section 6. README: link the guide, show one error and one group, and carry the compatibility statement of section 8 word for word, plus the documented size and allocation rules. Name nothing from sc-compose, ATM or any one consumer. Plain, short sentences. Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
     "paths": "crates/sc-error/docs/strategies.md, crates/sc-error/README.md, crates/sc-error/src/lib.rs",
     "commands": "cargo test -p sc-error --doc; cargo doc -p sc-error --no-deps; just lint"
+   },
+   {
+    "dev": "",
+    "module": "release",
+    "id": "latest_stable",
+    "title": "Build and release with the latest stable Rust",
+    "line_budget": 0,
+    "description": "Section 10.2 item 6. Raise every 1.98.1 toolchain pin to the latest stable Rust at the time of the work (1.101.0 on 2026-12-24), as an exact number: rust-toolchain.toml, the toolchain and cache keys in .github/workflows (ci.yml, sc-compose-lint.yml, go-native-preflight.yml, release-candidate.yml), rust_toolchain values in release/publish-artifacts.toml (project, rc_python_compatibility and every Go target) and release/sc-publish-install.json, and the test that pins them, .github/scripts/tests/test_sc_compose_lint_toolchain.py. Where a file is written by the sc-publish kit, change its input and run the kit, never the output. Do not change the rust-version values from release_surface. Fix new clippy findings in the code; add no allow attribute. Contract: docs/plans/phase-ad/design.md.",
+    "paths": "rust-toolchain.toml, .github/workflows, .github/scripts/tests/test_sc_compose_lint_toolchain.py, release/publish-artifacts.toml, release/sc-publish-install.json, files with new clippy findings",
+    "commands": "cargo test --workspace; just lint; python3 -m pytest .github/scripts/tests"
    }
   ]
  },
@@ -49,6 +59,11 @@
   {
    "from": "step:strategies_guide",
    "to": "bead:comp-phase-ad.wave2-error_group",
+   "type": "blocks"
+  },
+  {
+   "from": "step:latest_stable",
+   "to": "step:release_surface",
    "type": "blocks"
   }
  ],

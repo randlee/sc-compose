@@ -1,14 +1,16 @@
-# Phase ad: sc-error 1.0 design
+# Phase ad: sc-error 0.2 design
 
 Status: **P1 to P5 accepted by the reporting team**, with one fix required; the fix and its smaller points are in this
 revision ([review](https://github.com/randlee/sc-compose/pull/1316#issuecomment-8049043403), answers in section 1.1). No product code exists yet.
+**The release is 0.2.0, not 1.0** (owner decision D1, 2026-12-24). The reporting team reviewed this text when it said 1.0; section 8
+says what that changes for it.
 Covers issues [#1303](https://github.com/randlee/sc-compose/issues/1303) to
 [#1310](https://github.com/randlee/sc-compose/issues/1310), all eight, none deferred.
 Base: develop `c34ef15d`, `sc-error` 0.1.0.
 
 ## 1. For the reviewer
 
-`sc-error` 1.0 keeps one `Error` type for every library. It changes five things: errors with up to two
+`sc-error` 0.2 keeps one `Error` type for every library. It changes five things: errors with up to two
 simple values allocate nothing, messages are built when read, codes may contain dots, codes are compared by
 their text, and any crate can declare a named group of codes to match exhaustively.
 
@@ -21,36 +23,36 @@ their text, and any crate can declare a named group of codes to match exhaustive
 | #1307 | Scoped subsets in any crate | `error_group!`; `Scoped<T>` wrapper left out | **Mostly, P2** |
 | #1308 | Identity by wire text | Done as asked | Yes, with a limit, P4 |
 | #1309 | Strategies guide | Nine sections, each compiled as a doctest | Yes |
-| #1310 | Agreed 1.0 surface | Sections 8 and 9 | Needs the replies in section 12 |
+| #1310 | Agreed 1.0 surface | This release is the agreed surface, as 0.2.0. 1.0 comes later | **Partly:** the 1.0 promise and date stay open |
 
 **The five points the reporting team was asked about, all accepted.** Everything else follows the issues.
 
 - **P1. Groups replace the separate `Kind` enum of #1306.** `error_group! { pub enum DeviceError covers
   codes::ALL { ... } }` gives the whole-crate enum. Adding a code without adding a variant fails to compile.
   One feature instead of two that do the same job.
-- **P2. No `Scoped<T>` wrapper in 1.0.** #1307 calls it optional. It would let a
+- **P2. No `Scoped<T>` wrapper in 0.2.** #1307 calls it optional. It would let a
   signature name its errors, and its caller could match without a `None` arm. But an `Error` says which code it holds only
   at run time, so the compiler cannot check the claim: every shared `Error` entering a scoped function needs a
   conversion that can fail. The other direction is free (`?` turns a `Scoped<T>` into an `Error`). A minimal version
-  works in the prototype at 64 bytes, using only what 1.0 provides, so it can be added in 1.x without breaking anyone.
+  works in the prototype at 64 bytes, using only what 0.2.0 provides, so it can be added in 0.2.x without breaking anyone.
 - **P3. `message()` returns `Cow<'_, str>`, not `Cow<'static, str>`.** A message set with `with_message` can then
   be borrowed instead of copied. To write a message with no allocation at all, format the error (`write!(out, "{error}")`).
-- **P4. Text identity cannot join two incompatible versions of `sc-error`.** 0.1 and 1.x, or 1.x and a later 2.x,
+- **P4. Text identity cannot join two incompatible versions of `sc-error`.** 0.1 and 0.2, or 0.2 and a later 0.3,
   are different Rust types, so passing one's `Error` to the other does not compile. Section 6 says what does
   work, including `OpenError::of_wire(text)`.
-- **P5. Rust 1.94.1 becomes the minimum version**, down from 1.98.1 (section 8).
+- **P5. Rust 1.94.1 becomes the minimum version** of `sc-error` and our other libraries, down from 1.98.1 (section 8).
 
 ### 1.1 Answers to the review
 
 | Point raised | Answer |
 |---|---|
 | Integer types too narrow (required fix) | Done: `i32`, `u32` and `usize` are accepted and widened by the constructor (4.3) |
-| No `f64` | Added to 1.0. It fits: 64 bytes, no allocation with two floats (4.3) |
+| No `f64` | Added. It fits: 64 bytes, no allocation with two floats (4.3) |
 | Classes merge silently | New check `conflicting_classes` (6) |
 | Wire text: rule and pattern disagree | The rule stands and the pattern changes: every segment starts with a letter (5.1) |
 | Two `&'static str` not measured | Measured: 0 allocations. One text and one `usize`: 0 |
 | Nothing run on Linux or Windows | Still open. CI runs the size and allocation tests on both before the trial build |
-| ULID stamp allocates | A `ulid` parameter was tried and allocates nothing. Owner decision D5 (section 12) |
+| ULID stamp allocates | A `ulid` parameter was tried and allocates nothing, so it is included (4.3) |
 
 ## 2. Goal and evidence
 
@@ -69,7 +71,8 @@ compiled code. The prototype is not the implementation and will not be merged.
 | Allocations: writing a two-integer message to a `fmt::Write` | 0 |
 | Allocations: three scalars / one text and one integer / no parameters plus one hint | 2 / 3 / 3 |
 | Wrong uses rejected by the compiler (section 5.3) | 7 of 7 tried |
-| sc-compose workspace compiled on Rust 1.94.1; `sc-error` also on 1.87 | Both pass |
+| All workspace code compiled on Rust 1.94.1, ignoring declared versions; `sc-error` also on 1.87 | Both pass |
+| The seven crates that do not use `sc-config`, on 1.94.1 with declared versions enforced | Pass; the other five are refused (10.2 item 5) |
 | sc-compose tests against the prototype | 2,258 pass, 6 fail |
 | sc-compose lines changed outside `sc-error` to compile | 27, in 16 files |
 
@@ -123,7 +126,7 @@ match OpenError::of(&error) {
 ```rust
 pub struct Error {                     // 64 bytes on 64-bit targets
     code: Code,
-    inline: [Scalar; 2],               // i64, u64, f64, bool, &'static str, or empty
+    inline: [Scalar; 2],               // i64, u64, f64, bool, &'static str, Ulid, or empty
     context: Option<Box<Context>>,     // None unless something below is present
 }
 struct Context {                       // private
@@ -155,7 +158,8 @@ impl Error {
 }
 pub struct Arg(/* private */);              // new
 impl Arg { pub fn display(value: impl Display) -> Self; }
-// impl From<T> for Arg, for T = i32, i64, u32, u64, usize, f64, bool, &'static str
+// impl From<T> for Arg, for T = i32, i64, u32, u64, usize, f64, bool, &'static str, Ulid
+pub struct Ulid(/* private */);             // new; From<u128>, Display as 26 characters
 // ErrorFields::message: Cow<'a, str>  (was &'a str)
 ```
 
@@ -168,8 +172,8 @@ impl Arg { pub fn display(value: impl Display) -> Self; }
 
 ### 4.3 Typed parameters
 
-A parameter may name one of eight types without quotes: `i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`
-(meaning `&'static str`).
+A parameter may name one of nine types without quotes: `i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`
+(meaning `&'static str`) and `ulid` (`sc_error::Ulid`).
 The constructor then takes exactly that type.
 
 | In the row | Constructor takes | Stored | In `details` |
@@ -189,7 +193,11 @@ The constructor then takes exactly that type.
   one that reads back to the same value (`2.0`). JSON has no NaN or infinity, so those appear in `details` as the text
   `"NaN"`, `"inf"` or `"-inf"`, and a reader of a float detail must allow for that. `f32` is not accepted, because
   widening shows digits the caller never wrote (`0.1` becomes `0.10000000149011612`); such a caller writes `f64::from(x)`.
-- An unsupported type (`n: i16`) does not compile. More types can be added in 1.x.
+- **ULIDs.** `LOST as lost(status: i32, id: ulid) => ..., "status {status} (id {id})"`. The caller makes the ULID and passes its
+  128 bits as `Ulid::from(value)`; `sc-error` has no clock or random source and never creates one. It is shown as the usual 26
+  characters in the message and in `details`. Only a row that declares it can carry one: stamping every error would need
+  16 more bytes in each `Error` and break the 64-byte limit.
+- An unsupported type (`n: i16`) does not compile. More types can be added in 0.2.x.
 
 ## 5. Codes, wire text and groups (#1305, #1306, #1307)
 
@@ -202,7 +210,7 @@ NAME as ctor(param [: type | : "label"] [= "text"], ...) [wire "TEXT" | shares N
 
 - Without `wire`, the wire text is the constant's name, as today. `ctor` is still the lower-cased `NAME`.
 - Allowed text: `^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)*$`, checked at compile time. Every segment starts with a letter, so
-  `A.1`, `A._`, `A..B`, `1A` and lower case are rejected. Starting strict is safe: 1.x can allow more, never less.
+  `A.1`, `A._`, `A..B`, `1A` and lower case are rejected. Starting strict is safe: a later release can allow more without breaking anyone, but not less.
 - `shares NAME` takes the wire text of that code, including a dotted one. `shares` and `wire` cannot be combined.
 - **Reasons to keep `.` out:** we searched this repository and found none in the CLI, logging, catalogs or JSON
   document. One rule goes in the docs: an adapter that turns codes into identifiers (our Python wheels expose
@@ -267,12 +275,12 @@ to be fixed, or add `#[non_exhaustive]`.
 `sc-error` stays one crate with `macro_rules!` macros and no dependencies. There will be no `sc-error-macros`
 crate. Its only gain would be deriving `DeviceLost` from `DEVICE_LOST`. Its cost would be a second crate and `syn`
 and `quote` in every consumer's build. Writing the variant name also lets it differ from the code's name. If a
-later need cannot be met this way, a macro crate can be added in 1.x without breaking anyone.
+later need cannot be met this way, a macro crate can be added later without breaking anyone.
 
-### 5.7 Stable numbers for codes: not in 1.0
+### 5.7 Stable numbers for codes: not in this release
 
 The wire text is the stable identity. Rust's own enum numbers follow declaration order and must not be stored.
-If a C interface or stored record needs numbers, a later 1.x can let a group assign them explicitly, with a check
+If a C interface or stored record needs numbers, a later release can let a group assign them explicitly, with a check
 that released numbers are never changed or reused. Nothing in the eight issues asks for it.
 
 ## 6. Identity by text (#1308)
@@ -290,9 +298,9 @@ that released numbers are never changed or reused. Nothing in the eight issues a
 
 | Situation | Recognised? |
 |---|---|
-| Two versions of one library in a build, both using `sc-error` 1.x | Yes. This is the case that silently fails today |
-| Several crates asking for different 1.x versions of `sc-error` | Yes. Cargo builds one copy |
-| `sc-error` 0.1 or 2.x beside 1.x in one build | Not as values: different types, a compile error. Use `of_wire(error.code().wire())` |
+| Two versions of one library in a build, both using `sc-error` 0.2.x | Yes. This is the case that silently fails today |
+| Several crates asking for different 0.2.x versions of `sc-error` | Yes. Cargo builds one copy |
+| `sc-error` 0.1 or 0.3 beside 0.2 in one build | Not as values: different types, a compile error. Use `of_wire(error.code().wire())` |
 | Separately built shared libraries, a C interface, another process | Never pass Rust values. Send `to_json()` or the code text and use `of_wire` |
 
 ## 7. JSON document, schema and catalog
@@ -304,29 +312,31 @@ that released numbers are never changed or reused. Nothing in the eight issues a
 | Catalog `code` | Unrestricted text today; gets the same pattern | `sc-error/catalog/1` |
 | Catalog placeholder `type` | Holds the type word from the row (`i32`, `f64`, `str`, ...) for a typed parameter | `sc-error/catalog/1` |
 
-Both schemas are frozen at 1.0. A 1.x release may add optional keys. It may not remove, rename or retype one.
+A 0.2.x release may add optional keys to either schema. Removing, renaming or retyping a key needs a new schema version.
 Readers must ignore keys they do not know. Groups are not in the catalog; nothing reads them there.
 
-## 8. The 1.0 promise (#1310)
+## 8. What 0.2 promises (#1310)
 
 **Compatibility statement (to go in the README):**
 
-> In 1.x, code that compiles against `sc-error` 1.0 keeps compiling, apart from the minimum Rust version. A 1.x
-> release may add functions, macro clauses, parameter types and optional JSON keys. It never changes the text of
-> a standard code, the meaning of an existing JSON key, or the rule that codes are equal when their text is
-> equal. `Error` stays at 64 bytes or less on 64-bit targets, and creating, cloning and dropping an error with up
-> to two scalar values and nothing attached never allocates.
+> `sc-error` is not yet 1.0. Within 0.2.x, code that compiles against 0.2.0 keeps compiling, apart from the minimum
+> Rust version: a 0.2.x release may add functions, macro clauses, parameter types and optional JSON keys, and it does
+> not change the text of a standard code, the meaning of a JSON key, or the rule that codes are equal when their text
+> is equal. `Error` stays at 64 bytes or less on 64-bit targets, and creating, cloning and dropping an error with up to
+> two typed values and nothing attached never allocates. A later 0.3 may break any of this; the changelog names each change.
 
+- **What it means for a consumer.** Cargo treats 0.2 and 0.3 as incompatible, and their `Error` types differ. When 0.3
+  comes, every crate that exchanges `Error` values has to move together. So all known requests are in 0.2.0, and a 0.3
+  is made only for a defect or a need that 0.2.x cannot meet by adding.
+- **1.0** follows once the consumers named in #1310 have used 0.2 and need no breaking change. It has no date.
 - **Features only add.** No feature changes the size, layout or behaviour of `Error`. The only feature is
   `conformance`, which adds test helpers. `serde` stays out of the crate.
-- **Minimum Rust version: 1.94.1.** atm-core and sc-observability build with 1.94.1 today, and 0.1.0 declares
-  1.98.1, so Cargo refuses it there. The value moves only in a minor release, is named in the changelog, and is
+- **Minimum Rust version: 1.94.1** for `sc-error` and the other libraries. atm-core and sc-observability build with
+  1.94.1 today, and 0.1.0 declares 1.98.1, so Cargo refuses it there. A change is named in the changelog, and the value is
   never newer than the oldest version used by the consumers named in #1310.
-- **Versions.** Libraries depend on `sc-error = "1"` and never pin an exact version. A library that returns `Error`
+- **Versions.** Libraries depend on `sc-error = "0.2"` and never pin an exact version. A library that returns `Error`
   re-exports it, so its users need no direct dependency.
-- **Date.** 1.0.0 ships with sc-compose 1.11.0, after the reporting team accepts it. There is no date before that.
-- **After 1.0**, breaking `sc-error` costs every consumer a coordinated move. That is why the points in section 1
-  need an answer now.
+- **Date.** 0.2.0 ships with sc-compose 1.11.0, after the reporting team accepts it. There is no date before that.
 
 ## 9. Strategies guide (#1309)
 
@@ -340,7 +350,7 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 | 3. Matching | Own group, exhaustive inside a crate; `None` arm at boundaries (5.4) | Public exhaustive group: callers are complete, and each new member breaks them |
 | 4. Applications | One table from class to exit code or HTTP status, tested with `uncovered_classes` and `conflicting_classes`; send `to_json()` unchanged; turn panics into `Error::internal` at the boundary | Table by code: finer, and must grow with every code |
 | 5. Real-time code | Rows with zero to two typed parameters and nothing attached; test with a counting allocator | Attach text and details off the hot path: richer, allocates |
-| 6. Versions | `sc-error = "1"`; re-export from libraries (section 6) | Exact pins: they force duplicate copies or an unsolvable build |
+| 6. Versions | `sc-error = "0.2"`; re-export from libraries (section 6) | Exact pins: they force duplicate copies or an unsolvable build |
 | 7. Sensitive data | Nothing is redacted. Keep secrets out of messages, arguments, details, hints and sources, because `to_json()` sends all of them | Redact in the adapter: easy to miss a field |
 | 8. Bindings | Python returns `T | ScError` and raises nothing for library failures (ADR-0029 D9). C passes the code text and JSON document | Exceptions: familiar in Python, but lose the shared shape |
 | 9. Migration | Declare rows with `wire "OLD.CODE"`; return `Error`; replace each old enum with a group so existing `match` code keeps its shape; delete the enum | Convert at the boundary with both types: slower, two sources of truth |
@@ -354,7 +364,7 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 | CLI, JSON and exit codes | None. Same codes, documents and exit statuses |
 | Python wheels | None. `message` is still a `str` |
 | Templates | None |
-| Rust callers of our libraries | Must move to `sc-error` 1.0. `error.message().to_owned()` becomes `.into_owned()`. Matching on `code()` still works |
+| Rust callers of our libraries | Must move to `sc-error` 0.2. `error.message().to_owned()` becomes `.into_owned()`. Matching on `code()` still works |
 
 ### 10.2 What changes in our code
 
@@ -375,8 +385,13 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 4. **Class tables.** sc-composer and sc-compose-config both declare `NOTICE`. They become one class, and both already
    mean exit 0, so one row of `CLASS_EXIT` is removed. No other class name repeats. Their descriptions are already the same text, so
    `conflicting_classes` passes; a test asserts it over all our catalogs.
-5. **Minimum Rust version.** The whole workspace declares 1.94.1, not only `sc-error`. atm-core cannot build our
-   libraries otherwise. The development toolchain stays 1.98.1, and an existing CI job gains a check with 1.94.1.
+5. **Minimum Rust version.** The workspace declares 1.94.1. Five crates keep 1.98.1 because they use `sc-config`, whose
+   releases since 0.3.0 all declare 1.98.1: `sc-compose-config`, `sc-compose-packs`, `sc-compose` and the two Python
+   wheels that read configuration. Their code compiles on 1.94.1 today, so they can follow when `sc-config` lowers its
+   number. No library that atm-core uses is among them. An existing CI job gains two checks on 1.94.1: all code, ignoring
+   declared versions, and the seven other crates with them enforced.
+6. **Release toolchain.** The CLI, the wheels and the other binaries are built with the latest stable Rust, 1.101.0 today;
+   1.98.1 is pinned now. The pin stays an exact number, so builds are repeatable, and is raised as part of preparing each release.
 
 ### 10.3 What sc-compose does not do
 
@@ -389,7 +404,7 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 ### 10.4 Records to amend
 
 ADR-0029 D1 (signatures, identity, minimum Rust version), D2 (grammar) and D7 (code pattern), as one dated
-amendment; requirements section 6 (release rule, D2 below); architecture 3.10; `boundaries/sc-error/shared-library.toml`;
+amendment; ADR-0027 D7 (Rust floor, now only for crates that use `sc-config`); requirements section 6 (release rule, D2 below); architecture 3.10; `boundaries/sc-error/shared-library.toml`;
 `docs/error-document.md`; both schemas; `sc-error`'s README and changelog.
 
 ## 11. Delivery
@@ -403,25 +418,26 @@ Each wave gets the normal reviews. Line figures are production lines, estimated 
 | 1 | b. Error value, `Arg`, typed parameters, message on read; the 27 caller lines | #1303, #1304 | `sc-error` `arg.rs`, `error.rs`, `fill.rs`, macro constructors; the 16 files | none |
 | 2 | a. Text identity, `same_row`, `wire` clause, hidden rows, `#[non_exhaustive]`; the two beads sites | #1305, #1308 | `row.rs`, `macros.rs`, `check.rs`, `sc-composer-beads` | 1a, 1b |
 | 2 | b. `error_group!` in a new `group.rs` | #1306, #1307 | `group.rs`, its tests | 2a |
-| 3 | a. Schemas, catalogs, minimum Rust version, 1.0.0 | #1305, #1310 | schemas, manifests, one existing CI job | 2a |
+| 3 | a. Schemas, catalogs, minimum Rust version, 0.2.0 | #1305, #1310 | schemas, manifests, one existing CI job | 2a |
 | 3 | b. Strategies guide, README, compatibility statement | #1309, #1310 | `sc-error/docs`, README | 2b |
+| 3 | c. Latest stable Rust for development, CI and release builds | none | toolchain pins and their test | 3a |
 
 **Trial before release.** After wave 3, the reporting team points its build at the phase branch
 (`sc-error = { git = ..., branch = ... }`) and tries it. Nothing is published until it accepts. The phase then lands,
-and `sc-error` 1.0.0 is published with sc-compose 1.11.0.
+and `sc-error` 0.2.0 is published with sc-compose 1.11.0.
 
 ### Done when
 
 | Issue | Proof |
 |---|---|
 | #1303 | A counting-allocator test measures 0 for create, clone, return, drop, `code`, `class`, `severity`. Every existing document test passes unchanged |
-| #1304 | The same test measures 0 with two integers, two `&'static str`, two `f64`, and one of each. `i32`, `u32` and `usize` are tested at their limits without a cast; floats are tested including NaN and infinity. `size_of` is tested. `details` holds a number, not text |
+| #1304 | The same test measures 0 with two integers, two `&'static str`, two `f64`, and one of each. `i32`, `u32` and `usize` are tested at their limits without a cast; floats are tested including NaN and infinity; a ULID prints its known 26 characters. `size_of` is tested. `details` holds a number, not text |
 | #1305 | `DEVICE.LOST` round-trips through the document, schema and catalog. Bad text fails to compile |
 | #1306 | A covering group stops compiling when a row is added |
 | #1307 | A test crate declares a group over two other crates. A `match` without a wildcard stops compiling when a member is added |
 | #1308 | Two rows with equal text at different addresses are equal and hash equally. Both 10.2 tests pass |
 | #1309 | Nine sections, all examples compile, linked from the README |
-| #1310 | Every box in the issue is ticked, and the replies in section 12 are recorded there |
+| #1310 | Every box is ticked except the 1.0 promise, which is restated for 0.2; the issue stays open for 1.0 |
 
 **Counting allocations in tests.** This workspace forbids `unsafe`, and a counting allocator needs it. The tests use the
 `allocation-counter` crate as a development dependency (the prototype did). Users of `sc-error` never build it.
@@ -432,7 +448,7 @@ and `sc-error` 1.0.0 is published with sc-compose 1.11.0.
 |---|---|
 | Other code silently relied on address identity | All `code()` comparisons in the workspace were listed; only the three in 10.2 involve `shares`, and two of them matter. Consumers get the rule in the upgrade notes |
 | Two libraries use one class name for different meanings | `conflicting_classes` reports it (section 6); then decide by code |
-| 1.0 freezes something a consumer needs changed | The trial comes before the release. Only the points in section 1 are hard to change later |
+| Something in 0.2 proves wrong for a consumer | The trial comes before the release. After it, a breaking fix is a 0.3 that all consumers take together |
 
 ## 12. Decisions
 
@@ -441,18 +457,12 @@ and `sc-error` 1.0.0 is published with sc-compose 1.11.0.
 **atm-core, sc-runtime, sc-observability** (asked by #1310; short replies on the issue): which items you need, what is
 missing, and whether anything blocks adoption. Please also confirm the Rust 1.94.1 minimum.
 
-**Owner (Rand):**
+**Owner (Rand), decided 2026-12-24:**
 
-| | To decide | Recommended | Options |
-|---|---|---|---|
-| D1 | `sc-error` version | 1.0.0, published with sc-compose 1.11.0 after acceptance | 1.0.0; or 0.2.0 now and 1.0.0 later, which makes consumers move twice |
-| D2 | sc-compose version: our Rust API changes through the error type, and requirements section 6 asks for a major version | Keep 1.11.0 with a named one-time exception, as 1.10.0 had | 1.11.0 with the exception; 2.0.0 |
-| D3 | Minimum Rust version for the whole workspace | 1.94.1 | 1.94.1 for all; `sc-error` only, which leaves atm-core unable to build our libraries |
-| D4 | Test-only dependency `allocation-counter` | Approve | Approve; or a small helper crate here that is allowed `unsafe` |
-| D5 | A `ulid` parameter type, so a rare real-time error can carry a ULID without allocating | Include in 1.0 | Include in 1.0; add in 1.x when needed; leave the stamp to the logger |
-
-**About D5.** The row would read `LOST as lost(status: i32, id: ulid) => ..., "status {status} (id {id})"`. The caller makes the
-ULID and passes its 128 bits as `sc_error::Ulid`; `sc-error` has no clock or random source and will not create one. It uses one of the two inline slots
-and is shown as the usual 26 characters in the message and in `details`. In the prototype: 64 bytes, 0 allocations to create,
-clone, drop or write. It costs about 25 lines. Stamping *any* error, whatever its row declares, would need 16 more bytes in every
-`Error` and break the 64-byte promise, so that form is not offered.
+| | Decision |
+|---|---|
+| D1 | `sc-error` is 0.2.0. 1.0 is a long way off |
+| D2 | sc-compose stays 1.11.0. The change is no more breaking than 1.10.0 was, so it uses the same kind of named exception in requirements section 6 |
+| D3 | The CLI and wheels are released with the latest stable Rust. The workspace is checked to compile on 1.94.1 (10.2 items 5 and 6) |
+| D4 | `allocation-counter` is approved as a test-only dependency |
+| D5 | The `ulid` parameter type is included |
