@@ -198,7 +198,7 @@ fn compose_single_pass_backward_compat_output_is_unchanged() {
     })
     .unwrap();
 
-    assert_eq!(rendered.rendered_text, "hello world");
+    assert_eq!(rendered.rendered_text, "hello world\n");
 }
 
 #[test]
@@ -224,7 +224,7 @@ fn compose_multi_pass_output_is_unchanged_when_render_all_reapplies_defaults() {
     })
     .unwrap();
 
-    assert_eq!(rendered.rendered_text, "Path=/opt/tools\nScript=run.sh");
+    assert_eq!(rendered.rendered_text, "Path=/opt/tools\nScript=run.sh\n");
 }
 
 #[test]
@@ -277,7 +277,7 @@ fn compose_with_observer_emits_pass_events_for_multi_pass_template() {
     )
     .unwrap();
 
-    assert_eq!(result.rendered_text, "Path=/srv/app\nScript=deploy.sh");
+    assert_eq!(result.rendered_text, "Path=/srv/app\nScript=deploy.sh\n");
     assert_eq!(
         observer
             .pass_start
@@ -327,7 +327,7 @@ fn compose_with_expanded_reuses_preflight_source_after_include_mutation() {
     let result =
         compose_with_observer_and_expanded(&request, &mut observer, resolved, expanded).unwrap();
 
-    assert_eq!(result.rendered_text, "hello world");
+    assert_eq!(result.rendered_text, "hello world\n");
     assert_eq!(observer.include.len(), 1);
 }
 
@@ -366,7 +366,7 @@ fn compose_multi_pass_preserves_still_higher_brace_literals_across_lower_passes(
 
     assert_eq!(
         result.rendered_text,
-        "Literal={{{{ org }}}}\nTeam=platform\nRendered=deploy.sh"
+        "Literal={{{{ org }}}}\nTeam=platform\nRendered=deploy.sh\n"
     );
 }
 
@@ -489,6 +489,27 @@ fn compose_then_checked_output_emits_valid_json_only_through_checked_output() {
 
     assert_eq!(checked.body(), result.rendered_text);
     assert_eq!(String::from_utf8(emitted).unwrap(), result.rendered_text);
+}
+
+#[test]
+fn final_template_newline_does_not_change_guidance_and_prompt_join() {
+    let root = temp_root("d13-guidance-prompt");
+    write_file(&root.join("template.md.j2"), "body\n");
+    let result = compose(&ComposeRequest {
+        runtime: None,
+        mode: ComposeMode::File {
+            template_path: PathBuf::from("template.md.j2"),
+        },
+        root: ConfiningRoot::new(&root).unwrap(),
+        vars_input: BTreeMap::default(),
+        vars_env: BTreeMap::default(),
+        vars_defaults: BTreeMap::default(),
+        guidance_block: Some("guidance".to_owned()),
+        user_prompt: Some("prompt".to_owned()),
+        policy: ComposePolicy::default(),
+    })
+    .unwrap();
+    assert_eq!(result.rendered_text, "body\n\nguidance\n\nprompt");
 }
 
 #[test]

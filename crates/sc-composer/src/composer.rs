@@ -136,18 +136,22 @@ fn compose_expanded(
     observer.on_validation_outcome(&validation_outcome);
     fail_if_invalid(validation_outcome.errors)?;
 
-    let preserve_crlf = expanded.resolved_files.len() > 1 && expanded.text.ends_with("\r\n");
-    let (rendered_text, failing_pass) = render_expanded(
+    let rendered = render_expanded(
         request,
         observer,
         &expanded,
         &origins,
         &mut validation_state,
         &validation_report.resolve_result.resolved_path,
-        (preserve_crlf, variable_delimiters),
+        variable_delimiters,
     )?;
+    let PassRenderResult {
+        body: rendered_text,
+        failing_pass,
+        warnings: render_warnings,
+    } = rendered;
     report_rendered_bytes(observer, rendered_text.len());
-    let rendered_text = assemble_composed_output(&rendered_text, request, preserve_crlf);
+    let rendered_text = assemble_composed_output(&rendered_text, request, &expanded.text);
 
     Ok(ComposeResult {
         rendered_text,
@@ -155,7 +159,11 @@ fn compose_expanded(
         resolved_files: expanded.resolved_files,
         resolve_result: validation_report.resolve_result,
         variable_sources: validation_state.variable_sources,
-        warnings: validation_outcome.warnings,
+        warnings: validation_outcome
+            .warnings
+            .into_iter()
+            .chain(render_warnings)
+            .collect(),
         composition_fingerprint: expanded.composition_fingerprint,
     })
 }
@@ -163,21 +171,19 @@ fn compose_expanded(
 pub(crate) fn assemble_composed_output(
     rendered_text: &str,
     request: &ComposeRequest,
-    preserve_crlf: bool,
+    template_text: &str,
 ) -> String {
-    if preserve_crlf
-        && rendered_text.ends_with("\r\n")
-        && request.guidance_block.as_deref().is_none_or(str::is_empty)
-        && request.user_prompt.as_deref().is_none_or(str::is_empty)
-    {
-        format!("{}\r\n", rendered_text.trim_end())
-    } else {
-        assemble_output(
-            rendered_text,
-            request.guidance_block.as_deref(),
-            request.user_prompt.as_deref(),
-        )
+    let guidance = request.guidance_block.as_deref();
+    let prompt = request.user_prompt.as_deref();
+    let mut text = assemble_output(rendered_text, guidance, prompt);
+    if guidance.is_none_or(str::is_empty) && prompt.is_none_or(str::is_empty) && !text.is_empty() {
+        if template_text.ends_with("\r\n") {
+            text.push_str("\r\n");
+        } else if template_text.ends_with('\n') {
+            text.push('\n');
+        }
     }
+    text
 }
 
 /// Render the expanded template: every stacked pass, or the single body.
@@ -190,9 +196,8 @@ fn render_expanded(
     origins: &crate::include::SourceOrigins,
     validation_state: &mut crate::validation::ValidationState,
     resolved_path: &Path,
-    options: (bool, Option<(&str, &str)>),
-) -> Result<(String, Option<u8>), ComposeError> {
-    let (preserve_crlf, variable_delimiters) = options;
+    variable_delimiters: Option<(&str, &str)>,
+) -> Result<PassRenderResult, ComposeError> {
     let root_passes = expanded.root_passes(&[resolved_path]);
     let json_escape_mode =
         expanded.effective_json_escape_mode(request.policy.json_escape_mode, &[resolved_path]);
@@ -219,42 +224,35 @@ fn render_expanded(
             validation_state,
             resolved_path,
         );
-        let passes = render_all_with_observer(
+        render_all_with_observer(
             (root_passes, &expanded.text),
             &contexts,
             (&template_name, Some(resolved_path)),
             observer,
             &locate,
             json_escape_mode,
-            (
-                Some(OutputFormat::from_template_path(resolved_path)),
-                preserve_crlf,
-            ),
-        )?;
-        (passes.body, passes.failing_pass)
+            Some(OutputFormat::from_template_path(resolved_path)),
+        )?
     } else {
         let renderer = if let Some((open, close)) = variable_delimiters {
             Renderer::with_delimiters(open, close, TemplateEscapeMode::Json(json_escape_mode))?
         } else {
             Renderer::with_json_escape_mode(json_escape_mode)
+        };
+        let context = build_render_context(validation_state, resolved_path);
+        let (body, warnings) = renderer
+            .render_warned(&template_name, &expanded.text, &context, &locate)
+            .inspect_err(|error| {
+                observer.on_render_outcome(&RenderOutcomeEvent {
+                    rendered_bytes: None,
+                    code: Some(error.code()),
+                });
+            })?;
+        PassRenderResult {
+            body,
+            failing_pass: None,
+            warnings,
         }
-        .preserve_trailing_newline(preserve_crlf);
-        (
-            renderer
-                .render_named(
-                    &template_name,
-                    &expanded.text,
-                    build_render_context(validation_state, resolved_path),
-                )
-                .map_err(locate)
-                .inspect_err(|error| {
-                    observer.on_render_outcome(&RenderOutcomeEvent {
-                        rendered_bytes: None,
-                        code: Some(error.code()),
-                    });
-                })?,
-            None,
-        )
     };
     Ok(rendered)
 }
@@ -285,7 +283,7 @@ pub fn render_all(
         &mut observer,
         &|error| error,
         crate::JsonEscapeMode::Auto,
-        (None, false),
+        None,
     )
     .map(|rendered| rendered.body)
 }
@@ -394,11 +392,10 @@ fn render_all_with_observer(
     observer: &mut dyn CompositionObserver,
     locate_first_pass: &dyn Fn(crate::ComposeError) -> crate::ComposeError,
     json_escape_mode: crate::JsonEscapeMode,
-    output_options: (Option<OutputFormat>, bool),
+    output_format: Option<OutputFormat>,
 ) -> Result<PassRenderResult, ComposeError> {
     let (passes, source_body) = source;
     let (template_name, template_path) = template;
-    let (output_format, preserve_crlf) = output_options;
     if contexts.len() != passes.len() {
         return Err(
             sc_error::Error::argument("contexts", "one context per pass", contexts.len())
@@ -412,6 +409,7 @@ fn render_all_with_observer(
     let mut body = source_body.to_owned();
     let mut failing_pass = None;
     let mut first_pass = true;
+    let mut warnings = Vec::new();
     for (frontmatter, (context_pass_number, variables)) in passes.iter().zip(contexts.iter()) {
         let header_pass_number = frontmatter.pass_number();
         if *context_pass_number != header_pass_number {
@@ -430,29 +428,30 @@ fn render_all_with_observer(
         let open = "{".repeat(brace_count);
         let close = "}".repeat(brace_count);
         let renderer =
-            Renderer::with_delimiters(&open, &close, TemplateEscapeMode::Json(json_escape_mode))?
-                .preserve_trailing_newline(preserve_crlf);
+            Renderer::with_delimiters(&open, &close, TemplateEscapeMode::Json(json_escape_mode))?;
         let protected_body = protect_higher_braces(&body, brace_count);
         let render_context = pass_render_context(frontmatter, variables);
 
         observer.on_pass_start(&PassStartEvent::new(header_pass_number));
-        body = renderer
-            .render_named(template_name, &protected_body, render_context)
-            .map_err(|error| {
-                // Only the first pass renders the expanded source text; later
-                // passes render the previous pass's output.
-                if first_pass {
-                    locate_first_pass(error)
-                } else {
-                    crate::render_error::in_pass_input(error, header_pass_number, template_path)
-                }
-            })
+        let locate = |error| {
+            // Only the first pass renders the expanded source text; later
+            // passes render the previous pass's output.
+            if first_pass {
+                locate_first_pass(error)
+            } else {
+                crate::render_error::in_pass_input(error, header_pass_number, template_path)
+            }
+        };
+        let (pass_body, pass_warnings) = renderer
+            .render_warned(template_name, &protected_body, &render_context, &locate)
             .inspect_err(|error| {
                 observer.on_render_outcome(&RenderOutcomeEvent {
                     rendered_bytes: None,
                     code: Some(error.code()),
                 });
             })?;
+        body = pass_body;
+        warnings.extend(pass_warnings);
         if failing_pass.is_none()
             && output_format == Some(OutputFormat::Json)
             && check_rendered_output(OutputFormat::Json, Path::new(template_name), &body).is_err()
@@ -463,7 +462,11 @@ fn render_all_with_observer(
         first_pass = false;
     }
 
-    Ok(PassRenderResult { body, failing_pass })
+    Ok(PassRenderResult {
+        body,
+        failing_pass,
+        warnings,
+    })
 }
 
 fn pass_render_context(
@@ -483,6 +486,7 @@ fn pass_render_context(
 struct PassRenderResult {
     body: String,
     failing_pass: Option<u8>,
+    warnings: Vec<crate::Diagnostic>,
 }
 
 /// Combine rendered content with optional guidance and user-prompt blocks.

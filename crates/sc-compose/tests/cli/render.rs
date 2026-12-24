@@ -765,7 +765,7 @@ fn render_xml_template_escapes_interpolated_special_characters() {
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
         fs::read_to_string(root.join("out.xml")).unwrap(),
-        "<root>\n  <note>record with &lt;tag&gt; &amp; &quot;quotes&quot; &amp; &#x27;apostrophe&#x27; &amp; ampersand&amp;here</note>\n</root>"
+        "<root>\n  <note>record with &lt;tag&gt; &amp; &quot;quotes&quot; &amp; &#x27;apostrophe&#x27; &amp; ampersand&amp;here</note>\n</root>\n"
     );
 }
 
@@ -797,7 +797,7 @@ fn render_custom_delimiter_xml_template_escapes_interpolated_special_characters(
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
         fs::read_to_string(root.join("out.xml")).unwrap(),
-        "<root>\n  <note>record with &lt;tag&gt; &amp; quotes</note>\n</root>"
+        "<root>\n  <note>record with &lt;tag&gt; &amp; quotes</note>\n</root>\n"
     );
 }
 
@@ -823,7 +823,7 @@ fn render_html_template_escapes_interpolated_special_characters() {
     assert!(output.status.success(), "stderr: {:?}", output.stderr);
     assert_eq!(
         fs::read_to_string(root.join("out.html")).unwrap(),
-        "<p>record with &lt;tag&gt; &amp; quotes</p>"
+        "<p>record with &lt;tag&gt; &amp; quotes</p>\n"
     );
 }
 
@@ -2645,7 +2645,7 @@ fn render_smoke_pipeline_handles_includes_vars_var_file_env_and_output() {
     assert!(status.success());
     assert_eq!(
         fs::read_to_string(&output).unwrap(),
-        "Name: Casey\nTitle: Engineer\nMood: focused"
+        "Name: Casey\nTitle: Engineer\nMood: focused\n"
     );
 }
 

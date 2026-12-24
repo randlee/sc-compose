@@ -112,7 +112,7 @@ fn strict_raise_exception_call_ignores_identifier_suffix_occurrence() {
 
     assert!(output.status.success(), "{output:?}");
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(json["payload"]["body"], "ok", "{json}");
+    assert_eq!(json["payload"]["body"], "ok\n", "{json}");
     assert!(
         !json["diagnostics"]
             .as_array()

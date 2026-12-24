@@ -625,6 +625,62 @@ fn fuzz_052_request_errors_take_precedence_over_invalid_ids() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn repour_missing_parent_reports_root_recovery_and_cli_root_passes_validation() {
+    let root = temp_root("repour-parent-root-recovery");
+    let template = root.join("plan.formula.toml.j2");
+    write_file(&template, "formula = \"plan\"\n");
+    let fake_bd = root.join("fake-bd");
+    let trace = root.join("fake-bd.trace");
+    fake_exec::install(
+        &fake_bd,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexit 1\n",
+            trace.display()
+        ),
+    );
+    let request = root.join("request.json");
+    let body = serde_json::json!({
+        "schema":"sc-compose/beads/v1", "operation":"repour",
+        "working_directory":root.to_path_buf(), "template":template,
+        "rendered_formula":root.join("plan.formula.toml"), "compose_variables":{},
+        "formula_name":"plan", "bead_variables":{}, "bd_executable":fake_bd,
+        "pour_authorization":"CreatePersistentBeads"
+    });
+    write_file(&request, &body.to_string());
+
+    let refused = sc_compose()
+        .args(["bead", "repour", "--request"])
+        .arg(&request)
+        .arg("--json")
+        .run();
+    assert_eq!(refused.status.code(), Some(3), "{refused:?}");
+    let envelope: serde_json::Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(
+        envelope["payload"]["error"]["code"],
+        "BEADS_REQUEST_DESERIALIZATION_FAILED"
+    );
+    assert!(
+        envelope["payload"]["error"]["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("--root")),
+        "{envelope}"
+    );
+
+    let with_root = sc_compose()
+        .args(["bead", "repour", "--request"])
+        .arg(&request)
+        .args(["--root", "proj-1", "--json"])
+        .run();
+    let envelope: serde_json::Value = serde_json::from_slice(&with_root.stdout).unwrap();
+    assert_ne!(
+        envelope["payload"]["error"]["code"], "BEADS_REQUEST_DESERIALIZATION_FAILED",
+        "{with_root:?}"
+    );
+    assert!(trace.exists(), "the fake bd must prove validation passed");
+}
+
 // The CLI subcommand, not the request file's `operation`, decides which
 // operation-dependent parse rules apply (docs/manual/bead.md).
 #[test]

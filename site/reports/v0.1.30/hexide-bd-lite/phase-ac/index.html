@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ac hexide report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ac hexide report</h1>
+  </header>
+  <section class="section summary">
+    <h2>Phase ac: what got done</h2>
+    <p><strong>Phase PR:</strong> <a href="1312">#1312</a> (integrate/phase-ac &rarr; develop)</p>
+    <div class="cards">
+      <div class="card"><div class="big">204</div>production lines (33125 &rarr; 33329, sc-lint)</div>
+      <div class="card"><div class="big">1.7 h</div>agent dev/fix time</div>
+      <div class="card"><div class="big">3.2 h</div>wall time (2026-12-24 19:12 UTC &rarr; 2026-12-24 22:25 UTC)</div>
+      <div class="card"><div class="big">0 / 4</div>findings fixed, in 0 fix beads</div>
+    </div>
+    <h3>Notes</h3>
+    <ul>
+      <li><strong>delivered:</strong> GitHub #1144, #1253, #240, #818, #169, #1228 and #607, plus the CDATA lint rule</li>
+      <li><strong>release:</strong> 1.11.0 is not published: it waits for the reporting team to accept sc-error (Rand, 2026-12-24)</li>
+      <li><strong>scope:</strong> Hot-fix phase: no intent.md or plan.toml, so there are no intent items or crate limits to report</li>
+      <li><strong>wave 1:</strong> Has no report of its own: waves 1 and 2 were reviewed together, in the wave 2 report</li>
+    </ul>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">Wave</th><th scope="col">What</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p class="subtitle">Base <code>c34ef15dd3c4dd167cf778acb4f52ea65264c9d3</code> &rarr; final <code>a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e</code>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Cost and time</h2>
+    <table>
+      <thead><tr><th scope="col">Wave</th><th scope="col">Delivers</th><th scope="col">Start (UTC)</th><th scope="col">End (UTC)</th><th scope="col">Wall h</th><th scope="col">Dev/fix agent h</th><th scope="col">Freeze &rarr; triage h</th><th scope="col">Blocked h</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th scope="col">comps</th><th scope="col">comp</th><th scope="col">compl</th><th scope="col">arch-comp</th><th scope="col">quality-mgr</th></tr></thead>
+      <tbody><tr><td>0.9 h</td><td>0.5 h</td><td>0.2 h</td><td>0.1 h</td><td>0.0 h</td></tr></tbody>
+    </table>
+<p>Phase report unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED
+  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)</p>  </section>
+
+  <section class="section">
+    <h2>Crate size (sc-lint production lines)</h2>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Limit</th><th scope="col">base</th><th scope="col">w1</th><th scope="col">w2</th><th scope="col">w3</th><th scope="col">w4</th><th scope="col">final</th><th scope="col">&Delta;</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td></td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose</th><td></td><td>5112</td><td>5109</td><td>5117</td><td>5117</td><td>5117</td><td>5117</td><td>5</td></tr>
+        <tr><th scope="row">sc-compose-config</th><td></td><td>695</td><td>695</td><td>695</td><td>695</td><td>695</td><td>695</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td></td><td>576</td><td>576</td><td>576</td><td>576</td><td>576</td><td>576</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td></td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer</th><td></td><td>12646</td><td>12671</td><td>12759</td><td>12841</td><td>12845</td><td>12845</td><td>199</td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td></td><td>6669</td><td>6669</td><td>6669</td><td>6669</td><td>6669</td><td>6669</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td></td><td>803</td><td>803</td><td>803</td><td>803</td><td>803</td><td>803</td><td>0</td></tr>
+        <tr><th scope="row">sc-error</th><td></td><td>912</td><td>912</td><td>912</td><td>912</td><td>912</td><td>912</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha</th><td></td><td>340</td><td>340</td><td>340</td><td>340</td><td>340</td><td>340</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha-go</th><td></td><td>267</td><td>267</td><td>267</td><td>267</td><td>267</td><td>267</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha-python</th><td></td><td>312</td><td>312</td><td>312</td><td>312</td><td>312</td><td>312</td><td>0</td></tr>
+        <tr><th scope="row">total</th><td></td><td>33125</td><td>33147</td><td>33243</td><td>33325</td><td>33329</td><td>33329</td><td>204</td></tr>
+      </tbody>
+    </table>
+    <h3>Where growth came from (src lines added by bead, base &rarr; final)</h3>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Net &Delta;</th><th scope="col">Largest additions</th><th scope="col">Top bead</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose</th><td>5</td><td>comp-phase-ac.wave2-issue_607 (+8)</td><td>#607 warn when a value&#x27;s markup is escaped</td></tr>
+        <tr><th scope="row">sc-compose-config</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer</th><td>199</td><td>comp-phase-ac.wave2-issue_607 (+121), comp-phase-ac.wave3-cdata_lint (+82), comp-phase-ac.hotfix-issue_240 (+36)</td><td>#607 warn when a value&#x27;s markup is escaped</td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-error</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha-go</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha-python</th><td>0</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Review signal</h2>
+    <table>
+      <thead><tr><th scope="col">Reviewer / check family</th><th scope="col">Findings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decline rate</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">hexide-bd-reviewer</th><td>3</td><td>0</td><td>0</td><td>0</td><td>0%</td></tr>
+        <tr><th scope="row">quality-mgr</th><td>1</td><td>0</td><td>0</td><td>1</td><td>0%</td></tr>
+      </tbody>
+    </table>
+    <h3>Which beads produced findings (git blame of each finding's first line at its frozen head)</h3>
+    <table>
+      <thead><tr><th scope="col">Bead</th><th scope="col">Findings</th><th scope="col">Bead title</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p>Fix check:  (a fix commit that does not touch the finding's file is usually a records or docs change, or a fix that landed elsewhere).</p>
+    <details><summary>Repeat findings (0): the same file and lines flagged again in a later wave</summary>
+    <table>
+      <thead><tr><th scope="col">File</th><th scope="col">First</th><th scope="col">Again</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    </details>
+  </section>
+  <h2>Wave panels</h2>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="hexide-wave-2-report.html">wave-2 arch-comp (hexide-bd-architect)</a></th><td>3</td><td>2</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="hexide-wave-3-report.html">wave-3 arch-comp (hexide-bd-architect)</a></th><td>2</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td><td>5</td><td></td></tr>
+      <tr><th scope="row"><a href="hexide-wave-4-report.html">wave-4 arch-comp (hexide-bd-architect)</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-004">phase hexide-bd-architect arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>arch-comp (hexide-bd-architect) <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp (hexide-bd-architect)&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340&quot;],&quot;frozen_head&quot;:&quot;a948e340bd53bc3298ff44a59c40acdce97ed056&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ac.4&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/renderer.rs:305&quot;,&quot;summary&quot;:&quot;contains_markup is quadratic&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed da3a2b12&quot;},{&quot;id&quot;:&quot;comp-phase-ac.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/adrs/0026-fuzz-contract-decisions.md:186&quot;,&quot;summary&quot;:&quot;D13 does not name the functions that drop the final newline&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open: records PR #1314&quot;},{&quot;id&quot;:&quot;comp-phase-ac.6&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;site/cli/errors/index.html:1&quot;,&quot;summary&quot;:&quot;generated CLI reference is stale&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed da3a2b12&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ac.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ac.wave3-fix_markup_scan&quot;,&quot;reason&quot;:&quot;renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass&quot;},{&quot;finding&quot;:&quot;comp-phase-ac.5&quot;,&quot;call&quot;:&quot;decision&quot;,&quot;fix_bead&quot;:&quot;&quot;,&quot;reason&quot;:&quot;ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions&quot;},{&quot;finding&quot;:&quot;comp-phase-ac.6&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ac.wave3-fix_markup_scan&quot;,&quot;reason&quot;:&quot;manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;wave_rows&quot;:[{&quot;wave&quot;:2,&quot;net_vs_budget&quot;:&quot;one_location -33 against -25; issue_607 +141 against 140; total +108 against 115&quot;},{&quot;wave&quot;:2,&quot;dev_design_questions&quot;:&quot;not counted reliably; at least 4 from comp and comps, all caused by gaps in my briefs (JSON column, error-code registry, count 93 to 94, pass suffix)&quot;}],&quot;summary&quot;:&quot;finding|call|fix bead|reason\ncomp-phase-ac.4|fix|comp-phase-ac.wave3-fix_markup_scan|renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass\ncomp-phase-ac.5|decision|-|ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions\ncomp-phase-ac.6|fix|comp-phase-ac.wave3-fix_markup_scan|manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py\nDecider: arch-comp, comp-phase-ac.wave2_end-hexide_wave_triage. Findings triaged 3, fix calls 2, distinct fix beads 1, findings per fix bead 2 (wave and phase wave-ends alike). No removal findings, so the removal table is empty. Critical evaluation: both landing blockers came from my issue_607 brief: it gave a quadratic scan as its design and left out the CLI reference step. My 20,000-item performance trial used many short values, not one long value, so it missed the defect. Wave 3 also carries comp-phase-ac.wave3-cdata_lint (FR-8b, approved by Rand 2026-12-24), which is new planned work and not a finding. Discrepancies: issue_607 ended 1 line over its budget of 140; accepted.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a948e340bd53bc3298ff44a59c40acdce97ed056</code> · scope phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340 · net line delta 0</p>
+  <p class="section-summary">finding|call|fix bead|reason
+comp-phase-ac.4|fix|comp-phase-ac.wave3-fix_markup_scan|renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass
+comp-phase-ac.5|decision|-|ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions
+comp-phase-ac.6|fix|comp-phase-ac.wave3-fix_markup_scan|manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py
+Decider: arch-comp, comp-phase-ac.wave2_end-hexide_wave_triage. Findings triaged 3, fix calls 2, distinct fix beads 1, findings per fix bead 2 (wave and phase wave-ends alike). No removal findings, so the removal table is empty. Critical evaluation: both landing blockers came from my issue_607 brief: it gave a quadratic scan as its design and left out the CLI reference step. My 20,000-item performance trial used many short values, not one long value, so it missed the defect. Wave 3 also carries comp-phase-ac.wave3-cdata_lint (FR-8b, approved by Rand 2026-12-24), which is new planned work and not a finding. Discrepancies: issue_607 ended 1 line over its budget of 140; accepted.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ac.4</th><td>blocking</td><td><code>crates/sc-composer/src/renderer.rs:305</code></td><td>contains_markup is quadratic</td><td>0</td><td>fixed da3a2b12</td></tr>
+      <tr><th scope="row">comp-phase-ac.5</th><td>minor</td><td><code>docs/adrs/0026-fuzz-contract-decisions.md:186</code></td><td>D13 does not name the functions that drop the final newline</td><td>0</td><td>open: records PR #1314</td></tr>
+      <tr><th scope="row">comp-phase-ac.6</th><td>blocking</td><td><code>site/cli/errors/index.html:1</code></td><td>generated CLI reference is stale</td><td>0</td><td>fixed da3a2b12</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ac.4</th><td>fix</td><td>comp-phase-ac.wave3-fix_markup_scan</td><td>renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass</td></tr>
+      <tr><th scope="row">comp-phase-ac.5</th><td>decision</td><td></td><td>ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions</td></tr>
+      <tr><th scope="row">comp-phase-ac.6</th><td>fix</td><td>comp-phase-ac.wave3-fix_markup_scan</td><td>manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>arch-comp (hexide-bd-architect) <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp (hexide-bd-architect)&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;phase ac wave 3, a948e340..7db5e8c1&quot;],&quot;frozen_head&quot;:&quot;7db5e8c149c3a99d404c8c220e1aa42ddde836a5&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ac.7&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/template_lint.rs:186&quot;,&quot;summary&quot;:&quot;CDATA lint scan is quadratic on unclosed CDATA openers&quot;,&quot;net_line_delta&quot;:5,&quot;outcome&quot;:&quot;open: comp-phase-ac.wave4-fix_cdata_scan&quot;},{&quot;id&quot;:&quot;comp-phase-ac.8&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/template_lint.rs:186&quot;,&quot;summary&quot;:&quot;same defect, reported by quality-mgr&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate of comp-phase-ac.7&quot;}],&quot;net_line_delta&quot;:5,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ac.7&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ac.wave4-fix_cdata_scan&quot;,&quot;reason&quot;:&quot;template_lint.rs:186-199 reads to the end of the source from every opener; measured by quality-mgr: 20,000 openers 29.10 s in a debug build; the wave 3 brief requires a linear scan&quot;},{&quot;finding&quot;:&quot;comp-phase-ac.8&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ac.wave4-fix_cdata_scan&quot;,&quot;reason&quot;:&quot;same defect as comp-phase-ac.7; its proposed fix (stop at the next opener) is refused: wrong advice when &lt; follows a second opener in one section&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;wave_rows&quot;:[{&quot;wave&quot;:3,&quot;net_vs_budget&quot;:&quot;budgets 0 and 100; the conservative review states that both were met, not measured again here&quot;},{&quot;wave&quot;:3,&quot;dev_design_questions&quot;:&quot;not counted&quot;}],&quot;summary&quot;:&quot;finding|call|fix bead|reason\ncomp-phase-ac.7|fix|comp-phase-ac.wave4-fix_cdata_scan|template_lint.rs:186-199 reads to the end of the source from every opener; measured by quality-mgr: 20,000 openers 29.10 s in a debug build; the wave 3 brief requires a linear scan\ncomp-phase-ac.8|duplicate|comp-phase-ac.wave4-fix_cdata_scan|same defect as comp-phase-ac.7; its proposed fix (stop at the next opener) is refused: wrong advice when &lt; follows a second opener in one section\nDecider: arch-comp, comp-phase-ac.wave3_end-hexide_wave_triage. This wave: findings triaged 2, fix calls 1, distinct fix beads 1, findings per fix bead 2. Phase wave-ends: 5 triaged, 3 fix calls, 2 fix beads. No removal findings, so the removal table is empty. Critical evaluation: the defect is in my own patch for cdata_lint; the brief claimed a linear scan and I measured only well-formed templates. The new fix was tried in a scratch copy: 20,000 unclosed openers take 0.03 s in the same build type, and the added test row fails on the old code. comps found a gap in my first patch for this fix (two openers before the first value); it was corrected on the fix bead before any code landed. Also measured: 20,000 separate warnings take 51 s in a debug build because line_column counts from the start for each warning. That code is older than this phase and the same work takes 0.5 s when optimized, so nothing is planned for it. Discrepancies: wave 4 is one wave more than planned; it holds this fix only and is needed for the clean review that Rand asked for before release.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>7db5e8c149c3a99d404c8c220e1aa42ddde836a5</code> · scope phase ac wave 3, a948e340..7db5e8c1 · net line delta 5</p>
+  <p class="section-summary">finding|call|fix bead|reason
+comp-phase-ac.7|fix|comp-phase-ac.wave4-fix_cdata_scan|template_lint.rs:186-199 reads to the end of the source from every opener; measured by quality-mgr: 20,000 openers 29.10 s in a debug build; the wave 3 brief requires a linear scan
+comp-phase-ac.8|duplicate|comp-phase-ac.wave4-fix_cdata_scan|same defect as comp-phase-ac.7; its proposed fix (stop at the next opener) is refused: wrong advice when &lt; follows a second opener in one section
+Decider: arch-comp, comp-phase-ac.wave3_end-hexide_wave_triage. This wave: findings triaged 2, fix calls 1, distinct fix beads 1, findings per fix bead 2. Phase wave-ends: 5 triaged, 3 fix calls, 2 fix beads. No removal findings, so the removal table is empty. Critical evaluation: the defect is in my own patch for cdata_lint; the brief claimed a linear scan and I measured only well-formed templates. The new fix was tried in a scratch copy: 20,000 unclosed openers take 0.03 s in the same build type, and the added test row fails on the old code. comps found a gap in my first patch for this fix (two openers before the first value); it was corrected on the fix bead before any code landed. Also measured: 20,000 separate warnings take 51 s in a debug build because line_column counts from the start for each warning. That code is older than this phase and the same work takes 0.5 s when optimized, so nothing is planned for it. Discrepancies: wave 4 is one wave more than planned; it holds this fix only and is needed for the clean review that Rand asked for before release.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ac.7</th><td>blocking</td><td><code>crates/sc-composer/src/template_lint.rs:186</code></td><td>CDATA lint scan is quadratic on unclosed CDATA openers</td><td>5</td><td>open: comp-phase-ac.wave4-fix_cdata_scan</td></tr>
+      <tr><th scope="row">comp-phase-ac.8</th><td>blocking</td><td><code>crates/sc-composer/src/template_lint.rs:186</code></td><td>same defect, reported by quality-mgr</td><td>0</td><td>duplicate of comp-phase-ac.7</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ac.7</th><td>fix</td><td>comp-phase-ac.wave4-fix_cdata_scan</td><td>template_lint.rs:186-199 reads to the end of the source from every opener; measured by quality-mgr: 20,000 openers 29.10 s in a debug build; the wave 3 brief requires a linear scan</td></tr>
+      <tr><th scope="row">comp-phase-ac.8</th><td>duplicate</td><td>comp-phase-ac.wave4-fix_cdata_scan</td><td>same defect as comp-phase-ac.7; its proposed fix (stop at the next opener) is refused: wrong advice when &lt; follows a second opener in one section</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>arch-comp (hexide-bd-architect) <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp (hexide-bd-architect)&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-composer/src/template_lint.rs, 7db5e8c1..a3cc8279&quot;],&quot;frozen_head&quot;:&quot;a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;wave_rows&quot;:[{&quot;wave&quot;:4,&quot;net_vs_budget&quot;:&quot;+5 production lines against 5; the budget was raised from 2 to 5 by arch-comp before the commit, for a gap in the first design&quot;},{&quot;wave&quot;:4,&quot;dev_design_questions&quot;:&quot;1, from comps: two openers before the first value; the design was wrong and was corrected&quot;}],&quot;summary&quot;:&quot;finding|call|fix bead|reason\n(none)\nDecider: arch-comp, comp-phase-ac.wave4_end-hexide_wave_triage. Both wave 4 reviews filed no finding. Findings triaged 0, fix calls 0, fix beads 0. Phase wave-ends: 5 triaged, 3 fix calls, 2 fix beads. No removal findings, so the removal table is empty. comp-phase-ac.7 is closed as fixed at a3cc8279. Critical evaluation: the lint output is identical to wave 3 except for a second &lt;![CDATA[ inside an open section, which no longer starts a section; that follows FR-8b and is tested. Both performance defects of this phase came from my designs, which I had not measured with malformed or very long input. No accepted finding is open, so the phase can land when CI on the head of PR #1312 is green. Discrepancies: plan findings comp-phase-ac.1 to .3 had no triage metadata; added now.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e</code> · scope crates/sc-composer/src/template_lint.rs, 7db5e8c1..a3cc8279 · net line delta 0</p>
+  <p class="section-summary">finding|call|fix bead|reason
+(none)
+Decider: arch-comp, comp-phase-ac.wave4_end-hexide_wave_triage. Both wave 4 reviews filed no finding. Findings triaged 0, fix calls 0, fix beads 0. Phase wave-ends: 5 triaged, 3 fix calls, 2 fix beads. No removal findings, so the removal table is empty. comp-phase-ac.7 is closed as fixed at a3cc8279. Critical evaluation: the lint output is identical to wave 3 except for a second &lt;![CDATA[ inside an open section, which no longer starts a section; that follows FR-8b and is tested. Both performance defects of this phase came from my designs, which I had not measured with malformed or very long input. No accepted finding is open, so the phase can land when CI on the head of PR #1312 is green. Discrepancies: plan findings comp-phase-ac.1 to .3 had no triage metadata; added now.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-004">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">retrospective</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;retrospective&quot;,&quot;scope&quot;:[&quot;c34ef15dd3c4dd167cf778acb4f52ea65264c9d3...a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e&quot;],&quot;frozen_head&quot;:&quot;a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2693,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5117,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:695,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2100,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12845,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6669,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:803,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:912,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:340,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:267,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:312,&quot;limit&quot;:0}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Phase ac fixed seven GitHub issues and added the CDATA lint rule in 3.2 hours, with no open finding and green CI. Its weak point was my own design work: both performance defects and the one CI failure came from my briefs, not from the developers.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | 33,125 to 33,329: +204, against budgets that add up to 233 |\n| by wave | hot-fix beads and wave 1 +22, wave 2 +96, wave 3 +82, wave 4 +4 |\n| findings | 8: 3 on the plan, 5 on the code; 3 brief corrections, 2 performance defects (one reported twice), 1 record correction and 1 stale generated file |\n| fix beads | 2 |\n\nHow this was checked: from my own phase review, the wave reports, the beads and the sc-lint figures. I did not run separate background reviews, because the phase is small and I had read the whole diff. Nobody else checked this evaluation.&quot;,&quot;retrospective&quot;:{&quot;went_sideways&quot;:&quot;1. My design for #607 searched the rest of the text for every `&amp;` and `&lt;`. One value of a million `&amp;` took 14 s. It needed a fix in wave 3 (comp-phase-ac.4).\n2. My CDATA lint design made the same kind of mistake in the next wave: 20,000 unclosed sections took 29 s (comp-phase-ac.7). My trial had used 1,116 real templates, all well formed.\n3. My first patch for that fix was also wrong when two openers came before the first value. comps found it before any code landed.\n4. The #607 brief left out the generated CLI reference, and CI failed on it (comp-phase-ac.6).\n5. The phase was planned with fewer waves. Wave 3 took in the CDATA rule, and wave 4 exists only for its fix.&quot;,&quot;helped&quot;:&quot;1. A review after each wave found both performance defects within minutes of the freeze.\n2. comps read the supplied patch critically and asked before coding.\n3. Trying each design in a scratch copy first gave the developers exact patches and expected test failures. Most beads landed in under 15 minutes.\n4. Small one-topic beads with a line budget kept the phase under its total budget.\n5. Records were written and merged before the code that needed them.&quot;,&quot;real_issues&quot;:&quot;1. Rendered files lost the template&#x27;s final line break (#1144).\n2. Markup in a value was escaped without any warning (#607), and values inside CDATA are escaped although readers never undo it there (new lint rule).\n3. Line and column were calculated in several places, with different results for JSON errors. There is one function now.\n4. Validation with thousands of different unbound variables was already quadratic and is somewhat slower now. Accepted: real templates have far fewer.&quot;,&quot;recommendations&quot;:&quot;1. Try every design that searches text on one long input that never closes, and put that input in the brief as a test (hxd-am8j).\n2. List in the code registry every place a new code must be added (comp-jklod).\n3. Give the developer the reason with the patch, and expect it to be challenged. That is what caught item 3 above; no bead needed.&quot;,&quot;beads&quot;:[{&quot;repo&quot;:&quot;/Users/randlee/github/hexide-bd&quot;,&quot;ids&quot;:[&quot;hxd-am8j&quot;]},{&quot;repo&quot;:&quot;.&quot;,&quot;ids&quot;:[&quot;comp-jklod&quot;]}],&quot;cancelled&quot;:[]}}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e</code> · scope c34ef15dd3c4dd167cf778acb4f52ea65264c9d3...a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e · net line delta 0</p>
+  <p class="section-summary">Phase ac fixed seven GitHub issues and added the CDATA lint rule in 3.2 hours, with no open finding and green CI. Its weak point was my own design work: both performance defects and the one CI failure came from my briefs, not from the developers.
+
+| measure | value |
+|---|---|
+| production lines (sc-lint) | 33,125 to 33,329: +204, against budgets that add up to 233 |
+| by wave | hot-fix beads and wave 1 +22, wave 2 +96, wave 3 +82, wave 4 +4 |
+| findings | 8: 3 on the plan, 5 on the code; 3 brief corrections, 2 performance defects (one reported twice), 1 record correction and 1 stale generated file |
+| fix beads | 2 |
+
+How this was checked: from my own phase review, the wave reports, the beads and the sc-lint figures. I did not run separate background reviews, because the phase is small and I had read the whole diff. Nobody else checked this evaluation.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2693</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5117</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>695</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2100</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12845</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6669</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>803</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>912</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>340</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>267</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>312</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+  <dl>
+    <dt>What went sideways</dt><dd>1. My design for #607 searched the rest of the text for every `&amp;` and `&lt;`. One value of a million `&amp;` took 14 s. It needed a fix in wave 3 (comp-phase-ac.4).
+2. My CDATA lint design made the same kind of mistake in the next wave: 20,000 unclosed sections took 29 s (comp-phase-ac.7). My trial had used 1,116 real templates, all well formed.
+3. My first patch for that fix was also wrong when two openers came before the first value. comps found it before any code landed.
+4. The #607 brief left out the generated CLI reference, and CI failed on it (comp-phase-ac.6).
+5. The phase was planned with fewer waves. Wave 3 took in the CDATA rule, and wave 4 exists only for its fix.</dd>
+    <dt>Techniques that helped</dt><dd>1. A review after each wave found both performance defects within minutes of the freeze.
+2. comps read the supplied patch critically and asked before coding.
+3. Trying each design in a scratch copy first gave the developers exact patches and expected test failures. Most beads landed in under 15 minutes.
+4. Small one-topic beads with a line budget kept the phase under its total budget.
+5. Records were written and merged before the code that needed them.</dd>
+    <dt>Real issues</dt><dd>1. Rendered files lost the template&#x27;s final line break (#1144).
+2. Markup in a value was escaped without any warning (#607), and values inside CDATA are escaped although readers never undo it there (new lint rule).
+3. Line and column were calculated in several places, with different results for JSON errors. There is one function now.
+4. Validation with thousands of different unbound variables was already quadratic and is somewhat slower now. Accepted: real templates have far fewer.</dd>
+    <dt>Recommendations for next time</dt><dd>1. Try every design that searches text on one long input that never closes, and put that input in the brief as a test (hxd-am8j).
+2. List in the code registry every place a new code must be added (comp-jklod).
+3. Give the developer the reason with the patch, and expect it to be challenged. That is what caught item 3 above; no bead needed.</dd>
+    <dt>Cancelled beads</dt><dd><ul></ul></dd>
+    <dt>Process-improvement beads</dt><dd>hxd-am8j (/Users/randlee/github/hexide-bd); comp-jklod (.)</dd>
+  </dl>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

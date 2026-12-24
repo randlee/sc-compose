@@ -325,6 +325,46 @@
     },
     {
       "class": "NOTICE",
+      "code": "WARN_LINT_CDATA_ESCAPED_VALUE",
+      "crate": "sc-composer",
+      "description": "A value inside a CDATA section is entity-escaped, and XML readers do not undo that inside CDATA. Add the cdata_escape filter.",
+      "hint": "Add `| cdata_escape` to each value in this CDATA section.",
+      "message": "a value inside CDATA is still escaped, so readers see `&lt;` instead of `<`",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_LINT_CDATA_UNNEEDED",
+      "crate": "sc-composer",
+      "description": "A CDATA section holds escaped values and no other text that needs CDATA, so readers see entities as text. Remove the CDATA markers, or add the cdata_escape filter for JSON or long text.",
+      "hint": "Remove the CDATA markers and keep the plain value. For JSON or long text, keep them and add `| cdata_escape`.",
+      "message": "this CDATA section is not needed: its values are escaped anyway",
+      "module": "sc_composer::codes",
+      "placeholders": [],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
+      "code": "WARN_RENDER_ESCAPED_MARKUP",
+      "crate": "sc-composer",
+      "description": "A value containing markup was inserted into an HTML or XML template and escaped, so readers see the tags as text. Add the safe filter for trusted markup, or the e filter to state that escaping is intended.",
+      "hint": "If the value is trusted markup, add `| safe`. If it should appear as text, add `| e`; that also stops this warning.",
+      "message": "`{expression}` contains markup and was escaped",
+      "module": "sc_composer::codes",
+      "placeholders": [
+        {
+          "name": "expression"
+        }
+      ],
+      "severity": "warning",
+      "shares_wire": false
+    },
+    {
+      "class": "NOTICE",
       "code": "WARN_JSON_LEGACY_ESCAPE_MODE",
       "crate": "sc-composer",
       "description": "The template uses legacy JSON escape mode. Migrate to bare placeholders in auto mode.",

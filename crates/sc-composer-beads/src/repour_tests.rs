@@ -847,6 +847,9 @@ mod tests {
             !matches!(&receipt, Ok(r) if r.outcome == BeadOutcome::Succeeded),
             "{receipt:?}"
         );
+        let error = receipt.expect_err("repour without a parent must be refused");
+        assert!(error.to_string().contains("parent"), "{error}");
+        assert!(error.to_string().contains("--root"), "{error}");
         assert_eq!(bd.mutation_count(), 0);
     }
 

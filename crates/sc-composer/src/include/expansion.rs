@@ -228,9 +228,9 @@ fn expand_file(
     let parsed = parse_template_document(&raw)
         .map_err(|error| include_error(error, stack).with_field("path", path))?;
     // File line of the first body line: the body follows the frontmatter.
-    let body_first_line = raw
-        .strip_suffix(parsed.body())
-        .map_or(1, |head| head.matches('\n').count() + 1);
+    let body_first_line = raw.strip_suffix(parsed.body()).map_or(1, |head| {
+        crate::template_scanner::line_column(head, head.len()).0
+    });
     if is_new {
         state.source_texts.insert(path.to_path_buf(), raw);
         state

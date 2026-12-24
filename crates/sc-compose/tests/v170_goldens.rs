@@ -41,6 +41,19 @@ fn v170_dir() -> PathBuf {
     repo_root().join("tests/fixtures/render-regressions/v170")
 }
 
+fn expected_output(golden: &std::path::Path, template: &std::path::Path) -> Vec<u8> {
+    let mut expected = fs::read(golden).unwrap();
+    let source = fs::read(template).unwrap();
+    if !expected.is_empty() {
+        if source.ends_with(b"\r\n") {
+            expected.extend_from_slice(b"\r\n");
+        } else if source.ends_with(b"\n") {
+            expected.push(b'\n');
+        }
+    }
+    expected
+}
+
 fn load_manifest() -> Manifest {
     serde_json::from_slice(&fs::read(v170_dir().join("manifest.json")).unwrap()).unwrap()
 }
@@ -295,7 +308,10 @@ fn candidate_matches_every_v170_golden() {
             }
             match fs::read(&output_path) {
                 Ok(actual) => {
-                    let expected = fs::read(golden.join(format!("{}.out", case.id))).unwrap();
+                    let expected = expected_output(
+                        &golden.join(format!("{}.out", case.id)),
+                        &corpus.join(&template),
+                    );
                     if actual != expected {
                         failures.push(format!(
                             "{} ({}): --output bytes differ",

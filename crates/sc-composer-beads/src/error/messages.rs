@@ -30,7 +30,7 @@ pub(crate) const ATTACH_REF_REQUIRED: &str = "attach requires ref";
 pub(crate) const ATTACH_VARIABLES_FORBIDDEN: &str = "attach forbids bead_variables";
 /// Shape rule for repour requests without their root.
 pub(crate) const REPOUR_PARENT_REQUIRED: &str =
-    "repour requires parent (the pour root, or the attach parent with ref)";
+    "repour requires parent; pass --root with the bead id or set parent in the request";
 /// Shape rule for bd-owned repour variable substitution.
 pub(crate) const REPOUR_VARIABLES_FORBIDDEN: &str = "repour forbids bead_variables";
 /// Shape rule for non-attach requests carrying a parent.

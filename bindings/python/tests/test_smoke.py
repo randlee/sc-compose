@@ -942,7 +942,7 @@ def test_py_compose_file_enforces_unbound_variable_policy(tmp_path: Path) -> Non
             )
         )
     )
-    assert warned.rendered_text == "<probe><bound>present</bound><missing></missing></probe>"
+    assert warned.rendered_text == "<probe><bound>present</bound><missing></missing></probe>\n"
     assert sum(
         diagnostic.code == sc_compose.DiagnosticCode.ERR_VAL_UNBOUND_VARIABLE
         for diagnostic in warned.warnings
@@ -1254,7 +1254,7 @@ def test_d2_py_compose_renders_stacked_headers_with_policy_passes(tmp_path: Path
     )
 
     result = sc_compose.compose(request)
-    assert result.rendered_text == "wyvern test"
+    assert result.rendered_text == "wyvern test\n"
 
 
 def test_d2_py_validate_catches_higher_pass_undeclared_tokens(tmp_path: Path) -> None:
@@ -1351,7 +1351,7 @@ def test_d4_py_verify_reports_clean_and_builtin_override(tmp_path: Path) -> None
     assert result.diff is None
     assert result.resolved_template_path.endswith("verify.md.j2")
     assert result.deployed_path.endswith("deployed.md")
-    assert result.rendered_text == "Date=2026-01-01\nStamp=2026-01-01T00:00:00Z"
+    assert result.rendered_text == "Date=2026-01-01\nStamp=2026-01-01T00:00:00Z\n"
     assert result.deployed_text == "Date=2026-01-01\nStamp=2026-01-01T00:00:00Z"
     assert "clean=True" in repr(result)
 
@@ -1488,7 +1488,7 @@ def test_checked_wheel_render_keeps_schema_less_text_bytes(tmp_path: Path) -> No
     write(tmp_path / "greeting.txt.j2", source)
     request = make_file_request(tmp_path, "greeting.txt.j2", vars_input={"name": "wheel"})
     for render in (sc_compose.compose, sc_compose.compose_file):
-        assert render(request).rendered_text.encode("utf-8") == b"hello wheel!"
+        assert render(request).rendered_text.encode("utf-8") == b"hello wheel!\n"
     loaded = sc_compose.LoadedTemplateRequest.create(
         template_name="greeting.txt.j2", template_text=source, context={"name": "wheel"}
     )
@@ -1675,3 +1675,15 @@ def test_scerror_hints_preserve_copy_isolation() -> None:
     another_copy = error.hints
     another_copy.clear()
     assert error.hints == expected
+
+
+def test_compose_reports_escaped_markup_warning(tmp_path: Path) -> None:
+    write(tmp_path / "markup.html.j2", "<p>{{ value }}</p>")
+    request = make_file_request(tmp_path, "markup.html.j2", vars_input={"value": "<b>x</b>"})
+    result = sc_compose.compose(request)
+    assert result.rendered_text == "<p>&lt;b&gt;x&lt;/b&gt;</p>"
+    warnings = [item for item in result.warnings if item.code == "WARN_RENDER_ESCAPED_MARKUP"]
+    assert len(warnings) == 1
+    assert warnings[0].message == "`value` contains markup and was escaped"
+    assert warnings[0].line == 1
+    assert warnings[0].column == 7

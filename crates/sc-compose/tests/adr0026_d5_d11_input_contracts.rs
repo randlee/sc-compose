@@ -40,7 +40,7 @@ fn render_output_and_append_can_write_outside_root() {
     );
     assert_eq!(
         fs::read_to_string(&output).expect("rendered output"),
-        "outside output is caller-selected"
+        "outside output is caller-selected\n"
     );
 
     let append_result = crate::support::ScComposeCommand::render_file(root, "record.json.j2")

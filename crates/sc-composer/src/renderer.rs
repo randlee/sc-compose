@@ -93,6 +93,14 @@ pub struct Renderer {
     env: Environment<'static>,
 }
 
+/// Whether templates of this name escape markup.
+pub(crate) fn escapes_markup(path: &std::path::Path) -> bool {
+    matches!(
+        auto_escape_callback(&path.to_string_lossy(), TemplateEscapeMode::Toml),
+        AutoEscape::Custom("sc-compose-html")
+    )
+}
+
 fn auto_escape_callback(name: &str, escape_mode: TemplateEscapeMode) -> AutoEscape {
     match template_content_extension(name) {
         Some(extension)
@@ -270,8 +278,62 @@ fn format_sc_compose_markup(
     let rendered = value
         .as_str()
         .map_or_else(|| value.to_string(), ToOwned::to_owned);
+    if !state
+        .get_temp(EXPLICIT_ESCAPE)
+        .is_some_and(|on| on.is_true())
+        && contains_markup(&rendered)
+    {
+        let hits = markup_hits(state);
+        state.set_temp(MARKUP_HITS, JinjaValue::from(hits + 1));
+        if state.lookup(MARKUP_PROBE) == Some(JinjaValue::from(hits)) {
+            return Err(Error::new(
+                minijinja::ErrorKind::BadEscape,
+                "markup was escaped",
+            ));
+        }
+    }
     out.write_str(&xml_char_safe_string(&rendered))
         .map_err(Error::from)
+}
+
+const EXPLICIT_ESCAPE: &str = "sc-compose-explicit-escape";
+const MARKUP_HITS: &str = "sc-compose-markup-hits";
+const MARKUP_PROBE: &str = "__sc_compose_markup_probe";
+/// Bounds the extra renders that locate escaped markup.
+const MARKUP_PROBES: usize = 20;
+
+fn markup_hits(state: &State<'_, '_>) -> usize {
+    state
+        .get_temp(MARKUP_HITS)
+        .and_then(|hits| usize::try_from(hits).ok())
+        .unwrap_or(0)
+}
+
+/// A closing tag, a self-closing tag or a character reference; `<path>` placeholders are text.
+fn contains_markup(text: &str) -> bool {
+    let opens = |part: &str, open: &str| {
+        part.split(open)
+            .skip(1)
+            .any(|rest| rest.starts_with(|c: char| c.is_ascii_alphabetic()))
+    };
+    let closed = text.rsplit_once('>').map_or("", |(before, _)| before);
+    opens(closed, "</")
+        || closed
+            .split('>')
+            .any(|tag| tag.ends_with('/') && opens(tag, "<"))
+        || text.split('&').skip(1).any(|rest| {
+            let body = rest.trim_start_matches('#');
+            let end = body.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+            end.len() < body.len() && end.starts_with(';')
+        })
+}
+
+/// `| e` states that escaping is intended, so it never counts as escaped markup.
+fn explicit_escape_filter(state: &State<'_, '_>, value: &JinjaValue) -> Result<JinjaValue, Error> {
+    state.set_temp(EXPLICIT_ESCAPE, JinjaValue::from(true));
+    let escaped = minijinja::filters::escape(state, value);
+    state.set_temp(EXPLICIT_ESCAPE, JinjaValue::UNDEFINED);
+    escaped
 }
 
 fn map_get_unknown_method_callback(
@@ -339,6 +401,8 @@ fn configure_environment(env: &mut Environment<'static>, escape_mode: TemplateEs
     // feature is enabled. JSON/YAML/JS templates are text outputs, not HTML.
     env.set_auto_escape_callback(move |name| auto_escape_callback(name, escape_mode));
     env.set_formatter(format_sc_compose_markup);
+    env.add_filter("e", explicit_escape_filter);
+    env.add_filter("escape", explicit_escape_filter);
     env.add_filter("cdata_escape", cdata_escape_filter);
     env.add_filter("turtle_escape", turtle_escape_filter);
     env.add_filter("md_table_safe", md_table_safe_filter);
@@ -416,11 +480,6 @@ impl Renderer {
         })
     }
 
-    pub(crate) fn preserve_trailing_newline(mut self, preserve: bool) -> Self {
-        self.env.set_keep_trailing_newline(preserve);
-        self
-    }
-
     /// Refuse to print an undefined value instead of rendering it empty.
     ///
     /// Tests such as `{% if name %}` and `name is defined` still see an
@@ -456,12 +515,22 @@ impl Renderer {
         template: &str,
         context: T,
     ) -> Result<String, ComposeError> {
-        let source = template;
+        self.render_counted(template_name, template, context)
+            .map(|(rendered, _)| rendered)
+    }
+
+    /// Render, and count the values whose markup was escaped.
+    fn render_counted<T: serde::Serialize>(
+        &self,
+        template_name: &str,
+        source: &str,
+        context: T,
+    ) -> Result<(String, usize), ComposeError> {
         let template = self
             .env
             .template_from_named_str(template_name, source)
             .map_err(|error| located_template_error(error, template_name, source))?;
-        template.render(context).map_err(|error| {
+        let rendered = template.render_captured(context).map_err(|error| {
             if error.kind() != minijinja::ErrorKind::UndefinedError {
                 let (code, message) = classify_render_error(&error);
                 return coded_engine_error(error, code, message, template_name, source);
@@ -483,7 +552,59 @@ impl Renderer {
                 source,
             )
             .with_class(codes::RENDER)
-        })
+        })?;
+        let hits = markup_hits(rendered.state());
+        Ok((rendered.into_output(), hits))
+    }
+
+    /// Render and locate each distinct expression whose markup was escaped.
+    pub(crate) fn render_warned(
+        &self,
+        template_name: &str,
+        source: &str,
+        context: &BTreeMap<String, Value>,
+        locate: &dyn Fn(ComposeError) -> ComposeError,
+    ) -> Result<(String, Vec<crate::Diagnostic>), ComposeError> {
+        let (rendered, hits) = self
+            .render_counted(template_name, source, context)
+            .map_err(locate)?;
+        let mut warnings = Vec::new();
+        let mut places = std::collections::BTreeSet::new();
+        for hit in 0..hits.min(MARKUP_PROBES) {
+            let mut context = context.clone();
+            context.insert(MARKUP_PROBE.to_owned(), hit.into());
+            let probe = self.env.template_from_named_str(template_name, source);
+            let error = match probe.and_then(|template| template.render(context)) {
+                Err(error) if error.kind() == minijinja::ErrorKind::BadEscape => error,
+                _ => break,
+            };
+            let Some(range) = error.range().filter(|range| places.insert(range.start)) else {
+                continue;
+            };
+            let expression = source.get(range).unwrap_or_default().trim();
+            let coded = codes::warn_render_escaped_markup(expression);
+            let (code, message) = (coded.code(), coded.message().to_owned());
+            let error = locate(coded_engine_error(
+                error,
+                code,
+                message,
+                template_name,
+                source,
+            ));
+            for mut warning in crate::details::diagnostics(&error) {
+                warning.severity = crate::DiagnosticSeverity::Warning;
+                if error
+                    .detail::<crate::RenderLocation>()
+                    .is_some_and(|site| site.pass.is_some())
+                    && let Some(site) = crate::render_error::render_site(&error)
+                {
+                    write!(warning.message, " (in {site})")
+                        .expect("writing to a String cannot fail");
+                }
+                warnings.push(warning);
+            }
+        }
+        Ok((rendered, warnings))
     }
 }
 
@@ -597,6 +718,67 @@ mod tests {
         JsonEscapeMode, LoadedTemplateRequest, NamedTemplateAsset, Renderer, XML_REPLACEMENT_NCR,
         render_loaded_template, resolve_json_escape_mode, turtle_escape_filter,
     };
+
+    #[test]
+    fn markup_scan_handles_boundaries_and_long_non_markup_values() {
+        for (text, expected) in [
+            ("<a/", false),
+            ("<a <b/>", true),
+            ("<a> /", false),
+            ("</a", false),
+            ("</a <b>", true),
+            ("&#x3c;", true),
+            ("&;", false),
+            ("&a b;", false),
+            ("& &amp;", true),
+        ] {
+            assert_eq!(super::contains_markup(text), expected, "{text:?}");
+        }
+        for text in [
+            "&".repeat(200_000),
+            "<a".repeat(100_000),
+            "</a".repeat(70_000),
+        ] {
+            assert!(!super::contains_markup(&text));
+        }
+    }
+
+    #[test]
+    fn markup_probe_caps_extra_renders_and_skips_them_without_hits() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        let calls = Arc::new(AtomicUsize::new(0));
+        let observed = Arc::clone(&calls);
+        let mut renderer = Renderer::new();
+        renderer.env.add_function("tick", move || {
+            observed.fetch_add(1, Ordering::SeqCst);
+            "<br/>"
+        });
+        let observed = Arc::clone(&calls);
+        renderer.env.add_function("plain", move || {
+            observed.fetch_add(1, Ordering::SeqCst);
+            "plain"
+        });
+        let context = std::collections::BTreeMap::new();
+        let (_, warnings) = renderer
+            .render_warned(
+                "test.html.j2",
+                "{% for n in range(25) %}{{ tick() }}{% endfor %}",
+                &context,
+                &|error| error,
+            )
+            .unwrap();
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(calls.load(Ordering::SeqCst), 25 + (1..=20).sum::<usize>());
+        calls.store(0, Ordering::SeqCst);
+        let (_, warnings) = renderer
+            .render_warned("test.html.j2", "{{ plain() }}", &context, &|error| error)
+            .unwrap();
+        assert!(warnings.is_empty());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
 
     #[test]
     fn raised_exception_is_distinct_and_preserves_message() {
