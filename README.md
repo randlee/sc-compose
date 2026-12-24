@@ -58,6 +58,16 @@ sc-compose render --file hello.txt.j2 --var name=World
 `| safe` for trusted markup or `| e` to explicitly keep escaping and silence
 the escaped-markup warning.
 
+| Content | Template form |
+| --- | --- |
+| Short values, attributes and HTML text | Plain `{{ value }}`; automatic escaping keeps it text. |
+| JSON or long text in XML | CDATA with `{{ value \| cdata_escape }}`. |
+| Trusted markup outside CDATA | `{{ value \| safe }}`. |
+
+Do not use CDATA in HTML. `lint` and `validate --lint` recommend removing
+unneeded CDATA markers or adding `cdata_escape` when a value inside them
+would still be escaped.
+
 ### Compose Templates from Shared Fragments
 
 Place shared conventions in one file. Reference them from everywhere. Edit

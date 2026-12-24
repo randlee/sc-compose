@@ -169,3 +169,61 @@ fn validate_lint_json_reports_invalid_when_lint_fails() {
             .any(|diagnostic| diagnostic["code"] == "WARN_JSON_LEGACY_ESCAPE_MODE")
     );
 }
+
+#[test]
+fn cdata_advice_is_lint_only_and_does_not_change_success_status() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    write_file(
+        &root.join("fragment"),
+        "prefix\n<a><![CDATA[{{ value }}]]></a>\n",
+    );
+    write_file(
+        &root.join("main.xml.j2"),
+        "---\nrequired_variables: [value]\n---\n@<fragment>\n",
+    );
+    for (command, extra, expected_count) in [
+        ("lint", vec![], 1),
+        ("validate", vec!["--lint", "--var", "value=plain"], 1),
+        ("render", vec!["--var", "value=plain"], 0),
+    ] {
+        let mut invocation = sc_compose();
+        invocation.arg(command);
+        if command == "lint" {
+            invocation.arg("main.xml.j2");
+        } else {
+            invocation.args(["--file", "main.xml.j2"]);
+        }
+        let output = invocation
+            .arg("--root")
+            .arg(&root)
+            .arg("--json")
+            .args(extra)
+            .run();
+        assert_eq!(output.status.code(), Some(0), "{output:?}");
+        let document = parse_stdout(&output);
+        let warnings = document["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| {
+                diagnostic["code"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("WARN_LINT_CDATA_")
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(warnings.len(), expected_count, "{document}");
+        if let Some(warning) = warnings.first() {
+            assert_eq!(warning["code"], "WARN_LINT_CDATA_UNNEEDED");
+            assert_eq!(warning["severity"], "warning");
+            assert_eq!(warning["path"], root.join("fragment").display().to_string());
+            assert_eq!(warning["line"], 2);
+            assert_eq!(warning["column"], 13);
+            assert_eq!(
+                warning["include_chain"],
+                serde_json::json!([root.join("main.xml.j2"), root.join("fragment")])
+            );
+        }
+    }
+}

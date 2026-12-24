@@ -131,6 +131,24 @@ fn next_tag(source: &str, cursor: usize) -> Option<(usize, u8)> {
     }
 }
 
+/// The literal text of `source`: everything outside comments, statements and expressions.
+pub(crate) fn literal_text(source: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(source);
+    std::iter::from_fn(move || {
+        let text = rest?;
+        let Some((at, tag)) = next_tag(text, 0) else {
+            return rest.take();
+        };
+        let close = match tag {
+            COMMENT_TAG => "#}",
+            EXPRESSION_TAG => "}}",
+            _ => "%}",
+        };
+        rest = text[at + 2..].split_once(close).map(|(_, after)| after);
+        Some(&text[..at])
+    })
+}
+
 /// Find the next statement outside comments, expressions, and raw blocks.
 pub(crate) fn next_statement(source: &str, mut cursor: usize) -> Option<(usize, usize, &str)> {
     while cursor < source.len() {

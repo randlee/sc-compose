@@ -406,6 +406,12 @@
     "WARN_JSON_QUOTED_PLACEHOLDER": {
       "exit_status": 0
     },
+    "WARN_LINT_CDATA_ESCAPED_VALUE": {
+      "exit_status": 0
+    },
+    "WARN_LINT_CDATA_UNNEEDED": {
+      "exit_status": 0
+    },
     "WARN_LINT_REDUNDANT_FILTER_CHAIN": {
       "exit_status": 0
     },

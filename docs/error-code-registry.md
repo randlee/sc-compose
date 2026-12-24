@@ -39,6 +39,8 @@ table is kept as history; do not emit these codes.
 | `ERR_VAL_OBJECT_SHAPE` | `VALIDATION` | error | structured input object uses an unsupported shape such as a non-string key | structured input parsing, validation pipeline |
 | `ERR_VAL_DUPLICATE` | `VALIDATION` | error | duplicate frontmatter variable declaration | frontmatter normalization, validation pipeline |
 | `WARN_VAL_CONFLICTING_DEFAULT_SECTIONS` | `NOTICE` | warning | frontmatter declared both `defaults` and `input_defaults`; `input_defaults` overrides overlaps | frontmatter normalization, validation pipeline |
+| `WARN_LINT_CDATA_ESCAPED_VALUE` | `NOTICE` | warning | an escaped value inside CDATA with literal `<` or `&`; add `cdata_escape` | CLI `lint`, `validate --lint` |
+| `WARN_LINT_CDATA_UNNEEDED` | `NOTICE` | warning | CDATA holds escaped values without literal text needing CDATA; remove markers or add `cdata_escape` | CLI `lint`, `validate --lint` |
 | `WARN_LINT_REDUNDANT_FILTER_CHAIN` | `NOTICE` | warning | template applies the redundant `frontmatter_safe | yaml_safe` filter chain | CLI `validate --lint` |
 | `WARN_RENDER_ESCAPED_MARKUP` | `NOTICE` | warning | a markup value was escaped in an HTML or XML template | CLI `render` |
 | `WARN_JSON_LEGACY_ESCAPE_MODE` | `NOTICE` | warning | explicit legacy mode or a quoted JSON placeholder needs migration guidance | validation and CLI `validate --lint` |

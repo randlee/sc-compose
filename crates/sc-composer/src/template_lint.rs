@@ -32,8 +32,7 @@ pub(crate) fn lint_request_report(
     let expanded = crate::expand_includes(&resolved.resolved_path, &request.root, &request.policy)?;
     let mode = expanded
         .effective_json_escape_mode(request.policy.json_escape_mode, &[&resolved.resolved_path]);
-    let json_context = is_json_template_path(&resolved.resolved_path);
-    let (diagnostics, findings) = analyze_expanded(&expanded, mode, json_context);
+    let (diagnostics, findings) = analyze_expanded(&expanded, mode, &resolved.resolved_path);
     Ok(RequestLintReport {
         resolved_path: resolved.resolved_path,
         diagnostics,
@@ -44,7 +43,7 @@ pub(crate) fn lint_request_report(
 fn analyze_expanded(
     expanded: &crate::ExpandedTemplate,
     mode: JsonEscapeMode,
-    json_context: bool,
+    root: &Path,
 ) -> (Vec<Diagnostic>, Vec<Value>) {
     let mut diagnostics = Vec::new();
     let mut findings = Vec::new();
@@ -54,7 +53,7 @@ fn analyze_expanded(
             .get(path)
             .cloned()
             .unwrap_or_default();
-        for diagnostic in analyze_template_source(path, source, mode, json_context, &chain) {
+        for diagnostic in analyze_template_source(path, source, mode, root, &chain) {
             findings.push(lint_finding(path, mode, &diagnostic));
             diagnostics.push(diagnostic);
         }
@@ -76,7 +75,7 @@ fn lint_finding(path: &Path, mode: JsonEscapeMode, diagnostic: &Diagnostic) -> V
 
 #[cfg(test)]
 fn lint_source(path: &Path, source: &str) -> Vec<Diagnostic> {
-    analyze_template_source(path, source, JsonEscapeMode::Auto, false, &[])
+    analyze_template_source(path, source, JsonEscapeMode::Auto, path, &[])
 }
 
 /// Analyze one expanded template source with the shared composer scanner.
@@ -84,11 +83,20 @@ fn analyze_template_source(
     path: &Path,
     source: &str,
     mode: JsonEscapeMode,
-    json_context: bool,
+    root: &Path,
     include_chain: &[PathBuf],
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     let mut search_start = 0;
+    let json_context = is_json_template_path(root);
+    let mut cdata = crate::renderer::escapes_markup(root).then(CdataScan::default);
+    let located = |diagnostic: Diagnostic, offset| {
+        let (line, column) = crate::template_scanner::line_column(source, offset);
+        diagnostic
+            .with_path(path)
+            .with_location(line, column)
+            .with_include_chain(include_chain.to_vec())
+    };
 
     while let Some(span) =
         crate::template_scanner::next_jinja_variable_expression(source, search_start)
@@ -96,24 +104,29 @@ fn analyze_template_source(
         let expression = &source[span.expression_start..span.close];
 
         if let Some(chain_offset) = redundant_chain_offset(expression) {
-            let source_offset = span.expression_start + chain_offset;
-            let (line, column) = crate::template_scanner::line_column(source, source_offset);
-            diagnostics.push(
+            diagnostics.push(located(
                 Diagnostic::new(
                     DiagnosticSeverity::Warning,
                     crate::codes::WARN_LINT_REDUNDANT_FILTER_CHAIN,
                     crate::codes::warn_lint_redundant_filter_chain().message(),
-                )
-                .with_path(path)
-                .with_location(line, column)
-                .with_include_chain(include_chain.to_vec()),
-            );
+                ),
+                span.expression_start + chain_offset,
+            ));
+        }
+
+        if let Some(code) = cdata
+            .as_mut()
+            .and_then(|scan| scan.escaped_value(source, search_start, span))
+        {
+            diagnostics.push(located(
+                Diagnostic::new(DiagnosticSeverity::Warning, code, code.message()),
+                span.open,
+            ));
         }
 
         if (json_context || is_json_template_path(path))
             && let Some(quoted) = crate::template_scanner::quoted_placeholder(source, span)
         {
-            let (line, column) = crate::template_scanner::line_column(source, span.open);
             let expression = quoted.expression;
             let (severity, code, message) = if quoted.is_scalar {
                 match mode {
@@ -141,18 +154,72 @@ fn analyze_template_source(
                         .to_owned(),
                 )
             };
-            diagnostics.push(
-                Diagnostic::new(severity, code, message)
-                    .with_path(path)
-                    .with_location(line, column)
-                    .with_include_chain(include_chain.to_vec()),
-            );
+            diagnostics.push(located(Diagnostic::new(severity, code, message), span.open));
         }
 
         search_start = span.close + 2;
     }
 
     diagnostics
+}
+
+/// Tracks the CDATA section and `autoescape` state around each expression.
+#[derive(Default)]
+struct CdataScan {
+    /// The warning for the open section; empty once reported or outside CDATA.
+    section: Option<sc_error::Code>,
+    escaping_off: bool,
+}
+
+impl CdataScan {
+    fn escaped_value(
+        &mut self,
+        source: &str,
+        from: usize,
+        span: crate::template_scanner::JinjaVariableExpressionSpan,
+    ) -> Option<sc_error::Code> {
+        let gap = &source[from..span.open];
+        if let Some(at) = gap.rfind("autoescape") {
+            self.escaping_off = gap[at..].starts_with("autoescape false");
+        }
+        let start = gap.rfind("<![CDATA[");
+        if start.is_some() || gap.contains("]]>") {
+            self.section = start.map(|at| at + 9).and_then(|at| {
+                (!gap[at..].contains("]]>")).then(|| {
+                    let body = &source[from + at..];
+                    let body = &body[..body.find("]]>").unwrap_or(body.len())];
+                    if crate::template_scanner::literal_text(body)
+                        .any(|text| text.contains(['<', '&']))
+                    {
+                        crate::codes::WARN_LINT_CDATA_ESCAPED_VALUE
+                    } else {
+                        crate::codes::WARN_LINT_CDATA_UNNEEDED
+                    }
+                })
+            });
+        }
+        if self.escaping_off || states_escaping(&source[span.expression_start..span.close]) {
+            return None;
+        }
+        self.section.take()
+    }
+}
+
+/// Whether the last filter gives safe text or says that escaping is intended.
+fn states_escaping(expression: &str) -> bool {
+    let filters = crate::template_scanner::split_top_level(expression, '|');
+    filters.iter().skip(1).last().is_some_and(|filter| {
+        matches!(
+            filter.split(['(', '-']).next().unwrap_or_default().trim(),
+            "cdata_escape"
+                | "safe"
+                | "tojson"
+                | "xml_char_safe"
+                | "frontmatter_safe"
+                | "e"
+                | "escape"
+        )
+    })
 }
 
 /// Structured result for the repository-level template contract target.
@@ -235,7 +302,7 @@ fn lint_repository_template(
 ) -> Result<(), ComposeError> {
     let expanded = expand_includes(template, confining_root, policy)?;
     let mode = template_json_escape_mode(template, &expanded);
-    let (diagnostics, mut findings) = analyze_expanded(&expanded, mode, true);
+    let (diagnostics, mut findings) = analyze_expanded(&expanded, mode, template);
     let error_count = diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
@@ -363,6 +430,54 @@ mod tests {
     }
 
     #[test]
+    fn cdata_warnings_name_the_simplest_fix() {
+        const ADD: &str = "WARN_LINT_CDATA_ESCAPED_VALUE";
+        const DROP: &str = "WARN_LINT_CDATA_UNNEEDED";
+        for (source, expected) in [
+            ("<a><![CDATA[{{ v }}]]></a>", Some(DROP)),
+            ("<a><![CDATA[{{ x }} {{ v }}]]></a>", Some(DROP)),
+            ("<a><![CDATA[plain text only]]></a>", None),
+            ("<a><![CDATA[run <b> {{ v }}]]></a>", Some(ADD)),
+            ("<a><![CDATA[a & b {{ v | upper }}]]></a>", Some(ADD)),
+            (
+                "<a><![CDATA[{% if a < b %}{{ v }}{% endif %}]]></a>",
+                Some(DROP),
+            ),
+            ("<a><![CDATA[{{ x | safe }} {{ v }}]]></a>", Some(DROP)),
+            ("<a><![CDATA[{{ v | cdata_escape }}]]></a>", None),
+            ("<a><![CDATA[{{ v | safe }}]]></a>", None),
+            ("<a><![CDATA[{{ v | xml_char_safe }}]]></a>", None),
+            ("<a><![CDATA[{{ v | frontmatter_safe }}]]></a>", None),
+            ("<a><![CDATA[{{ v | escape }}]]></a>", None),
+            ("<a><![CDATA[{{ v | safe | upper }}]]></a>", Some(DROP)),
+            ("<a><![CDATA[{{ v | tojson(indent=2) }}]]></a>", None),
+            ("<a><![CDATA[{{ v | e -}}]]></a>", None),
+            ("<a><![CDATA[a < b]]>{{ v }}</a>", None),
+            (
+                "{% autoescape false %}<a><![CDATA[{{ v }}]]></a>{% endautoescape %}",
+                None,
+            ),
+            (
+                "{% autoescape false %}{{ x }}{% endautoescape %}<![CDATA[{{ v }}]]>",
+                Some(DROP),
+            ),
+        ] {
+            let codes = |path: &str| {
+                lint_source(Path::new(path), source)
+                    .into_iter()
+                    .map(|d| d.code.wire())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                codes("t.xml.j2"),
+                expected.into_iter().collect::<Vec<_>>(),
+                "{source}"
+            );
+            assert!(codes("t.md.j2").is_empty(), "{source}");
+        }
+    }
+
+    #[test]
     fn finding_template_uses_normalized_display_path() {
         let path = Path::new(r"\\?\C:\templates\input.json.j2");
         let diagnostic = crate::Diagnostic::new(
@@ -453,7 +568,7 @@ mod tests {
             std::path::Path::new("payload.json.j2"),
             "{\"value\": \"{{ value }}\"}\n",
             crate::JsonEscapeMode::Auto,
-            true,
+            std::path::Path::new("payload.json.j2"),
             &[],
         );
 
@@ -471,7 +586,7 @@ mod tests {
                 Path::new(path),
                 "{\"value\": \"{{ value }}\"}\n",
                 crate::JsonEscapeMode::Auto,
-                false,
+                Path::new(path),
                 &[],
             );
 
@@ -490,7 +605,7 @@ mod tests {
             std::path::Path::new("payload.json.j2"),
             include_str!("../../../tests/fixtures/json-scanner-parity.j2"),
             crate::JsonEscapeMode::Legacy,
-            true,
+            std::path::Path::new("payload.json.j2"),
             &[],
         );
 
@@ -508,7 +623,7 @@ mod tests {
             std::path::Path::new("payload.json.j2"),
             "{\"value\": {{ value }}}\n",
             crate::JsonEscapeMode::Auto,
-            true,
+            std::path::Path::new("payload.json.j2"),
             &[],
         );
 
@@ -521,7 +636,7 @@ mod tests {
             std::path::Path::new("payload.json.j2"),
             "{\"value\": \"{{ value | upper }}\"}\n",
             crate::JsonEscapeMode::Auto,
-            true,
+            std::path::Path::new("payload.json.j2"),
             &[],
         );
 
@@ -536,7 +651,7 @@ mod tests {
             std::path::Path::new("payload.json.j2"),
             "{\"value\": \"{{ value.foo[\\\"key\\\"] }}\"}\n",
             crate::JsonEscapeMode::Auto,
-            true,
+            std::path::Path::new("payload.json.j2"),
             &[],
         );
 

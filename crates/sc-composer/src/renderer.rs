@@ -93,6 +93,14 @@ pub struct Renderer {
     env: Environment<'static>,
 }
 
+/// Whether templates of this name escape markup.
+pub(crate) fn escapes_markup(path: &std::path::Path) -> bool {
+    matches!(
+        auto_escape_callback(&path.to_string_lossy(), TemplateEscapeMode::Toml),
+        AutoEscape::Custom("sc-compose-html")
+    )
+}
+
 fn auto_escape_callback(name: &str, escape_mode: TemplateEscapeMode) -> AutoEscape {
     match template_content_extension(name) {
         Some(extension)
