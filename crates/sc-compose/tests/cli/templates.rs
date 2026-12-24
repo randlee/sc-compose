@@ -1246,3 +1246,60 @@ fn included_frontmatter_parse_error_json_carries_file_location() {
     assert_eq!(error["details"]["line"], 2);
     assert_eq!(error["details"]["column"], 7);
 }
+
+#[test]
+fn jinja_sibling_include_points_to_file_include_directive() {
+    let root = tempfile::tempdir().unwrap();
+    write_file(
+        &root.path().join("main.md.j2"),
+        "{% include 'sibling.md.j2' %}\n",
+    );
+    write_file(&root.path().join("sibling.md.j2"), "sibling content\n");
+    let output = sc_compose()
+        .current_dir(root.path())
+        .args(["render", "--file", "main.md.j2", "--json"])
+        .run();
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    let document = parse_stdout(&output);
+    let error = &document["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_RENDER_TEMPLATE");
+    assert_eq!(error["class"], "RENDER");
+    assert_eq!(
+        error["hints"],
+        serde_json::json!([
+            "To include a file, put @<path> on its own line; a Jinja include finds only templates supplied in memory.",
+            "Fix the template at the reported location."
+        ])
+    );
+}
+
+#[test]
+fn readme_optional_shared_fragment_accepts_object_var_file_under_strict() {
+    let root = tempfile::tempdir().unwrap();
+    let main_template = "---\ndefaults:\n  self_certify: \"\"\n  self_certify.acknowledgement: \"\"\n---\nChecklist\n{% if self_certify -%}\n@<self-certify.md.j2>\n{% endif -%}\n";
+    let fragment = "Acknowledgement: {{ self_certify.acknowledgement }}\n";
+    let readme = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md"));
+    assert!(readme.contains(main_template));
+    assert!(readme.contains(fragment));
+    write_file(&root.path().join("main.md.j2"), main_template);
+    write_file(&root.path().join("self-certify.md.j2"), fragment);
+    write_file(
+        &root.path().join("values.json"),
+        r#"{"self_certify":{"acknowledgement":"Approved."}}"#,
+    );
+    for (arguments, expected) in [
+        (
+            vec!["--var-file", "values.json"],
+            "Checklist\nAcknowledgement: Approved.\n",
+        ),
+        (vec![], "Checklist\n"),
+    ] {
+        let output = sc_compose()
+            .current_dir(root.path())
+            .args(["render", "--file", "main.md.j2", "--strict"])
+            .args(arguments)
+            .run();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
+    }
+}

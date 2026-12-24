@@ -34,7 +34,10 @@ pub(crate) fn coded_engine_error(
     let offset = engine.range().map(|range| range.start);
     // The message is the engine's text and the site lives in `RenderLocation`; only the engine
     // error's nested sources stay as causes.
-    let error = sc_error::Error::from_code(code, &message).with_message(message);
+    let mut error = sc_error::Error::from_code(code, &message).with_message(message);
+    if engine.kind() == minijinja::ErrorKind::TemplateNotFound {
+        error = error.with_hint(crate::messages::FILE_INCLUDE_HINT);
+    }
     if let Some((line, line_text)) = line.and_then(|line| {
         line.checked_sub(1)
             .and_then(|index| source.split_inclusive('\n').nth(index))

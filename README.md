@@ -65,6 +65,40 @@ once, every downstream template picks up the change.
 
 Includes nest, cycles are detected, paths are confined to the workspace root.
 
+An optional section can use a standalone file include inside a Jinja condition.
+For example, `main.md.j2`:
+
+```jinja
+---
+defaults:
+  self_certify: ""
+  self_certify.acknowledgement: ""
+---
+Checklist
+{% if self_certify -%}
+@<self-certify.md.j2>
+{% endif -%}
+```
+
+The shared `self-certify.md.j2` fragment:
+
+```jinja
+Acknowledgement: {{ self_certify.acknowledgement }}
+```
+
+Supply the object in `values.json`:
+
+```json
+{"self_certify":{"acknowledgement":"Approved."}}
+```
+
+Run `sc-compose render --file main.md.j2 --strict --var-file values.json`
+to render the acknowledgement, or omit `--var-file` to leave the optional
+section out. The object must come from `--var-file`: `--var` passes text.
+File includes expand before Jinja conditions, so the fragment must exist even
+when its section is omitted. A Jinja `{% include %}` finds only templates
+supplied in memory; it does not read sibling files.
+
 ### Declare Inputs Up Front
 
 YAML frontmatter makes required inputs explicit:
