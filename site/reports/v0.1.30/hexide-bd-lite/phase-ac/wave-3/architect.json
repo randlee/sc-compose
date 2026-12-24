@@ -1,0 +1,55 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": [
+  "phase ac wave 3, a948e340..7db5e8c1"
+ ],
+ "frozen_head": "7db5e8c149c3a99d404c8c220e1aa42ddde836a5",
+ "crates": [],
+ "findings": [
+  {
+   "id": "comp-phase-ac.7",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/template_lint.rs:186",
+   "summary": "CDATA lint scan is quadratic on unclosed CDATA openers",
+   "net_line_delta": 2,
+   "outcome": "open: comp-phase-ac.wave4-fix_cdata_scan"
+  },
+  {
+   "id": "comp-phase-ac.8",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/template_lint.rs:186",
+   "summary": "same defect, reported by quality-mgr",
+   "net_line_delta": 0,
+   "outcome": "duplicate of comp-phase-ac.7"
+  }
+ ],
+ "net_line_delta": 2,
+ "triage": [
+  {
+   "finding": "comp-phase-ac.7",
+   "call": "fix",
+   "fix_bead": "comp-phase-ac.wave4-fix_cdata_scan",
+   "reason": "template_lint.rs:186-199 reads to the end of the source from every opener; measured by quality-mgr: 20,000 openers 29.10 s in a debug build; the wave 3 brief requires a linear scan"
+  },
+  {
+   "finding": "comp-phase-ac.8",
+   "call": "duplicate",
+   "fix_bead": "comp-phase-ac.wave4-fix_cdata_scan",
+   "reason": "same defect as comp-phase-ac.7; its proposed fix (stop at the next opener) is refused: wrong advice when < follows a second opener in one section"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [
+  {
+   "wave": 3,
+   "net_vs_budget": "budgets 0 and 100; the conservative review states that both were met, not measured again here"
+  },
+  {
+   "wave": 3,
+   "dev_design_questions": "not counted"
+  }
+ ],
+ "summary": "finding|call|fix bead|reason\ncomp-phase-ac.7|fix|comp-phase-ac.wave4-fix_cdata_scan|template_lint.rs:186-199 reads to the end of the source from every opener; measured by quality-mgr: 20,000 openers 29.10 s in a debug build; the wave 3 brief requires a linear scan\ncomp-phase-ac.8|duplicate|comp-phase-ac.wave4-fix_cdata_scan|same defect as comp-phase-ac.7; its proposed fix (stop at the next opener) is refused: wrong advice when < follows a second opener in one section\nDecider: arch-comp, comp-phase-ac.wave3_end-hexide_wave_triage. This wave: findings triaged 2, fix calls 1, distinct fix beads 1, findings per fix bead 2. Phase wave-ends: 5 triaged, 3 fix calls, 2 fix beads. No removal findings, so the removal table is empty. Critical evaluation: the defect is in my own patch for cdata_lint; the brief claimed a linear scan and I measured only well-formed templates. The new fix was tried in a scratch copy: 20,000 unclosed openers take 0.03 s in the same build type, and the added test row fails on the old code. Also measured: 20,000 separate warnings take 51 s in a debug build because line_column counts from the start for each warning. That code is older than this phase and the same work takes 0.5 s when optimized, so nothing is planned for it. Discrepancies: wave 4 is one wave more than planned; it holds this fix only and is needed for the clean review that Rand asked for before release."
+}
