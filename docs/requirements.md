@@ -2631,6 +2631,10 @@ Boundary rules:
   that one change and release, each removed or changed public item is named
   with its replacement in the CHANGELOG, and it does not weaken the general
   major-version rule.
+- Exception: the move to sc-error 0.2 in 1.11.0 (ADR-0029 D10) ships as a minor
+  release on the same terms (Rand, 2026-12-24): it is no more breaking than the
+  1.10.0 change, is limited to that move, and the CHANGELOG names each changed
+  public item with its replacement.
 - [ADR-0009](adrs/0009-phase-d-python-binding-parity-sequencing.md) governs
   Phase D delivery sequencing and Python parity scope; it is intentionally out
   of scope for this Section 6 stability policy.

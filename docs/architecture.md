@@ -240,8 +240,10 @@ ATM integration is an adapter concern outside this repository.
 ### 3.10 sc-error
 
 sc-error is the shared error value crate. It owns Error, Class, Code, Severity,
-fill, the error_codes! macro and the Catalog data the macro emits, plus the
-table-test helpers uncovered_classes and duplicate_wires. It has no
+fill, the error_codes! and error_group! macros and the Catalog data the macro
+emits, plus the table-test helpers uncovered_classes, duplicate_wires and
+conflicting_classes. Codes are equal by wire text and classes by name, and an
+error with up to two typed parameters does not allocate (ADR-0029 D10). It has no
 dependencies and names nothing from sc-compose or ATM; every library and
 adapter in this repository depends on it (CLAUDE.md rule 17). It moves to the
 sc-observability repository when Logger::log_error is built there (ADR-0029

@@ -544,6 +544,29 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
 6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here. The remaining overrides are `render_check.rs:38`, `renderer.rs:470`, `resolver.rs:142`, `var_file/validate.rs:19`, `include/expansion.rs:352` and `include/fingerprint.rs:83` (crates/sc-composer/src; the last two keep `ERR_CONFIG_READ` in class INCLUDE for a user's include target, per ADR-0026 D12). The removed Python exception types are `ScComposeError`'s five subclasses (`ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`). `ScComposeError` itself is replaced by the returned `ScError` value.
 7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
 
+### D10. sc-error 0.2 (amendment, 2026-12-24)
+
+Reviewed by the reporting team of #1303 to #1310; version and dependencies decided by Rand. Where it conflicts with
+D1, D2 or D7, it supersedes them. The signatures, grammar and examples are in
+[the phase-ad design](../plans/phase-ad/design.md).
+
+1. **Version.** `sc-error` 0.2.0. It is not 1.0. Within 0.2.x releases only add; a later 0.3 may break, and the changelog
+   names each change.
+2. **No allocation (D1).** The message is built when it is read. An error with up to two typed parameters and nothing
+   attached does not allocate, and `Error` is at most 64 bytes on 64-bit targets. `message()` returns a `Cow`.
+3. **Typed parameters (D2).** A parameter may name `i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str` or `ulid` without
+   quotes. Its value also appears under its name in `details`. Quoted labels stay documentation only.
+4. **Identity (D1).** Codes are equal when their wire text is equal, and classes when their name is equal. The address
+   no longer decides. `Code::same_row` tells a `shares` row from its base; `conflicting_classes` reports one class name
+   with different meanings.
+5. **Wire text (D2, D7).** A `wire "TEXT"` clause sets it. It may have segments joined by `.`, and each starts with a
+   letter.
+6. **Groups (D2).** `error_group!` declares an enum over codes of any crates, for exhaustive matching.
+7. **Rows (D1).** Row structs and the constructors that take them are no longer public API; `error_codes!` is the way to declare
+   a row.
+8. **Minimum Rust version.** 1.94.1, the version atm-core builds with. See ADR-0027 D7.
+9. **Tests.** `allocation-counter` is approved as a development dependency, because this workspace forbids `unsafe`.
+
 ## Prototype gate
 
 Settled by the prototypes (sc-error `f15ee556 356958b0 699cd4e7 2decea00`, 474 production lines by sc-lint 0.8.9, 548 with the compile-time placeholder check of D1;
