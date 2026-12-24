@@ -1,0 +1,59 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ad-2.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ad",
+  "wave": "2",
+  "branch": "wave/phase-ad-2",
+  "base_commit": "c34ef15dd3c4dd167cf778acb4f52ea65264c9d3",
+  "parent_branch": "wave/phase-ad-1",
+  "trunk": "integrate/phase-ad",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "module": "crates/sc-error",
+    "id": "identity_and_wire",
+    "title": "Compare codes by text, explicit wire text, closed row types (#1305, #1308)",
+    "line_budget": 110,
+    "description": "Sections 5.1, 5.5 and 6. (1) row.rs: Code equality and hash use wire(), Class equality and hash use name(), address first as a shortcut; add Code::same_row. (2) macros.rs: optional clause wire TEXT, or shares NAME, never both; shares takes NAME.wire(), so a dotted base works; const check wire_valid for [A-Z][A-Z0-9_]* followed by any number of dot segments of [A-Z0-9_]+. (3) CodeRow, ClassRow, Code::new and Class::new leave the public API: the macro builds rows and the catalog through doc-hidden const functions in __private. ErrorFields, Cause, Catalog, CatalogEntry and PlaceholderDoc become non_exhaustive. This part was not in the prototype. (4) sc-composer-beads: is_code and BeadDiagnostic::refused compare with same_row; the tests from shares_tests pass unchanged. (5) Remove the second NOTICE row from CLASS_EXIT; command_error.rs:303 uses a class declared with error_codes! instead of a hand-built row. (6) Rewrite the tests that state the old rule: identity.rs, sample_table.rs, hand_expansion.rs and error_catalog.rs in sc-composer-beads, where the two shares codes join their bases. TESTS: two rows with equal text at different addresses are equal and hash equally; the same for classes; A..X, a.x, a leading digit and wire with shares do not compile. Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
+    "paths": "crates/sc-error/src/row.rs, crates/sc-error/src/macros.rs, crates/sc-error/src/check.rs, crates/sc-error/src/lib.rs, crates/sc-error/src/conformance.rs, crates/sc-error/tests, crates/sc-composer-beads/src/error.rs, crates/sc-composer-beads/src/error_json.rs, crates/sc-composer-beads/tests/error_catalog.rs, crates/sc-compose/src/exit_codes.rs, crates/sc-compose/src/command_error.rs, boundaries/sc-error/shared-library.toml",
+    "commands": "cargo test -p sc-error; cargo test --workspace; just lint"
+   },
+   {
+    "dev": "",
+    "module": "crates/sc-error",
+    "id": "error_group",
+    "title": "error_group!: named groups of codes for exhaustive match (#1306, #1307)",
+    "line_budget": 100,
+    "needs": [
+     "identity_and_wire"
+    ],
+    "description": "Sections 5.2 to 5.4. New group.rs with the error_group! macro and its const helpers distinct and covers. Any attributes and visibility; optional covers LIST after the name. Generates Clone, Copy, Debug, PartialEq, Eq, Hash, ALL, code (const), of, of_code and of_wire. No Scoped wrapper and no numbers. TESTS: an integration test that declares a group over codes of two other crates (sc-composer and sc-error standard) and lives in a third, crates/sc-compose/tests; a shares code maps to the variant of its base; of_wire finds a dotted code; none of the lookups allocates; compile_fail doctests for a missing match arm (E0004), a covering group missing a code (E0080) and a code listed twice (E0080). Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
+    "paths": "crates/sc-error/src/group.rs, crates/sc-error/src/lib.rs, crates/sc-error/tests/group.rs, crates/sc-compose/tests/error_group.rs, boundaries/sc-error/shared-library.toml",
+    "commands": "cargo test -p sc-error; cargo test --workspace; just lint"
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ad",
+ "ref": "wave2",
+ "relations": [
+  {
+   "from": "step:identity_and_wire",
+   "to": "bead:comp-phase-ad.wave1-shares_tests",
+   "type": "blocks"
+  },
+  {
+   "from": "step:identity_and_wire",
+   "to": "bead:comp-phase-ad.wave1-error_value",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

@@ -1,0 +1,61 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ad-1.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ad",
+  "wave": "1",
+  "branch": "wave/phase-ad-1",
+  "base_commit": "c34ef15dd3c4dd167cf778acb4f52ea65264c9d3",
+  "parent_branch": "integrate/phase-ad",
+  "trunk": "integrate/phase-ad",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "module": "crates/sc-composer-beads",
+    "id": "shares_tests",
+    "title": "Pin the two behaviours that tell a shares code from its base",
+    "line_budget": 0,
+    "description": "Section 10.2 item 2. Tests only, and they must pass on today's code before any comparison rule changes. Add both to the presentation_tests module in graph.rs: (1) is_code of codes::beads_graph_conflict against POLICY_ERRORS is false, and is_code of codes::beads_graph_plan_changed against POLICY_ERRORS is true. (2) BeadDiagnostic::refused of codes::beads_output_path_invalid is None, and of codes::beads_graph_plan_path_invalid is Some. Change no production code. Report the test names on this bead. Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
+    "paths": "crates/sc-composer-beads/src/graph.rs (tests module only)",
+    "commands": "cargo test -p sc-composer-beads; just lint"
+   },
+   {
+    "dev": "",
+    "module": "crates/sc-error",
+    "id": "error_value",
+    "title": "Error value: inline scalars, message on read, typed parameters (#1303, #1304)",
+    "line_budget": 180,
+    "description": "Sections 4 and 11. (1) New arg.rs: opaque Arg over a private Scalar (Empty, Int, UInt, Bool, Static) or owned text, with From for i64, u64, bool and &'static str, and Arg::display. (2) error.rs: Error is code, two inline Scalars and Option<Box<Context>>; Context holds args, class, message, source, details, hints. If any argument is text or there are more than two, all arguments go to Context. Signatures exactly as section 4.2: Error::new takes impl AsRef<[Arg]> + Into<Vec<Arg>>; message returns Cow with the lifetime of self; ErrorFields.message is a Cow. (3) fill.rs: expand writes to a fmt::Write so Display allocates nothing; fill keeps its signature and output. (4) macros.rs: a parameter may name i64, u64, bool or str without quotes; quoted labels stay documentation; the hidden __param macro maps the type, the argument and the catalog label. (5) fields: a scalar argument appears in details under its parameter name; order is caller details, then typed values, then row details, first key wins. (6) Convert the 27 caller lines in 16 files in the same commit: into_owned for owned text, Cow from the two wheel getters, a local for a borrowed split. Do not convert existing rows to typed parameters. TESTS: a counting-allocator test using allocation-counter 0.8 as a dev-dependency (approved in decision D4) measuring 0 for no parameters, two integers, two static strings and one of each, over create, clone, code, class, severity and drop, and 0 for writing a message; size_of Error at most 64 on 64-bit targets; details holds a JSON number; caller detail beats typed value; an i64 parameter given text does not compile. Every existing document test passes with its assertions unchanged. The test message_is_borrowed_and_fixed_at_construction keeps its value check and drops only the same-buffer check, which the design removes. Contract: docs/plans/phase-ad/design.md. The full prototype patch is a comment on comp-phase-ad.",
+    "paths": "crates/sc-error/src/arg.rs, crates/sc-error/src/error.rs, crates/sc-error/src/fill.rs, crates/sc-error/src/macros.rs, crates/sc-error/src/lib.rs, crates/sc-error/src/conformance.rs, crates/sc-error/tests, crates/sc-error/Cargo.toml, Cargo.lock, bindings/python/src/errors.rs, bindings/sc-composer-beads-python/src/lib.rs, crates/sc-compose-packs/src/store.rs, crates/sc-compose/src/commands/dispatch.rs, crates/sc-composer-beads/src/direct.rs, crates/sc-composer-beads/src/error.rs, crates/sc-composer-beads/src/error_json.rs, crates/sc-composer/src",
+    "commands": "cargo test -p sc-error; cargo test --workspace; just lint; python3 -m pytest bindings/python/tests; python3 -m pytest bindings/sc-composer-beads-python/tests"
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ad",
+ "ref": "wave1",
+ "relations": [
+  {
+   "from": "step:wave_pr",
+   "to": "bead:comp-phase-ad.records",
+   "type": "blocks"
+  },
+  {
+   "from": "step:shares_tests",
+   "to": "bead:comp-phase-ad.records",
+   "type": "blocks"
+  },
+  {
+   "from": "step:error_value",
+   "to": "bead:comp-phase-ad.records",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}
