@@ -29,6 +29,8 @@ def run_publication(tmp_path: Path, workflow: str, *, opt_in: bool, base_states:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     trace = tmp_path / "trace.jsonl"
+    runner_temp = tmp_path.parent / f"{tmp_path.name}-runner-temp"
+    runner_temp.mkdir()
     (scripts / "release_artifacts.py").write_text('''import json, os, pathlib, sys
 command = sys.argv[1]
 trace = pathlib.Path(os.environ["TRACE"])
@@ -66,6 +68,8 @@ else:
         f"#!{sys.executable}\nimport json,os,pathlib,sys\n"
         "assert sys.argv[1] == 'publish' and '--locked' in sys.argv\n"
         "manifest = sys.argv[sys.argv.index('--manifest-path') + 1]\n"
+        "assert pathlib.Path(manifest).is_absolute()\n"
+        "assert pathlib.Path.cwd() == pathlib.Path(os.environ['RUNNER_TEMP']).resolve(), 'cargo must run outside the checkout'\n"
         "with pathlib.Path(os.environ['TRACE']).open('a') as stream:\n"
         "    stream.write(json.dumps({'event':'upload','name':manifest.split('/')[-2]}) + '\\n')\n"
     )
@@ -75,7 +79,7 @@ else:
         ["bash", "-c", publish_shell(workflow)], cwd=tmp_path,
         env={**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
              "TRACE": str(trace), "OPT_IN": str(opt_in).lower(),
-             "BASE_STATES": json.dumps(base_states), "RELEASE_TAG": "v1.5.0",
+             "BASE_STATES": json.dumps(base_states), "RELEASE_TAG": "v1.5.0", "RUNNER_TEMP": str(runner_temp),
              "RELEASE_ARTIFACT_MANIFEST": "release/publish-artifacts.toml"},
         capture_output=True, text=True, timeout=10, check=False,
     )

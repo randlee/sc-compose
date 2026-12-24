@@ -442,7 +442,10 @@ jobs:
               echo "${crate} ${version} already published; skipping"
               return 0
             fi
-            cargo publish --manifest-path "$cargo_manifest" --locked
+            # Cargo reads .cargo/config.toml from the working directory. Run outside
+            # the checkout so a repository [patch] cannot replace registry crates.
+            local manifest_path="$PWD/$cargo_manifest"
+            (cd "$RUNNER_TEMP" && cargo publish --manifest-path "$manifest_path" --locked)
             if [[ "$wait_seconds" != "0" ]]; then
               sleep "$wait_seconds"
             fi
