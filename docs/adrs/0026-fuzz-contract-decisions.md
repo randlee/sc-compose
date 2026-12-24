@@ -184,7 +184,11 @@ removed and its includes are expanded.
   file or to a returned body.
 - Output that is empty after trimming stays empty.
 - This applies to `--output` files, the `--json` body and the text returned by
-  the library and the wheel, with or without frontmatter and includes.
+  composition in the library and the wheel (`compose`, `compose_file` and
+  `verify`), with or without frontmatter and includes.
+- The functions that render text the caller already loaded (`render_template`,
+  `render_loaded_template` and `render_all`) are unchanged: they do not
+  keep the final line break.
 - Terminal output still ends with one line break. One is added only when the
   text has none, so it is never doubled.
 - When a guidance or user-prompt block follows the body, the body is still
