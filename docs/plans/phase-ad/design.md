@@ -1,6 +1,7 @@
 # Phase ad: sc-error 1.0 design
 
-Status: **draft for review by the reporting team.** No product code exists yet.
+Status: **P1 to P5 accepted by the reporting team**, with one fix required; the fix and its smaller points are in this
+revision ([review](https://github.com/randlee/sc-compose/pull/1316#issuecomment-8049043403), answers in section 1.1). No product code exists yet.
 Covers issues [#1303](https://github.com/randlee/sc-compose/issues/1303) to
 [#1310](https://github.com/randlee/sc-compose/issues/1310), all eight, none deferred.
 Base: develop `c34ef15d`, `sc-error` 0.1.0.
@@ -22,20 +23,34 @@ their text, and any crate can declare a named group of codes to match exhaustive
 | #1309 | Strategies guide | Nine sections, each compiled as a doctest | Yes |
 | #1310 | Agreed 1.0 surface | Sections 8 and 9 | Needs the replies in section 12 |
 
-**Please approve or reject these five points.** Everything else follows the issues.
+**The five points the reporting team was asked about, all accepted.** Everything else follows the issues.
 
 - **P1. Groups replace the separate `Kind` enum of #1306.** `error_group! { pub enum DeviceError covers
   codes::ALL { ... } }` gives the whole-crate enum. Adding a code without adding a variant fails to compile.
   One feature instead of two that do the same job.
-- **P2. No `Scoped<T>` wrapper in 1.0.** #1307 calls it optional. A function returning
-  `Result<T, Scoped<OpenError>>` no longer returns the shared `Error`, so `?` needs a conversion at each call.
-  It can be added in a 1.x release without breaking anyone. If you need it at 1.0, say which signature needs it.
+- **P2. No `Scoped<T>` wrapper in 1.0.** #1307 calls it optional. It would let a
+  signature name its errors, and its caller could match without a `None` arm. But an `Error` says which code it holds only
+  at run time, so the compiler cannot check the claim: every shared `Error` entering a scoped function needs a
+  conversion that can fail. The other direction is free (`?` turns a `Scoped<T>` into an `Error`). A minimal version
+  works in the prototype at 64 bytes, using only what 1.0 provides, so it can be added in 1.x without breaking anyone.
 - **P3. `message()` returns `Cow<'_, str>`, not `Cow<'static, str>`.** A message set with `with_message` can then
   be borrowed instead of copied. To write a message with no allocation at all, format the error (`write!(out, "{error}")`).
 - **P4. Text identity cannot join two incompatible versions of `sc-error`.** 0.1 and 1.x, or 1.x and a later 2.x,
   are different Rust types, so passing one's `Error` to the other does not compile. Section 6 says what does
   work, including `OpenError::of_wire(text)`.
 - **P5. Rust 1.94.1 becomes the minimum version**, down from 1.98.1 (section 8).
+
+### 1.1 Answers to the review
+
+| Point raised | Answer |
+|---|---|
+| Integer types too narrow (required fix) | Done: `i32`, `u32` and `usize` are accepted and widened by the constructor (4.3) |
+| No `f64` | Added to 1.0. It fits: 64 bytes, no allocation with two floats (4.3) |
+| Classes merge silently | New check `conflicting_classes` (6) |
+| Wire text: rule and pattern disagree | The rule stands and the pattern changes: every segment starts with a letter (5.1) |
+| Two `&'static str` not measured | Measured: 0 allocations. One text and one `usize`: 0 |
+| Nothing run on Linux or Windows | Still open. CI runs the size and allocation tests on both before the trial build |
+| ULID stamp allocates | A `ulid` parameter was tried and allocates nothing. Owner decision D5 (section 12) |
 
 ## 2. Goal and evidence
 
@@ -50,7 +65,7 @@ compiled code. The prototype is not the implementation and will not be merged.
 | `size_of::<Error>()` and `size_of::<Result<(), Error>>()`, 64-bit | 64 bytes each |
 | Allocations: create, clone, read code/class/severity, match a group, read message, drop; no parameters | 0 (today: 4 allocator calls to create and drop) |
 | Allocations: create, clone, drop with two integers | 0 |
-| Allocations: one `&'static str` | 0 |
+| Allocations: one or two `&'static str`; `i32` and `usize`; two `f64`; `&'static str` and `usize` | 0 |
 | Allocations: writing a two-integer message to a `fmt::Write` | 0 |
 | Allocations: three scalars / one text and one integer / no parameters plus one hint | 2 / 3 / 3 |
 | Wrong uses rejected by the compiler (section 5.3) | 7 of 7 tried |
@@ -108,7 +123,7 @@ match OpenError::of(&error) {
 ```rust
 pub struct Error {                     // 64 bytes on 64-bit targets
     code: Code,
-    inline: [Scalar; 2],               // i64, u64, bool, &'static str, or empty
+    inline: [Scalar; 2],               // i64, u64, f64, bool, &'static str, or empty
     context: Option<Box<Context>>,     // None unless something below is present
 }
 struct Context {                       // private
@@ -140,7 +155,7 @@ impl Error {
 }
 pub struct Arg(/* private */);              // new
 impl Arg { pub fn display(value: impl Display) -> Self; }
-impl From<i64> for Arg {}  impl From<u64> for Arg {}  impl From<bool> for Arg {}  impl From<&'static str> for Arg {}
+// impl From<T> for Arg, for T = i32, i64, u32, u64, usize, f64, bool, &'static str
 // ErrorFields::message: Cow<'a, str>  (was &'a str)
 ```
 
@@ -153,20 +168,28 @@ impl From<i64> for Arg {}  impl From<u64> for Arg {}  impl From<bool> for Arg {}
 
 ### 4.3 Typed parameters
 
-A parameter may name one of four types without quotes: `i64`, `u64`, `bool`, `str` (meaning `&'static str`).
+A parameter may name one of eight types without quotes: `i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`
+(meaning `&'static str`).
 The constructor then takes exactly that type.
 
 | In the row | Constructor takes | Stored | In `details` |
 |---|---|---|---|
-| `status: i64` | `i64` | Inline number | `"status": -7` |
+| `status: i32` or `i64` | That type | Inline, as `i64` | `"status": -7` |
+| `index: usize`, `u32` or `u64` | That type | Inline, as `u64` | `"index": 3` |
+| `rate: f64` | `f64` | Inline | `"rate": 59.94` |
 | `phase: str` | `&'static str` | Inline | `"phase": "open"` |
 | `path` or `path: "text"` | `impl Display` | Owned text | Not present, as today |
 
 - Quoted labels stay documentation only, so **no existing row and no existing JSON document changes**.
 - A typed value also appears under its name in `details`, as a number, bool or string. A detail set by the
   caller with the same key wins, then the typed value, then the row's static detail.
-- An unsupported type (`n: f64`) does not compile. More types can be added in 1.x.
-- Smaller integers convert at the call (`timeout(i64::from(status), 3)`).
+- The constructor widens the integer, so a C status or an index needs no cast. Widening never changes the value.
+- **Floats.** `RATE as rate(hz: f64, slot: usize) => ..., "rate {hz} Hz at slot {slot}"` called as `rate(59.94, 3)` reads
+  `rate 59.94 Hz at slot 3`. The message uses Rust's normal float text (`2.0` reads `2`); the JSON number is the shortest
+  one that reads back to the same value (`2.0`). JSON has no NaN or infinity, so those appear in `details` as the text
+  `"NaN"`, `"inf"` or `"-inf"`, and a reader of a float detail must allow for that. `f32` is not accepted, because
+  widening shows digits the caller never wrote (`0.1` becomes `0.10000000149011612`); such a caller writes `f64::from(x)`.
+- An unsupported type (`n: i16`) does not compile. More types can be added in 1.x.
 
 ## 5. Codes, wire text and groups (#1305, #1306, #1307)
 
@@ -178,8 +201,8 @@ NAME as ctor(param [: type | : "label"] [= "text"], ...) [wire "TEXT" | shares N
 ```
 
 - Without `wire`, the wire text is the constant's name, as today. `ctor` is still the lower-cased `NAME`.
-- Allowed text: `^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)*$`, checked at compile time. Empty segments, lower case and a
-  leading digit are rejected.
+- Allowed text: `^[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)*$`, checked at compile time. Every segment starts with a letter, so
+  `A.1`, `A._`, `A..B`, `1A` and lower case are rejected. Starting strict is safe: 1.x can allow more, never less.
 - `shares NAME` takes the wire text of that code, including a dotted one. `shares` and `wire` cannot be combined.
 - **Reasons to keep `.` out:** we searched this repository and found none in the CLI, logging, catalogs or JSON
   document. One rule goes in the docs: an adapter that turns codes into identifiers (our Python wheels expose
@@ -261,6 +284,9 @@ that released numbers are never changed or reused. Nothing in the eight issues a
 - `duplicate_wires` keeps its behaviour. A code text must be unique in one application, except for `shares`.
 - **Two classes with the same name in different libraries become the same class.** An application that gives
   them different exit codes must decide by code instead. The guide says so.
+- **`conflicting_classes(&[Catalog]) -> Vec<&'static str>` is new** and catches that case. An application's test passes it the
+  `CATALOG` of every library it links and asserts the result is empty. A repeated class name is reported unless both
+  libraries give it the same, non-empty description.
 
 | Situation | Recognised? |
 |---|---|
@@ -276,7 +302,7 @@ that released numbers are never changed or reused. Nothing in the eight issues a
 | Error document | None for existing rows | `sc-error/1` |
 | Document `code` pattern | Allows dots between segments | `sc-error/1`; a reader that copied the old pattern must update before it sees a dotted code |
 | Catalog `code` | Unrestricted text today; gets the same pattern | `sc-error/catalog/1` |
-| Catalog placeholder `type` | Holds `i64`, `u64`, `bool` or `str` for a typed parameter | `sc-error/catalog/1` |
+| Catalog placeholder `type` | Holds the type word from the row (`i32`, `f64`, `str`, ...) for a typed parameter | `sc-error/catalog/1` |
 
 Both schemas are frozen at 1.0. A 1.x release may add optional keys. It may not remove, rename or retype one.
 Readers must ignore keys they do not know. Groups are not in the catalog; nothing reads them there.
@@ -312,7 +338,7 @@ example is compiled. Each section gives the recommended strategy, the alternativ
 | 1. Library author | Add a code when a caller would act differently. Message: what happened. Hint: what to change. Details: values a program reads. Source: the underlying error | One code with varied text: less to declare, but callers cannot tell cases apart |
 | 2. Between crates | Return the error unchanged with `?`; add a hint or detail. Use a new code with `with_source` only when the caller's action differs. No `From<io::Error>`: it would lose the path | Wrap at every layer: more context, but the original code is buried |
 | 3. Matching | Own group, exhaustive inside a crate; `None` arm at boundaries (5.4) | Public exhaustive group: callers are complete, and each new member breaks them |
-| 4. Applications | One table from class to exit code or HTTP status, tested with `uncovered_classes`; send `to_json()` unchanged; turn panics into `Error::internal` at the boundary | Table by code: finer, and must grow with every code |
+| 4. Applications | One table from class to exit code or HTTP status, tested with `uncovered_classes` and `conflicting_classes`; send `to_json()` unchanged; turn panics into `Error::internal` at the boundary | Table by code: finer, and must grow with every code |
 | 5. Real-time code | Rows with zero to two typed parameters and nothing attached; test with a counting allocator | Attach text and details off the hot path: richer, allocates |
 | 6. Versions | `sc-error = "1"`; re-export from libraries (section 6) | Exact pins: they force duplicate copies or an unsolvable build |
 | 7. Sensitive data | Nothing is redacted. Keep secrets out of messages, arguments, details, hints and sources, because `to_json()` sends all of them | Redact in the adapter: easy to miss a field |
@@ -347,7 +373,8 @@ example is compiled. Each section gives the recommended strategy, the alternativ
    sc-composer-beads) are rewritten to state the new one. One CLI test (`command_error.rs:303`) builds a class row by
    hand and moves to a declared class. This is a rule change, not a weaker test.
 4. **Class tables.** sc-composer and sc-compose-config both declare `NOTICE`. They become one class, and both already
-   mean exit 0, so one row of `CLASS_EXIT` is removed. No other class name repeats.
+   mean exit 0, so one row of `CLASS_EXIT` is removed. No other class name repeats. Their descriptions are already the same text, so
+   `conflicting_classes` passes; a test asserts it over all our catalogs.
 5. **Minimum Rust version.** The whole workspace declares 1.94.1, not only `sc-error`. atm-core cannot build our
    libraries otherwise. The development toolchain stays 1.98.1, and an existing CI job gains a check with 1.94.1.
 
@@ -388,7 +415,7 @@ and `sc-error` 1.0.0 is published with sc-compose 1.11.0.
 | Issue | Proof |
 |---|---|
 | #1303 | A counting-allocator test measures 0 for create, clone, return, drop, `code`, `class`, `severity`. Every existing document test passes unchanged |
-| #1304 | The same test measures 0 with two integers, two `&'static str`, and one of each. `size_of` is tested. `details` holds a number, not text |
+| #1304 | The same test measures 0 with two integers, two `&'static str`, two `f64`, and one of each. `i32`, `u32` and `usize` are tested at their limits without a cast; floats are tested including NaN and infinity. `size_of` is tested. `details` holds a number, not text |
 | #1305 | `DEVICE.LOST` round-trips through the document, schema and catalog. Bad text fails to compile |
 | #1306 | A covering group stops compiling when a row is added |
 | #1307 | A test crate declares a group over two other crates. A `match` without a wildcard stops compiling when a member is added |
@@ -404,12 +431,12 @@ and `sc-error` 1.0.0 is published with sc-compose 1.11.0.
 | Risk | Handling |
 |---|---|
 | Other code silently relied on address identity | All `code()` comparisons in the workspace were listed; only the three in 10.2 involve `shares`, and two of them matter. Consumers get the rule in the upgrade notes |
-| Two libraries use one class name for different meanings | Guide rule in section 6; decide by code |
+| Two libraries use one class name for different meanings | `conflicting_classes` reports it (section 6); then decide by code |
 | 1.0 freezes something a consumer needs changed | The trial comes before the release. Only the points in section 1 are hard to change later |
 
 ## 12. Decisions
 
-**Reporting team:** P1 to P5 in section 1, then acceptance of the trial build.
+**Reporting team:** P1 to P5 accepted. Still to come: acceptance of the trial build.
 
 **atm-core, sc-runtime, sc-observability** (asked by #1310; short replies on the issue): which items you need, what is
 missing, and whether anything blocks adoption. Please also confirm the Rust 1.94.1 minimum.
@@ -422,3 +449,10 @@ missing, and whether anything blocks adoption. Please also confirm the Rust 1.94
 | D2 | sc-compose version: our Rust API changes through the error type, and requirements section 6 asks for a major version | Keep 1.11.0 with a named one-time exception, as 1.10.0 had | 1.11.0 with the exception; 2.0.0 |
 | D3 | Minimum Rust version for the whole workspace | 1.94.1 | 1.94.1 for all; `sc-error` only, which leaves atm-core unable to build our libraries |
 | D4 | Test-only dependency `allocation-counter` | Approve | Approve; or a small helper crate here that is allowed `unsafe` |
+| D5 | A `ulid` parameter type, so a rare real-time error can carry a ULID without allocating | Include in 1.0 | Include in 1.0; add in 1.x when needed; leave the stamp to the logger |
+
+**About D5.** The row would read `LOST as lost(status: i32, id: ulid) => ..., "status {status} (id {id})"`. The caller makes the
+ULID and passes its 128 bits as `sc_error::Ulid`; `sc-error` has no clock or random source and will not create one. It uses one of the two inline slots
+and is shown as the usual 26 characters in the message and in `details`. In the prototype: 64 bytes, 0 allocations to create,
+clone, drop or write. It costs about 25 lines. Stamping *any* error, whatever its row declares, would need 16 more bytes in every
+`Error` and break the 64-byte promise, so that form is not offered.
