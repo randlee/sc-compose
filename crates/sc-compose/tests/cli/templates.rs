@@ -1210,3 +1210,25 @@ fn init_symlink_escape_prints_only_enforced_roots() {
         );
     }
 }
+
+#[test]
+fn included_frontmatter_parse_error_json_carries_file_location() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    write_file(&root.join("main.md"), "@<included.md>\n");
+    write_file(&root.join("included.md"), "---\npass: nope\n---\nbody");
+    let output = sc_compose()
+        .current_dir(root)
+        .args(["render", "--file", "main.md", "--json"])
+        .run();
+    assert!(!output.status.success(), "{output:?}");
+    let document = parse_stdout(&output);
+    let error = &document["diagnostics"][0];
+    assert_eq!(error["code"], "ERR_CONFIG_PARSE");
+    assert_eq!(
+        error["details"]["path"],
+        serde_json::json!(root.join("included.md").canonicalize().unwrap())
+    );
+    assert_eq!(error["details"]["line"], 2);
+    assert_eq!(error["details"]["column"], 7);
+}
