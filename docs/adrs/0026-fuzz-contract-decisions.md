@@ -162,6 +162,8 @@ An include target that cannot be read as valid text fails with
 
 Added 2026-12-24 (issue #1144). It supersedes the trimming clause recorded with
 the D8 line-endings exception, for the final line break only.
+"Template text" here means the root template body after its frontmatter is
+removed and its includes are expanded.
 
 - When the template text ends with a line break, the output ends with exactly
   one line break of the same kind: LF stays LF, CRLF stays CRLF. This holds
