@@ -164,6 +164,15 @@ impl Code {
         self.0.shares_wire
     }
 
+    /// True when both values are the same declared row.
+    ///
+    /// Only the crate that declares both can use this, to tell a `shares`
+    /// variant from its base. Everywhere else they are the same code.
+    #[must_use]
+    pub fn same_row(self, other: Self) -> bool {
+        core::ptr::eq(self.0, other.0)
+    }
+
     /// Returns the placeholder names in declaration order.
     #[must_use]
     pub const fn params(self) -> &'static [&'static str] {

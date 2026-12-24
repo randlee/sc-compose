@@ -183,9 +183,9 @@ pub fn error_code(error: &Error) -> &'static str {
     error.code().wire()
 }
 
-/// Whether `error` carries one of `codes`.
+/// Whether `error` was built from one of these rows; a `shares` variant is not its base.
 pub(crate) fn is_code(error: &Error, set: &[Code]) -> bool {
-    set.contains(&error.code())
+    set.iter().any(|code| code.same_row(error.code()))
 }
 
 /// Return recovery guidance from the same source used by text and JSON.
