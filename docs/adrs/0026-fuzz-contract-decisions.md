@@ -23,6 +23,7 @@ Each message is cited by its uuid and UTC time.
 | D9 | explicit user approval | `610cd975`: "bug --> Multi-pass" |
 | D4 FR-24.2 exception | explicit user approval | `5986cdba`, 2026-11-06T23:05:52Z: "I will approve all", after the impact analysis identified D4 as a breaking output change |
 | D13 and its FR-24.2 exception | explicit user approval | Rand, 2026-12-24, on the #1144 options in the arch-comp session: "update ADR to keep newline" |
+| D10 addition: one location implementation, nested templates included | explicit user ruling | Rand, 2026-12-24, on the #607 work in the arch-comp session: "make sure the 'line # calculation' is centralized and takes nested templates into account" |
 | Initial contract decision for D2, D4, D5, D6, D10, D11, D12, and the D8 points other than line endings | delegated contract decision | `8251bf87`: "We need to make appropriate decisions, create req/adr to cover any ambiguity and fix any issues"; `7bf5ef58`, 2026-11-06T22:06:35Z: "There should be no inconclusive results" |
 
 Approval of the FR-24.2 exceptions:
@@ -140,6 +141,16 @@ pass 1. An expression at the end of a line keeps its line break in every pass.
 A render or validation error raised from included content reports the included
 file and its own line number, plus the include chain (FR-3). It must not report
 the line in the expanded parent.
+
+Added 2026-12-24 (issue #607): warnings follow the same rule, at any include
+depth. Locations have one implementation. One function turns a byte offset
+into a line and character column, and one map turns a line of the expanded text
+into its file, line and include chain. No other code counts lines or columns in
+template or rendered text. Positions that a parser reports itself (YAML, TOML)
+are used as given, shifted by the block's first line. A JSON position is derived
+from its byte offset, so its column counts characters like every other column.
+A later stacked pass renders the previous pass's output, so its diagnostics name
+the root template and the pass, not an included file.
 
 ### D11. Var-file scalar typing
 
