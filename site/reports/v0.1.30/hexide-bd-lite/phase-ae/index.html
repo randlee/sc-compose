@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ae hexide report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ae hexide report</h1>
+  </header>
+  <section class="section summary">
+    <h2>Phase ae: what got done</h2>
+    <p><strong>Phase PR:</strong> <a href="1343">#1343</a> (integrate/phase-ae &rarr; develop)</p>
+    <div class="cards">
+      <div class="card"><div class="big">760</div>production lines (33980 &rarr; 34740, sc-lint)</div>
+      <div class="card"><div class="big">0.3 h</div>agent dev/fix time</div>
+      <div class="card"><div class="big">2.5 h</div>wall time (2026-12-25 08:52 UTC &rarr; 2026-12-25 11:20 UTC)</div>
+      <div class="card"><div class="big">3 / 14</div>findings fixed, in 2 fix beads</div>
+    </div>
+    <h3>Notes</h3>
+    <ul>
+      <li><strong>delivered:</strong> error_codes! is a compile-time generator in the new crate sc-error-macros 0.2.0: an enum with values that never allocates, #[no_alloc] checked by the compiler, mistakes in a row reported as compile errors, and no debug panic</li>
+      <li><strong>findings:</strong> 16 in the phase: 9 fixed, 1 duplicate, 5 declined, 1 deferred with a rule in ADR-0029 D11 (from the beads). The generated findings table may count reviewer findings as open because of a tool defect, hxd-9njr</li>
+      <li><strong>open:</strong> sc-error-macros needs a one-time crates.io setup by Rand before its first publish. An exact generator version pin waits for a change in sc-lint (comp-22tvg)</li>
+      <li><strong>release:</strong> 1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)</li>
+      <li><strong>scope:</strong> No intent.md or plan.toml: the plan is docs/plans/phase-ae/design.md and ADR-0029 D11, so there are no intent items or crate limits to report</li>
+    </ul>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">Wave</th><th scope="col">What</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p class="subtitle">Base <code>94752a49b1d285c7f8ca813d3a63c091911c4a31</code> &rarr; final <code>41c05c86006bc87ab2192770cebe7799bfe8b753</code>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Cost and time</h2>
+    <table>
+      <thead><tr><th scope="col">Wave</th><th scope="col">Delivers</th><th scope="col">Start (UTC)</th><th scope="col">End (UTC)</th><th scope="col">Wall h</th><th scope="col">Dev/fix agent h</th><th scope="col">Freeze &rarr; triage h</th><th scope="col">Blocked h</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th scope="col">compl</th><th scope="col">comp</th><th scope="col">quality-mgr</th></tr></thead>
+      <tbody><tr><td>0.2 h</td><td>0.1 h</td><td>0.0 h</td></tr></tbody>
+    </table>
+<p>Phase report unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED
+  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)</p>  </section>
+
+  <section class="section">
+    <h2>Crate size (sc-lint production lines)</h2>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Limit</th><th scope="col">base</th><th scope="col">w1</th><th scope="col">w2</th><th scope="col">w3</th><th scope="col">final</th><th scope="col">&Delta;</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td></td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose</th><td></td><td>5113</td><td>5103</td><td>5103</td><td>5103</td><td>5103</td><td>-10</td></tr>
+        <tr><th scope="row">sc-compose-config</th><td></td><td>695</td><td>695</td><td>695</td><td>695</td><td>695</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td></td><td>576</td><td>576</td><td>576</td><td>576</td><td>576</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td></td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer</th><td></td><td>12845</td><td>12840</td><td>12840</td><td>12840</td><td>12840</td><td>-5</td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td></td><td>6674</td><td>6686</td><td>6686</td><td>6686</td><td>6686</td><td>12</td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td></td><td>803</td><td>803</td><td>803</td><td>803</td><td>803</td><td>0</td></tr>
+        <tr><th scope="row">sc-error</th><td></td><td>1266</td><td>1137</td><td>1135</td><td>1135</td><td>1135</td><td>-131</td></tr>
+        <tr><th scope="row">sc-error-macros</th><td></td><td></td><td>878</td><td>894</td><td>894</td><td>894</td><td>894</td></tr>
+        <tr><th scope="row">sc-sha</th><td></td><td>396</td><td>396</td><td>396</td><td>396</td><td>396</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha-go</th><td></td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha-python</th><td></td><td>419</td><td>419</td><td>419</td><td>419</td><td>419</td><td>0</td></tr>
+        <tr><th scope="row">total</th><td></td><td>33980</td><td>34726</td><td>34740</td><td>34740</td><td>34740</td><td>760</td></tr>
+      </tbody>
+    </table>
+    <h3>Where growth came from (src lines added by bead, base &rarr; final)</h3>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Net &Delta;</th><th scope="col">Largest additions</th><th scope="col">Top bead</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose</th><td>-10</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-config</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer</th><td>-5</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td>12</td><td>scratch: from_code takes the complete message; duplicate-te (+12)</td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-error</th><td>-131</td><td>scratch: from_code takes the complete message; duplicate-te (+4), comp-phase-ae.wave1-land_generator (+3)</td><td></td></tr>
+        <tr><th scope="row">sc-error-macros</th><td>894</td><td>scratch: sc-error-macros generator, enum with values, no_al (+860), scratch: wave 1 review fixes for the sc-error generator (+16), comp-phase-ae.wave1-land_generator (+10)</td><td></td></tr>
+        <tr><th scope="row">sc-sha</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha-go</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha-python</th><td>0</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Review signal</h2>
+    <table>
+      <thead><tr><th scope="col">Reviewer / check family</th><th scope="col">Findings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decline rate</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">hexide-bd-reviewer</th><td>11</td><td>0</td><td>0</td><td>0</td><td>0%</td></tr>
+        <tr><th scope="row">quality-mgr</th><td>3</td><td>3</td><td>0</td><td>0</td><td>0%</td></tr>
+      </tbody>
+    </table>
+    <h3>Which beads produced findings (git blame of each finding's first line at its frozen head)</h3>
+    <table>
+      <thead><tr><th scope="col">Bead</th><th scope="col">Findings</th><th scope="col">Bead title</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pre-phase or unlabelled</th><td>1</td><td></td></tr>
+      </tbody>
+    </table>
+    <p>Fix check:  (a fix commit that does not touch the finding's file is usually a records or docs change, or a fix that landed elsewhere).</p>
+    <details><summary>Repeat findings (0): the same file and lines flagged again in a later wave</summary>
+    <table>
+      <thead><tr><th scope="col">File</th><th scope="col">First</th><th scope="col">Again</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    </details>
+  </section>
+  <h2>Wave panels</h2>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="hexide-wave-1-report.html">wave-1 hexide-bd-architect arch-comp</a></th><td>13</td><td>0</td><td>5</td><td>1</td><td>0</td><td>7</td><td>1</td><td>-17</td><td>crates/sc-error</td></tr>
+      <tr><th scope="row"><a href="hexide-wave-2-report.html">wave-2 hexide-bd-architect arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>crates/sc-error</td></tr>
+      <tr><th scope="row"><a href="hexide-wave-3-report.html">wave-3 hexide-bd-architect arch-comp</a></th><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>crates/sc-error</td></tr>
+      <tr><th scope="row"><a href="#panel-004">phase hexide-bd-architect arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-error-macros, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-error-macros&quot;,&quot;crates/sc-error&quot;],&quot;frozen_head&quot;:&quot;0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error-macros&quot;,&quot;lines&quot;:878,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:1137,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ae.1&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:133&quot;,&quot;summary&quot;:&quot;of() reads enum fields by position only, so another version&#x27;s reordered or extra parameters give wrong values&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:251&quot;,&quot;summary&quot;:&quot;error_codes! doc says foreign class names pass; the parser and a compile_fail doctest reject them&quot;,&quot;net_line_delta&quot;:-1,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.3&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/parse.rs:291&quot;,&quot;summary&quot;:&quot;Row mistakes still reach rustc: keyword or colliding names, leftover &#x27;as ctor&#x27;, repeated description/details&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.4&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/emit.rs:168&quot;,&quot;summary&quot;:&quot;Building one true/false token parses a template&quot;,&quot;net_line_delta&quot;:-7,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/emit.rs:387&quot;,&quot;summary&quot;:&quot;format() looks a parameter up through an Option that is always Some&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ae.6&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/parse.rs:215&quot;,&quot;summary&quot;:&quot;The unknown-name message is built twice&quot;,&quot;net_line_delta&quot;:-5,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.7&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/emit.rs:9&quot;,&quot;summary&quot;:&quot;fill() turns a template that does not parse into nothing&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ae.8&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/emit.rs:163&quot;,&quot;summary&quot;:&quot;Keyword and colliding code names give errors away from the row&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;duplicate&quot;},{&quot;id&quot;:&quot;comp-phase-ae.9&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error-macros/src/parse.rs:179&quot;,&quot;summary&quot;:&quot;A # without an attribute group is not rejected by the parser&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ae.10&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:175&quot;,&quot;summary&quot;:&quot;next_placeholder and is_name sit in the macro support module&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.11&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/macros.rs:119&quot;,&quot;summary&quot;:&quot;__private::error only forwards to Error::new&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;open: comp-phase-ae.wave2-review_fixes&quot;},{&quot;id&quot;:&quot;comp-phase-ae.12&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/check.rs:33&quot;,&quot;summary&quot;:&quot;Is the run-time duplicate_wires check still required&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ae.13&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:1&quot;,&quot;summary&quot;:&quot;sc-error may be over the line limit&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:-17,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ae.1&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;Real defect against design rule 5: a reordered or added parameter gave wrong values. position() now also compares the parameter names in order&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.2&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;The sentence is wrong since the parser checks classes; deleted&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.3&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;Design rule 4 needs the error at the wrong token: code_name() rejects taken names, keywords get a raw constructor name, as and repeated clauses are named in the message&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;ident() builds the token directly; tested in scratch 0f1401bd&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.5&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The Option is the return type of find(); the alternatives are an unwrap, which D11 forbids, or an index carried through Piece, which adds as much as it removes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.6&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;one helper, listed(), used by class() and template()&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.7&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Every template is a constant and each is expanded by the sc-error tests, so a broken one fails the build of this crate; the input of users never reaches parse() there. proc_macro cannot run in a unit test of its own crate, so the proposed test cannot exist&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.8&quot;,&quot;call&quot;:&quot;duplicate&quot;,&quot;reason&quot;:&quot;Same defect as comp-phase-ae.3 part (a)&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.9&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Tried: rustc already reports it at the wrong token (expected one of ! or [, found foo), because the token keeps its position&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.10&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;next_placeholder moves to fill.rs, is_name becomes same() in group.rs, both private to their only users&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.11&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;one function, error::error, exported through __private&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave2-review_fixes&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.12&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Required: ADR-0029 lines 163, 299 and 649 define it as the check over the tables of several crates, which one declaration cannot see&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.13&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Measured with sc-lint line-counts at 0ad20f2f: 1137 lines in 12 files, the largest 365; the gate passes (its limit of 1000 is per file) and Rand ruled on 2026-12-18 that sc-error is counted outside this repository (ADR-0029 line 47)&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[{&quot;crate&quot;:&quot;sc-error-macros and sc-error, bead comp-phase-ae.wave1-land_generator&quot;,&quot;from&quot;:760,&quot;to&quot;:775,&quot;reason&quot;:&quot;The planned functions errors (94 lines) and row (85 lines) are over the lint limit; the ruled splits add lines&quot;}],&quot;summary&quot;:&quot;Wave 1 delivers the generated error enums. The review found one real defect: of() read parameters by position, so an error made by another version of a library could give wrong values. Seven findings are fixed in one bead, one is a duplicate of those, and five are declined with a reason.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ae.1|fix|comp-phase-ae.wave2-review_fixes|Real defect against design rule 5: a reordered or added parameter gave wrong values. position() now also compares the parameter names in order|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.2|fix|comp-phase-ae.wave2-review_fixes|The sentence is wrong since the parser checks classes; deleted|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.3|fix|comp-phase-ae.wave2-review_fixes|Design rule 4 needs the error at the wrong token: code_name() rejects taken names, keywords get a raw constructor name, as and repeated clauses are named in the message|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.4|fix|comp-phase-ae.wave2-review_fixes|ident() builds the token directly; tested in scratch 0f1401bd|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.5|declined|-|The Option is the return type of find(); the alternatives are an unwrap, which D11 forbids, or an index carried through Piece, which adds as much as it removes|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.6|fix|comp-phase-ae.wave2-review_fixes|one helper, listed(), used by class() and template()|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.7|declined|-|Every template is a constant and each is expanded by the sc-error tests, so a broken one fails the build of this crate; the input of users never reaches parse() there. proc_macro cannot run in a unit test of its own crate, so the proposed test cannot exist|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.8|duplicate|comp-phase-ae.wave2-review_fixes|Same defect as comp-phase-ae.3 part (a)|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.9|declined|-|Tried: rustc already reports it at the wrong token (expected one of ! or [, found foo), because the token keeps its position|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.10|fix|comp-phase-ae.wave2-review_fixes|next_placeholder moves to fill.rs, is_name becomes same() in group.rs, both private to their only users|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.11|fix|comp-phase-ae.wave2-review_fixes|one function, error::error, exported through __private|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.12|declined|-|Required: ADR-0029 lines 163, 299 and 649 define it as the check over the tables of several crates, which one declaration cannot see|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.13|declined|-|Measured with sc-lint line-counts at 0ad20f2f: 1137 lines in 12 files, the largest 365; the gate passes (its limit of 1000 is per file) and Rand ruled on 2026-12-18 that sc-error is counted outside this repository (ADR-0029 line 47)|comp-phase-ae.wave1_end-hexide_wave_triage\n\nNet production lines: 774 against a budget of 775. No overrun. The budget was raised once, from 760, because the plan had functions longer than the lint limit and splitting them costs lines. The fix bead has a budget of 15; the tried fix measures +14.\nDesign questions from developers: 2, both planning misses of mine. I counted test lines in the budget reading, and I had run clippy but not just lint on the prototype.\nFindings: 13, with 7 fix calls and 1 fix bead, because they touch the same two crates and one tried commit fixes them all.\n\nEvidence for the fix commit 0f1401bd801eabaa10aba2456678ae17bb477a52: 2,381 workspace tests passed, just lint passed, and the workspace checks on Rust 1.94.1. All of this ran on macOS only, by the architect. The wave 2 review and CI must confirm it.\n\nWhat went wrong: the design said which version differences of() must tolerate, but the prototype tested only added and removed codes, not reordered parameters. Wave 2 adds those tests.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 0 | 50 | 0 | 4 |\n| sc-error-macros | 16 | 0 | 4 | 0 | 12 |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b</code> · scope crates/sc-error-macros, crates/sc-error · net line delta -17</p>
+  <p class="section-summary">Wave 1 delivers the generated error enums. The review found one real defect: of() read parameters by position, so an error made by another version of a library could give wrong values. Seven findings are fixed in one bead, one is a duplicate of those, and five are declined with a reason.
+
+finding|call|fix bead|reason|decided in
+comp-phase-ae.1|fix|comp-phase-ae.wave2-review_fixes|Real defect against design rule 5: a reordered or added parameter gave wrong values. position() now also compares the parameter names in order|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.2|fix|comp-phase-ae.wave2-review_fixes|The sentence is wrong since the parser checks classes; deleted|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.3|fix|comp-phase-ae.wave2-review_fixes|Design rule 4 needs the error at the wrong token: code_name() rejects taken names, keywords get a raw constructor name, as and repeated clauses are named in the message|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.4|fix|comp-phase-ae.wave2-review_fixes|ident() builds the token directly; tested in scratch 0f1401bd|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.5|declined|-|The Option is the return type of find(); the alternatives are an unwrap, which D11 forbids, or an index carried through Piece, which adds as much as it removes|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.6|fix|comp-phase-ae.wave2-review_fixes|one helper, listed(), used by class() and template()|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.7|declined|-|Every template is a constant and each is expanded by the sc-error tests, so a broken one fails the build of this crate; the input of users never reaches parse() there. proc_macro cannot run in a unit test of its own crate, so the proposed test cannot exist|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.8|duplicate|comp-phase-ae.wave2-review_fixes|Same defect as comp-phase-ae.3 part (a)|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.9|declined|-|Tried: rustc already reports it at the wrong token (expected one of ! or [, found foo), because the token keeps its position|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.10|fix|comp-phase-ae.wave2-review_fixes|next_placeholder moves to fill.rs, is_name becomes same() in group.rs, both private to their only users|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.11|fix|comp-phase-ae.wave2-review_fixes|one function, error::error, exported through __private|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.12|declined|-|Required: ADR-0029 lines 163, 299 and 649 define it as the check over the tables of several crates, which one declaration cannot see|comp-phase-ae.wave1_end-hexide_wave_triage
+comp-phase-ae.13|declined|-|Measured with sc-lint line-counts at 0ad20f2f: 1137 lines in 12 files, the largest 365; the gate passes (its limit of 1000 is per file) and Rand ruled on 2026-12-18 that sc-error is counted outside this repository (ADR-0029 line 47)|comp-phase-ae.wave1_end-hexide_wave_triage
+
+Net production lines: 774 against a budget of 775. No overrun. The budget was raised once, from 760, because the plan had functions longer than the lint limit and splitting them costs lines. The fix bead has a budget of 15; the tried fix measures +14.
+Design questions from developers: 2, both planning misses of mine. I counted test lines in the budget reading, and I had run clippy but not just lint on the prototype.
+Findings: 13, with 7 fix calls and 1 fix bead, because they touch the same two crates and one tried commit fixes them all.
+
+Evidence for the fix commit 0f1401bd801eabaa10aba2456678ae17bb477a52: 2,381 workspace tests passed, just lint passed, and the workspace checks on Rust 1.94.1. All of this ran on macOS only, by the architect. The wave 2 review and CI must confirm it.
+
+What went wrong: the design said which version differences of() must tolerate, but the prototype tested only added and removed codes, not reordered parameters. Wave 2 adds those tests.
+
+Removal findings, whole phase (lines):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sc-error | 54 | 0 | 50 | 0 | 4 |
+| sc-error-macros | 16 | 0 | 4 | 0 | 12 |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error-macros</th><td>878</td><td>1000</td></tr>
+      <tr><th scope="row">crates/sc-error</th><td>1137</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ae.1</th><td>blocking</td><td><code>crates/sc-error/src/macros.rs:133</code></td><td>of() reads enum fields by position only, so another version&#x27;s reordered or extra parameters give wrong values</td><td>0</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.2</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:251</code></td><td>error_codes! doc says foreign class names pass; the parser and a compile_fail doctest reject them</td><td>-1</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.3</th><td>important</td><td><code>crates/sc-error-macros/src/parse.rs:291</code></td><td>Row mistakes still reach rustc: keyword or colliding names, leftover &#x27;as ctor&#x27;, repeated description/details</td><td>0</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.4</th><td>minor</td><td><code>crates/sc-error-macros/src/emit.rs:168</code></td><td>Building one true/false token parses a template</td><td>-7</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.5</th><td>minor</td><td><code>crates/sc-error-macros/src/emit.rs:387</code></td><td>format() looks a parameter up through an Option that is always Some</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ae.6</th><td>minor</td><td><code>crates/sc-error-macros/src/parse.rs:215</code></td><td>The unknown-name message is built twice</td><td>-5</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.7</th><td>minor</td><td><code>crates/sc-error-macros/src/emit.rs:9</code></td><td>fill() turns a template that does not parse into nothing</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ae.8</th><td>important</td><td><code>crates/sc-error-macros/src/emit.rs:163</code></td><td>Keyword and colliding code names give errors away from the row</td><td>0</td><td>duplicate</td></tr>
+      <tr><th scope="row">comp-phase-ae.9</th><td>minor</td><td><code>crates/sc-error-macros/src/parse.rs:179</code></td><td>A # without an attribute group is not rejected by the parser</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ae.10</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:175</code></td><td>next_placeholder and is_name sit in the macro support module</td><td>0</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.11</th><td>minor</td><td><code>crates/sc-error/src/macros.rs:119</code></td><td>__private::error only forwards to Error::new</td><td>-4</td><td>open: comp-phase-ae.wave2-review_fixes</td></tr>
+      <tr><th scope="row">comp-phase-ae.12</th><td>minor</td><td><code>crates/sc-error/src/check.rs:33</code></td><td>Is the run-time duplicate_wires check still required</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ae.13</th><td>minor</td><td><code>crates/sc-error/src/error.rs:1</code></td><td>sc-error may be over the line limit</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ae.1</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>Real defect against design rule 5: a reordered or added parameter gave wrong values. position() now also compares the parameter names in order</td></tr>
+      <tr><th scope="row">comp-phase-ae.2</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>The sentence is wrong since the parser checks classes; deleted</td></tr>
+      <tr><th scope="row">comp-phase-ae.3</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>Design rule 4 needs the error at the wrong token: code_name() rejects taken names, keywords get a raw constructor name, as and repeated clauses are named in the message</td></tr>
+      <tr><th scope="row">comp-phase-ae.4</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>ident() builds the token directly; tested in scratch 0f1401bd</td></tr>
+      <tr><th scope="row">comp-phase-ae.5</th><td>declined</td><td></td><td>The Option is the return type of find(); the alternatives are an unwrap, which D11 forbids, or an index carried through Piece, which adds as much as it removes</td></tr>
+      <tr><th scope="row">comp-phase-ae.6</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>one helper, listed(), used by class() and template()</td></tr>
+      <tr><th scope="row">comp-phase-ae.7</th><td>declined</td><td></td><td>Every template is a constant and each is expanded by the sc-error tests, so a broken one fails the build of this crate; the input of users never reaches parse() there. proc_macro cannot run in a unit test of its own crate, so the proposed test cannot exist</td></tr>
+      <tr><th scope="row">comp-phase-ae.8</th><td>duplicate</td><td>comp-phase-ae.wave2-review_fixes</td><td>Same defect as comp-phase-ae.3 part (a)</td></tr>
+      <tr><th scope="row">comp-phase-ae.9</th><td>declined</td><td></td><td>Tried: rustc already reports it at the wrong token (expected one of ! or [, found foo), because the token keeps its position</td></tr>
+      <tr><th scope="row">comp-phase-ae.10</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>next_placeholder moves to fill.rs, is_name becomes same() in group.rs, both private to their only users</td></tr>
+      <tr><th scope="row">comp-phase-ae.11</th><td>fix</td><td>comp-phase-ae.wave2-review_fixes</td><td>one function, error::error, exported through __private</td></tr>
+      <tr><th scope="row">comp-phase-ae.12</th><td>declined</td><td></td><td>Required: ADR-0029 lines 163, 299 and 649 define it as the check over the tables of several crates, which one declaration cannot see</td></tr>
+      <tr><th scope="row">comp-phase-ae.13</th><td>declined</td><td></td><td>Measured with sc-lint line-counts at 0ad20f2f: 1137 lines in 12 files, the largest 365; the gate passes (its limit of 1000 is per file) and Rand ruled on 2026-12-18 that sc-error is counted outside this repository (ADR-0029 line 47)</td></tr>
+    </tbody>
+  </table>
+  <p>Limit sc-error-macros and sc-error, bead comp-phase-ae.wave1-land_generator: 760 → 775 (The planned functions errors (94 lines) and row (85 lines) are over the lint limit; the ruled splits add lines)</p>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-error-macros&quot;,&quot;crates/sc-error&quot;,&quot;CHANGELOG.md&quot;],&quot;frozen_head&quot;:&quot;d1e1997c7dc1e0b0dfb4f739fc2daf0981945661&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error-macros&quot;,&quot;lines&quot;:894,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:1135,&quot;limit&quot;:1000}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 2 fixes the wave 1 findings. The conservative review and QA reported 0 findings on d1e1997c, so there is nothing to pour and the phase can go to phase end once CI is green.\n\nfinding|call|fix bead|reason|decided in\n(none in this wave)\n\nNet production lines: 14 against a budget of 15 (sc-error-macros 878 to 894, sc-error 1137 to 1135). For the phase: 774 + 14 = 788 against 790.\nDesign questions from developers: 1. comp found that my tried fix still accepted a second details block after an empty one. I fixed it with no net lines and a compile_fail case, in 36bce5de, before the merge.\nFindings: this wave 0. The phase has 13 findings: 7 fix calls, 1 duplicate, 5 declined, in 1 fix bead. All 13 are closed and each has a reason.\n\nEvidence: comp reports that all required gates passed, including the full workspace tests, lint and Rust 1.94.1. QA ran the workspace tests again with exit code 0. I read the production diff and measured the line counts myself. When this was written, 7 of 20 CI checks on this head had passed and none had failed. The three main test jobs were running, and the 10 wheel and Go binding jobs start after them. All 20 must pass before the phase lands.\n\nWhat went wrong: I wrote and tested the fix myself and still missed a case its own bead named. The developer reading the bead against the code found it. Trying a fix first saves time, but does not replace that check.\n\nRemoval findings, whole phase (lines; landed is each finding&#x27;s measured net share):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 5 | 50 | 0 | 0 |\n| sc-error-macros | 16 | 10 | 4 | 0 | 0 |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>d1e1997c7dc1e0b0dfb4f739fc2daf0981945661</code> · scope crates/sc-error-macros, crates/sc-error, CHANGELOG.md · net line delta 0</p>
+  <p class="section-summary">Wave 2 fixes the wave 1 findings. The conservative review and QA reported 0 findings on d1e1997c, so there is nothing to pour and the phase can go to phase end once CI is green.
+
+finding|call|fix bead|reason|decided in
+(none in this wave)
+
+Net production lines: 14 against a budget of 15 (sc-error-macros 878 to 894, sc-error 1137 to 1135). For the phase: 774 + 14 = 788 against 790.
+Design questions from developers: 1. comp found that my tried fix still accepted a second details block after an empty one. I fixed it with no net lines and a compile_fail case, in 36bce5de, before the merge.
+Findings: this wave 0. The phase has 13 findings: 7 fix calls, 1 duplicate, 5 declined, in 1 fix bead. All 13 are closed and each has a reason.
+
+Evidence: comp reports that all required gates passed, including the full workspace tests, lint and Rust 1.94.1. QA ran the workspace tests again with exit code 0. I read the production diff and measured the line counts myself. When this was written, 7 of 20 CI checks on this head had passed and none had failed. The three main test jobs were running, and the 10 wheel and Go binding jobs start after them. All 20 must pass before the phase lands.
+
+What went wrong: I wrote and tested the fix myself and still missed a case its own bead named. The developer reading the bead against the code found it. Trying a fix first saves time, but does not replace that check.
+
+Removal findings, whole phase (lines; landed is each finding&#x27;s measured net share):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sc-error | 54 | 5 | 50 | 0 | 0 |
+| sc-error-macros | 16 | 10 | 4 | 0 | 0 |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error-macros</th><td>894</td><td>1000</td></tr>
+      <tr><th scope="row">crates/sc-error</th><td>1135</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;40e5880536e79309821486ab75b67271961235f2..087b2cca0924432ff133583606bbfd9eed4500e6&quot;],&quot;frozen_head&quot;:&quot;087b2cca0924432ff133583606bbfd9eed4500e6&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error-macros&quot;,&quot;lines&quot;:894,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:1135,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ae.14&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-error/tests/errors_enum.rs:74&quot;,&quot;summary&quot;:&quot;The deleted test that both template readers agree has no full replacement&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed 087b2cca&quot;},{&quot;id&quot;:&quot;comp-phase-ae.15&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/tests/errors_enum.rs:94&quot;,&quot;summary&quot;:&quot;The first replacement test does not cover every case of the deleted tests&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed 087b2cca&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ae.14&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave3-brace_test&quot;,&quot;reason&quot;:&quot;A test may be removed only if a named test covers it (Rand)&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.15&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave3-brace_test&quot;,&quot;reason&quot;:&quot;errors_enum.rs:94 missed a parameter used only between doubled braces, an undeclared name in a hint, and part of FILL_EDGE_CASES; fixed by 67415018&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 3 restores the coverage of a test the phase had deleted. Both reviews are clean at the final head, so there is nothing left to pour. The phase can land once CI is green.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ae.14|fix|comp-phase-ae.wave3-brace_test|a deleted test needs a named covering test|comp-phase-ae.phase_end-architect_final_review\ncomp-phase-ae.15 (B-1)|fix|comp-phase-ae.wave3-brace_test|the first replacement missed cases (errors_enum.rs:94)|comp-phase-ae.wave3_end-hexide_wave_triage\n\nNet production lines: 0 against a budget of 0 (sc-error-macros 894, sc-error 1135, workspace 34,740, by sc-lint). For the phase: 760 against 790. The wave 1 and wave 2 reports say 774 and 788; sc-lint gives 746 and 760.\nDesign questions from developers: 0.\nFindings: this wave 2, both fix calls, in 1 fix bead. The phase has 16 findings: 9 fix calls, 1 duplicate, 5 declined, plus 1 decision (comp-22tvg), in 2 fix beads.\n\nEvidence: comp reports that the sc-error tests, the full workspace tests, lint and the Rust 1.94.1 tests passed at this head, and that the new tests fail when the reader is broken on purpose. I saw the same on the merged commit, except for the workspace tests, which I did not run. QA and the reviewer each ran the sc-error tests. CI was still running when this was written; it must be green before the phase lands.\n\nWhat went wrong: I wrote the first replacement without listing every case of the deleted file, so it was incomplete too. The reviewer compared them case by case and found the gaps. One listed gap, a parameter used only in the hint, was already covered by DEVICE_RATE.\nProcess: the fix for .15 went into this wave after its first review, not into a new wave. The reviewer checked the change again and QA reviewed only the final head.\n\nRemoval findings, whole phase (lines; landed is each finding&#x27;s measured net share):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 5 | 50 | 0 | 0 |\n| sc-error-macros | 16 | 10 | 4 | 0 | 0 |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>087b2cca0924432ff133583606bbfd9eed4500e6</code> · scope 40e5880536e79309821486ab75b67271961235f2..087b2cca0924432ff133583606bbfd9eed4500e6 · net line delta 0</p>
+  <p class="section-summary">Wave 3 restores the coverage of a test the phase had deleted. Both reviews are clean at the final head, so there is nothing left to pour. The phase can land once CI is green.
+
+finding|call|fix bead|reason|decided in
+comp-phase-ae.14|fix|comp-phase-ae.wave3-brace_test|a deleted test needs a named covering test|comp-phase-ae.phase_end-architect_final_review
+comp-phase-ae.15 (B-1)|fix|comp-phase-ae.wave3-brace_test|the first replacement missed cases (errors_enum.rs:94)|comp-phase-ae.wave3_end-hexide_wave_triage
+
+Net production lines: 0 against a budget of 0 (sc-error-macros 894, sc-error 1135, workspace 34,740, by sc-lint). For the phase: 760 against 790. The wave 1 and wave 2 reports say 774 and 788; sc-lint gives 746 and 760.
+Design questions from developers: 0.
+Findings: this wave 2, both fix calls, in 1 fix bead. The phase has 16 findings: 9 fix calls, 1 duplicate, 5 declined, plus 1 decision (comp-22tvg), in 2 fix beads.
+
+Evidence: comp reports that the sc-error tests, the full workspace tests, lint and the Rust 1.94.1 tests passed at this head, and that the new tests fail when the reader is broken on purpose. I saw the same on the merged commit, except for the workspace tests, which I did not run. QA and the reviewer each ran the sc-error tests. CI was still running when this was written; it must be green before the phase lands.
+
+What went wrong: I wrote the first replacement without listing every case of the deleted file, so it was incomplete too. The reviewer compared them case by case and found the gaps. One listed gap, a parameter used only in the hint, was already covered by DEVICE_RATE.
+Process: the fix for .15 went into this wave after its first review, not into a new wave. The reviewer checked the change again and QA reviewed only the final head.
+
+Removal findings, whole phase (lines; landed is each finding&#x27;s measured net share):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sc-error | 54 | 5 | 50 | 0 | 0 |
+| sc-error-macros | 16 | 10 | 4 | 0 | 0 |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error-macros</th><td>894</td><td>1000</td></tr>
+      <tr><th scope="row">crates/sc-error</th><td>1135</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ae.14</th><td>important</td><td><code>crates/sc-error/tests/errors_enum.rs:74</code></td><td>The deleted test that both template readers agree has no full replacement</td><td>0</td><td>fixed 087b2cca</td></tr>
+      <tr><th scope="row">comp-phase-ae.15</th><td>minor</td><td><code>crates/sc-error/tests/errors_enum.rs:94</code></td><td>The first replacement test does not cover every case of the deleted tests</td><td>0</td><td>fixed 087b2cca</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ae.14</th><td>fix</td><td>comp-phase-ae.wave3-brace_test</td><td>A test may be removed only if a named test covers it (Rand)</td></tr>
+      <tr><th scope="row">comp-phase-ae.15</th><td>fix</td><td>comp-phase-ae.wave3-brace_test</td><td>errors_enum.rs:94 missed a parameter used only between doubled braces, an undeclared name in a hint, and part of FILL_EDGE_CASES; fixed by 67415018</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-004">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">retrospective</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;retrospective&quot;,&quot;scope&quot;:[&quot;94752a49b1d285c7f8ca813d3a63c091911c4a31...41c05c86006bc87ab2192770cebe7799bfe8b753&quot;],&quot;frozen_head&quot;:&quot;41c05c86006bc87ab2192770cebe7799bfe8b753&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2693,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5103,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:695,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2100,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12840,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6686,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:803,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:1135,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error-macros&quot;,&quot;lines&quot;:894,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:396,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:400,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:419,&quot;limit&quot;:0}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Phase ae replaced the sc-error macro with a generator. Each error is declared once, mistakes in a declaration are compile errors, and the debug panic is gone. No code defect is known at the final head. The worst mistake was mine: I approved the phase although it had deleted a test that nothing fully replaced.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | 33,980 to 34,740: +760, against a budget of 790 |\n| findings | 16: 9 fixed, 1 duplicate, 5 declined, 1 settled by a rule in ADR-0029 D11 |\n| waves | 3; the third only restores a test |\n\nThe wave 1 and wave 2 reports say 774 and 788 added lines. Those counts are wrong; sc-lint gives 746 and 760.\n\nThe table at the top of `index.html` may show too few fixed findings. That is a tool defect (hxd-9njr).\n\nHow this was checked: a separate agent read the git history, beads and messages without seeing my view, and I checked its main claims at the source. I also designed the generator, wrote the fixes, triaged the findings and did the final review, so nobody independent checked this evaluation.&quot;,&quot;retrospective&quot;:{&quot;went_sideways&quot;:&quot;1. Wave 1 deleted the test that both template readers agree. The remaining test covered simple templates only. The wave reviews, QA and my final review all missed it. I found it while checking this retrospective, after I had ruled that no wave 3 was needed (comp-phase-ae.14). My first replacement was incomplete too; the reviewer compared it case by case and found the gaps (comp-phase-ae.15).\n2. My prototype had not been through `just lint`. Function length rules then forced a split and the wave 1 budget rose from 760 to 775.\n3. My first fix for repeated clauses still accepted a second `details` block after an empty one. The developer found it.\n4. The findings audit and the fixes re-review were closed after 9 seconds each, and the phase review was closed, all with only the word Closed. I had to ask QA for the phase review result.\n5. About 43 minutes went to waiting for CI: 28 for the design pull request and 15 before landing. Extra pushes cancelled four runs.\n6. The shared bead database was slow. Recording the wave 1 findings took about 15 minutes, and a hook and an export timed out.\n7. I counted production lines by hand in two reports and got them wrong.&quot;,&quot;helped&quot;:&quot;1. The design was built and tested in a scratch branch first. The developer landed wave 1 in 14 minutes.\n2. QA tested the generator with declarations from two versions and found the one serious defect.\n3. Using sc-error from a separate crate, with strict lints and on Rust 1.94.1, tested what a real user will see.&quot;,&quot;real_issues&quot;:&quot;1. `of()` could return wrong values when another version declared the parameters in a different order (comp-phase-ae.1). Design rule 5 forbade this, but the prototype only tested a changed type.\n2. Names that are keywords or already taken gave compiler errors far from the row (comp-phase-ae.3). Design rule 4 forbade this; I had not tested it either.\n3. The generator&#x27;s error messages are not covered by committed tests: the compile_fail cases pass on any compile failure.\n4. sc-error 0.2.0 accepts any later 0.2.x generator. An exact pin fails sc-lint, so ADR-0029 D11.1 sets a version rule until sc-lint accepts one (comp-22tvg).\n5. Still open outside this phase: the reporting team has not accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial).&quot;,&quot;recommendations&quot;:&quot;1. Before a wave closes, list every deleted test with the named test that covers it. Rand&#x27;s rule already says this; nobody did the comparison. I will do it at each triage; no new tool.\n2. Before the pour, test every rule in the design with a case that breaks it, and run `just lint` on the prototype (hxd-i3om).\n3. Review and audit beads close with their result: the revision, what was run and the counts (hxd-o5sj).\n4. Add tests for the text and position of the generator&#x27;s compile errors (comp-r657h).\n5. Take line figures only from sc-lint.&quot;,&quot;beads&quot;:[{&quot;repo&quot;:&quot;/Users/randlee/github/hexide-bd&quot;,&quot;ids&quot;:[&quot;hxd-i3om&quot;,&quot;hxd-phase-j.3&quot;,&quot;hxd-9njr&quot;,&quot;hxd-o5sj&quot;]},{&quot;repo&quot;:&quot;.&quot;,&quot;ids&quot;:[&quot;comp-22tvg&quot;,&quot;comp-r657h&quot;]}],&quot;cancelled&quot;:[]}}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>41c05c86006bc87ab2192770cebe7799bfe8b753</code> · scope 94752a49b1d285c7f8ca813d3a63c091911c4a31...41c05c86006bc87ab2192770cebe7799bfe8b753 · net line delta 0</p>
+  <p class="section-summary">Phase ae replaced the sc-error macro with a generator. Each error is declared once, mistakes in a declaration are compile errors, and the debug panic is gone. No code defect is known at the final head. The worst mistake was mine: I approved the phase although it had deleted a test that nothing fully replaced.
+
+| measure | value |
+|---|---|
+| production lines (sc-lint) | 33,980 to 34,740: +760, against a budget of 790 |
+| findings | 16: 9 fixed, 1 duplicate, 5 declined, 1 settled by a rule in ADR-0029 D11 |
+| waves | 3; the third only restores a test |
+
+The wave 1 and wave 2 reports say 774 and 788 added lines. Those counts are wrong; sc-lint gives 746 and 760.
+
+The table at the top of `index.html` may show too few fixed findings. That is a tool defect (hxd-9njr).
+
+How this was checked: a separate agent read the git history, beads and messages without seeing my view, and I checked its main claims at the source. I also designed the generator, wrote the fixes, triaged the findings and did the final review, so nobody independent checked this evaluation.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2693</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5103</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>695</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2100</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12840</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6686</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>803</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>1135</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error-macros</th><td>894</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>396</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>400</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>419</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+  <dl>
+    <dt>What went sideways</dt><dd>1. Wave 1 deleted the test that both template readers agree. The remaining test covered simple templates only. The wave reviews, QA and my final review all missed it. I found it while checking this retrospective, after I had ruled that no wave 3 was needed (comp-phase-ae.14). My first replacement was incomplete too; the reviewer compared it case by case and found the gaps (comp-phase-ae.15).
+2. My prototype had not been through `just lint`. Function length rules then forced a split and the wave 1 budget rose from 760 to 775.
+3. My first fix for repeated clauses still accepted a second `details` block after an empty one. The developer found it.
+4. The findings audit and the fixes re-review were closed after 9 seconds each, and the phase review was closed, all with only the word Closed. I had to ask QA for the phase review result.
+5. About 43 minutes went to waiting for CI: 28 for the design pull request and 15 before landing. Extra pushes cancelled four runs.
+6. The shared bead database was slow. Recording the wave 1 findings took about 15 minutes, and a hook and an export timed out.
+7. I counted production lines by hand in two reports and got them wrong.</dd>
+    <dt>Techniques that helped</dt><dd>1. The design was built and tested in a scratch branch first. The developer landed wave 1 in 14 minutes.
+2. QA tested the generator with declarations from two versions and found the one serious defect.
+3. Using sc-error from a separate crate, with strict lints and on Rust 1.94.1, tested what a real user will see.</dd>
+    <dt>Real issues</dt><dd>1. `of()` could return wrong values when another version declared the parameters in a different order (comp-phase-ae.1). Design rule 5 forbade this, but the prototype only tested a changed type.
+2. Names that are keywords or already taken gave compiler errors far from the row (comp-phase-ae.3). Design rule 4 forbade this; I had not tested it either.
+3. The generator&#x27;s error messages are not covered by committed tests: the compile_fail cases pass on any compile failure.
+4. sc-error 0.2.0 accepts any later 0.2.x generator. An exact pin fails sc-lint, so ADR-0029 D11.1 sets a version rule until sc-lint accepts one (comp-22tvg).
+5. Still open outside this phase: the reporting team has not accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial).</dd>
+    <dt>Recommendations for next time</dt><dd>1. Before a wave closes, list every deleted test with the named test that covers it. Rand&#x27;s rule already says this; nobody did the comparison. I will do it at each triage; no new tool.
+2. Before the pour, test every rule in the design with a case that breaks it, and run `just lint` on the prototype (hxd-i3om).
+3. Review and audit beads close with their result: the revision, what was run and the counts (hxd-o5sj).
+4. Add tests for the text and position of the generator&#x27;s compile errors (comp-r657h).
+5. Take line figures only from sc-lint.</dd>
+    <dt>Cancelled beads</dt><dd><ul></ul></dd>
+    <dt>Process-improvement beads</dt><dd>hxd-i3om, hxd-phase-j.3, hxd-9njr, hxd-o5sj (/Users/randlee/github/hexide-bd); comp-22tvg, comp-r657h (.)</dd>
+  </dl>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
