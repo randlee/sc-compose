@@ -11,6 +11,12 @@ generate-sc-sha-go mode="write":
     uniffi-bindgen-go --out-dir bindings/sc-sha-go/go --config bindings/sc-sha-go/uniffi.toml bindings/sc-sha-go/src/sc_sha_go.udl
     if [ "{{mode}}" = "check" ]; then git diff --exit-code -- bindings/sc-sha-go/go; fi
 
+# Regenerate or verify the checked-in C# bindings.
+generate-sc-sha-csharp mode="write":
+    case "{{mode}}" in write|check) ;; *) echo "mode must be write or check" >&2; exit 2 ;; esac
+    uniffi-bindgen-cs --no-format --config bindings/sc-sha-go/uniffi.toml --out-dir bindings/sc-sha-csharp/Generated bindings/sc-sha-go/src/sc_sha_go.udl
+    if [ "{{mode}}" = "check" ]; then git diff --exit-code -- bindings/sc-sha-csharp/Generated; fi
+
 # Regenerate or verify checked-in Rust scaffolding with uniffi-bindgen 0.31.2.
 generate-sc-sha-rust mode="write":
     python_cmd="$(command -v python3 || command -v python)"; "$python_cmd" scripts/generate_sc_sha_scaffolding.py --mode "{{mode}}"

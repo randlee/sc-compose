@@ -8,7 +8,10 @@
     <PublishAot>true</PublishAot>
     <LibraryFramework Condition="'$(LibraryFramework)' == ''">netstandard2.1</LibraryFramework>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(ScShaPackageVersion)' == ''">
     <ProjectReference Include="../ScSha.csproj" SetTargetFramework="TargetFramework=$(LibraryFramework)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ScShaPackageVersion)' != ''">
+    <PackageReference Include="ScSha" Version="$(ScShaPackageVersion)" />
   </ItemGroup>
 </Project>
