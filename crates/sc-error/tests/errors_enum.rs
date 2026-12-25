@@ -351,6 +351,10 @@ fn a_detail_parameter_is_stored_and_read_back_but_not_shown() {
     );
     assert_eq!(RefusedError::of(&error), Some(value));
     assert_eq!(refused::device_refused(-7).to_json(), error.to_json());
+    let listed = refused::CATALOG.errors[0].placeholders;
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].name, "status");
+    assert_eq!(listed[0].description, "The driver's status.");
     let slot = RefusedError::DeviceSlot { slot: 3, status: 9 };
     assert_eq!(slot.to_string(), "slot 3 failed");
     assert_eq!(RefusedError::of(&Error::from(slot)), Some(slot));
