@@ -1,0 +1,324 @@
+{
+ "phase": "ae",
+ "pr": {
+  "url": "1343",
+  "number": "1343"
+ },
+ "base": "94752a49b1d285c7f8ca813d3a63c091911c4a31",
+ "final": "41c05c86006bc87ab2192770cebe7799bfe8b753",
+ "start": "2026-12-25 08:52 UTC",
+ "end": "2026-12-25 11:20 UTC",
+ "wall_h": 2.5,
+ "headline": {
+  "prod_base": 33980,
+  "prod_final": 34740,
+  "prod_delta": 760,
+  "dev_hours": 0.3,
+  "findings": 14,
+  "fixed": 3,
+  "fix_beads": 2
+ },
+ "deliverables": [],
+ "notes": {
+  "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-ae/design.md and ADR-0029 D11, so there are no intent items or crate limits to report",
+  "delivered": "error_codes! is a compile-time generator in the new crate sc-error-macros 0.2.0: an enum with values that never allocates, #[no_alloc] checked by the compiler, mistakes in a row reported as compile errors, and no debug panic",
+  "open": "sc-error-macros needs a one-time crates.io setup by Rand before its first publish. An exact generator version pin waits for a change in sc-lint (comp-22tvg)",
+  "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)",
+  "findings": "16 in the phase: 9 fixed, 1 duplicate, 5 declined, 1 deferred with a rule in ADR-0029 D11 (from the beads). The generated findings table may count reviewer findings as open because of a tool defect, hxd-9njr"
+ },
+ "agents": [
+  {
+   "agent": "compl",
+   "dev_h": 0.2
+  },
+  {
+   "agent": "comp",
+   "dev_h": 0.1
+  },
+  {
+   "agent": "quality-mgr",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": "",
+   "sizes": [
+    2693,
+    2693,
+    2693,
+    2693,
+    2693
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose",
+   "limit": "",
+   "sizes": [
+    5113,
+    5103,
+    5103,
+    5103,
+    5103
+   ],
+   "delta": -10
+  },
+  {
+   "crate": "sc-compose-config",
+   "limit": "",
+   "sizes": [
+    695,
+    695,
+    695,
+    695,
+    695
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "limit": "",
+   "sizes": [
+    576,
+    576,
+    576,
+    576,
+    576
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "limit": "",
+   "sizes": [
+    2100,
+    2100,
+    2100,
+    2100,
+    2100
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer",
+   "limit": "",
+   "sizes": [
+    12845,
+    12840,
+    12840,
+    12840,
+    12840
+   ],
+   "delta": -5
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": "",
+   "sizes": [
+    6674,
+    6686,
+    6686,
+    6686,
+    6686
+   ],
+   "delta": 12
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": "",
+   "sizes": [
+    803,
+    803,
+    803,
+    803,
+    803
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-error",
+   "limit": "",
+   "sizes": [
+    1266,
+    1137,
+    1135,
+    1135,
+    1135
+   ],
+   "delta": -131
+  },
+  {
+   "crate": "sc-error-macros",
+   "limit": "",
+   "sizes": [
+    "",
+    878,
+    894,
+    894,
+    894
+   ],
+   "delta": 894
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    396,
+    396,
+    396,
+    396,
+    396
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    400,
+    400,
+    400,
+    400,
+    400
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    419,
+    419,
+    419,
+    419,
+    419
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  33980,
+  34726,
+  34740,
+  34740,
+  34740
+ ],
+ "growth": [
+  {
+   "crate": "python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose",
+   "delta": -10,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-packs",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-reports",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer",
+   "delta": -5,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads",
+   "delta": 12,
+   "top_growth": "scratch: from_code takes the complete message; duplicate-te (+12)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error",
+   "delta": -131,
+   "top_growth": "scratch: from_code takes the complete message; duplicate-te (+4), comp-phase-ae.wave1-land_generator (+3)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error-macros",
+   "delta": 894,
+   "top_growth": "scratch: sc-error-macros generator, enum with values, no_al (+860), scratch: wave 1 review fixes for the sc-error generator (+16), comp-phase-ae.wave1-land_generator (+10)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-go",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 11,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  },
+  {
+   "reviewer": "quality-mgr",
+   "findings": 3,
+   "fixed": 3,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [],
+ "verify": {},
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 1,
+   "title": ""
+  }
+ ],
+ "phase_report": "unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED\n  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)"
+}

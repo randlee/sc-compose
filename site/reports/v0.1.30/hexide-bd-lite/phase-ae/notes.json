@@ -1,0 +1,7 @@
+{
+ "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-ae/design.md and ADR-0029 D11, so there are no intent items or crate limits to report",
+ "delivered": "error_codes! is a compile-time generator in the new crate sc-error-macros 0.2.0: an enum with values that never allocates, #[no_alloc] checked by the compiler, mistakes in a row reported as compile errors, and no debug panic",
+ "open": "sc-error-macros needs a one-time crates.io setup by Rand before its first publish. An exact generator version pin waits for a change in sc-lint (comp-22tvg)",
+ "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)",
+ "findings": "16 in the phase: 9 fixed, 1 duplicate, 5 declined, 1 deferred with a rule in ADR-0029 D11 (from the beads). The generated findings table may count reviewer findings as open because of a tool defect, hxd-9njr"
+}
