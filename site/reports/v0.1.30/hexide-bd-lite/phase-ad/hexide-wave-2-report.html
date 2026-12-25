@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ad wave 2 hexide review</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ad wave 2 hexide review</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-2 hexide-bd-reviewer, normal (deployed by team-lead@sc-compose)</a></th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-2 quality-mgr@sc-compose</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-2 hexide-bd-architect arch-comp</a></th><td>4</td><td>0</td><td>4</td><td>0</td><td>0</td><td>0</td><td></td><td>-21</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer, normal (deployed by team-lead@sc-compose) <span class="status status-info">normal</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer, normal (deployed by team-lead@sc-compose)&quot;,&quot;mode&quot;:&quot;normal&quot;,&quot;frozen_head&quot;:&quot;ac39e1b9fea9bea20aed595965c7ec5b6cea0e51&quot;,&quot;scope&quot;:[&quot;files changed 06d0d30c..ac39e1b9 (59 files)&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[{&quot;id&quot;:&quot;B-1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;file&quot;:&quot;bindings/sc-sha-python/src/lib.rs&quot;,&quot;line&quot;:&quot;123-445&quot;,&quot;evidence&quot;:&quot;fn add_to_set_total_py ... { let mut total = set_total_from_bytes(py, total)?; let item = item_sha256(py, item)?; total.add(&amp;item); Ok(PyBytes::new(py, total.as_bytes())) } | fn remove_from_set_total_py ... { ... total.remove(&amp;item); Ok(PyBytes::new(py, total.as_bytes())) } | let header = header.iter().map(pyo3::types::PyBytesMethods::as_bytes).collect::&lt;Vec&lt;_&gt;&gt;();  (same 4 lines in calculate_item_hash_py)&quot;,&quot;rule&quot;:&quot;bead python_set_hash line_budget 95 (docs/plans/phase-ad/wave-2.request.json:32); Hexide B: duplicated&quot;,&quot;fix&quot;:&quot;B-1 important bindings/sc-sha-python/src/lib.rs:123-445: adapter is over its 95-line budget (+132/-12) because the add/remove pair and the slice conversion are written twice&quot;,&quot;bead&quot;:&quot;&quot;},{&quot;id&quot;:&quot;B-2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;file&quot;:&quot;bindings/sc-sha-go/src/lib.rs&quot;,&quot;line&quot;:&quot;285-305&quot;,&quot;evidence&quot;:&quot;fn core_total(total: Vec&lt;u8&gt;) -&gt; Result&lt;SetTotal, ScShaError&gt; { &lt;[u8; 32]&gt;::try_from(total)... code: ShaError::InvalidDigestHex.code() | let total: [u8; 32] = bytes.as_bytes().try_into().map_err(|_error| { let error_kind = ShaError::InvalidDigestHex; ...&quot;,&quot;rule&quot;:&quot;Hexide B: duplicated; one source of truth&quot;,&quot;fix&quot;:&quot;B-2 minor bindings/sc-sha-go/src/lib.rs:285-305 and bindings/sc-sha-python/src/lib.rs:157-175: both adapters re-implement &#x27;bytes to SetTotal, wrong length gives InvalidDigestHex&#x27;&quot;,&quot;bead&quot;:&quot;&quot;},{&quot;id&quot;:&quot;B-3&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;file&quot;:&quot;.github/workflows/csharp-package.yml&quot;,&quot;line&quot;:&quot;81-95&quot;,&quot;evidence&quot;:&quot;case \&quot;$rid\&quot; in win-*) lib=sc_sha_go.dll;; linux-*) lib=libsc_sha_go.so;; osx-*) lib=libsc_sha_go.dylib;; esac | version=$(python -c &#x27;import tomllib; print(tomllib.load(open(\&quot;Cargo.toml\&quot;, \&quot;rb\&quot;))[\&quot;workspace\&quot;][\&quot;package\&quot;][\&quot;version\&quot;])&#x27;)  (csharp-package.yml x3, nuget-publish.yml x1)&quot;,&quot;rule&quot;:&quot;Hexide rule 4: one source of truth; data over code&quot;,&quot;fix&quot;:&quot;B-3 minor .github/workflows/csharp-package.yml:81-95: the rid-to-library mapping is a second source next to the matrix &#x27;library&#x27; column; the workspace version snippet is written four times&quot;,&quot;bead&quot;:&quot;&quot;},{&quot;id&quot;:&quot;B-4&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;file&quot;:&quot;.github/workflows/csharp-package.yml&quot;,&quot;line&quot;:&quot;23-78&quot;,&quot;evidence&quot;:&quot;cargo build -p sc-sha-go --release --locked --target \&quot;$TARGET\&quot;   (csharp-package.yml) | cargo build --release -p ${{ matrix.cargo_package }} --target ${{ matrix.target }}   (go-native-preflight.yml:464)&quot;,&quot;rule&quot;:&quot;Hexide B: provided already / duplicated (needs-evidence)&quot;,&quot;fix&quot;:&quot;B-4 minor .github/workflows/csharp-package.yml:23-78: a second six-platform native build of sc-sha-go next to the Go one&quot;,&quot;bead&quot;:&quot;&quot;}],&quot;checked_clean&quot;:[&quot;sc-sha core: digest_type macro, framing module and parse_hex are single definitions; the removed copies in file.rs and composition.rs are gone (net -90 lines in those two files); bytes hashed match the contract in sc-set-identity.md&quot;,&quot;sc-sha has no new dependency and no sideways dependency; errors are values (ShaError, no panics in set.rs)&quot;,&quot;SetTotal add/remove are exact inverses with carry/borrow; the tests cover wrap at 2^256, duplicates, replacement and orders&quot;,&quot;Go adapter: facade and boundary toml files list exactly the new operations; the UDL has no extra surface; error code for a short total comes from ShaError::InvalidDigestHex.code()&quot;,&quot;Python adapter: wrong type gives SC_SHA_INVALID_INPUT, wrong length or hex gives the core code; the dict builder is shared by all four hash functions&quot;,&quot;C# generated file header names uniffi-bindgen-cs v0.11.1+v0.31.0, equal to the pin in ADR-0020 5a, the Justfile check recipe and the workflow cache key; the check recipe fails on a diff&quot;,&quot;sc-error change is rustdoc only (Panics sections)&quot;,&quot;NuGet publish: only workflow_dispatch, gated on the tag, published release, six-platform vectors, environment nuget; no if/continue-on-error bypass (checked by the new workflow test)&quot;,&quot;Boundary rules: no CLI, composer or ATM dependency added; CLAUDE.md rule 10 amended for the C# package&quot;,&quot;No poll loops or code growth patterns found in production Rust&quot;],&quot;not_checked&quot;:[{&quot;what&quot;:&quot;Bead budgets for sc-sha, sc-sha-go and csharp beads&quot;,&quot;why&quot;:&quot;sc-lint.toml has no sc-sha budget rows; the request file gives 0 for set_hash/go_set_hash/csharp_package, so the 98 lines in bindings/sc-sha-go/src/lib.rs and 97 in set.rs come from the merged scratch commit 0d2bf580 and were not checked against the source commit (that commit was not part of the given scope)&quot;},{&quot;what&quot;:&quot;Whether the committed Go and C# generated files equal a fresh generator run&quot;,&quot;why&quot;:&quot;builds_allowed not given and the generators are not installed; only headers and pins were compared&quot;},{&quot;what&quot;:&quot;Line-by-line body of bindings/sc-sha-csharp/tests/Program.cs, Go conformance_test.go, consumer-module/main.go, test_compatibility.py and the conformance-v1.json vectors&quot;,&quot;why&quot;:&quot;test code and vector data; read only for shape and coverage of the three new groups&quot;},{&quot;what&quot;:&quot;docs, plan files, release/sc-publish-* pin bump (1efe07b3)&quot;,&quot;why&quot;:&quot;the upstream sc-publish revision content cannot be read here&quot;},{&quot;what&quot;:&quot;Filing of finding beads&quot;,&quot;why&quot;:&quot;no phase root bead or report bead was supplied (the only phase-ad epic, comp-phase-ad, is titled for the sc-error work); findings are returned here for the caller to file (BEADS.WRITE, unfiled)&quot;},{&quot;what&quot;:&quot;Exceptions&quot;,&quot;why&quot;:&quot;.sc/hexide/exception.yaml does not exist, so none suppress anything&quot;}]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>ac39e1b9fea9bea20aed595965c7ec5b6cea0e51</code> · scope files changed 06d0d30c..ac39e1b9 (59 files) · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">B-1</th><td>important</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">B-2</th><td>minor</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">B-3</th><td>minor</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">B-4</th><td>minor</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr@sc-compose <span class="status status-info">normal</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr@sc-compose&quot;,&quot;mode&quot;:&quot;normal&quot;,&quot;frozen_head&quot;:&quot;ac39e1b9fea9bea20aed595965c7ec5b6cea0e51&quot;,&quot;scope&quot;:[&quot;06d0d30cd73612512710b5e9241b019b640454c5..ac39e1b9: sc-sha item/set/total hashes, Python/Go/C# bindings, csharp-package.yml, nuget-publish.yml, release preflight registration, sc-error debug-panic docs. cargo test -p sc-sha -p sc-error -p sc-sha-go rc=0; sc-sha-python pytest 16 passed. CI at ac39e1b9 was still in progress when read; C# Package six vectors passed at bd06e8c1. Not run: nuget-publish end to end, Linux/Windows local runs.&quot;,&quot;crates reviewed: sc-sha, sc-error, sc-sha-go, sc-sha-python&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>ac39e1b9fea9bea20aed595965c7ec5b6cea0e51</code> · scope 06d0d30cd73612512710b5e9241b019b640454c5..ac39e1b9: sc-sha item/set/total hashes, Python/Go/C# bindings, csharp-package.yml, nuget-publish.yml, release preflight registration, sc-error debug-panic docs. cargo test -p sc-sha -p sc-error -p sc-sha-go rc=0; sc-sha-python pytest 16 passed. CI at ac39e1b9 was still in progress when read; C# Package six vectors passed at bd06e8c1. Not run: nuget-publish end to end, Linux/Windows local runs., crates reviewed: sc-sha, sc-error, sc-sha-go, sc-sha-python · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-sha&quot;,&quot;crates/sc-error&quot;,&quot;bindings/sc-sha-python&quot;,&quot;bindings/sc-sha-go&quot;,&quot;bindings/sc-sha-csharp&quot;,&quot;.github/workflows&quot;],&quot;frozen_head&quot;:&quot;ac39e1b9fea9bea20aed595965c7ec5b6cea0e51&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:121,&quot;limit&quot;:121}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ad.8&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;bindings/sc-sha-python/src/lib.rs:401&quot;,&quot;summary&quot;:&quot;add_to_set_total and remove_from_set_total repeat three lines, and two functions repeat the slice conversion&quot;,&quot;net_line_delta&quot;:-15,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.9&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;bindings/sc-sha-go/src/lib.rs:255&quot;,&quot;summary&quot;:&quot;Go and Python adapters each check the length of a set total&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.10&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/workflows/csharp-package.yml:113&quot;,&quot;summary&quot;:&quot;The pack job lists library names again and the version line is repeated&quot;,&quot;net_line_delta&quot;:-6,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.11&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/workflows/csharp-package.yml:70&quot;,&quot;summary&quot;:&quot;The C# and Go workflows each build the native library&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:-21,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ad.8&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.9&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.10&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.11&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;plan_followed&quot;:&quot;Yes. Five functions, stubs, vectors and the shared result helper, as the bead says.&quot;,&quot;over_designed&quot;:&quot;No. No feature beyond the bead. About 15 lines of repetition remain (B-1).&quot;,&quot;wrong_layer&quot;:&quot;No. Type checks of Python values belong in the adapter.&quot;,&quot;missed_in_plan&quot;:&quot;Yes. My estimate of 95 did not count one typed error call per wrong input.&quot;,&quot;action&quot;:&quot;limit change, message to compl&quot;}],&quot;limit_changes&quot;:[{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;from&quot;:95,&quot;to&quot;:121,&quot;reason&quot;:&quot;Planning estimate too low; the code is what the bead asks for.&quot;}],&quot;summary&quot;:&quot;Wave 2 landed sc-sha set identity in Rust, Go, Python and C#, the six-platform C# package, the NuGet workflow and the sc-error documentation fix from wave 1. The review found no violation and 4 possible reductions; QA found nothing. No fix wave.\nLines in the table are net production lines of the bead against its budget.\nThree beads had a mistake of mine that a developer had to raise: an actionlint version that did not know two runner labels, a clean-file rule for a kit file that already had a warning, and a budget that was too low. Developer questions during the wave: 4.\nOne unapproved run: the push of the Go commit carried the held C# workflow commit and started it before Rand had approved the pull request trigger. I cancelled it; Rand approved the trigger later. In a shared worktree a held commit is not held once anyone pushes.\nRand uploads the first NuGet package by hand (ScSha 1.11.0-preview.1).\nRemoval findings: estimated 21 lines, 0 landed, 21 kept.\n\nfinding|call|fix bead|reason\nB-1 comp-phase-ad.8|declined|-|Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.\nB-2 comp-phase-ad.9|declined|-|docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.\nB-3 comp-phase-ad.10|declined|-|The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.\nB-4 comp-phase-ad.11|declined|-|The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>ac39e1b9fea9bea20aed595965c7ec5b6cea0e51</code> · scope crates/sc-sha, crates/sc-error, bindings/sc-sha-python, bindings/sc-sha-go, bindings/sc-sha-csharp, .github/workflows · net line delta -21</p>
+  <p class="section-summary">Wave 2 landed sc-sha set identity in Rust, Go, Python and C#, the six-platform C# package, the NuGet workflow and the sc-error documentation fix from wave 1. The review found no violation and 4 possible reductions; QA found nothing. No fix wave.
+Lines in the table are net production lines of the bead against its budget.
+Three beads had a mistake of mine that a developer had to raise: an actionlint version that did not know two runner labels, a clean-file rule for a kit file that already had a warning, and a budget that was too low. Developer questions during the wave: 4.
+One unapproved run: the push of the Go commit carried the held C# workflow commit and started it before Rand had approved the pull request trigger. I cancelled it; Rand approved the trigger later. In a shared worktree a held commit is not held once anyone pushes.
+Rand uploads the first NuGet package by hand (ScSha 1.11.0-preview.1).
+Removal findings: estimated 21 lines, 0 landed, 21 kept.
+
+finding|call|fix bead|reason
+B-1 comp-phase-ad.8|declined|-|Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.
+B-2 comp-phase-ad.9|declined|-|docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.
+B-3 comp-phase-ad.10|declined|-|The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.
+B-4 comp-phase-ad.11|declined|-|The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-sha-python</th><td>121</td><td>121</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.8</th><td>important</td><td><code>bindings/sc-sha-python/src/lib.rs:401</code></td><td>add_to_set_total and remove_from_set_total repeat three lines, and two functions repeat the slice conversion</td><td>-15</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.9</th><td>minor</td><td><code>bindings/sc-sha-go/src/lib.rs:255</code></td><td>Go and Python adapters each check the length of a set total</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.10</th><td>minor</td><td><code>.github/workflows/csharp-package.yml:113</code></td><td>The pack job lists library names again and the version line is repeated</td><td>-6</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.11</th><td>minor</td><td><code>.github/workflows/csharp-package.yml:70</code></td><td>The C# and Go workflows each build the native library</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.8</th><td>declined</td><td></td><td>Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.</td></tr>
+      <tr><th scope="row">comp-phase-ad.9</th><td>declined</td><td></td><td>docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.</td></tr>
+      <tr><th scope="row">comp-phase-ad.10</th><td>declined</td><td></td><td>The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.</td></tr>
+      <tr><th scope="row">comp-phase-ad.11</th><td>declined</td><td></td><td>The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: sc-sha-python</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>Yes. Five functions, stubs, vectors and the shared result helper, as the bead says.</dd>
+      <dt>Over-designed</dt><dd>No. No feature beyond the bead. About 15 lines of repetition remain (B-1).</dd>
+      <dt>Wrong layer</dt><dd>No. Type checks of Python values belong in the adapter.</dd>
+      <dt>Missed in plan</dt><dd>Yes. My estimate of 95 did not count one typed error call per wrong input.</dd>
+      <dt>Action</dt><dd>limit change, message to compl</dd>
+    </dl>
+  </article>
+  <p>Limit sc-sha-python: 95 → 121 (Planning estimate too low; the code is what the bead asks for.)</p>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

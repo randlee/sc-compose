@@ -1,0 +1,90 @@
+{
+  "reviewer": "hexide-bd-reviewer, normal (deployed by team-lead@sc-compose)",
+  "mode": "normal",
+  "frozen_head": "ac39e1b9fea9bea20aed595965c7ec5b6cea0e51",
+  "scope": [
+    "files changed 06d0d30c..ac39e1b9 (59 files)"
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": [
+    {
+      "id": "B-1",
+      "severity": "important",
+      "file": "bindings/sc-sha-python/src/lib.rs",
+      "line": "123-445",
+      "evidence": "fn add_to_set_total_py ... { let mut total = set_total_from_bytes(py, total)?; let item = item_sha256(py, item)?; total.add(&item); Ok(PyBytes::new(py, total.as_bytes())) } | fn remove_from_set_total_py ... { ... total.remove(&item); Ok(PyBytes::new(py, total.as_bytes())) } | let header = header.iter().map(pyo3::types::PyBytesMethods::as_bytes).collect::<Vec<_>>();  (same 4 lines in calculate_item_hash_py)",
+      "rule": "bead python_set_hash line_budget 95 (docs/plans/phase-ad/wave-2.request.json:32); Hexide B: duplicated",
+      "fix": "B-1 important bindings/sc-sha-python/src/lib.rs:123-445: adapter is over its 95-line budget (+132/-12) because the add/remove pair and the slice conversion are written twice",
+      "bead": ""
+    },
+    {
+      "id": "B-2",
+      "severity": "minor",
+      "file": "bindings/sc-sha-go/src/lib.rs",
+      "line": "285-305",
+      "evidence": "fn core_total(total: Vec<u8>) -> Result<SetTotal, ScShaError> { <[u8; 32]>::try_from(total)... code: ShaError::InvalidDigestHex.code() | let total: [u8; 32] = bytes.as_bytes().try_into().map_err(|_error| { let error_kind = ShaError::InvalidDigestHex; ...",
+      "rule": "Hexide B: duplicated; one source of truth",
+      "fix": "B-2 minor bindings/sc-sha-go/src/lib.rs:285-305 and bindings/sc-sha-python/src/lib.rs:157-175: both adapters re-implement 'bytes to SetTotal, wrong length gives InvalidDigestHex'",
+      "bead": ""
+    },
+    {
+      "id": "B-3",
+      "severity": "minor",
+      "file": ".github/workflows/csharp-package.yml",
+      "line": "81-95",
+      "evidence": "case \"$rid\" in win-*) lib=sc_sha_go.dll;; linux-*) lib=libsc_sha_go.so;; osx-*) lib=libsc_sha_go.dylib;; esac | version=$(python -c 'import tomllib; print(tomllib.load(open(\"Cargo.toml\", \"rb\"))[\"workspace\"][\"package\"][\"version\"])')  (csharp-package.yml x3, nuget-publish.yml x1)",
+      "rule": "Hexide rule 4: one source of truth; data over code",
+      "fix": "B-3 minor .github/workflows/csharp-package.yml:81-95: the rid-to-library mapping is a second source next to the matrix 'library' column; the workspace version snippet is written four times",
+      "bead": ""
+    },
+    {
+      "id": "B-4",
+      "severity": "minor",
+      "file": ".github/workflows/csharp-package.yml",
+      "line": "23-78",
+      "evidence": "cargo build -p sc-sha-go --release --locked --target \"$TARGET\"   (csharp-package.yml) | cargo build --release -p ${{ matrix.cargo_package }} --target ${{ matrix.target }}   (go-native-preflight.yml:464)",
+      "rule": "Hexide B: provided already / duplicated (needs-evidence)",
+      "fix": "B-4 minor .github/workflows/csharp-package.yml:23-78: a second six-platform native build of sc-sha-go next to the Go one",
+      "bead": ""
+    }
+  ],
+  "checked_clean": [
+    "sc-sha core: digest_type macro, framing module and parse_hex are single definitions; the removed copies in file.rs and composition.rs are gone (net -90 lines in those two files); bytes hashed match the contract in sc-set-identity.md",
+    "sc-sha has no new dependency and no sideways dependency; errors are values (ShaError, no panics in set.rs)",
+    "SetTotal add/remove are exact inverses with carry/borrow; the tests cover wrap at 2^256, duplicates, replacement and orders",
+    "Go adapter: facade and boundary toml files list exactly the new operations; the UDL has no extra surface; error code for a short total comes from ShaError::InvalidDigestHex.code()",
+    "Python adapter: wrong type gives SC_SHA_INVALID_INPUT, wrong length or hex gives the core code; the dict builder is shared by all four hash functions",
+    "C# generated file header names uniffi-bindgen-cs v0.11.1+v0.31.0, equal to the pin in ADR-0020 5a, the Justfile check recipe and the workflow cache key; the check recipe fails on a diff",
+    "sc-error change is rustdoc only (Panics sections)",
+    "NuGet publish: only workflow_dispatch, gated on the tag, published release, six-platform vectors, environment nuget; no if/continue-on-error bypass (checked by the new workflow test)",
+    "Boundary rules: no CLI, composer or ATM dependency added; CLAUDE.md rule 10 amended for the C# package",
+    "No poll loops or code growth patterns found in production Rust"
+  ],
+  "not_checked": [
+    {
+      "what": "Bead budgets for sc-sha, sc-sha-go and csharp beads",
+      "why": "sc-lint.toml has no sc-sha budget rows; the request file gives 0 for set_hash/go_set_hash/csharp_package, so the 98 lines in bindings/sc-sha-go/src/lib.rs and 97 in set.rs come from the merged scratch commit 0d2bf580 and were not checked against the source commit (that commit was not part of the given scope)"
+    },
+    {
+      "what": "Whether the committed Go and C# generated files equal a fresh generator run",
+      "why": "builds_allowed not given and the generators are not installed; only headers and pins were compared"
+    },
+    {
+      "what": "Line-by-line body of bindings/sc-sha-csharp/tests/Program.cs, Go conformance_test.go, consumer-module/main.go, test_compatibility.py and the conformance-v1.json vectors",
+      "why": "test code and vector data; read only for shape and coverage of the three new groups"
+    },
+    {
+      "what": "docs, plan files, release/sc-publish-* pin bump (1efe07b3)",
+      "why": "the upstream sc-publish revision content cannot be read here"
+    },
+    {
+      "what": "Filing of finding beads",
+      "why": "no phase root bead or report bead was supplied (the only phase-ad epic, comp-phase-ad, is titled for the sc-error work); findings are returned here for the caller to file (BEADS.WRITE, unfiled)"
+    },
+    {
+      "what": "Exceptions",
+      "why": ".sc/hexide/exception.yaml does not exist, so none suppress anything"
+    }
+  ]
+}
