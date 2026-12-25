@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-af hexide report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-af hexide report</h1>
+  </header>
+  <section class="section summary">
+    <h2>Phase af: what got done</h2>
+    <p><strong>Phase PR:</strong> <a href="https://github.com/randlee/sc-compose/pull/1351">#1351</a> (integrate/phase-af &rarr; develop)</p>
+    <div class="cards">
+      <div class="card"><div class="big">73</div>production lines (34740 &rarr; 34813, sc-lint)</div>
+      <div class="card"><div class="big">0.4 h</div>agent dev/fix time</div>
+      <div class="card"><div class="big">0.8 h</div>wall time (2026-12-25 21:58 UTC &rarr; 2026-12-25 22:44 UTC)</div>
+      <div class="card"><div class="big">0 / 2</div>findings fixed, in 1 fix beads</div>
+    </div>
+    <h3>Notes</h3>
+    <ul>
+      <li><strong>delivered:</strong> The JSON that sc-error writes always matches its schema; #[detail] marks a parameter that is stored but not shown; an enum with kind can derive Eq and Hash; names of classes, parameters and codes no longer clash with generated code</li>
+      <li><strong>findings:</strong> 3 with a bead: 2 fixed, 1 declined. The generated table may show them as open because of a tool defect, hxd-9njr</li>
+      <li><strong>open:</strong> The fixes re-review and CI at the final head were still to come when this was written</li>
+      <li><strong>release:</strong> 1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)</li>
+      <li><strong>scope:</strong> No intent.md or plan.toml: the plan is docs/plans/phase-af/design.md and ADR-0029 D11 items 7 and 8, so there are no intent items to report</li>
+    </ul>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">Wave</th><th scope="col">What</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p class="subtitle">Base <code>1394ff7979f662f3b0e8d1c4aa381c87d644ed0d</code> &rarr; final <code>3b96d76dbab5c23af31af4f051e2f9a6723fd30c</code>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Cost and time</h2>
+    <table>
+      <thead><tr><th scope="col">Wave</th><th scope="col">Delivers</th><th scope="col">Start (UTC)</th><th scope="col">End (UTC)</th><th scope="col">Wall h</th><th scope="col">Dev/fix agent h</th><th scope="col">Freeze &rarr; triage h</th><th scope="col">Blocked h</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th scope="col">compl</th><th scope="col">arch-comp</th><th scope="col">quality-mgr</th></tr></thead>
+      <tbody><tr><td>0.3 h</td><td>0.1 h</td><td>0.0 h</td></tr></tbody>
+    </table>
+<p>Phase report unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED
+  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)</p>  </section>
+
+  <section class="section">
+    <h2>Crate size (sc-lint production lines)</h2>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Limit</th><th scope="col">base</th><th scope="col">w1</th><th scope="col">final</th><th scope="col">&Delta;</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td></td><td>2693</td><td>2693</td><td>2693</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose</th><td></td><td>5103</td><td>5103</td><td>5103</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-config</th><td></td><td>695</td><td>695</td><td>695</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td></td><td>576</td><td>576</td><td>576</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td></td><td>2100</td><td>2100</td><td>2100</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer</th><td></td><td>12840</td><td>12840</td><td>12840</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td></td><td>6686</td><td>6686</td><td>6686</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td></td><td>803</td><td>803</td><td>803</td><td>0</td></tr>
+        <tr><th scope="row">sc-error</th><td></td><td>1135</td><td>1137</td><td>1137</td><td>2</td></tr>
+        <tr><th scope="row">sc-error-macros</th><td></td><td>894</td><td>959</td><td>965</td><td>71</td></tr>
+        <tr><th scope="row">sc-sha</th><td></td><td>396</td><td>396</td><td>396</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha-go</th><td></td><td>400</td><td>400</td><td>400</td><td>0</td></tr>
+        <tr><th scope="row">sc-sha-python</th><td></td><td>419</td><td>419</td><td>419</td><td>0</td></tr>
+        <tr><th scope="row">total</th><td></td><td>34740</td><td>34807</td><td>34813</td><td>73</td></tr>
+      </tbody>
+    </table>
+    <h3>Where growth came from (src lines added by bead, base &rarr; final)</h3>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Net &Delta;</th><th scope="col">Largest additions</th><th scope="col">Top bead</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-config</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-error</th><td>2</td><td>fix(sc-error): leave out every empty hint, and check nested (+1), fix(sc-error): empty hints, detail-only parameters and clea (+1)</td><td></td></tr>
+        <tr><th scope="row">sc-error-macros</th><td>71</td><td>fix(sc-error): empty hints, detail-only parameters and clea (+33), test(sc-error): check every way to build an error against t (+28), fix(sc-error-macros): a parameter can have the name of its  (+6)</td><td></td></tr>
+        <tr><th scope="row">sc-sha</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha-go</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-sha-python</th><td>0</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Review signal</h2>
+    <table>
+      <thead><tr><th scope="col">Reviewer / check family</th><th scope="col">Findings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decline rate</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">hexide-bd-reviewer</th><td>2</td><td>0</td><td>1</td><td>0</td><td>50%</td></tr>
+      </tbody>
+    </table>
+    <h3>Which beads produced findings (git blame of each finding's first line at its frozen head)</h3>
+    <table>
+      <thead><tr><th scope="col">Bead</th><th scope="col">Findings</th><th scope="col">Bead title</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">pre-phase or unlabelled</th><td>1</td><td></td></tr>
+      </tbody>
+    </table>
+    <p>Fix check:  (a fix commit that does not touch the finding's file is usually a records or docs change, or a fix that landed elsewhere).</p>
+    <details><summary>Repeat findings (0): the same file and lines flagged again in a later wave</summary>
+    <table>
+      <thead><tr><th scope="col">File</th><th scope="col">First</th><th scope="col">Again</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    </details>
+  </section>
+  <h2>Wave panels</h2>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="hexide-wave-1-report.html">wave-1 hexide-bd-architect arch-comp</a></th><td>2</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>crates/sc-error</td></tr>
+      <tr><th scope="row"><a href="#panel-002">phase hexide-bd-architect arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-error-macros, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;1394ff7979f662f3b0e8d1c4aa381c87d644ed0d..815e79c65147c9dd55c0c6cee66dbce525c27991&quot;],&quot;frozen_head&quot;:&quot;815e79c65147c9dd55c0c6cee66dbce525c27991&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error-macros&quot;,&quot;lines&quot;:959,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:1137,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-nr834&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/tests/errors_enum.rs:345&quot;,&quot;summary&quot;:&quot;No test checks that the catalog lists a detail parameter&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fix poured&quot;},{&quot;id&quot;:&quot;comp-pqmn3&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:363&quot;,&quot;summary&quot;:&quot;sc-error has 1137 production lines and the reviewer expected 1136&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-nr834&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-af.wave2-catalog_test&quot;,&quot;reason&quot;:&quot;ADR-0029 D11 item 8 says the catalog lists detail parameters and crates/sc-error/tests/errors_enum.rs did not check it&quot;},{&quot;finding&quot;:&quot;comp-pqmn3&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;fix_bead&quot;:&quot;&quot;,&quot;reason&quot;:&quot;crates/sc-error/src/error.rs:363: the approved budget is 67 lines, not 66, and the change is exactly 67&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;plan_followed&quot;:&quot;yes: 2 lines over the last approved size of 1135&quot;,&quot;over_designed&quot;:&quot;no&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;the empty-hint rule needed one more line than first planned&quot;,&quot;action&quot;:&quot;approved, 67 lines for the phase&quot;}],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;The hot-fix does what the trial team asked and both reviews are clean on behaviour. One test is missing; it is written and goes in as one small fix bead. No other work is needed before landing.\n\nfinding|call|fix bead|reason|decided in\ncomp-nr834|fix|comp-phase-af.wave2-catalog_test|ADR-0029 D11 item 8 says the catalog lists detail parameters and crates/sc-error/tests/errors_enum.rs did not check it|comp-phase-af.wave1_end-hexide_wave_triage\ncomp-pqmn3|declined||crates/sc-error/src/error.rs:363: the approved budget is 67 lines, not 66, and the change is exactly 67|comp-phase-af.wave1_end-hexide_wave_triage\n\nNet production lines: 67 against a budget of 67 (sc-error-macros 894 to 959, sc-error 1135 to 1137, by sc-lint at bba1d3fb; the code at this head is identical). Fix bead: budget 0.\nDesign questions from developers: 0. compl asked once which commit to merge.\nFindings: 2 triaged this wave and this phase, 1 fix call, 1 fix bead.\n\nCorrection, 2026-12-25: this report first said that comp-phase-af.hotfix-trial_fixes was closed without evidence. That was my mistake. compl had recorded both proof runs, lint, the workspace, Python and Rust 1.94.1 tests in a comment on the bead before closing it; my query did not show comments.\n\nWhat went wrong: my first version still wrote some empty hints. The overlap review before the merge found it, with seven smaller points, all fixed in bba1d3fb.\n\nThe fix goes in after this review. The phase-end review covers it, so I did not plan another wave review for a four-line test.\n\nRemoval findings: none in this wave. The overlap review&#x27;s duplicate sample file and its two tests were removed in bba1d3fb; the covering tests are named in docs/plans/phase-af/design.md.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>815e79c65147c9dd55c0c6cee66dbce525c27991</code> · scope 1394ff7979f662f3b0e8d1c4aa381c87d644ed0d..815e79c65147c9dd55c0c6cee66dbce525c27991 · net line delta 0</p>
+  <p class="section-summary">The hot-fix does what the trial team asked and both reviews are clean on behaviour. One test is missing; it is written and goes in as one small fix bead. No other work is needed before landing.
+
+finding|call|fix bead|reason|decided in
+comp-nr834|fix|comp-phase-af.wave2-catalog_test|ADR-0029 D11 item 8 says the catalog lists detail parameters and crates/sc-error/tests/errors_enum.rs did not check it|comp-phase-af.wave1_end-hexide_wave_triage
+comp-pqmn3|declined||crates/sc-error/src/error.rs:363: the approved budget is 67 lines, not 66, and the change is exactly 67|comp-phase-af.wave1_end-hexide_wave_triage
+
+Net production lines: 67 against a budget of 67 (sc-error-macros 894 to 959, sc-error 1135 to 1137, by sc-lint at bba1d3fb; the code at this head is identical). Fix bead: budget 0.
+Design questions from developers: 0. compl asked once which commit to merge.
+Findings: 2 triaged this wave and this phase, 1 fix call, 1 fix bead.
+
+Correction, 2026-12-25: this report first said that comp-phase-af.hotfix-trial_fixes was closed without evidence. That was my mistake. compl had recorded both proof runs, lint, the workspace, Python and Rust 1.94.1 tests in a comment on the bead before closing it; my query did not show comments.
+
+What went wrong: my first version still wrote some empty hints. The overlap review before the merge found it, with seven smaller points, all fixed in bba1d3fb.
+
+The fix goes in after this review. The phase-end review covers it, so I did not plan another wave review for a four-line test.
+
+Removal findings: none in this wave. The overlap review&#x27;s duplicate sample file and its two tests were removed in bba1d3fb; the covering tests are named in docs/plans/phase-af/design.md.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error-macros</th><td>959</td><td>1000</td></tr>
+      <tr><th scope="row">crates/sc-error</th><td>1137</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-nr834</th><td>minor</td><td><code>crates/sc-error/tests/errors_enum.rs:345</code></td><td>No test checks that the catalog lists a detail parameter</td><td>0</td><td>fix poured</td></tr>
+      <tr><th scope="row">comp-pqmn3</th><td>minor</td><td><code>crates/sc-error/src/error.rs:363</code></td><td>sc-error has 1137 production lines and the reviewer expected 1136</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-nr834</th><td>fix</td><td>comp-phase-af.wave2-catalog_test</td><td>ADR-0029 D11 item 8 says the catalog lists detail parameters and crates/sc-error/tests/errors_enum.rs did not check it</td></tr>
+      <tr><th scope="row">comp-pqmn3</th><td>declined</td><td></td><td>crates/sc-error/src/error.rs:363: the approved budget is 67 lines, not 66, and the change is exactly 67</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: crates/sc-error</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes: 2 lines over the last approved size of 1135</dd>
+      <dt>Over-designed</dt><dd>no</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>the empty-hint rule needed one more line than first planned</dd>
+      <dt>Action</dt><dd>approved, 67 lines for the phase</dd>
+    </dl>
+  </article>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">retrospective</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;retrospective&quot;,&quot;scope&quot;:[&quot;1394ff7979f662f3b0e8d1c4aa381c87d644ed0d...3b96d76dbab5c23af31af4f051e2f9a6723fd30c&quot;],&quot;frozen_head&quot;:&quot;3b96d76dbab5c23af31af4f051e2f9a6723fd30c&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2693,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5103,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:695,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2100,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12840,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6686,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:803,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:1137,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error-macros&quot;,&quot;lines&quot;:965,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:396,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:400,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:419,&quot;limit&quot;:0}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Phase af fixed what a team found when it tried sc-error 0.2.0. The fault that blocked the release is gone: what the library writes and what the schema accepts now agree, and a test checks every way to build an error. The final review found one more fault, which is fixed too. The process was weaker than the result, mostly through my own mistakes.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | +73: sc-error 1135 to 1137, sc-error-macros 894 to 965. Budget 67 + 0 + 6 |\n| findings with a bead | 3: 2 fixed, 1 declined |\n| findings before the first wave | 8, all fixed in the scratch branch; they have no beads |\n| tests removed | 2, each with a named replacement |\n\nHow this was checked: a separate agent read the git history, beads and messages without my view, and I checked its main claims. It built and tested nothing. I also designed the change, wrote the fixes, triaged the findings and did the final review. The fixes re-review by QA was still to come when this was written.&quot;,&quot;retrospective&quot;:{&quot;went_sideways&quot;:&quot;1. I said that compl had closed trial_fixes without evidence, and repeated it for the wave 2 bead. Both were wrong: the results were in bead comments, and `bd show --json` leaves comments out. compl repeated both proofs for nothing. The bead text and the wave 1 report are corrected.\n2. Development started at 21:58 UTC while a second review of the design was still running. That review found 8 more points, one of them blocking, so the commit to merge changed at 22:06 and the merge was made again. The hotfix_plan_finalize bead still names the old merge f02e7525, which is not on the branch.\n3. The findings audit closed 24 seconds before the final review filed comp-011en, so its result was out of date (hxd-q2ek).\n4. The code was ready early; most of the time went to reviews and CI. The plan pull request alone took 25 minutes, and two small follow-up fixes each got their own wave.&quot;,&quot;helped&quot;:&quot;1. The change was complete and tested in a scratch branch first, so merging it was quick.\n2. Both new tests were run against the old schema and the old writer, and failed there. That proves they find the reported fault.\n3. Using sc-error from a separate crate with unusual names found the last fault. Five earlier checks had read or tested the code and missed it.&quot;,&quot;real_issues&quot;:&quot;1. The writer and the schema were never compared (comp-phase-af.hotfix-trial_fixes). Phase ad had even declined a finding about an empty hint, which was the same fault.\n2. Names caused most of the other faults: a class, a parameter or a code with a name that the generated code also uses. The last one was `SLOT(slot)` with an enum (comp-011en), which was already in the version the team tried.\n3. The named cases are now committed tests. The one-off check of 688 name combinations and the separate crate with a renamed dependency are not.\n4. Still open: the reporting team has not accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial).&quot;,&quot;recommendations&quot;:&quot;1. Read `bd comments` before saying that a bead has no evidence.\n2. Finish every design review before the pour.\n3. Run the findings audit after the final review (hxd-q2ek).\n4. For a change to the generator, test names that clash before the wave closes, from a separate crate.\n5. When a document has a schema, check every form the code can write, not one sample.&quot;,&quot;beads&quot;:[{&quot;repo&quot;:&quot;/Users/randlee/github/hexide-bd&quot;,&quot;ids&quot;:[&quot;hxd-q2ek&quot;]}],&quot;cancelled&quot;:[]}}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>3b96d76dbab5c23af31af4f051e2f9a6723fd30c</code> · scope 1394ff7979f662f3b0e8d1c4aa381c87d644ed0d...3b96d76dbab5c23af31af4f051e2f9a6723fd30c · net line delta 0</p>
+  <p class="section-summary">Phase af fixed what a team found when it tried sc-error 0.2.0. The fault that blocked the release is gone: what the library writes and what the schema accepts now agree, and a test checks every way to build an error. The final review found one more fault, which is fixed too. The process was weaker than the result, mostly through my own mistakes.
+
+| measure | value |
+|---|---|
+| production lines (sc-lint) | +73: sc-error 1135 to 1137, sc-error-macros 894 to 965. Budget 67 + 0 + 6 |
+| findings with a bead | 3: 2 fixed, 1 declined |
+| findings before the first wave | 8, all fixed in the scratch branch; they have no beads |
+| tests removed | 2, each with a named replacement |
+
+How this was checked: a separate agent read the git history, beads and messages without my view, and I checked its main claims. It built and tested nothing. I also designed the change, wrote the fixes, triaged the findings and did the final review. The fixes re-review by QA was still to come when this was written.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2693</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5103</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>695</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2100</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12840</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6686</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>803</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>1137</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error-macros</th><td>965</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>396</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>400</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>419</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+  <dl>
+    <dt>What went sideways</dt><dd>1. I said that compl had closed trial_fixes without evidence, and repeated it for the wave 2 bead. Both were wrong: the results were in bead comments, and `bd show --json` leaves comments out. compl repeated both proofs for nothing. The bead text and the wave 1 report are corrected.
+2. Development started at 21:58 UTC while a second review of the design was still running. That review found 8 more points, one of them blocking, so the commit to merge changed at 22:06 and the merge was made again. The hotfix_plan_finalize bead still names the old merge f02e7525, which is not on the branch.
+3. The findings audit closed 24 seconds before the final review filed comp-011en, so its result was out of date (hxd-q2ek).
+4. The code was ready early; most of the time went to reviews and CI. The plan pull request alone took 25 minutes, and two small follow-up fixes each got their own wave.</dd>
+    <dt>Techniques that helped</dt><dd>1. The change was complete and tested in a scratch branch first, so merging it was quick.
+2. Both new tests were run against the old schema and the old writer, and failed there. That proves they find the reported fault.
+3. Using sc-error from a separate crate with unusual names found the last fault. Five earlier checks had read or tested the code and missed it.</dd>
+    <dt>Real issues</dt><dd>1. The writer and the schema were never compared (comp-phase-af.hotfix-trial_fixes). Phase ad had even declined a finding about an empty hint, which was the same fault.
+2. Names caused most of the other faults: a class, a parameter or a code with a name that the generated code also uses. The last one was `SLOT(slot)` with an enum (comp-011en), which was already in the version the team tried.
+3. The named cases are now committed tests. The one-off check of 688 name combinations and the separate crate with a renamed dependency are not.
+4. Still open: the reporting team has not accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial).</dd>
+    <dt>Recommendations for next time</dt><dd>1. Read `bd comments` before saying that a bead has no evidence.
+2. Finish every design review before the pour.
+3. Run the findings audit after the final review (hxd-q2ek).
+4. For a change to the generator, test names that clash before the wave closes, from a separate crate.
+5. When a document has a schema, check every form the code can write, not one sample.</dd>
+    <dt>Cancelled beads</dt><dd><ul></ul></dd>
+    <dt>Process-improvement beads</dt><dd>hxd-q2ek (/Users/randlee/github/hexide-bd)</dd>
+  </dl>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

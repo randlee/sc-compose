@@ -1,0 +1,7 @@
+{
+ "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-af/design.md and ADR-0029 D11 items 7 and 8, so there are no intent items to report",
+ "delivered": "The JSON that sc-error writes always matches its schema; #[detail] marks a parameter that is stored but not shown; an enum with kind can derive Eq and Hash; names of classes, parameters and codes no longer clash with generated code",
+ "open": "The fixes re-review and CI at the final head were still to come when this was written",
+ "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)",
+ "findings": "3 with a bead: 2 fixed, 1 declined. The generated table may show them as open because of a tool defect, hxd-9njr"
+}
