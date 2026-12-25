@@ -96,8 +96,8 @@ Each was compiled with Rust 1.94.1.
 Not run: Linux and Windows. CI does that in wave 1.
 
 Size of the change: `sc-error-macros` is about 920 lines without its tests. `sc-error/src` loses 160 and the callers lose 3, so
-production code grows by about 757 lines. The growth is the
-cost of checks that name the wrong token and of the enum with values. Reviewers look for cuts before the freeze.
+production code grows by about 757 lines. The growth is the cost
+of checks that name the wrong token and of the enum with values. The wave review looks for cuts.
 
 ## 6. The original requests
 
@@ -123,9 +123,8 @@ One build wave, then its review and a fix wave if needed.
 
 | Bead | Content |
 |---|---|
-| Generator | Merge the prototype. Test the remaining types, and add a `compile_fail` test for each mistake in section 4 |
-| Guide and changelog | README, strategies guide, error document, CHANGELOG upgrade notes |
-| Release | `sc-error-macros` before `sc-error` in the publish order; its boundary file; sc-error's allowed dependency |
+| Generator | Merge the prototype. Boundary files and publish order. A `compile_fail` test for each mistake in section 4; the remaining types |
+| Guide | README, strategies guide and CHANGELOG upgrade notes, after the generator |
 
 The first release of a new crate on crates.io needs the owner's one-time setup, as `sc-error` did. `sc-error-macros` was free on
 crates.io on 2026-12-25.
