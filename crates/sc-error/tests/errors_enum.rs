@@ -106,7 +106,7 @@ fn the_enum_and_the_shared_error_read_braces_the_same_way() {
             DOUBLED_OPEN(a: i32) => EDGE, Error, "{{{a} {{}", "";
             JSON(a: i32) => EDGE, Error, "{\"k\": {a}}", "";
             NOT_NAMES(a: i32) => EDGE, Error, "{} {a b} { a } {9a} {0} {é} {1,32} {a}", "";
-            LETTERS(_x1: str) => EDGE, Error, "é{_x1}é{_x1}{_x1}", "";
+            LETTERS(x_1: str) => EDGE, Error, "é{x_1}é{x_1}{x_1}", "";
             NO_NAMES => EDGE, Error, "{{a}} {} }", "";
         }
     }
@@ -123,7 +123,7 @@ fn the_enum_and_the_shared_error_read_braces_the_same_way() {
             Edge::NotNames { a: 1 },
             "{} {a b} { a } {9a} {0} {é} {1,32} 1",
         ),
-        (Edge::Letters { _x1: "{a}" }, "é{a}é{a}{a}"),
+        (Edge::Letters { x_1: "{a}" }, "é{a}é{a}{a}"),
         (Edge::NoNames {}, "{a} {} }"),
     ] {
         assert_eq!(value.to_string(), want);
