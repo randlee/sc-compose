@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ae wave 3</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ae wave 3</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-3 hexide-bd-reviewer</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td></td><td>149</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-3 quality-mgr@sc-compose</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>sc-error</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-3 hexide-bd-architect arch-comp</a></th><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>crates/sc-error</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;087b2cca0924432ff133583606bbfd9eed4500e6&quot;,&quot;scope&quot;:[&quot;crates/sc-error/src/macros.rs&quot;,&quot;crates/sc-error/tests/errors_enum.rs&quot;,&quot;deleted crates/sc-error/tests/placeholders.rs (ea4071d9^)&quot;,&quot;delta 0cfdfc05..087b2cca (B-1 fix 67415018, test-only, +107): every case (a)-(f) verified covered; cargo test -p sc-error passes&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:149,&quot;findings&quot;:[{&quot;id&quot;:&quot;B-1&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;file&quot;:&quot;crates/sc-error/tests/errors_enum.rs&quot;,&quot;line&quot;:94,&quot;evidence&quot;:&quot;Deleted test covered placeholders_match rules: (a) a param used only in the hint still matches ok(\&quot;{a}\&quot;, \&quot;use {b}\&quot;, [a,b]); (b) a repeated placeholder counts as one param; (c) {{a}} alone is not a use of param a; (d) undeclared placeholder fails; (e) unused param fails; (f) exhaustive omission check over common::FILL_EDGE_CASES. New test the_enum_and_the_shared_error_read_braces_the_same_way has every hint as \&quot;\&quot; and only checks rendered message equality on valid rows.&quot;,&quot;rule&quot;:&quot;Conservative: the replacement must cover what the deleted test covered, or another test must name the coverage.&quot;,&quot;fix&quot;:&quot;(d),(e) covered by compile_fail doctests in tests/compile_fail.md. (a) hint-only use, (c) {{a}}-only row rejected as unused param, and (f) the omission sweep have no named replacement. Add one hint-only row and one compile_fail case for a {{a}}-only param, or record the owner&#x27;s acceptance of the loss. The +2 in macros.rs is doc comment only; no weakened assertions; cargo test -p sc-error --test errors_enum 9 passed. RESOLVED at 087b2cca by 67415018 (delta re-review: 0 findings).&quot;,&quot;bead&quot;:&quot;comp-phase-ae.15&quot;,&quot;location&quot;:&quot;crates/sc-error/tests/errors_enum.rs:94&quot;,&quot;summary&quot;:&quot;The replacement for the deleted placeholders.rs missed hint-only use, {{a}}-only rejection and the edge-case sweep; fixed by 67415018 at 087b2cca.&quot;,&quot;net_line_delta&quot;:107}]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>087b2cca0924432ff133583606bbfd9eed4500e6</code> · scope crates/sc-error/src/macros.rs, crates/sc-error/tests/errors_enum.rs, deleted crates/sc-error/tests/placeholders.rs (ea4071d9^), delta 0cfdfc05..087b2cca (B-1 fix 67415018, test-only, +107): every case (a)-(f) verified covered; cargo test -p sc-error passes · net line delta 149</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">B-1</th><td>minor</td><td><code>crates/sc-error/tests/errors_enum.rs:94</code></td><td>The replacement for the deleted placeholders.rs missed hint-only use, {{a}}-only rejection and the edge-case sweep; fixed by 67415018 at 087b2cca.</td><td>107</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr@sc-compose <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr@sc-compose&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;087b2cca0924432ff133583606bbfd9eed4500e6&quot;,&quot;scope&quot;:[&quot;40e5880536e79309821486ab75b67271961235f2..087b2cca: two tests restoring coverage of the deleted placeholders.rs (brace edge cases read the same by the enum and the shared Error; every FILL_EDGE_CASES template has a row), two compile_fail blocks, one doc sentence in macros.rs. Test/doc only, no behaviour change. cargo test -p sc-error rc=0 (incl. all 21 compile_fail doctests). Not run: workspace tests, just lint, CI.&quot;],&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:1135,&quot;limit&quot;:1000}],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>087b2cca0924432ff133583606bbfd9eed4500e6</code> · scope 40e5880536e79309821486ab75b67271961235f2..087b2cca: two tests restoring coverage of the deleted placeholders.rs (brace edge cases read the same by the enum and the shared Error; every FILL_EDGE_CASES template has a row), two compile_fail blocks, one doc sentence in macros.rs. Test/doc only, no behaviour change. cargo test -p sc-error rc=0 (incl. all 21 compile_fail doctests). Not run: workspace tests, just lint, CI. · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-error</th><td>1135</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;40e5880536e79309821486ab75b67271961235f2..087b2cca0924432ff133583606bbfd9eed4500e6&quot;],&quot;frozen_head&quot;:&quot;087b2cca0924432ff133583606bbfd9eed4500e6&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error-macros&quot;,&quot;lines&quot;:894,&quot;limit&quot;:1000},{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:1135,&quot;limit&quot;:1000}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ae.14&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-error/tests/errors_enum.rs:74&quot;,&quot;summary&quot;:&quot;The deleted test that both template readers agree has no full replacement&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed 087b2cca&quot;},{&quot;id&quot;:&quot;comp-phase-ae.15&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/tests/errors_enum.rs:94&quot;,&quot;summary&quot;:&quot;The first replacement test does not cover every case of the deleted tests&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed 087b2cca&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ae.14&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave3-brace_test&quot;,&quot;reason&quot;:&quot;A test may be removed only if a named test covers it (Rand)&quot;},{&quot;finding&quot;:&quot;comp-phase-ae.15&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ae.wave3-brace_test&quot;,&quot;reason&quot;:&quot;errors_enum.rs:94 missed a parameter used only between doubled braces, an undeclared name in a hint, and part of FILL_EDGE_CASES; fixed by 67415018&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 3 restores the coverage of a test the phase had deleted. Both reviews are clean at the final head, so there is nothing left to pour. The phase can land once CI is green.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ae.14|fix|comp-phase-ae.wave3-brace_test|a deleted test needs a named covering test|comp-phase-ae.phase_end-architect_final_review\ncomp-phase-ae.15 (B-1)|fix|comp-phase-ae.wave3-brace_test|the first replacement missed cases (errors_enum.rs:94)|comp-phase-ae.wave3_end-hexide_wave_triage\n\nNet production lines: 0 against a budget of 0 (sc-error-macros 894, sc-error 1135, workspace 34,740, by sc-lint). For the phase: 760 against 790. The wave 1 and wave 2 reports say 774 and 788; sc-lint gives 746 and 760.\nDesign questions from developers: 0.\nFindings: this wave 2, both fix calls, in 1 fix bead. The phase has 16 findings: 9 fix calls, 1 duplicate, 5 declined, plus 1 decision (comp-22tvg), in 2 fix beads.\n\nEvidence: comp reports that the sc-error tests, the full workspace tests, lint and the Rust 1.94.1 tests passed at this head, and that the new tests fail when the reader is broken on purpose. I saw the same on the merged commit, except for the workspace tests, which I did not run. QA and the reviewer each ran the sc-error tests. CI was still running when this was written; it must be green before the phase lands.\n\nWhat went wrong: I wrote the first replacement without listing every case of the deleted file, so it was incomplete too. The reviewer compared them case by case and found the gaps. One listed gap, a parameter used only in the hint, was already covered by DEVICE_RATE.\nProcess: the fix for .15 went into this wave after its first review, not into a new wave. The reviewer checked the change again and QA reviewed only the final head.\n\nRemoval findings, whole phase (lines; landed is each finding&#x27;s measured net share):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 5 | 50 | 0 | 0 |\n| sc-error-macros | 16 | 10 | 4 | 0 | 0 |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>087b2cca0924432ff133583606bbfd9eed4500e6</code> · scope 40e5880536e79309821486ab75b67271961235f2..087b2cca0924432ff133583606bbfd9eed4500e6 · net line delta 0</p>
+  <p class="section-summary">Wave 3 restores the coverage of a test the phase had deleted. Both reviews are clean at the final head, so there is nothing left to pour. The phase can land once CI is green.
+
+finding|call|fix bead|reason|decided in
+comp-phase-ae.14|fix|comp-phase-ae.wave3-brace_test|a deleted test needs a named covering test|comp-phase-ae.phase_end-architect_final_review
+comp-phase-ae.15 (B-1)|fix|comp-phase-ae.wave3-brace_test|the first replacement missed cases (errors_enum.rs:94)|comp-phase-ae.wave3_end-hexide_wave_triage
+
+Net production lines: 0 against a budget of 0 (sc-error-macros 894, sc-error 1135, workspace 34,740, by sc-lint). For the phase: 760 against 790. The wave 1 and wave 2 reports say 774 and 788; sc-lint gives 746 and 760.
+Design questions from developers: 0.
+Findings: this wave 2, both fix calls, in 1 fix bead. The phase has 16 findings: 9 fix calls, 1 duplicate, 5 declined, plus 1 decision (comp-22tvg), in 2 fix beads.
+
+Evidence: comp reports that the sc-error tests, the full workspace tests, lint and the Rust 1.94.1 tests passed at this head, and that the new tests fail when the reader is broken on purpose. I saw the same on the merged commit, except for the workspace tests, which I did not run. QA and the reviewer each ran the sc-error tests. CI was still running when this was written; it must be green before the phase lands.
+
+What went wrong: I wrote the first replacement without listing every case of the deleted file, so it was incomplete too. The reviewer compared them case by case and found the gaps. One listed gap, a parameter used only in the hint, was already covered by DEVICE_RATE.
+Process: the fix for .15 went into this wave after its first review, not into a new wave. The reviewer checked the change again and QA reviewed only the final head.
+
+Removal findings, whole phase (lines; landed is each finding&#x27;s measured net share):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| sc-error | 54 | 5 | 50 | 0 | 0 |
+| sc-error-macros | 16 | 10 | 4 | 0 | 0 |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error-macros</th><td>894</td><td>1000</td></tr>
+      <tr><th scope="row">crates/sc-error</th><td>1135</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ae.14</th><td>important</td><td><code>crates/sc-error/tests/errors_enum.rs:74</code></td><td>The deleted test that both template readers agree has no full replacement</td><td>0</td><td>fixed 087b2cca</td></tr>
+      <tr><th scope="row">comp-phase-ae.15</th><td>minor</td><td><code>crates/sc-error/tests/errors_enum.rs:94</code></td><td>The first replacement test does not cover every case of the deleted tests</td><td>0</td><td>fixed 087b2cca</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ae.14</th><td>fix</td><td>comp-phase-ae.wave3-brace_test</td><td>A test may be removed only if a named test covers it (Rand)</td></tr>
+      <tr><th scope="row">comp-phase-ae.15</th><td>fix</td><td>comp-phase-ae.wave3-brace_test</td><td>errors_enum.rs:94 missed a parameter used only between doubled braces, an undeclared name in a hint, and part of FILL_EDGE_CASES; fixed by 67415018</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
