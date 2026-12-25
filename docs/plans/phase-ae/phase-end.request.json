@@ -17,7 +17,7 @@
    "comp-phase-ae.wave1_end-hexide_wave_report"
   ],
   "integration_branch": "integrate/phase-ae",
-  "base_commit": "@BASE@"
+  "base_commit": "94752a49b1d285c7f8ca813d3a63c091911c4a31"
  },
  "bead_variables": {},
  "parent": "comp-phase-ae",
