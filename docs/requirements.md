@@ -428,7 +428,9 @@ Referenced-but-unbound tokens are a separate axis from undeclared tokens:
   2. path relative to the configured root.
 - `@<path>` is the only file include. A Jinja `{% include %}` never reads a file;
   it finds only templates the caller supplied in memory. Its not-found error
-  must point the author to `@<path>` (issue #1228).
+  must point the author to `@<path>` (issue #1228). Owner decision: on
+  2026-12-24 Rand was offered this rule or a file loader for `{% include %}`
+  and answered "approved" to this rule.
 - Nested includes must support:
   - cycle detection,
   - bounded maximum depth,
@@ -2168,6 +2170,9 @@ Implemented in Phase HTML-Report.
   the escaping. There is no
   frontmatter key, option or configuration entry for it, and the message must
   not recommend an `{% autoescape %}` block.
+- These rules cover the warning only. The `html_escape_mode` setting that issue
+  #607 also asks for is neither built nor declined by the owner; #607 stays
+  open for it.
 - Dry-run, diagnostics, validation, and output-path rules apply to HTML
   templates the same way they apply to other file-mode templates.
 
@@ -2631,6 +2636,10 @@ Boundary rules:
   that one change and release, each removed or changed public item is named
   with its replacement in the CHANGELOG, and it does not weaken the general
   major-version rule.
+- Exception: the move to sc-error 0.2 in 1.11.0 (ADR-0029 D10) ships as a minor
+  release on the same terms (Rand, 2026-12-24): it is no more breaking than the
+  1.10.0 change, is limited to that move, and the CHANGELOG names each changed
+  public item with its replacement.
 - [ADR-0009](adrs/0009-phase-d-python-binding-parity-sequencing.md) governs
   Phase D delivery sequencing and Python parity scope; it is intentionally out
   of scope for this Section 6 stability policy.
