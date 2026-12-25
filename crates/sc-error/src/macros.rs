@@ -49,7 +49,8 @@ pub struct PlaceholderDoc {
 /// Support for the macro expansion; not public API.
 pub mod private {
     use super::{Catalog, CatalogEntry, PlaceholderDoc};
-    use crate::arg::{Arg, Value};
+    use crate::arg::Value;
+    pub use crate::error::error;
     use crate::row::{Class, Code};
     pub use crate::row::{ClassRow, CodeRow};
     use crate::{Error, Ulid};
@@ -114,17 +115,15 @@ pub mod private {
         }
     }
 
-    /// Builds an error; a generated constructor always passes the right values.
-    #[must_use]
-    pub fn error(code: Code, args: impl IntoIterator<Item = Arg>) -> Error {
-        Error::new(code, args)
-    }
-
-    /// Position of `code` in `all`: the same row, else the first with its text.
+    /// Position of `code` in `all`: the same row, else the first with its text and its
+    /// parameters, in the same order. Another version of the library may have changed them.
     #[must_use]
     pub fn position(code: Code, all: &[Code]) -> Option<usize> {
         let same = all.iter().position(|row| row.same_row(code));
-        same.or_else(|| all.iter().position(|row| *row == code))
+        same.or_else(|| {
+            all.iter()
+                .position(|row| *row == code && row.params() == code.params())
+        })
     }
 
     /// Reads parameter `index`; `None` when another version of the library
@@ -170,43 +169,6 @@ pub mod private {
         Ulid: Value::Ulid(value) => Some(*value),
         &'a str: Value::Text(value) => Some(&**value),
     );
-
-    /// Byte range of the next placeholder name in `text` at or after `from`.
-    pub(crate) const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {
-        let mut at = from;
-        while at < text.len() {
-            let byte = text[at];
-            if (byte == b'{' || byte == b'}') && at + 1 < text.len() && text[at + 1] == byte {
-                at += 2;
-                continue;
-            }
-            if byte == b'{' {
-                let mut end = at + 1;
-                while end < text.len()
-                    && (text[end] == b'_'
-                        || text[end].is_ascii_alphabetic()
-                        || (end > at + 1 && text[end].is_ascii_digit()))
-                {
-                    end += 1;
-                }
-                if end > at + 1 && end < text.len() && text[end] == b'}' {
-                    return Some((at + 1, end));
-                }
-            }
-            at += 1;
-        }
-        None
-    }
-
-    /// True when `text[start..end]` is `name`.
-    pub(crate) const fn is_name(text: &[u8], start: usize, end: usize, name: &str) -> bool {
-        let name = name.as_bytes();
-        let mut at = 0;
-        while at < name.len() && start + at < end && text[start + at] == name[at] {
-            at += 1;
-        }
-        at == name.len() && start + at == end
-    }
 }
 
 /// Declares a library's error classes and codes once.
@@ -224,7 +186,8 @@ pub mod private {
 ///
 /// * `NAME` is the code. Its text is the wire string unless the row
 ///   has a `wire "TEXT"` clause: upper-case segments of `A-Z`, `0-9` and `_`
-///   joined by `.`, each starting with a letter. The constructor is `name`.
+///   joined by `.`, each starting with a letter. The constructor is
+///   the lower-case name: `device_lost`, or `r#loop` for `LOOP`.
 /// * `enum Name;` adds an enum with one variant per row, named `DeviceLost`
 ///   for `DEVICE_LOST`, whose fields are the row's parameters. It is `Copy` and
 ///   never allocates. `?` turns it into an [`Error`](crate::Error), and
@@ -248,7 +211,7 @@ pub mod private {
 ///   the parameter's name. Up to two typed parameters allocate nothing.
 /// * A quoted `label`, or none, takes any `impl Display` and stores its text.
 ///   The label is documentation only.
-/// * `CLASS` must be declared in the same call (matching foreign class names also pass).
+/// * `CLASS` must be declared in the same call.
 /// * `Severity` is `Error`, `Warning` or `Info`.
 ///
 /// # Expansion
