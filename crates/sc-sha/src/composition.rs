@@ -5,6 +5,8 @@ use std::fmt::{Display, Formatter};
 
 use sha2::{Digest, Sha256};
 
+use crate::digest::digest_type;
+use crate::framing::{write_bytes, write_count};
 use crate::manifest::{CanonicalSource, ManifestSchemaVersion, ResolvedTemplateManifest};
 
 const DOMAIN: &[u8] = b"sc-sha/manifest/v1";
@@ -50,31 +52,9 @@ impl Display for CompositionError {
 
 impl std::error::Error for CompositionError {}
 
-/// A SHA-256 digest over the injectively framed resolved manifest.
-#[derive(Debug, Copy, Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct CompositionSha256([u8; 32]);
-
-impl CompositionSha256 {
-    /// Borrow the raw 32-byte digest.
-    #[must_use]
-    pub const fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
-
-    /// Render the digest as lowercase hexadecimal.
-    #[must_use]
-    pub fn to_hex(self) -> String {
-        self.to_string()
-    }
-}
-
-impl Display for CompositionSha256 {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        for byte in self.0 {
-            write!(f, "{byte:02x}")?;
-        }
-        Ok(())
-    }
+digest_type! {
+    /// A SHA-256 digest over the injectively framed resolved manifest.
+    CompositionSha256
 }
 
 /// Hash a caller-supplied ordered, de-duplicated resolved manifest.
@@ -121,18 +101,7 @@ pub fn calculate_composition_hash(
     }
 
     let digest = Sha256::digest(encoded);
-    let mut bytes = [0; 32];
-    bytes.copy_from_slice(&digest);
-    Ok(CompositionSha256(bytes))
-}
-
-fn write_count(output: &mut Vec<u8>, count: usize) {
-    output.extend_from_slice(&(count as u64).to_be_bytes());
-}
-
-fn write_bytes(output: &mut Vec<u8>, value: &[u8]) {
-    output.extend_from_slice(&(value.len() as u64).to_be_bytes());
-    output.extend_from_slice(value);
+    Ok(CompositionSha256::from_bytes(digest.into()))
 }
 
 fn write_source(output: &mut Vec<u8>, source: &CanonicalSource) {
