@@ -225,8 +225,8 @@ fn empty_hints_reports_only_the_empty_row() {
     mod codes {
         sc_error::error_codes! {
             classes { TEST }
-            ERR_EMPTY as err_empty() => TEST, Error, "empty", "";
-            ERR_GUIDED as err_guided() => TEST, Error, "guided", "correct the input";
+            ERR_EMPTY => TEST, Error, "empty", "";
+            ERR_GUIDED => TEST, Error, "guided", "correct the input";
         }
     }
     assert_eq!(sc_error::empty_hints(&[codes::ALL]), ["ERR_EMPTY"]);
@@ -303,7 +303,7 @@ fn usize_max_renders_as_its_own_digits() {
 mod static_detail_rows {
     sc_error::error_codes! {
         classes { EXAMPLE }
-        EXAMPLE_STAGE as example_stage() => EXAMPLE, Error, "failure", "retry", details { stage: "validate", origin: "fixture" };
+        EXAMPLE_STAGE => EXAMPLE, Error, "failure", "retry", details { stage: "validate", origin: "fixture" };
     }
 }
 

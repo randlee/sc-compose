@@ -15,7 +15,7 @@
 //! ```
 //! sc_error::error_codes! {
 //!     classes { GRAPH }
-//!     GRAPH_CYCLE as graph_cycle(node, edge) => GRAPH, Error,
+//!     GRAPH_CYCLE(node, edge) => GRAPH, Error,
 //!         "graph has a cycle through {node}", "remove the edge {edge}";
 //! }
 //!
@@ -57,6 +57,7 @@ pub use row::{Class, Code, Severity};
 pub mod __private {
     pub use crate::group::private::*;
     pub use crate::macros::private::*;
+    pub use sc_error_macros::error_codes;
 }
 
 #[cfg(doctest)]

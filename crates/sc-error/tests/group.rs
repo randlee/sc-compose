@@ -5,9 +5,9 @@ use sc_error::{Error, error_group, standard};
 mod device {
     sc_error::error_codes! {
         classes { DEVICE }
-        LOST as lost() wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
-        TIMEOUT as timeout(status: i32) => DEVICE, Error, "status {status}", "Retry.";
-        LOST_LATER as lost_later(phase: str) shares LOST => DEVICE, Warning, "lost in {phase}", "Reconnect it.";
+        LOST wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
+        TIMEOUT(status: i32) => DEVICE, Error, "status {status}", "Retry.";
+        LOST_LATER(phase: str) shares LOST => DEVICE, Warning, "lost in {phase}", "Reconnect it.";
     }
 }
 

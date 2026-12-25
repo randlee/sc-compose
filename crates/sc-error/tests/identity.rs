@@ -9,8 +9,8 @@ macro_rules! library {
         mod $name {
             sc_error::error_codes! {
                 classes { SAME = $meaning, ONLY_NAMED }
-                SAME_CODE as same_code() wire "SAME.CODE" => SAME, Error, $message, "";
-                VARIANT as variant() shares SAME_CODE => ONLY_NAMED, Warning, "variant", "";
+                SAME_CODE wire "SAME.CODE" => SAME, Error, $message, "";
+                VARIANT shares SAME_CODE => ONLY_NAMED, Warning, "variant", "";
             }
         }
     };

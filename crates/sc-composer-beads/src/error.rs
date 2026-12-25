@@ -422,11 +422,11 @@ pub fn request_read_failed(path: &Path, source: std::io::Error) -> Error {
         .with_source(source)
 }
 
-/// A direct-pour staging, source or snapshot step failed (`code` names which).
+/// A direct-pour staging, source or snapshot step failed (`error` names which).
 #[must_use]
-pub fn direct_failure(code: Code, path: &Path, source: Box<dyn StdError + Send + Sync>) -> Error {
+pub fn direct_failure(error: Error, path: &Path, source: Box<dyn StdError + Send + Sync>) -> Error {
     let cause = source.to_string();
-    Error::new(code, [sc_error::Arg::display(path.display())])
+    error
         .with_field("path", path)
         .with_field("cause", cause)
         .with_source(source)

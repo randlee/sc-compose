@@ -139,8 +139,7 @@ pub(crate) fn resolver_io_error(
     candidate: PathBuf,
     source: std::io::Error,
 ) -> ComposeError {
-    sc_error::Error::from_code(code, &message)
-        .with_message(message)
+    sc_error::Error::from_code(code, message)
         .with_class(codes::RESOLVE)
         .with_field("path", candidate.as_path())
         .with_detail(AttemptedPaths(vec![candidate]))

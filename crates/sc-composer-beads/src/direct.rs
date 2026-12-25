@@ -400,18 +400,30 @@ fn snapshot_failure(
     path: &Path,
     error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
 ) -> BeadComposeError {
-    direct_failure(codes::BEADS_DIRECT_SNAPSHOT_FAILED, path, error.into())
+    direct_failure(
+        codes::beads_direct_snapshot_failed(path.display()),
+        path,
+        error.into(),
+    )
 }
 
 fn staging_failure(path: &Path, error: std::io::Error) -> BeadComposeError {
-    direct_failure(codes::BEADS_DIRECT_STAGING_FAILED, path, Box::new(error))
+    direct_failure(
+        codes::beads_direct_staging_failed(path.display()),
+        path,
+        Box::new(error),
+    )
 }
 
 fn source_failure(
     path: &Path,
     error: Box<dyn std::error::Error + Send + Sync>,
 ) -> BeadComposeError {
-    direct_failure(codes::BEADS_DIRECT_SOURCE_FAILED, path, error)
+    direct_failure(
+        codes::beads_direct_source_failed(path.display()),
+        path,
+        error,
+    )
 }
 
 fn capture_external_source(

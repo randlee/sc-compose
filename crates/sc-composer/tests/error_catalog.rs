@@ -104,13 +104,13 @@ fn catalog_value_omits_undocumented_class_and_placeholder_keys() {
     mod plain {
         sc_error::error_codes! {
             classes { PLAIN }
-            PLAIN_X as plain_x(name) => PLAIN, Error, "x {name}", "";
+            PLAIN_X(name) => PLAIN, Error, "x {name}", "";
         }
     }
     mod documented {
         sc_error::error_codes! {
             classes { DOC = "d" }
-            DOC_X as doc_x(name: "text" = "n") => DOC, Error, "x {name}", "";
+            DOC_X(name: "text" = "n") => DOC, Error, "x {name}", "";
         }
     }
     let plain = catalog_json::catalog_value(&plain::CATALOG);
@@ -135,11 +135,11 @@ fn catalog_value_omits_undocumented_class_and_placeholder_keys() {
 mod demo {
     sc_error::error_codes! {
         classes { INPUT = "Inputs a caller supplied." }
-        DEMO_INPUT_INVALID as demo_input_invalid(name: "text" = "The input name.") => INPUT, Error,
+        DEMO_INPUT_INVALID(name: "text" = "The input name.") => INPUT, Error,
             "invalid input {name}", "inspect {name}", description = "The named input could not be used.";
-        DEMO_INPUT_MISSING as demo_input_missing(name: "text" = "The input name.") shares DEMO_INPUT_INVALID => INPUT, Error,
+        DEMO_INPUT_MISSING(name: "text" = "The input name.") shares DEMO_INPUT_INVALID => INPUT, Error,
             "missing input {name}", "inspect {name}", description = "The named input could not be used.";
-        DEMO_RATE_LOW as demo_rate_low(rate: f64, slot: usize = "Slot that was measured.") wire "DEMO.RATE_LOW" => INPUT, Warning,
+        DEMO_RATE_LOW(rate: f64, slot: usize = "Slot that was measured.") wire "DEMO.RATE_LOW" => INPUT, Warning,
             "rate {rate} at slot {slot}", "raise the rate";
     }
 }

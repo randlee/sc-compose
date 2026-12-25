@@ -6,16 +6,16 @@ use std::collections::HashSet;
 mod codes {
     sc_error::error_codes! {
     classes { GRAPH, POUR, }
-    DEMO_GRAPH_CYCLE as demo_graph_cycle(node, edge) => GRAPH, Error,
+    DEMO_GRAPH_CYCLE(node, edge) => GRAPH, Error,
         "graph has a cycle through {node}", "remove the edge {edge}";
-    DEMO_POUR_FAILED as demo_pour_failed() => POUR, Error, "pour failed", "";
-    DEMO_POUR_DETAIL as demo_pour_detail(detail) => POUR, Error, "{detail}", "see the log";
-    DEMO_NOTICE_SKIPPED as demo_notice_skipped(count) => GRAPH, Info,
+    DEMO_POUR_FAILED => POUR, Error, "pour failed", "";
+    DEMO_POUR_DETAIL(detail) => POUR, Error, "{detail}", "see the log";
+    DEMO_NOTICE_SKIPPED(count) => GRAPH, Info,
         "skipped {count} nodes ({count} total)", "";
-    DEMO_WARN_BRACES as demo_warn_braces(name) => POUR, Warning,
+    DEMO_WARN_BRACES(name) => POUR, Warning,
         "literal {{name}} is {name}", "use {{braces}}";
-    DEMO_PATH_INVALID as demo_path_invalid(path) => POUR, Error, "invalid path {path}", "";
-    DEMO_PATH_INVALID_STAGED as demo_path_invalid_staged(path) shares DEMO_PATH_INVALID
+    DEMO_PATH_INVALID(path) => POUR, Error, "invalid path {path}", "";
+    DEMO_PATH_INVALID_STAGED(path) shares DEMO_PATH_INVALID
         => GRAPH, Warning, "invalid staged path {path}", "restage",
         description = "Variant of DEMO_PATH_INVALID raised while staging.";
     }
@@ -136,7 +136,7 @@ fn undeclared_placeholder_renders_a_marker_instead_of_panicking() {
 }
 
 #[test]
-fn from_code_fills_the_detail_placeholder() {
+fn from_code_takes_the_complete_message() {
     let err = sc_error::Error::from_code(codes::DEMO_POUR_DETAIL, "free text {not_filled}");
     assert_eq!(err.message(), "free text {not_filled}");
     assert_eq!(err.fields().hints.pop().unwrap_or_default(), "see the log");
@@ -144,11 +144,22 @@ fn from_code_fills_the_detail_placeholder() {
 }
 
 #[test]
+fn from_code_never_shows_a_missing_value() {
+    for &code in codes::ALL.iter().chain(sc_error::standard::ALL) {
+        let err = sc_error::Error::from_code(code, "whole message");
+        assert_eq!(err.message(), "whole message");
+        assert!(!err.to_json().contains("<missing:"), "{code}");
+    }
+    let hintless = sc_error::Error::from_code(sc_error::standard::ERR_ARGUMENT, "bad");
+    assert!(hintless.fields().hints.is_empty());
+}
+
+#[test]
 fn every_row_renders_without_a_missing_marker() {
     for code in codes::ALL {
         let args: Vec<String> = code.params().iter().map(|p| format!("<{p}>")).collect();
         let args: Vec<sc_error::Arg> = args.into_iter().map(sc_error::Arg::display).collect();
-        let err = sc_error::Error::new(*code, args);
+        let err = sc_error::__private::error(*code, args);
         assert!(!err.message().contains("<missing:"), "{code}");
         assert!(
             !err.fields()
@@ -159,29 +170,6 @@ fn every_row_renders_without_a_missing_marker() {
             "{code}"
         );
     }
-}
-
-#[test]
-fn wire_check_accepts_only_dotted_upper_case_segments() {
-    let check = sc_error::__private::wire_valid;
-    for wire in ["A", "A_", "A1_B", "DEVICE.LOST", "A.B.C2"] {
-        assert!(check(wire), "{wire}");
-    }
-    for wire in [
-        "", ".", "A.", ".A", "A..B", "1A", "_A", "A.1", "A._", "a", "A.b", "A-B", "É",
-    ] {
-        assert!(!check(wire), "{wire}");
-    }
-}
-
-#[test]
-fn constructor_name_check_accepts_only_the_lower_cased_wire() {
-    let check = sc_error::__private::ctor_matches;
-    assert!(check("ERR_A_1", "err_a_1"));
-    assert!(!check("ERR_A_1", "err_a_2"));
-    assert!(!check("ERR_A", "err_a_1"));
-    assert!(!check("ERR_A", "ERR_A"));
-    assert!(check("", ""));
 }
 
 #[test]
