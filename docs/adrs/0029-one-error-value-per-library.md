@@ -579,6 +579,8 @@ them. The syntax, rules and measurements are in [the phase-ae design](../plans/p
 1. **Generator.** `error_codes!` is a procedural macro in a new crate, `sc-error-macros`, which depends on nothing outside
    the Rust toolchain. `sc-error` depends on it and on nothing else. Users depend on `sc-error` only. The two are
    released together.
+   Cargo may pair a newer generator of the same 0.x line with an older `sc-error`. So a generator release must work with
+   every published `sc-error` of that line. If it needs a new `__private` item, both crates move to the next 0.x version.
 2. **One declaration (D2).** A row is `NAME(params) => ...`. The constructor name is generated, so `as ctor` is gone.
 3. **Enum.** `enum Name;` in the declaration generates an enum with one variant per row and the row's parameters as fields. It
    is `Copy` and cannot allocate. `?` converts it to `Error`, and `Name::of(&error)` reads it back.
