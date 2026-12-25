@@ -43,11 +43,33 @@
       "manifest": {
         "schema": "sc-sha/manifest/v1",
         "nodes": [
-          { "source": { "kind": "local_path", "value": "root.md" }, "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a" },
-          { "source": { "kind": "local_path", "value": "child.md" }, "sha256": "2fa14f53e6b15cac9ac77846c7be87862c2a7e9ec0c6cea319db939317f126ed" }
+          {
+            "source": {
+              "kind": "local_path",
+              "value": "root.md"
+            },
+            "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a"
+          },
+          {
+            "source": {
+              "kind": "local_path",
+              "value": "child.md"
+            },
+            "sha256": "2fa14f53e6b15cac9ac77846c7be87862c2a7e9ec0c6cea319db939317f126ed"
+          }
         ],
         "edges": [
-          { "parent": { "kind": "local_path", "value": "root.md" }, "child": { "kind": "local_path", "value": "child.md" }, "occurrence": 0 }
+          {
+            "parent": {
+              "kind": "local_path",
+              "value": "root.md"
+            },
+            "child": {
+              "kind": "local_path",
+              "value": "child.md"
+            },
+            "occurrence": 0
+          }
         ]
       },
       "sha256": "80c55ea43eaa4c0453fe189c5aa0bbc1f523b8c66cc23ab990ec0356acd737ac"
@@ -57,7 +79,13 @@
       "manifest": {
         "schema": "v1",
         "nodes": [
-          { "source": { "kind": "local_path", "value": "root.md" }, "sha256": "not-a-digest" }
+          {
+            "source": {
+              "kind": "local_path",
+              "value": "root.md"
+            },
+            "sha256": "not-a-digest"
+          }
         ],
         "edges": []
       },
@@ -68,7 +96,13 @@
       "manifest": {
         "schema": "v1",
         "nodes": [
-          { "source": { "kind": "local_path", "value": "nested\\template.md" }, "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a" }
+          {
+            "source": {
+              "kind": "local_path",
+              "value": "nested\\template.md"
+            },
+            "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a"
+          }
         ],
         "edges": []
       },
@@ -76,12 +110,20 @@
     },
     {
       "name": "empty-schema",
-      "manifest": { "schema": "", "nodes": [], "edges": [] },
+      "manifest": {
+        "schema": "",
+        "nodes": [],
+        "edges": []
+      },
       "error_code": "SC_SHA_INVALID_MANIFEST"
     },
     {
       "name": "unsupported-schema",
-      "manifest": { "schema": "sc-sha/manifest/v2", "nodes": [], "edges": [] },
+      "manifest": {
+        "schema": "sc-sha/manifest/v2",
+        "nodes": [],
+        "edges": []
+      },
       "error_code": "SC_SHA_UNSUPPORTED_MANIFEST_SCHEMA"
     },
     {
@@ -89,8 +131,20 @@
       "manifest": {
         "schema": "v1",
         "nodes": [
-          { "source": { "kind": "url", "value": "https://example.test/root" }, "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a" },
-          { "source": { "kind": "url", "value": "https://example.test/root" }, "sha256": "2fa14f53e6b15cac9ac77846c7be87862c2a7e9ec0c6cea319db939317f126ed" }
+          {
+            "source": {
+              "kind": "url",
+              "value": "https://example.test/root"
+            },
+            "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a"
+          },
+          {
+            "source": {
+              "kind": "url",
+              "value": "https://example.test/root"
+            },
+            "sha256": "2fa14f53e6b15cac9ac77846c7be87862c2a7e9ec0c6cea319db939317f126ed"
+          }
         ],
         "edges": []
       },
@@ -101,13 +155,266 @@
       "manifest": {
         "schema": "v1",
         "nodes": [
-          { "source": { "kind": "local_path", "value": "root.md" }, "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a" }
+          {
+            "source": {
+              "kind": "local_path",
+              "value": "root.md"
+            },
+            "sha256": "53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a"
+          }
         ],
         "edges": [
-          { "parent": { "kind": "local_path", "value": "root.md" }, "child": { "kind": "local_path", "value": "missing.md" }, "occurrence": 0 }
+          {
+            "parent": {
+              "kind": "local_path",
+              "value": "root.md"
+            },
+            "child": {
+              "kind": "local_path",
+              "value": "missing.md"
+            },
+            "occurrence": 0
+          }
         ]
       },
       "error_code": "SC_SHA_UNKNOWN_EDGE_ENDPOINT"
+    }
+  ],
+  "item_cases": [
+    {
+      "name": "no-fields",
+      "fields_hex": [],
+      "sha256": "f6203c1ee32b5072c4607f101df9cd45affcd37dcc16bcd4154884cc48b1ec85"
+    },
+    {
+      "name": "one-empty-field",
+      "fields_hex": [
+        ""
+      ],
+      "sha256": "d95630fc992ab9ba77c6aae5ac2ba902aab492fcabdd2ce8dd0ff955952b97c1"
+    },
+    {
+      "name": "boundary-ab-c",
+      "fields_hex": [
+        "6162",
+        "63"
+      ],
+      "sha256": "9c308f80b44aacefb60f9c8eae50ea6db2ca7110caaff273a65629e86a8a2d76"
+    },
+    {
+      "name": "boundary-a-bc",
+      "fields_hex": [
+        "61",
+        "6263"
+      ],
+      "sha256": "a5e7846d28c7ea92f399eae1bd1dd23c61184e0f1eccf7a3bcb7d35fb537d055"
+    },
+    {
+      "name": "not-normalized-crlf",
+      "fields_hex": [
+        "67726f7570",
+        "74797065",
+        "7b2261223a317d0d0a"
+      ],
+      "sha256": "aaa3680682d5a991fa330bb932c3c01f118d98c6b818d3fd694d83bf3feefae5"
+    },
+    {
+      "name": "not-utf8",
+      "fields_hex": [
+        "ff00"
+      ],
+      "sha256": "090b93b80f435d98241a305ff63dc745f254f27ed7bf9cb402f9f1a7b7cd877a"
+    }
+  ],
+  "total_cases": [
+    {
+      "name": "empty",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [],
+      "total_hex": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "five-in-order",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "f6203c1ee32b5072c4607f101df9cd45affcd37dcc16bcd4154884cc48b1ec85"
+        },
+        {
+          "op": "add",
+          "item_sha256": "d95630fc992ab9ba77c6aae5ac2ba902aab492fcabdd2ce8dd0ff955952b97c1"
+        },
+        {
+          "op": "add",
+          "item_sha256": "9c308f80b44aacefb60f9c8eae50ea6db2ca7110caaff273a65629e86a8a2d76"
+        },
+        {
+          "op": "add",
+          "item_sha256": "a5e7846d28c7ea92f399eae1bd1dd23c61184e0f1eccf7a3bcb7d35fb537d055"
+        },
+        {
+          "op": "add",
+          "item_sha256": "aaa3680682d5a991fa330bb932c3c01f118d98c6b818d3fd694d83bf3feefae5"
+        }
+      ],
+      "total_hex": "bc31e90fdc3e4b41e003bd1f6857f3118021be611989a7d1beb3ff293d8e7cf6"
+    },
+    {
+      "name": "five-reversed",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "aaa3680682d5a991fa330bb932c3c01f118d98c6b818d3fd694d83bf3feefae5"
+        },
+        {
+          "op": "add",
+          "item_sha256": "a5e7846d28c7ea92f399eae1bd1dd23c61184e0f1eccf7a3bcb7d35fb537d055"
+        },
+        {
+          "op": "add",
+          "item_sha256": "9c308f80b44aacefb60f9c8eae50ea6db2ca7110caaff273a65629e86a8a2d76"
+        },
+        {
+          "op": "add",
+          "item_sha256": "d95630fc992ab9ba77c6aae5ac2ba902aab492fcabdd2ce8dd0ff955952b97c1"
+        },
+        {
+          "op": "add",
+          "item_sha256": "f6203c1ee32b5072c4607f101df9cd45affcd37dcc16bcd4154884cc48b1ec85"
+        }
+      ],
+      "total_hex": "bc31e90fdc3e4b41e003bd1f6857f3118021be611989a7d1beb3ff293d8e7cf6"
+    },
+    {
+      "name": "add-then-remove",
+      "start_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "9c308f80b44aacefb60f9c8eae50ea6db2ca7110caaff273a65629e86a8a2d76"
+        },
+        {
+          "op": "remove",
+          "item_sha256": "9c308f80b44aacefb60f9c8eae50ea6db2ca7110caaff273a65629e86a8a2d76"
+        }
+      ],
+      "total_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "replace-one",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "f6203c1ee32b5072c4607f101df9cd45affcd37dcc16bcd4154884cc48b1ec85"
+        },
+        {
+          "op": "add",
+          "item_sha256": "d95630fc992ab9ba77c6aae5ac2ba902aab492fcabdd2ce8dd0ff955952b97c1"
+        },
+        {
+          "op": "remove",
+          "item_sha256": "d95630fc992ab9ba77c6aae5ac2ba902aab492fcabdd2ce8dd0ff955952b97c1"
+        },
+        {
+          "op": "add",
+          "item_sha256": "9c308f80b44aacefb60f9c8eae50ea6db2ca7110caaff273a65629e86a8a2d76"
+        }
+      ],
+      "total_hex": "9250cb9f9775fd627a701b9ecc4ab7b362c7448e96c6af47bb9eaeb4b33c19fb"
+    },
+    {
+      "name": "same-item-twice",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "f6203c1ee32b5072c4607f101df9cd45affcd37dcc16bcd4154884cc48b1ec85"
+        },
+        {
+          "op": "add",
+          "item_sha256": "f6203c1ee32b5072c4607f101df9cd45affcd37dcc16bcd4154884cc48b1ec85"
+        }
+      ],
+      "total_hex": "ec40783dc656a0e588c0fe203bf39a8b5ff9a6fb982d79a82a9109989163d90a"
+    },
+    {
+      "name": "add-wraps",
+      "start_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      ],
+      "total_hex": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "remove-wraps",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "remove",
+          "item_sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      ],
+      "total_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "name": "short-total",
+      "start_hex": "00000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+        }
+      ],
+      "error_code": "SC_SHA_INVALID_DIGEST"
+    },
+    {
+      "name": "bad-item",
+      "start_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "steps": [
+        {
+          "op": "add",
+          "item_sha256": "zz"
+        }
+      ],
+      "error_code": "SC_SHA_INVALID_DIGEST"
+    }
+  ],
+  "set_cases": [
+    {
+      "name": "empty-set",
+      "header_hex": [],
+      "total_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sha256": "e7804b9992dafe16019fb292416267f52fee1494cc5e12922bad49f6d8bb8059"
+    },
+    {
+      "name": "five-items",
+      "header_hex": [
+        "7631",
+        "636f6c6c656374696f6e"
+      ],
+      "total_hex": "bc31e90fdc3e4b41e003bd1f6857f3118021be611989a7d1beb3ff293d8e7cf6",
+      "sha256": "51e454ec09dac22348c3115269738abc0fb21574694c75fbee26a30275ed6aa1"
+    },
+    {
+      "name": "header-with-count",
+      "header_hex": [
+        "7631",
+        "0000000000000005"
+      ],
+      "total_hex": "bc31e90fdc3e4b41e003bd1f6857f3118021be611989a7d1beb3ff293d8e7cf6",
+      "sha256": "f02bae3424a7c7ea304b3d0eb982a0232286b9a42cfbb8c8992a4cae33ce397f"
+    },
+    {
+      "name": "long-total",
+      "header_hex": [],
+      "total_hex": "000000000000000000000000000000000000000000000000000000000000000000",
+      "error_code": "SC_SHA_INVALID_DIGEST"
     }
   ]
 }
