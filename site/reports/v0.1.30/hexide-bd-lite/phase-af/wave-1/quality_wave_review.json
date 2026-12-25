@@ -1,0 +1,9 @@
+{
+ "reviewer": "quality-mgr@sc-compose",
+ "mode": "conservative",
+ "frozen_head": "815e79c65147c9dd55c0c6cee66dbce525c27991",
+ "scope": ["1394ff7979f662f3b0e8d1c4aa381c87d644ed0d..815e79c65147c9dd55c0c6cee66dbce525c27991: sc-error trial fixes (hints, #[detail], generator name clashes). PASS, 0 findings."],
+ "crates": [{"crate":"sc-error","lines":1137,"limit":1000},{"crate":"sc-error-macros","lines":959,"limit":1000}],
+ "net_line_delta": 0,
+ "findings": []
+}
