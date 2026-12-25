@@ -8,13 +8,14 @@
  "compose_variables": {
   "phase": "ad",
   "waves": [
-   "1"
+   "1",
+   "2"
   ],
   "phase_lead": "team-lead",
   "qa": "quality-mgr",
   "architect": "arch-comp",
   "final_wave_beads": [
-   "comp-phase-ad.wave1_end-hexide_wave_report"
+   "comp-phase-ad.wave2_end-hexide_wave_report"
   ],
   "integration_branch": "integrate/phase-ad",
   "base_commit": "@BASE@"
@@ -26,6 +27,11 @@
   {
    "from": "step:land_stack",
    "to": "bead:comp-phase-ad.wave1_end-hexide_wave_report",
+   "type": "blocks"
+  },
+  {
+   "from": "step:land_stack",
+   "to": "bead:comp-phase-ad.wave2_end-hexide_wave_report",
    "type": "blocks"
   }
  ],
