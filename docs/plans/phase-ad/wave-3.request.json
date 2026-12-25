@@ -1,0 +1,47 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ad-3.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ad",
+  "wave": "3",
+  "branch": "wave/phase-ad-3",
+  "base_commit": "4eec6de4c8894042ff502c7d4d3a9cfe1e7cf942",
+  "parent_branch": "integrate/phase-ad",
+  "trunk": "integrate/phase-ad",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "id": "bare_cr_vector",
+    "module": "bindings/sc-sha-go",
+    "title": "Add the bare CR vector that #1320 asks for",
+    "line_budget": 0,
+    "stage": "fix",
+    "description": "Finding comp-phase-ad.12. The hash code is correct; do not change any production code. ROOT CAUSE: issue 1320 asked for a shared vector with a bare CR and a CRLF inside a field, and the file has only a CRLF. FIX: in bindings/sc-sha-go/testdata/conformance-v1.json add one entry to item_cases, directly after not-normalized-crlf: name not-normalized-bare-cr, fields_hex with the single value 610d620d0a63 (the bytes a CR b CR LF c), sha256 a34d6cf0a33dbcf0cfd4120a3c606d66dbade432761cdcd2f3e42e7d41f1d68b. The expected value was calculated outside this repository from the framing in ADR-0018, by a script that also reproduces the six existing item vectors. If any binding disagrees with it, stop and report; do not change the value. For comparison, the wrong result with line breaks normalised would be 0c207844cab09c35cc99855566f9b4263ee3146bc85e39829f4840b03baafe42. TESTS: no new test code; the Rust, Python, Go and C# tests all loop over item_cases in this one file. C# has no local requirement: the C# Package run on the wave PR covers it on six platforms, and its log must show 35 passed instead of 34. REPORT: each command with its exit code and counts.",
+    "paths": "bindings/sc-sha-go/testdata/conformance-v1.json",
+    "commands": "cargo test -p sc-sha -p sc-sha-go; build the sc-sha wheel with maturin and install it in a virtual environment; python3 -m pytest bindings/sc-sha-python/tests; just lint",
+    "dev": ""
+   },
+   {
+    "id": "changelog_gaps",
+    "module": "CHANGELOG.md",
+    "title": "Name every user-visible change of 1.11.0 in the changelog",
+    "line_budget": 0,
+    "stage": "fix",
+    "description": "Finding comp-phase-ad.13. The Unreleased section of CHANGELOG.md does not mention several changes users will see in the next release. FIX: edit CHANGELOG.md only. The exact text and where each line goes are in the first comment on this bead; use it word for word. Every statement in it was checked by running the build at 4eec6de4 beside sc-compose 1.9.0, or against ADR-0026 D13, FR-8b and FR-14. If a line looks wrong, report it here instead of rewording it. Do not touch released sections or existing Unreleased entries. TESTS: none. REPORT: each command with its exit code.",
+    "paths": "CHANGELOG.md",
+    "commands": "git diff --stat; just lint",
+    "dev": ""
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ad",
+ "ref": "wave3",
+ "relations": [],
+ "pour_authorization": "CreatePersistentBeads"
+}
