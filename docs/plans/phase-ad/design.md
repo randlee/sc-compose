@@ -317,7 +317,7 @@ Readers must ignore keys they do not know. Groups are not in the catalog; nothin
 
 **Compatibility statement (to go in the README):**
 
-> `sc-error` is not yet 1.0. Within 0.2.x, code that compiles against 0.2.0 keeps compiling, apart from the minimum
+> `sc-error` 0.2 is a pre-1.0 release. Within 0.2.x, code that compiles against 0.2.0 keeps compiling, apart from the minimum
 > Rust version: a 0.2.x release may add functions, macro clauses, parameter types and optional JSON keys, and it does
 > not change the text of a standard code, the meaning of a JSON key, or the rule that codes are equal when their text
 > is equal. `Error` stays at 64 bytes or less on 64-bit targets, and creating, cloning and dropping an error with up to

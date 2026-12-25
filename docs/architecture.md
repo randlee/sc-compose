@@ -113,14 +113,14 @@ validation behavior.
 ### 3.4 `sc-sha`
 
 `sc-sha` is the standalone pure-computation crate for content and composition
-identity. It owns the two published hash operations and their input
+identity, and for order-independent sets of items. It owns the published hash operations and their input
 validation/encoding contracts; it has no filesystem, template, CLI, or ATM
 behavior.
 
 ### 3.5 `bindings/sc-sha-go`
 
-`bindings/sc-sha-go` is the generated UniFFI Go adapter for the two public
-`sc-sha` operations. It owns Go-facing generated types, CGo/native artifact
+`bindings/sc-sha-go` is the generated UniFFI Go adapter for the public
+`sc-sha` operations. Its interface file and native library also serve C# (3.5a). It owns Go-facing generated types, CGo/native artifact
 selection, and Go consumer packaging. It depends only on `sc-sha`; it does not
 depend on `sc-composer`, `sc-compose`, the Python adapter, or ATM/runtime code.
 The adapter follows [ADR-0020: Generated Go Binding Strategy](adrs/0020-generated-go-binding-strategy.md),
@@ -157,6 +157,15 @@ date is darwin/arm64 only. The other five coordinates are covered by the Python
 fixture tests plus `cargo check`; the Linux `-lpthread` and Windows static link
 libraries are therefore not executed in CI or in manual preflight until a host
 of that coordinate runs the Go test.
+
+### 3.5a `bindings/sc-sha-csharp`
+
+The C# package `ScSha`: generated source, one compiler-support file for
+`netstandard2.1`, and the native library of `bindings/sc-sha-go` for six
+targets under `runtimes/`. It has no Rust crate and no package dependencies.
+`.github/workflows/csharp-package.yml` builds and tests it;
+`nuget-publish.yml` publishes it. Both belong to this repository, not to the
+`sc-publish` kit. See ADR-0020 section 5a and FR-25.5.
 
 ### 3.6 `sc-composer-beads`
 

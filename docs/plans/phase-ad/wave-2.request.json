@@ -1,0 +1,108 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ad-2.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ad",
+  "wave": "2",
+  "branch": "wave/phase-ad-2",
+  "base_commit": "06d0d30cd73612512710b5e9241b019b640454c5",
+  "parent_branch": "wave/phase-ad-1",
+  "trunk": "integrate/phase-ad",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "id": "set_hash",
+    "module": "crates/sc-sha",
+    "title": "Land item, set and total hashes in sc-sha (#1320)",
+    "line_budget": 0,
+    "description": "The code is written and its vectors pass. Merge it; do not write it again. SOURCE: local branch scratch/phase-ad-sc-sha at commit 0d2bf58045124809ee42f5034d65ce2b485a421a in this repository (worktree sc-compose-worktrees/scratch/phase-ad-sc-sha), one commit on top of the sc-error source that wave 1 merged. TASKS: (1) In the wave worktree run git merge --no-ff 0d2bf58045124809ee42f5034d65ce2b485a421a. No conflict is expected; if there is one, stop and report it here. (2) Add tests in crates/sc-sha/tests/set_identity.rs, with no new dependency: any order gives the same total; add then remove restores it; remove(old) then add(new) equals a total built from scratch; an item added twice differs from once and removing it once undoes one; adding one to a total of all 0xff bytes gives zero and removing one from zero gives all 0xff; the field lists (ab, c), (a, bc) and (abc) give three different item hashes; CRLF is not normalised; the item and set hashes of the same fields differ; to_hex and from_hex round-trip for both new types and from_hex refuses 63, 65 and non-hex characters. Copy two expected digests from the shared vector file as literals. (3) Extend bindings/sc-sha-go/tests/conformance.rs to run item_cases, total_cases and set_cases of testdata/conformance-v1.json, including the three error cases. (4) In boundaries/sc-sha/shared-library.toml set facade and roots to calculate_hash, calculate_composition_hash, calculate_item_hash, calculate_set_hash, SetTotal. In boundaries/sc-sha-go/go-adapter.toml and boundaries/sc-sha-python/python-adapter.toml set them to calculate_hash, calculate_composition_hash, calculate_item_hash, empty_set_total, add_to_set_total, remove_from_set_total, calculate_set_hash. No production Rust is added in this bead beyond the merge. RECORDS: ADR-0018 amendment 2026-12-24; requirements 3.1b. CONTRACT: docs/plans/phase-ad/sc-sha-set-identity.md; signatures, bytes hashed and error codes there are final. REPORT: merge commit, each command with exit code and counts.",
+    "paths": "crates/sc-sha; bindings/sc-sha-go/src; bindings/sc-sha-go/tests/conformance.rs; bindings/sc-sha-go/testdata; bindings/sc-sha-go/uniffi.toml; boundaries/sc-sha; boundaries/sc-sha-go; boundaries/sc-sha-python; and the merged files under bindings/sc-sha-csharp",
+    "commands": "cargo test --workspace; python3 scripts/generate_sc_sha_scaffolding.py --mode check; cargo +1.94.1 check -p sc-sha -p sc-sha-go --locked --ignore-rust-version; just lint",
+    "dev": ""
+   },
+   {
+    "id": "python_set_hash",
+    "module": "bindings/sc-sha-python",
+    "title": "Expose the set identity operations in the sc-sha Python package (#1320)",
+    "line_budget": 95,
+    "needs": [
+     "set_hash"
+    ],
+    "description": "Add five functions to bindings/sc-sha-python/src/lib.rs, exported by python/sc_sha/__init__.py and typed in __init__.pyi: calculate_item_hash(fields: Sequence[bytes]) -> dict[str, str] with kind item; empty_set_total() -> bytes; add_to_set_total(total: bytes, item_sha256: str) -> bytes; remove_from_set_total(total: bytes, item_sha256: str) -> bytes; calculate_set_hash(header: Sequence[bytes], total: bytes) -> dict[str, str] with kind set. The dict shape matches calculate_hash. DESIGN: one helper that extracts Vec of PyBytes and one that turns bytes into a SetTotal; both give ScShaError through the existing error function. A value of the wrong type (a str field, a str total, an int item) gives SC_SHA_INVALID_INPUT. A total that is not 32 bytes and an item that is not 64 hexadecimal characters give SC_SHA_INVALID_DIGEST; take the code from ShaError::InvalidDigestHex.code(), do not write it again. One helper builds the result dict for all four hash functions; use it in the two existing functions too. TESTS in tests/test_compatibility.py: run item_cases, total_cases and set_cases of the shared vector file, the wrong-type cases above, and that a bytearray or memoryview field is refused the same way as other wrong types. README: one short section with the replace-one-item example and this warning: the identity is for honest data such as cache and storage keys; do not use it for security or where an untrusted party chooses the items. The docstring of calculate_set_hash says the same. CONTRACT: docs/plans/phase-ad/sc-sha-set-identity.md; signatures, bytes hashed and error codes there are final. REPORT: each command with exit code and counts.",
+    "paths": "bindings/sc-sha-python",
+    "commands": "cargo test -p sc-sha-python; build the wheel with maturin and install it in a virtual environment; python3 -m pytest bindings/sc-sha-python/tests; just lint",
+    "dev": ""
+   },
+   {
+    "id": "go_set_hash",
+    "module": "bindings/sc-sha-go",
+    "title": "Regenerate the sc-sha Go module with the set identity operations (#1320)",
+    "line_budget": 0,
+    "needs": [
+     "set_hash"
+    ],
+    "description": "The interface file already has the operations. TASKS: (1) Run just generate-sc-sha-go with uniffi-bindgen-go v0.7.1+v0.31.0 and commit bindings/sc-sha-go/go/sc_sha_go/sc_sha_go.go and sc_sha_go.h unchanged. Go gains CalculateItemHash, EmptySetTotal, AddToSetTotal, RemoveFromSetTotal and CalculateSetHash. (2) Extend go/sc_sha_go/conformance_test.go to run item_cases, total_cases and set_cases of the shared vector file, including the error cases by code. (3) In tests/consumer-module/main.go also build a total from one item and print the set hash, and compare it with a digest from the vector file, so the released bundle test covers a new operation. (4) README.md and docs/integrations/sc-sha-go.md: list the operations, show replacing one item, and give this warning: the identity is for honest data such as cache and storage keys; do not use it for security or where an untrusted party chooses the items. CONTRACT: docs/plans/phase-ad/sc-sha-set-identity.md; signatures, bytes hashed and error codes there are final. Run just prepare-sc-sha-go-native before go test. REPORT: each command with exit code and counts.",
+    "paths": "bindings/sc-sha-go/go; bindings/sc-sha-go/tests/consumer-module; bindings/sc-sha-go/README.md; docs/integrations/sc-sha-go.md",
+    "commands": "just generate-sc-sha-go check; just prepare-sc-sha-go-native; cd bindings/sc-sha-go && go test ./...; python3 bindings/sc-sha-go/tests/test_release_layout.py; python3 bindings/sc-sha-go/tests/test_clean_archive.py; just check-sc-sha-go-cross; just lint",
+    "dev": ""
+   },
+   {
+    "id": "csharp_package",
+    "module": "bindings/sc-sha-csharp",
+    "title": "Build and test the ScSha C# package on six platforms (#1320)",
+    "line_budget": 0,
+    "needs": [
+     "set_hash"
+    ],
+    "description": "The merge in set_hash brings bindings/sc-sha-csharp: generated source, IsExternalInit.cs, ScSha.csproj, README and a test program that passes all vectors on macOS. Do not edit the generated file. TASKS: (1) Rewrite tests/Program.cs readably, one method per case group, same behaviour: print failures and counts, exit 1 on any failure, exit 1 when a case group is missing or empty. (2) Let tests/Vectors.csproj take the library in two ways: with property PackageVersion set, a PackageReference to ScSha of that version; otherwise the ProjectReference with LibraryFramework as now. (3) Add to the Justfile the recipe generate-sc-sha-csharp with modes write and check, shaped like generate-sc-sha-go: uniffi-bindgen-cs --no-format --config bindings/sc-sha-go/uniffi.toml --out-dir bindings/sc-sha-csharp/Generated bindings/sc-sha-go/src/sc_sha_go.udl. (4) Add .github/workflows/csharp-package.yml named C# Package. Triggers: workflow_call with optional string inputs version and candidate_sha (the kit passes both; when candidate_sha is given, fail unless git rev-parse HEAD equals it; when version is given, fail unless it equals the workspace version, with or without a leading v), workflow_dispatch, and pull_request with paths crates/sc-sha/**, bindings/sc-sha-go/src/**, bindings/sc-sha-go/uniffi.toml, bindings/sc-sha-go/testdata/**, bindings/sc-sha-csharp/** and the workflow file. permissions contents read. The package version is always the workspace version in Cargo.toml. JOBS: native, fail-fast false, one runner per target: win-x64 windows-latest x86_64-pc-windows-msvc; win-arm64 windows-11-arm aarch64-pc-windows-msvc; linux-x64 ubuntu-latest x86_64-unknown-linux-gnu; linux-arm64 ubuntu-24.04-arm aarch64-unknown-linux-gnu; osx-x64 macos-15-intel x86_64-apple-darwin; osx-arm64 macos-15 aarch64-apple-darwin. Each builds sc-sha-go --release --locked with Rust 1.101.0 and uploads the cdylib (sc_sha_go.dll, libsc_sha_go.so, libsc_sha_go.dylib). Linux builds with cargo zigbuild for the target with suffix .2.17; Windows sets RUSTFLAGS to -C target-feature=+crt-static. pack, needs native, ubuntu-latest: install uniffi-bindgen-cs with cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag v0.11.1+v0.31.0 --locked (cached by tag), run just generate-sc-sha-csharp check, place each library in runtimes/RID/native, fail unless all six are there and not empty, dotnet pack with the version, upload the one nupkg as artifact scsha-nupkg. vectors, needs pack, fail-fast false, the same six runners: set up .NET 10.0.x; add the downloaded folder as a package source; run the vectors (a) with the package on net10.0, (b) with the package published as Native AOT for the RID, (c) with LibraryFramework netstandard2.1 and the native library taken from the package. All three must pass. (5) README of the package: operations, targets, six platforms, no Alpine Linux (musl), and the warning that the identity is for honest data and not for security. (6) Keep bindings/sc-sha-csharp free of package dependencies in ScSha.csproj. If a runner shows a real defect, fix it here and say so. RECORDS: ADR-0020 section 5a, FR-25.5. CONTRACT: docs/plans/phase-ad/sc-sha-set-identity.md; signatures, bytes hashed and error codes there are final. REPORT: link to the workflow run with all six vectors jobs, and the three counts from the Windows x64 log.",
+    "paths": "bindings/sc-sha-csharp; .github/workflows/csharp-package.yml; Justfile",
+    "commands": "just generate-sc-sha-csharp check; dotnet run the vectors for netstandard2.1 and net10.0 on this host; go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/csharp-package.yml; just lint; after the push, a green C# Package run on the wave pull request",
+    "dev": ""
+   },
+   {
+    "id": "nuget_publish",
+    "module": "release",
+    "title": "Publish ScSha to NuGet after a passing six-platform run (#1320)",
+    "line_budget": 0,
+    "needs": [
+     "csharp_package"
+    ],
+    "description": "TASKS: (1) Add .github/workflows/nuget-publish.yml named NuGet Publish, workflow_dispatch with required input tag (form v1.2.3). Job check: fail unless the run was started on that tag (github.ref equals refs/tags/ plus the tag) and the tag without v equals the workspace version, and a published GitHub Release exists for it. Job package, needs check: uses ./.github/workflows/csharp-package.yml. Job publish, needs package, environment nuget, permissions id-token write and contents read: download artifact scsha-nupkg, sign in with NuGet/login@v1 (id login, input user from secrets.NUGET_USER), then dotnet nuget push of the one nupkg with --api-key from steps.login.outputs.NUGET_API_KEY, --source https://api.nuget.org/v3/index.json and --skip-duplicate so a repeated run is safe. Because publish needs package, and package needs every vectors job, a failed or skipped Windows x64 run stops the publish; do not add an if condition or continue-on-error anywhere on that path. This is the owner condition of 2026-12-24. (2) Add a test under .github/scripts/tests that parses both workflows and checks exactly that: publish needs package; the called workflow has a vectors row for win-x64 that needs pack; no job or step on the path has continue-on-error, and no job has an if. Use the YAML parser the existing workflow tests there use. (3) In release/sc-publish-install.json add to preflight_workflows the entry id csharp-package, description C# package built and tested on six platforms, uses ./.github/workflows/csharp-package.yml. Regenerate with the sc-publish installer at the revision in sc_publish_pin, as docs/publishing.md says; never edit release-preflight.yml or publish-artifacts.toml by hand, and take no other kit change. (4) docs/release-checklist.md: add the NuGet step to Post-GitHub-Release Channel Dispatch and its check to Post-Publish Verification. docs/publishing.md: add the ScSha package, trusted publishing (no stored key), the nuget environment with secret NUGET_USER, and the policy fields: repository randlee/sc-compose, workflow nuget-publish.yml, environment nuget. Do not create accounts, environments or secrets, and do not run the publish. RECORDS: FR-25.5. CONTRACT: docs/plans/phase-ad/sc-sha-set-identity.md; signatures, bytes hashed and error codes there are final. REPORT: each command with exit code and counts, and the diff of the regenerated kit files.",
+    "paths": ".github/workflows/nuget-publish.yml; .github/workflows/release-preflight.yml (generated); .github/scripts/tests; release/sc-publish-install.json; release/publish-artifacts.toml (generated); docs/release-checklist.md; docs/publishing.md",
+    "commands": "python3 -m pytest .github/scripts/tests; go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/nuget-publish.yml .github/workflows/release-preflight.yml; just lint",
+    "dev": ""
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ad",
+ "ref": "wave2",
+ "relations": [
+  {
+   "from": "step:wave_pr",
+   "to": "bead:comp-phase-ad.wave1-land_sc_error",
+   "type": "blocks"
+  },
+  {
+   "from": "step:wave_pr",
+   "to": "bead:comp-phase-ad.1",
+   "type": "blocks"
+  },
+  {
+   "from": "step:set_hash",
+   "to": "bead:comp-phase-ad.wave1-land_sc_error",
+   "type": "blocks"
+  },
+  {
+   "from": "step:set_hash",
+   "to": "bead:comp-phase-ad.1",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

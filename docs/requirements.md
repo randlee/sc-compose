@@ -72,6 +72,17 @@ source drift, native artifact selection, conformance vectors, and an
 independent Go consumer. The adapter MUST depend only on `sc-sha` and MUST NOT
 add ATM, resolver, filesystem, or duplicate hash logic.
 
+### 3.1b Set identity and the C# package (#1320)
+
+- `sc-sha` MUST give a set of items one identity that does not depend on their
+  order and can be updated from one changed item. Contract: ADR-0018,
+  amendment of 2026-12-24.
+- The documentation of every adapter MUST say that this identity is not for security.
+- Rust, Python, Go and C# MUST expose every `sc-sha` operation and pass the
+  same vector file.
+- The C# package MUST be usable from `netstandard2.1` and `net10.0`, and from a
+  trimmed Native AOT program.
+
 ### 3.1 ATM Independence
 
 This repository is intentionally independent from ATM and any other orchestration
@@ -1681,6 +1692,14 @@ consumer; expired/missing evidence fails closed.
 Governing decision: [ADR-0025](adrs/0025-platform-delivery-and-python-abi.md).
 These requirements record the user's platform, Python-floor and
 integration-only matrix rulings; they do not assert implementation completion.
+
+FR-25.5: Deliver the C# package `ScSha` on NuGet, with the native library for the
+same six targets in one package (owner decision, 2026-12-24). It is a sixth
+family and is not one of the 30 cells above. Each target builds the library and
+runs the shared vectors on its own runner. **No version is published unless the
+vectors passed on Windows x64**, and on the other five, in the same workflow
+run. This check is small, so it also runs on a pull request that changes the hash
+crate or an adapter; FR-25.4 does not restrict it.
 
 ### FR-24: Advanced Beads Pour
 

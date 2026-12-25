@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted; amended 2026-12-24 (set identity and the C# adapter, #1320).
 
 ## Context
 
@@ -65,6 +65,31 @@ unrelated hashing consumers outside this repo's own CLI/bindings.
   in [`docs/phase-M/phase-M-plan.md`](../phase-M/phase-M-plan.md) and its sprint
   docs. This ADR records the ownership/boundary decision, not the
   implementation plan.
+
+### Amendment, 2026-12-24: set identity and a C# adapter (#1320)
+
+`sc-sha` gains three operations, so the "exactly two" above no longer holds:
+
+- `calculate_item_hash` hashes a list of byte fields, exactly as given.
+- `SetTotal` is the sum of item hashes modulo 2^256. Digests and totals are
+  big-endian unsigned integers. `add` and `remove` are inverses, so one item is
+  replaced without reading the others.
+- `calculate_set_hash` hashes header fields and a total.
+
+Both hashes use the length-delimited framing of `calculate_composition_hash`,
+with the domains `sc-sha/item/v1` and `sc-sha/set/v1`.
+
+The caller owns the canonical form of a field, the number of items and
+duplicates: adding an item twice counts it twice. A caller that wants the
+number of items covered passes it as a header field.
+
+**A sum of hashes is an identity for honest data, not a security measure**
+(owner decision, 2026-12-24: 256 bits, with this warning in the documentation).
+It must not be used where an untrusted party chooses the items.
+
+A C# adapter, `bindings/sc-sha-csharp`, joins the Python and Go ones
+(ADR-0020). Every adapter exposes every operation and passes the one vector file,
+`bindings/sc-sha-go/testdata/conformance-v1.json`.
 
 ### `CLAUDE.md` amendment
 
