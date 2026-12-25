@@ -1,0 +1,130 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "frozen_head": "0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b",
+  "scope": [
+    "crates/sc-error-macros",
+    "crates/sc-error/src",
+    "crates/sc-composer/src",
+    "crates/sc-composer-beads/src",
+    "crates/sc-compose-config/src",
+    "crates/sc-compose/src/main.rs",
+    "boundaries/sc-error-macros",
+    "boundaries/sc-error"
+  ],
+  "crates": [
+    {
+      "crate": "crates/sc-error-macros",
+      "lines": 850,
+      "limit": 1000
+    },
+    {
+      "crate": "crates/sc-error",
+      "lines": 1138,
+      "limit": 1000
+    }
+  ],
+  "net_line_delta": 774,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "file": "crates/sc-error-macros/src/emit.rs",
+      "line": 168,
+      "evidence": "\"shares\",\n            fill(\n                if row.shares.is_some() {\n                    \"true\"\n                } else {\n                    \"false\"\n                },\n                &[],\n            ),",
+      "rule": "default 13 / excess: over-general path (a template parse just to make one bool token)",
+      "fix": "Build the token directly, for example (\"shares\", TokenTree::Ident(Ident::new(if row.shares.is_some() {\"true\"} else {\"false\"}, Span::call_site())).into()), or emit `$c::__private::...` with the bool computed by `.is_some()` in a one-line helper. Estimated lines removed: 7.",
+      "bead": null
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "file": "crates/sc-error-macros/src/emit.rs",
+      "line": 387,
+      "evidence": "let param = row\n                    .params\n                    .iter()\n                    .find(|param| param.name.to_string() == *name);\n                written.extend(param.map(|p| fill(\"$n,\", &[(\"n\", ident(&p.name))])));",
+      "rule": "excess: a guard against something parse already prevents (template() rejects any name that is not a parameter)",
+      "fix": "Look the parameter up without the Option path (parse has already guaranteed it exists), or store the parameter index in Piece::Name at parse time so format() reads it directly. Estimated lines removed: 4.",
+      "bead": null
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "file": "crates/sc-error-macros/src/parse.rs",
+      "line": 215,
+      "evidence": "let known: Vec<_> = classes.iter().map(|(known, _)| known.to_string()).collect();",
+      "rule": "duplicated: the 'unknown name; it has: a, b' message is built twice (class() line 215 and template() lines 426-431)",
+      "fix": "Add one helper, fn unknown(span, what, known: impl Iterator<Item=String>) -> Fault, and call it from both places. Estimated lines removed: 5.",
+      "bead": null
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "file": "crates/sc-error-macros/src/emit.rs",
+      "line": 9,
+      "evidence": "let parsed = template.parse().unwrap_or_default();",
+      "rule": "not hardened: a guard hides a failure instead of returning it (errors as values)",
+      "fix": "If a template string does not parse, return a Fault (fill returns Result, and emit::table already returns Result<_, Fault>). Otherwise a broken template quietly expands to nothing, and the only symptom is a confusing error far from the cause. The templates are constants, so a single unit test that parses every template constant (ROW, ERRORS and the inline ones) does the same job without adding production lines.",
+      "bead": null
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "file": "crates/sc-error-macros/src/emit.rs",
+      "line": 163,
+      "evidence": "(\"ctor\", renamed(&row.name, &name.to_ascii_lowercase())),",
+      "rule": "defect / D11.5: report the mistake as a compile error at the wrong token",
+      "fix": "A code named after a keyword (MATCH, TYPE, LOOP, MOVE, SELF and so on) generates `pub fn match(...)`, and the error points at the generated code instead of the row. In parse::row, reject a name whose lowercase form is a Rust keyword, with the message at the name token, or emit a raw identifier (Ident::new_raw). The same applies to variant() at line 58: names such as `AB` and `AB_` both become `Ab` and collide. Reject a duplicate variant name at the second row.",
+      "bead": null
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "file": "crates/sc-error-macros/src/parse.rs",
+      "line": 179,
+      "evidence": "let Some(body) = reader.tokens.next() else {\n            return reader.fail(\"an attribute\");\n        };\n        attributes.extend([TokenTree::Punct(hash), body]);",
+      "rule": "D11.5: compile errors at the wrong token",
+      "fix": "Accept only a Bracket group after `#` (use reader.group(Delimiter::Bracket) semantics). Any other token is a parse Fault at that token. Without this, `#foo` reaches rustc as a confusing error in the expansion. Adds about 1 line.",
+      "bead": null
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "file": "crates/sc-error/src/macros.rs",
+      "line": 175,
+      "evidence": "pub(crate) const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {",
+      "rule": "in the wrong module: leftover from the macro_rules placeholder check. The generator now checks placeholders, and only fill.rs, error.rs and group.rs (is_name, line 202) use these",
+      "fix": "Move next_placeholder into fill.rs and is_name into group.rs, and drop them from the `macros::private` module, whose stated purpose is macro expansion support. No net line change; macros.rs keeps only expansion support.",
+      "bead": null
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "file": "crates/sc-error/src/macros.rs",
+      "line": 119,
+      "evidence": "pub fn error(code: Code, args: impl IntoIterator<Item = Arg>) -> Error {\n        Error::new(code, args)\n    }",
+      "rule": "excess: a pass-through wrapper",
+      "fix": "Give Error::new #[doc(hidden)] pub visibility under the private path, or move the body of Error::new into private::error and delete the forwarder, so that there is one constructor path. D11.6 only requires that Error::new is not public API. Estimated lines removed: 4.",
+      "bead": null
+    },
+    {
+      "id": "F9",
+      "severity": "question",
+      "file": "crates/sc-error/src/check.rs",
+      "line": 33,
+      "evidence": "if seen.insert(wire) == code.shares_wire() {",
+      "rule": "default 13 / provided already: within one declaration the generator now rejects duplicate wire text and a `shares` that names no earlier row at compile time (parse.rs code_text lines 249-271)",
+      "fix": "Confirm that a record still requires the runtime duplicate_wires check for sets that span several declarations (for example error_group! over codes from more than one crate). If no record does, delete check.rs (about 50 production lines). If one does, narrow the doc comment to the cross-declaration case.",
+      "bead": null
+    },
+    {
+      "id": "F10",
+      "severity": "medium",
+      "file": "crates/sc-error/src",
+      "line": 1,
+      "evidence": "src/error.rs 366, src/macros.rs 163, src/field.rs 114, src/row.rs 128, src/arg.rs 83 ... (1138 non-blank non-comment lines excluding standard.rs)",
+      "rule": "growth: crate over the sc-lint max_production_lines = 1000 with no per-crate budget",
+      "fix": "Measure with sc-lint line-counts at 0ad20f2f. If the crate is over, apply F7, F8 and F9, and send the overage to the reviewer for a ruling, as the overage rule requires. Note that ADR-0029 says sc-error is counted outside the repository. This count is a raw estimate that includes cfg(test) code, so treat it as unconfirmed.",
+      "bead": null
+    }
+  ]
+}

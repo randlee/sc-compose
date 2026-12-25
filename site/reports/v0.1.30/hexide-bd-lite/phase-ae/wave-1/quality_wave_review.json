@@ -1,0 +1,36 @@
+{
+  "reviewer": "quality-mgr@sc-compose",
+  "mode": "aggressive",
+  "frozen_head": "0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b",
+  "scope": [
+    "94752a49b1d285c7f8ca813d3a63c091911c4a31..0ad20f2f: sc-error-macros generator, sc-error macros/error/arg, compile_fail.md, errors_enum.rs, boundaries, release wiring, docs, callers' codes.rs. cargo test --workspace rc=0 (121 result lines). One static aggressive reviewer agent. Not run: just lint, MSRV builds, Linux/Windows, CI."
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": [
+    {
+      "id": "comp-phase-ae.1",
+      "severity": "blocking",
+      "file": "crates/sc-error/src/macros.rs",
+      "line": 133,
+      "summary": "of() reads fields by position only; another version's reordered or extra parameters give wrong or dropped values",
+      "net_line_delta": 0
+    },
+    {
+      "id": "comp-phase-ae.2",
+      "severity": "non-blocking",
+      "file": "crates/sc-error/src/macros.rs",
+      "line": 251,
+      "summary": "doc says foreign class names pass; parser and compile_fail doctest reject them",
+      "net_line_delta": -1
+    },
+    {
+      "id": "comp-phase-ae.3",
+      "severity": "non-blocking",
+      "file": "crates/sc-error-macros/src/parse.rs",
+      "line": 291,
+      "summary": "keyword/colliding row names, leftover 'as ctor', repeated description/details are not rejected with a fix message",
+      "net_line_delta": 0
+    }
+  ]
+}
