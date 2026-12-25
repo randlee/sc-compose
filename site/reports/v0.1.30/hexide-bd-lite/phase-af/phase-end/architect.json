@@ -1,0 +1,42 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "origin/develop...origin/phase-af"
+  ],
+  "frozen_head": "191c748e5107432ec758c8483ed0f60ea2adf6eb",
+  "crates": [
+    {
+      "crate": "crates/sc-error-macros",
+      "lines": 959,
+      "limit": 1000
+    },
+    {
+      "crate": "crates/sc-error",
+      "lines": 1137,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-011en",
+      "severity": "important",
+      "location": "crates/sc-error-macros/src/parse.rs:459",
+      "summary": "A code whose parameter has its own name does not compile when there is an enum",
+      "net_line_delta": 6,
+      "outcome": "fix poured"
+    }
+  ],
+  "net_line_delta": 6,
+  "triage": [
+    {
+      "finding": "comp-011en",
+      "call": "fix",
+      "fix_bead": "comp-phase-af.wave3-code_name_param",
+      "reason": "crates/sc-error-macros/src/emit.rs: a normal declaration, SLOT(slot) with an enum, does not compile"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "One fault found at the final head, fixed in one small bead before landing. Everything else is ready.\n\nfinding|call|fix bead|reason|decided in\ncomp-011en|fix|comp-phase-af.wave3-code_name_param|crates/sc-error-macros/src/emit.rs: a normal declaration, SLOT(slot) with an enum, does not compile|comp-phase-af.phase_end-architect_final_review\ncomp-nr834|fix|comp-phase-af.wave2-catalog_test|see the wave 1 report|comp-phase-af.wave1_end-hexide_wave_triage\ncomp-pqmn3|declined||see the wave 1 report|comp-phase-af.wave1_end-hexide_wave_triage\n\nHow it was found: an outside crate with a renamed dependency, no prelude, forbidden unsafe code and strict lints did not compile. All earlier tests used codes of two words or parameters with other names. The fault is older than this phase: it is in 1394ff79 too.\nBecause names had caused several faults, I then compiled 688 declarations: 43 words, each as code and parameter and as class and parameter, with typed, text and detail parameters, with and without an enum. All compile with the fix. That was a one-off check; the named cases are in errors_enum.rs.\n\nChecked with the fix on 39287be0, macOS: just lint; cargo test --workspace, 2400 passed; sc-error and sc-error-macros on Rust 1.94.1; the outside crate on 1.98.1 and 1.94.1. I wrote this fix, so the developer and QA must repeat the checks.\nChecked at 191c748e by an independent agent: 163 tests on Rust 1.94.1, 34 schema tests, and both proofs that the new tests find the old faults (16 schema failures; 10 of 26 documents differ). compl recorded the same results.\nThe phase merges with develop without conflict.\n\nNot verified here: Linux and Windows. CI on PR #1351 must be green at the final head.\n\nProduction lines for the phase: 73 (sc-error-macros 894 to 965, sc-error 1135 to 1137), budget 67 + 0 + 6.\nFindings for the phase: 3, 2 fix calls in 2 fix beads, 1 declined.\nRemoval findings: none."
+}
