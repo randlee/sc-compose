@@ -9,7 +9,7 @@ use std::error::Error as StdError;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::fill::{expand, is_literal};
+use crate::fill::{expand, is_literal, next_placeholder};
 use crate::row::{Class, Code, Severity};
 use std::borrow::Cow;
 
@@ -111,35 +111,35 @@ const _: () = assert!(
     "`Error` promises 64 bytes at most"
 );
 
-impl Error {
-    /// Builds an error for `code`, binding `args` to the row's placeholders in order.
-    ///
-    /// The first two arguments are stored inline; typed ones then allocate nothing.
-    /// An argument made with `Arg::from` also appears in the details; one made
-    /// with [`Arg::display`] does not.
-    #[must_use]
-    pub fn new(code: Code, args: impl IntoIterator<Item = Arg>) -> Self {
-        let mut args = args.into_iter();
-        let mut error = Self {
-            code,
-            inline: [args.next(), args.next()],
-            context: None,
-        };
-        let more: Vec<_> = args.collect();
-        if !more.is_empty() {
-            error.context().args = more;
-        }
-        error
+/// Builds an error, for generated constructors, which always pass the row's own values.
+/// The first two are stored inline.
+#[must_use]
+pub fn error(code: Code, args: impl IntoIterator<Item = Arg>) -> Error {
+    let mut args = args.into_iter();
+    let mut error = Error {
+        code,
+        inline: [args.next(), args.next()],
+        context: None,
+    };
+    let more: Vec<_> = args.collect();
+    if !more.is_empty() {
+        error.context().args = more;
     }
+    error
+}
 
-    /// Builds an error for a code chosen at run time, filling `{detail}`.
+impl Error {
+    /// Builds an error for a code chosen at run time, with its complete message.
+    ///
+    /// The row's values are not known here, so its message template is not used, and its hint is
+    /// left out if it needs one. When the code is known, call its constructor instead.
     #[must_use]
-    pub fn from_code(code: Code, detail: impl Display) -> Self {
-        Self::new(code, [Arg::display(detail)])
+    pub fn from_code(code: Code, message: impl Display) -> Self {
+        error(code, []).with_message(message)
     }
 
     /// Every argument with its parameter name.
-    fn args(&self) -> impl Iterator<Item = (&'static str, &Arg)> {
+    pub(crate) fn args(&self) -> impl Iterator<Item = (&'static str, &Arg)> {
         let more = self.context.iter().flat_map(|context| &context.args);
         let args = self.inline.iter().flatten().chain(more);
         self.code.params().iter().copied().zip(args)
@@ -236,15 +236,9 @@ impl Error {
     }
 
     /// Attaches the underlying cause, replacing any earlier one.
-    ///
-    /// # Panics
-    ///
-    /// In builds with debug assertions, panics if the message contains the text of source.
-    /// Printing the chain would show that text twice. Release builds do not check.
     #[must_use]
     pub fn with_source(mut self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self {
         let source: Box<dyn StdError + Send + Sync> = source.into();
-        self.assert_message_excludes_source(&source.to_string());
         self.context().source = Some(Arc::from(source));
         self
     }
@@ -279,27 +273,10 @@ impl Error {
     }
 
     /// Replaces the rendered message; the code, class and hint are kept.
-    ///
-    /// # Panics
-    ///
-    /// In builds with debug assertions, panics if the new message contains the text of the attached
-    /// source.
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
         self.context().message = Some(message.to_string());
-        if let Some(source) = StdError::source(&self) {
-            self.assert_message_excludes_source(&source.to_string());
-        }
         self
-    }
-
-    /// A message never repeats its source: printing the chain would show the text twice.
-    fn assert_message_excludes_source(&self, source: &str) {
-        debug_assert!(
-            source.is_empty() || !self.message().contains(source),
-            "error message {:?} contains its source text {source:?}",
-            self.message()
-        );
     }
 
     /// Returns the detail if one of type `T` is attached.
@@ -381,9 +358,12 @@ impl Error {
         }
         let context = self.context.as_deref();
         let mut hints = context.map_or_else(Vec::new, |context| context.hints.clone());
-        let mut hint = String::new();
-        let _ = self.write_template(&mut hint, self.code.hint());
-        hints.push(hint);
+        let template = self.code.hint();
+        if self.inline[0].is_some() || next_placeholder(template.as_bytes(), 0).is_none() {
+            let mut hint = String::new();
+            let _ = self.write_template(&mut hint, template);
+            hints.push(hint);
+        }
         let mut details: Vec<_> = context
             .map_or(&[][..], |context| &context.details)
             .iter()

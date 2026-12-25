@@ -1,17 +1,25 @@
 //! The `error_group!` macro: named sets of codes, matched exhaustively.
 
-use crate::macros::private::is_name;
 use crate::row::Code;
+
+/// `left == right`, which is not yet allowed in a `const fn`.
+const fn same(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    let mut at = 0;
+    while at < left.len() && at < right.len() && left[at] == right[at] {
+        at += 1;
+    }
+    at == left.len() && at == right.len()
+}
 
 /// Support for the macro expansion; not public API.
 pub mod private {
-    use super::{Code, is_name};
+    use super::{Code, same};
 
     const fn count(code: Code, codes: &[Code]) -> usize {
-        let wire = code.wire().as_bytes();
         let (mut found, mut index) = (0, 0);
         while index < codes.len() {
-            if is_name(wire, 0, wire.len(), codes[index].wire()) {
+            if same(code.wire(), codes[index].wire()) {
                 found += 1;
             }
             index += 1;
@@ -69,8 +77,8 @@ pub mod private {
 /// mod codes {
 ///     sc_error::error_codes! {
 ///         classes { DEVICE }
-///         LOST as lost() => DEVICE, Error, "device lost", "Reconnect it.";
-///         BUSY as busy() => DEVICE, Error, "device busy", "Wait.";
+///         LOST => DEVICE, Error, "device lost", "Reconnect it.";
+///         BUSY => DEVICE, Error, "device busy", "Wait.";
 ///     }
 /// }
 /// sc_error::error_group! {

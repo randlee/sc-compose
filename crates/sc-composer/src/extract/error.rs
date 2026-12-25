@@ -62,7 +62,6 @@ fn format_error(
 ) -> crate::ComposeError {
     let message = message.into();
     sc_error::Error::from_code(code, &message)
-        .with_message(&message)
         .with_detail(ExtractionDiagnostic::new(code, kind, &message, occurrence))
 }
 

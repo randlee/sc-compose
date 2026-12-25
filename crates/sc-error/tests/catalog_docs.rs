@@ -3,9 +3,9 @@
 mod documented {
     sc_error::error_codes! {
         classes { GRAPH = "Graph errors.", OTHER }
-        GRAPH_CYCLE as graph_cycle(node: "text" = "The node.", edge) => GRAPH, Error,
+        GRAPH_CYCLE(node: "text" = "The node.", edge) => GRAPH, Error,
             "cycle {node}", "remove {edge}", description = "d";
-        OTHER_X as other_x(detail: "text" = "What failed.") => OTHER, Error,
+        OTHER_X(detail: "text" = "What failed.") => OTHER, Error,
             "{detail}", "";
     }
 }
@@ -40,7 +40,7 @@ fn placeholder_type_and_description_are_independently_optional() {
     mod partial {
         sc_error::error_codes! {
             classes { INPUT = "" }
-            INPUT_X as input_x(typed: "path", described = "A supplied value.", plain)
+            INPUT_X(typed: "path", described = "A supplied value.", plain)
                 => INPUT, Error, "{typed} {described} {plain}", "";
         }
     }

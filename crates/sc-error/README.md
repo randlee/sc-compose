@@ -1,38 +1,48 @@
 # sc-error
 
-One error type for every library, driven by codes you declare once. The crate has
-no dependencies.
+One error type for every library, driven by codes you declare once. The crate
+includes its code generator; applications depend on `sc-error` alone.
 
 ## Declare and return an error
 
 ```rust
-mod codes {
-    sc_error::error_codes! {
-        classes { DEVICE = "The device failed." }
-        DEVICE_LOST as device_lost() wire "DEVICE.LOST"
-            => DEVICE, Error, "device lost", "Reconnect the device.";
-        DEVICE_TIMEOUT as device_timeout(status: i32, slot: usize)
-            => DEVICE, Error, "status {status} at slot {slot}", "Retry the call.";
-    }
+sc_error::error_codes! {
+    classes { DEVICE = "The device failed." }
+    /// What a device can report.
+    #[no_alloc]
+    pub enum DeviceError;
+    DEVICE_LOST wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
+    DEVICE_TIMEOUT(status: i32, slot: usize) => DEVICE, Error,
+        "status {status} at slot {slot}", "Retry.";
 }
 
-let error = codes::device_timeout(-7, 3);
+fn poll() -> Result<(), DeviceError> {
+    Err(DeviceError::DeviceTimeout { status: -7, slot: 3 })
+}
+fn open() -> Result<(), sc_error::Error> {
+    poll()?;
+    Ok(())
+}
+
+let error = open().unwrap_err();
 assert_eq!(error.to_string(), "status -7 at slot 3");
+assert_eq!(DeviceError::of(&error), Some(DeviceError::DeviceTimeout { status: -7, slot: 3 }));
 assert_eq!(
     error.to_json(),
     concat!(
         r#"{"schema":"sc-error/1","code":"DEVICE_TIMEOUT","class":"DEVICE","severity":"error","#,
         r#""message":"status -7 at slot 3","details":{"status":-7,"slot":3},"#,
-        r#""hints":["Retry the call."],"cause":[]}"#,
+        r#""hints":["Retry."],"cause":[]}"#,
     ),
 );
-assert_eq!(codes::device_lost().code().wire(), "DEVICE.LOST");
+assert_eq!(DeviceError::DeviceLost {}.code().wire(), "DEVICE.LOST");
 ```
 
 ## Match a group of errors
 
-A group is an enum over codes from any crates. The compiler checks that a `match`
-handles every member.
+Use `error_group!` for a small set of codes or for codes declared by several
+crates. For one library's codes, its generated enum can carry parameters through
+a `?` conversion and read them back with `of()`.
 
 ```rust
 use sc_error::{Error, standard};
@@ -66,12 +76,12 @@ assert_eq!(action(&Error::internal("unexpected state")), "pass on");
 ## Size and allocation
 
 * `Error` is at most 64 bytes on 64-bit targets. So is `Result<(), Error>`.
-* These allocate nothing for an error with up to two typed parameters and nothing
-  attached: create, clone, return, drop, read the code, class or severity, match a
-  group, and write the message with `write!(out, "{error}")`.
-* A parameter without a type, a third parameter, and anything added by a `with_`
-  method each allocate. So do `fields()`, `to_json()`, and `message()` on a row with
-  placeholders.
+* A generated enum never allocates. With `#[no_alloc]`, rows that would make the
+  shared `Error` allocate are rejected: parameters must be typed and there can be
+  at most two. Creating, converting, cloning, matching, writing and dropping that
+  error allocate nothing.
+* Each `with_` method, `message()`, `fields()` and `to_json()` allocates. Calling
+  one is an explicit choice to allocate.
 
 ## Compatibility
 
