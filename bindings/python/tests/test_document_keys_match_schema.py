@@ -41,7 +41,7 @@ def test_hints_never_empty(failures):
     for error in failures:
         hints = json.loads(error.to_json())["hints"]
         assert hints == error.hints
-        assert len(hints) >= SCHEMA["properties"]["hints"]["minItems"]
+        assert hints
         assert all(isinstance(hint, str) and hint for hint in hints)
 
 

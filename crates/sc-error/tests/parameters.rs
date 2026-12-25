@@ -147,7 +147,7 @@ fn attachments_keep_the_typed_values() {
     assert_eq!(error.message(), "open 4");
     assert_eq!(
         error.to_json(),
-        r#"{"schema":"sc-error/1","code":"PHASE","class":"DEVICE","severity":"error","message":"open 4","details":{"x":true,"value":"open","index":4},"hints":["first",""],"cause":[]}"#
+        r#"{"schema":"sc-error/1","code":"PHASE","class":"DEVICE","severity":"error","message":"open 4","details":{"x":true,"value":"open","index":4},"hints":["first"],"cause":[]}"#
     );
 }
 

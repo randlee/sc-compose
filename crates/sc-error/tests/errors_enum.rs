@@ -325,3 +325,112 @@ fn a_source_whose_text_is_in_the_message_does_not_panic() {
         Error::internal("connect timeout expired").with_source(std::io::Error::other("timeout"));
     assert_eq!(error.with_message("timeout").to_string(), "timeout");
 }
+
+/// A status that programs read but the fixed message never shows.
+mod refused {
+    sc_error::error_codes! {
+        classes { DEVICE }
+        #[no_alloc]
+        #[derive(Eq, Hash)]
+        pub enum RefusedError kind RefusedKind;
+        DEVICE_REFUSED(#[detail] status: i32 = "The driver's status.") wire "DEVICE.REFUSED"
+            => DEVICE, Error, "The device refused.", "Close the other program.";
+        DEVICE_SLOT(slot: usize, #[detail] status: i32) => DEVICE, Error, "slot {slot} failed", "";
+    }
+}
+
+#[test]
+fn a_detail_parameter_is_stored_and_read_back_but_not_shown() {
+    use refused::RefusedError;
+    let value = RefusedError::DeviceRefused { status: -7 };
+    assert_eq!(value.to_string(), "The device refused.");
+    let error = Error::from(value);
+    assert_eq!(
+        error.to_json(),
+        r#"{"schema":"sc-error/1","code":"DEVICE.REFUSED","class":"DEVICE","severity":"error","message":"The device refused.","details":{"status":-7},"hints":["Close the other program."],"cause":[]}"#
+    );
+    assert_eq!(RefusedError::of(&error), Some(value));
+    assert_eq!(refused::device_refused(-7).to_json(), error.to_json());
+    let listed = refused::CATALOG.errors[0].placeholders;
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].name, "status");
+    assert_eq!(listed[0].description, "The driver's status.");
+    let slot = RefusedError::DeviceSlot { slot: 3, status: 9 };
+    assert_eq!(slot.to_string(), "slot 3 failed");
+    assert_eq!(RefusedError::of(&Error::from(slot)), Some(slot));
+    for value in [value, slot] {
+        let count = allocations(|| {
+            let error = Error::from(std::hint::black_box(value));
+            write!(Sink, "{error}").unwrap();
+            assert_eq!(RefusedError::of(&error.clone()), Some(value));
+        });
+        assert_eq!(count, 0, "{value:?}");
+    }
+}
+
+#[test]
+fn a_derive_on_the_enum_does_not_reach_the_kind_enum() {
+    use refused::{RefusedError, RefusedKind};
+    let value = RefusedError::DeviceRefused { status: 1 };
+    let set = std::collections::HashSet::from([value, value]);
+    assert_eq!(set.len(), 1);
+    let kinds = std::collections::HashSet::from([RefusedKind::DeviceRefused]);
+    assert!(kinds.contains(&RefusedKind::of(&Error::from(value)).unwrap()));
+}
+
+#[cfg(target_pointer_width = "64")]
+#[test]
+fn an_enum_value_with_a_status_and_an_index_is_16_bytes() {
+    assert_eq!(size_of::<refused::RefusedError>(), 16);
+}
+
+/// Classes, codes and parameters with the same names, also those of the generated variables.
+#[allow(non_upper_case_globals, reason = "a class text can be lower case")]
+mod named_alike {
+    sc_error::error_codes! {
+        classes { ROW, SELF, code, error, f, member, status, r#type, value, wire }
+        pub enum AlikeError kind AlikeKind;
+        STATUS_BAD(status: i32, #[detail] r#type: u32) => status, Error, "status {status}", "";
+        SLOT(slot: usize) => value, Error, "slot {slot}", "";
+        LOOP(r#loop) => wire, Error, "loop {loop}", "";
+        TYPE_BAD => r#type, Error, "type", "", details { r#type: "x" };
+        ERROR_BAD(error: str, value) => error, Error, "{error} {value}", "See {value}.";
+    }
+}
+
+#[test]
+fn classes_parameters_and_codes_can_have_the_same_name() {
+    use named_alike::{AlikeError, AlikeKind};
+    let status = AlikeError::StatusBad {
+        status: 5,
+        r#type: 6,
+    };
+    assert_eq!(status.to_string(), "status 5");
+    let error = Error::from(status);
+    assert_eq!(error.class(), named_alike::status);
+    assert!(
+        error
+            .to_json()
+            .contains(r#""details":{"status":5,"type":6}"#)
+    );
+    assert_eq!(AlikeError::of(&error), Some(status));
+    assert_eq!(AlikeKind::of(&error), Some(AlikeKind::StatusBad));
+    assert_eq!(named_alike::status_bad(5, 6).to_json(), error.to_json());
+    assert_eq!(
+        Error::from(AlikeError::Slot { slot: 1 }).to_string(),
+        "slot 1"
+    );
+    assert_eq!(named_alike::slot(1).to_string(), "slot 1");
+    let error = Error::from(AlikeError::Loop { r#loop: "x" });
+    assert_eq!(error.to_string(), "loop x");
+    let json = named_alike::type_bad().to_json();
+    assert!(json.contains(r#""class":"type""#), "{json}");
+    assert!(json.contains(r#""details":{"type":"x"}"#), "{json}");
+    let error = named_alike::error_bad("e", 7);
+    let value = AlikeError::ErrorBad {
+        error: "e",
+        value: "7",
+    };
+    assert_eq!(AlikeError::of(&error), Some(value));
+    assert_eq!(Error::from(value).to_json(), error.to_json());
+}

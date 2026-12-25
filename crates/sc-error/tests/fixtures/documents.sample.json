@@ -1,0 +1,373 @@
+{
+  "argument": {
+    "cause": [],
+    "class": "ARGUMENT",
+    "code": "ERR_ARGUMENT",
+    "details": {
+      "argument": {
+        "expected": "a number",
+        "given": "big",
+        "name": "name"
+      }
+    },
+    "hints": [
+      "Pass `name` as a number."
+    ],
+    "message": "argument `name` must be a number; got big",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "constructor": {
+    "cause": [],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "constructor whose hint is empty": {
+    "cause": [],
+    "class": "ROW",
+    "code": "ONLY_HINT",
+    "details": {},
+    "hints": [],
+    "message": "advice",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "constructor with text": {
+    "cause": [],
+    "class": "ROW",
+    "code": "TEXT",
+    "details": {},
+    "hints": [
+      "Look at \"x\"\n\u0001é."
+    ],
+    "message": "text \"x\"\n\u0001é",
+    "schema": "sc-error/1",
+    "severity": "info"
+  },
+  "constructor without a hint": {
+    "cause": [],
+    "class": "ROW",
+    "code": "NO_HINT",
+    "details": {},
+    "hints": [],
+    "message": "no hint",
+    "schema": "sc-error/1",
+    "severity": "warning"
+  },
+  "enum with a detail": {
+    "cause": [],
+    "class": "ROW",
+    "code": "DETAIL",
+    "details": {
+      "origin": "row",
+      "status": -7
+    },
+    "hints": [],
+    "message": "fixed",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "enum with four values": {
+    "cause": [],
+    "class": "ROW",
+    "code": "MORE",
+    "details": {
+      "a": "NaN",
+      "b": true,
+      "c": "c",
+      "d": "00000000000000000000000000"
+    },
+    "hints": [],
+    "message": "more NaN true c 00000000000000000000000000",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "enum with typed values": {
+    "cause": [],
+    "class": "ROW",
+    "code": "ROW.TYPED",
+    "details": {
+      "a": -2147483648,
+      "b": 18446744073709551615
+    },
+    "hints": [],
+    "message": "typed -2147483648 18446744073709551615",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "internal": {
+    "cause": [],
+    "class": "INTERNAL",
+    "code": "ERR_INTERNAL",
+    "details": {},
+    "hints": [
+      "This is a bug in the tool, not in your input. Retry once; if it repeats, report the message and the command that caused it."
+    ],
+    "message": "internal error: detail",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "io": {
+    "cause": [
+      {
+        "kind": "NotFound",
+        "message": "not found",
+        "os_error": 2
+      }
+    ],
+    "class": "IO",
+    "code": "ERR_IO",
+    "details": {
+      "path": "input"
+    },
+    "hints": [
+      "Check that the path in details exists, is the right kind of file and is readable or writable by this user, then retry."
+    ],
+    "message": "I/O failed: failed to access input",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "panic with text": {
+    "cause": [],
+    "class": "INTERNAL",
+    "code": "ERR_INTERNAL",
+    "details": {},
+    "hints": [
+      "This is a bug in the tool, not in your input. Retry once; if it repeats, report the message and the command that caused it."
+    ],
+    "message": "internal error: boom",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "panic without text": {
+    "cause": [],
+    "class": "INTERNAL",
+    "code": "ERR_INTERNAL",
+    "details": {},
+    "hints": [
+      "This is a bug in the tool, not in your input. Retry once; if it repeats, report the message and the command that caused it."
+    ],
+    "message": "internal error: non-string panic",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "run-time ERR_ARGUMENT": {
+    "cause": [],
+    "class": "ARGUMENT",
+    "code": "ERR_ARGUMENT",
+    "details": {},
+    "hints": [],
+    "message": "message",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "run-time code": {
+    "cause": [],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "message",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "run-time code whose hint needs values": {
+    "cause": [],
+    "class": "ROW",
+    "code": "TEXT",
+    "details": {},
+    "hints": [],
+    "message": "message",
+    "schema": "sc-error/1",
+    "severity": "info"
+  },
+  "run-time code without a hint": {
+    "cause": [],
+    "class": "ROW",
+    "code": "NO_HINT",
+    "details": {},
+    "hints": [],
+    "message": "message",
+    "schema": "sc-error/1",
+    "severity": "warning"
+  },
+  "source: an error without a hint": {
+    "cause": [
+      {
+        "cause": [
+          {
+            "cause": [],
+            "class": "ROW",
+            "code": "TEXT",
+            "details": {},
+            "hints": [
+              "Look at deep."
+            ],
+            "message": "text deep",
+            "schema": "sc-error/1",
+            "severity": "info"
+          }
+        ],
+        "class": "ROW",
+        "code": "NO_HINT",
+        "details": {},
+        "hints": [],
+        "message": "no hint",
+        "schema": "sc-error/1",
+        "severity": "warning"
+      }
+    ],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "source: io": {
+    "cause": [
+      {
+        "kind": "NotFound",
+        "message": "not found",
+        "os_error": 2
+      }
+    ],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "source: other": {
+    "cause": [
+      {
+        "message": "other"
+      }
+    ],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "usage": {
+    "cause": [],
+    "class": "USAGE",
+    "code": "ERR_USAGE",
+    "details": {},
+    "hints": [
+      "Correct the arguments the message names; the command's usage text lists the valid ones."
+    ],
+    "message": "usage error: detail",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "with a hint": {
+    "cause": [],
+    "class": "ROW",
+    "code": "NO_HINT",
+    "details": {},
+    "hints": [
+      "Try again."
+    ],
+    "message": "no hint",
+    "schema": "sc-error/1",
+    "severity": "warning"
+  },
+  "with a typed detail": {
+    "cause": [],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {
+      "place": {
+        "line": 3
+      }
+    },
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "with an empty hint": {
+    "cause": [],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "with another class": {
+    "cause": [],
+    "class": "USAGE",
+    "code": "PLAIN",
+    "details": {},
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "with another message": {
+    "cause": [],
+    "class": "ROW",
+    "code": "ROW.TYPED",
+    "details": {
+      "a": 1,
+      "b": 2
+    },
+    "hints": [],
+    "message": "replaced",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "with fields": {
+    "cause": [],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {
+      "float": 0.5,
+      "int": -9223372036854775808,
+      "list": [
+        "a",
+        "b"
+      ],
+      "null": null,
+      "text": "text",
+      "uint": 18446744073709551615,
+      "yes": true
+    },
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  }
+}
