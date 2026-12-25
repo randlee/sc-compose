@@ -41,6 +41,7 @@ match DeviceError::of(&error) {                              // and it can be re
 - Each error is written once. The code constant, the constructor `device_timeout(-7, 3)`, the enum variant, its fields, the
   message and the catalog entry come from the row.
 - Rows keep the code's name, so a code seen in a log is found in the source by searching for it.
+- A code named like a keyword works: `LOOP` has the constructor `r#loop`.
 - The enum is optional. All 152 existing rows convert by deleting `as constructor_name`; a script does it.
 - `error_group!` stays for a small set of codes, or codes from several crates.
 - `enum DeviceError kind DeviceErrorKind;` also makes an enum without values (`Eq`, `Hash`, `ALL`, `of_code`, `of_wire`), for
@@ -57,7 +58,7 @@ match DeviceError::of(&error) {                              // and it can be re
    source text is known only at run time, so it cannot be a compile error. Repeated text is harmless.
 4. **A mistake in a row is a compile error at the wrong token,** with the fix in the message (section 4).
 5. **Values are never guessed.** `of` returns `None` if another version of a library declared the same code with other
-   parameters.
+   parameters, or with the same parameters in another order.
 6. **An `Error` never shows a missing value.** `Error::new(code, args)` leaves the public API; only generated code calls it,
    with the row's own parameters. `Error::from_code(code, message)`, for a code known only at run time, now takes the complete
    message, and leaves out a hint that needs values. The separate text function `sc_error::fill` still marks a missing value as
@@ -80,6 +81,9 @@ Each was compiled with Rust 1.94.1.
 | A `match` that misses an error | non-exhaustive patterns: `Some(E::B { })` not covered |
 | Bad code text, bad severity, missing `;`, one code twice | an error at that token |
 | Two codes with one text | `A` already has the text "X.Y"; use `shares A` if that is meant |
+| A name the table already uses, or two names with one variant | `ALL` clashes with another generated name; rename it and keep its text with `wire "ALL"` |
+| `as constructor_name` left over from 0.1 | expected `=>`; delete `as` and this name, the constructor is the lower-case code name |
+| `description` or `details` given twice | expected `description = "..."` or `details { ... }`, each once |
 
 ## 5. Results
 
