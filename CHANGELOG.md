@@ -15,7 +15,7 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 
 - `Error::message()` returns `Cow<'_, str>`, not `&str`. Replace `.to_owned()` with `.into_owned()`. `ErrorFields::message` is also a `Cow`.
 - `Error::new` is no longer public. Call the generated constructor, or `Error::from_code(code, message)` when the code is known only at run time; `from_code` takes the complete message.
-- Delete the `as` constructor clause from rows: the constructor is the lower-case code name. Two codes with one text need `shares`.
+- Delete the `as` constructor clause from rows: the constructor is the lower-case code name; for a Rust keyword it is a raw identifier, for example `LOOP` gives `r#loop`. Two codes with one text need `shares`.
 - `Code` and `Class` are equal when their text is equal, not when they are the same declaration. A `shares` code therefore equals the code it shares; use the new `Code::same_row` to tell them apart inside the crate that declares both.
 - `ClassRow`, `CodeRow`, `Class::new` and `Code::new` are no longer public. Declare rows with `error_codes!`.
 - `ErrorFields`, `Cause`, `Catalog`, `CatalogEntry` and `PlaceholderDoc` are `#[non_exhaustive]`: add `..` to patterns and a `_` arm to a `match` on `Cause`.
