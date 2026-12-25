@@ -16,8 +16,8 @@ Every Rust example is compiled and run by the crate's tests.
 
 ## 1. Writing a library
 
-**Recommended.** Add a code when a caller would act differently. Put each fact
-in one place:
+**Recommended.** Declare the library's errors in one generated enum. Add a code
+when a caller would act differently. Put each fact in one place:
 
 | Part | Holds |
 |---|---|
@@ -27,26 +27,23 @@ in one place:
 | Source | The underlying error. Do not repeat its text in the message |
 
 ```rust
-use sc_error::Error;
-
-mod codes {
-    sc_error::error_codes! {
-        classes { SETTINGS = "The settings cannot be used." }
-        SETTINGS_PORT(port: u32 = "The port in the file.") => SETTINGS, Error,
-            "port {port} is out of range", "Use a port from 1 to 65535.";
-        SETTINGS_READ(name) => SETTINGS, Error,
-            "cannot read settings {name}", "Check that the file exists and is readable.";
-    }
+sc_error::error_codes! {
+    classes { SETTINGS = "The settings cannot be used." }
+    pub enum SettingsError;
+    SETTINGS_PORT(port: u32 = "The port in the file.") => SETTINGS, Error,
+        "port {port} is out of range", "Use a port from 1 to 65535.";
+    SETTINGS_READ(name: str) => SETTINGS, Error,
+        "cannot read settings {name}", "Check that the file exists and is readable.";
 }
 
-fn port(value: u32) -> Result<u16, Error> {
+fn port(value: u32) -> Result<u16, SettingsError> {
     match u16::try_from(value) {
         Ok(port) if port > 0 => Ok(port),
-        _ => Err(codes::settings_port(value)),
+        _ => Err(SettingsError::SettingsPort { port: value }),
     }
 }
 
-let error = port(70_000).unwrap_err();
+let error = sc_error::Error::from(port(70_000).unwrap_err());
 assert_eq!(error.to_string(), "port 70000 is out of range");
 assert!(error.to_json().contains(r#""details":{"port":70000}"#));
 ```
@@ -86,8 +83,11 @@ code that says what went wrong is buried in the cause chain.
 
 ## 3. Matching errors
 
-**Recommended.** Declare your own group of the codes you handle. Match it
-exhaustively, and pass everything else on in the `None` arm.
+**Recommended.** Match a library's generated enum with `of()`, then pass
+unrecognized errors on in the `None` arm. Use `error_group!` when a set is small
+or combines codes from several crates. A kind enum is useful when you need the
+same exhaustive code set without occurrence parameters, such as for a table or
+a set of codes read from text.
 
 ```rust
 use sc_error::Error;
@@ -95,23 +95,18 @@ use sc_error::Error;
 mod device {
     sc_error::error_codes! {
         classes { DEVICE = "The device failed." }
+        pub enum DeviceError;
         DEVICE_LOST wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
         DEVICE_BUSY wire "DEVICE.BUSY" => DEVICE, Error, "device busy", "Wait, then retry.";
     }
 }
 
-sc_error::error_group! {
-    /// What opening a device can report. The compiler checks every match.
-    pub(crate) enum OpenError covers device::ALL {
-        Lost = device::DEVICE_LOST,
-        Busy = device::DEVICE_BUSY,
-    }
-}
+// DeviceError is generated alongside the two rows above.
 
 fn action(error: Error) -> Result<&'static str, Error> {
-    match OpenError::of(&error) {
-        Some(OpenError::Lost) => Ok("reconnect"),
-        Some(OpenError::Busy) => Ok("retry"),
+    match device::DeviceError::of(&error) {
+        Some(device::DeviceError::DeviceLost {}) => Ok("reconnect"),
+        Some(device::DeviceError::DeviceBusy {}) => Ok("retry"),
         None => Err(error),
     }
 }
@@ -120,8 +115,10 @@ assert_eq!(action(device::device_busy()).unwrap(), "retry");
 assert!(action(Error::usage("no device named")).is_err());
 ```
 
-With `covers device::ALL`, the build fails when `device` gains a code that has no
-variant. Without it, a new code reaches the `None` arm.
+The generated enum has a variant for every row. A kind enum generated with
+`kind DeviceKind` provides the same code set without values.
+`DeviceError::of(&error)` returns `None` if another library version declared
+that code with different parameters; it never guesses values.
 
 A group you publish is a promise. Choose its form by what should happen when it
 grows:
@@ -159,10 +156,9 @@ assert_eq!(exit_code(InputError::Usage), 64);
 assert_eq!(exit_code(InputError::Argument), 1);
 ```
 
-Adding a code to a library breaks nobody. Adding a member to a public exhaustive
-group breaks every caller that matches it. A public group with `covers
-codes::ALL` turns every new code into a breaking change, so use that only for a
-set that is meant to be fixed, or add `#[non_exhaustive]`.
+Adding a code to a library breaks nobody. Adding a row to a public exhaustive
+enum breaks every caller that matches it. Mark the enum `#[non_exhaustive]` if
+callers should keep compiling as rows are added; they must include a `_` arm.
 
 **Alternative.** Compare single codes: `error.code() == codes::DEVICE_LOST`. This
 is right for one special case. For several, nothing tells you which you forgot.
@@ -216,15 +212,21 @@ things, `conflicting_classes` reports the name; decide by code for those errors.
 
 ## 5. Real-time code
 
-**Recommended.** Use rows with zero, one or two typed parameters, and attach
-nothing. Creating, cloning, returning, reading the code, matching a group and
-dropping such an error never allocates. Neither does writing its message to a
-`fmt::Write` that does not allocate. Test it with a counting allocator.
+**Recommended.** Put the real-time rows in a `#[no_alloc]` generated enum, use
+zero, one or two typed parameters, and attach nothing. The compiler rejects rows
+whose conversion to `Error` would allocate. Creating, converting, cloning,
+matching, writing and dropping such an error never allocates. Neither does
+writing its message to a `fmt::Write` that does not allocate. Test it with a
+counting allocator.
 
 ```rust
+use sc_error::Error;
+
 mod audio {
     sc_error::error_codes! {
         classes { AUDIO = "The audio stream failed." }
+        #[no_alloc]
+        pub enum AudioError;
         AUDIO_LATE(status: i32, frame: usize) => AUDIO, Error,
             "status {status} at frame {frame}", "Use a larger buffer.";
         AUDIO_LOST(status: i32, id: ulid) => AUDIO, Error,
@@ -234,8 +236,9 @@ mod audio {
 
 // The `allocation-counter` crate, as a development dependency.
 let count = allocation_counter::measure(|| {
-    let error = audio::audio_late(-7, 480);
-    assert_eq!(error.clone().code(), audio::AUDIO_LATE);
+    let value = audio::AudioError::AudioLate { status: -7, frame: 480 };
+    let error = Error::from(value);
+    assert_eq!(error.clone().code(), value.code());
 });
 assert_eq!(count.count_total, 0);
 ```
@@ -257,7 +260,7 @@ more, and each attachment allocates.
 re-export the crate, so that your users need no dependency of their own:
 
 ```rust
-pub use sc_error;
+pub extern crate sc_error;
 ```
 
 Codes are equal when their text is equal, so copies of a library agree:
@@ -342,44 +345,42 @@ then has its own error shape.
 
 **Recommended.** Move in one step per crate:
 
-1. Declare a row for each variant. Keep published text with `wire "OLD.CODE"`.
-2. Return `Error` from the functions.
-3. Replace the enum with a group of the same name, so that each `match` keeps its shape.
-4. Delete the enum and its conversions.
+1. Put a generated enum declaration beside the rows. Declare one row for each
+   old variant and keep published code text with `wire "OLD.CODE"`.
+2. Return the generated enum from functions that report those errors. Use `?`
+   where a caller needs the shared `Error` type.
+3. Replace old matches with `EnumName::of(&error)`, matching each generated
+   variant and its parameters. Read values from the variant instead of a detail map.
+4. Delete the old enum and its conversions; the generated declaration now owns
+   each code, constructor, variant and message.
 
 ```rust
 use sc_error::Error;
 
 // Before: enum LinkError { Down, Slow(i64) }
-mod codes {
-    sc_error::error_codes! {
-        classes { LINK = "The link cannot be used." }
-        LINK_DOWN wire "NET.LINK.DOWN" => LINK, Error, "the link is down", "Check the cable.";
-        LINK_SLOW(rate: i64) wire "NET.LINK.SLOW" => LINK, Error, "the link runs at {rate}", "Lower the load.";
-    }
-}
-
-sc_error::error_group! {
-    pub enum LinkError covers codes::ALL {
-        Down = codes::LINK_DOWN,
-        Slow = codes::LINK_SLOW,
-    }
+sc_error::error_codes! {
+    classes { LINK = "The link cannot be used." }
+    pub enum LinkError;
+    LINK_DOWN wire "NET.LINK.DOWN" => LINK, Error, "the link is down", "Check the cable.";
+    LINK_SLOW(rate: i64) wire "NET.LINK.SLOW" => LINK, Error,
+        "the link runs at {rate}", "Lower the load.";
 }
 
 fn retry(error: &Error) -> bool {
     match LinkError::of(error) {
-        Some(LinkError::Down) => false,
-        Some(LinkError::Slow) => true,
+        Some(LinkError::LinkDown {}) => false,
+        Some(LinkError::LinkSlow { rate }) => rate > 0,
         None => false,
     }
 }
 
-assert!(retry(&codes::link_slow(10)));
-assert_eq!(codes::link_down().code().wire(), "NET.LINK.DOWN");
+assert!(retry(&Error::from(LinkError::LinkSlow { rate: 10 })));
+assert_eq!(LinkError::LinkDown {}.code().wire(), "NET.LINK.DOWN");
 ```
 
-A group member carries no data. Code that read `Slow(rate)` reads the detail
-`rate` from `error.fields().details` instead.
+The declaration is row by row: each old variant's name and values appear once
+in the generated enum and its matching row. The generated constructor is the
+lower-case code name.
 
 **Alternative.** Keep the enum and convert at the boundary. It is slower to
 finish, and the same facts are then declared twice.

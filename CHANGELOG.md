@@ -14,7 +14,8 @@ All notable changes to this project will be documented in this file.
 This affects Rust callers only. The CLI, its JSON output and exit statuses, and the Python wheels are unchanged. Every library in one build must move together: an `Error` from 0.1 and one from 0.2 are different types.
 
 - `Error::message()` returns `Cow<'_, str>`, not `&str`. Replace `.to_owned()` with `.into_owned()`. `ErrorFields::message` is also a `Cow`.
-- `Error::new` takes any sequence of `Arg`, not `&[&dyn Display]`. Replace `&[&value]` with `[Arg::display(value)]`, or `[Arg::from(value)]` for a typed value.
+- `Error::new` is no longer public. Call the generated constructor, or `Error::from_code(code, message)` when the code is known only at run time; `from_code` takes the complete message.
+- Delete the `as` constructor clause from rows: the constructor is the lower-case code name. Two codes with one text need `shares`.
 - `Code` and `Class` are equal when their text is equal, not when they are the same declaration. A `shares` code therefore equals the code it shares; use the new `Code::same_row` to tell them apart inside the crate that declares both.
 - `ClassRow`, `CodeRow`, `Class::new` and `Code::new` are no longer public. Declare rows with `error_codes!`.
 - `ErrorFields`, `Cause`, `Catalog`, `CatalogEntry` and `PlaceholderDoc` are `#[non_exhaustive]`: add `..` to patterns and a `_` arm to a `match` on `Cause`.
@@ -23,6 +24,7 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 
 ### Added
 
+- `error_codes!` generates an enum with values, `#[no_alloc]` checks that conversion to `Error` cannot allocate, and `kind` generates the matching enum without values. The new `sc-error-macros` crate provides the generator; users depend on `sc-error` and do not add `sc-error-macros` themselves.
 - `sc-error` 0.2.0. An `Error` is at most 64 bytes on 64-bit targets, and one with up to two typed parameters and nothing attached never allocates.
 - `error_codes!` accepts typed parameters (`i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`, `ulid`), which also appear in `details`, and a `wire "DEVICE.LOST"` clause.
 - `error_group!` declares an enum over codes from any crates, for exhaustive matching.
@@ -34,6 +36,7 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 
 ### Changed
 
+- Attaching a source whose text the message repeats no longer panics in debug builds.
 - `sc-error`, `sc-composer`, `sc-composer-beads`, `sc-compose-reports` and `sc-sha` build with Rust 1.94.1, down from 1.98.1. `sc-compose`, `sc-compose-config`, `sc-compose-packs` and the two template wheels still need 1.98.1, because `sc-config` declares it.
 - Release binaries, wheels and the Go native libraries are built with Rust 1.101.0.
 
