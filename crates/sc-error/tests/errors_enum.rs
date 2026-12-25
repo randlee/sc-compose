@@ -3,6 +3,8 @@
 use sc_error::{Error, Ulid};
 use std::fmt::Write as _;
 
+mod common;
+
 mod device {
     sc_error::error_codes! {
         classes { DEVICE = "The device failed." }
@@ -87,6 +89,127 @@ fn values_survive_the_trip_through_the_shared_error() {
         assert_eq!(
             (error.code(), error.to_string()),
             (value.code(), value.to_string())
+        );
+    }
+}
+
+/// The generator splits a template once, and `Error` reads it again when it is written.
+#[test]
+fn the_enum_and_the_shared_error_read_braces_the_same_way() {
+    mod edges {
+        sc_error::error_codes! {
+            classes { EDGE }
+            pub enum Edge;
+            DOUBLED(a: i32) => EDGE, Error, "{{a}} {{{a}}} {{ }} {a}", "";
+            CLOSE_AFTER(a: i32) => EDGE, Error, "{a}} }", "";
+            CLOSE_BEFORE(a: i32) => EDGE, Error, "}} {a} } {}}", "";
+            OPEN_BEFORE(a: i32) => EDGE, Error, "{open {a}", "";
+            OPEN_AFTER(a: i32) => EDGE, Error, "{a} {open", "";
+            DOUBLED_OPEN(a: i32) => EDGE, Error, "{{{a} {{}", "";
+            JSON(a: i32) => EDGE, Error, "{\"k\": {a}}", "";
+            NOT_NAMES(a: i32) => EDGE, Error, "{} {a b} { a } {9a} {0} {é} {1,32} {a}", "";
+            LETTERS(x_1: str) => EDGE, Error, "é{x_1}é{x_1}{x_1}", "";
+            NO_NAMES => EDGE, Error, "{{a}} {} }", "";
+        }
+    }
+    use edges::Edge;
+    for (value, want) in [
+        (Edge::Doubled { a: 1 }, "{a} {1} { } 1"),
+        (Edge::CloseAfter { a: 1 }, "1} }"),
+        (Edge::CloseBefore { a: 1 }, "} 1 } {}"),
+        (Edge::OpenBefore { a: 1 }, "{open 1"),
+        (Edge::OpenAfter { a: 1 }, "1 {open"),
+        (Edge::DoubledOpen { a: 1 }, "{1 {}"),
+        (Edge::Json { a: 1 }, "{\"k\": 1}"),
+        (
+            Edge::NotNames { a: 1 },
+            "{} {a b} { a } {9a} {0} {é} {1,32} 1",
+        ),
+        (Edge::Letters { x_1: "{a}" }, "é{a}é{a}{a}"),
+        (Edge::NoNames {}, "{a} {} }"),
+    ] {
+        assert_eq!(value.to_string(), want);
+        assert_eq!(Error::from(value).to_string(), want);
+    }
+}
+
+/// Every template `fill` is tested with, declared as a row of an enum.
+#[test]
+#[allow(
+    clippy::used_underscore_binding,
+    reason = "a leading underscore is one of the edge cases"
+)]
+fn every_fill_edge_case_reads_the_same_in_the_enum_and_the_shared_error() {
+    mod cases {
+        sc_error::error_codes! {
+            classes { CASE }
+            pub enum Case;
+            EMPTY => CASE, Error, "", "";
+            PLAIN => CASE, Error, "plain", "";
+            ONE(a: i32) => CASE, Error, "{a}", "";
+            ADJACENT(a: i32, b: i32) => CASE, Error, "{a}{b}", "";
+            TWICE(a: i32) => CASE, Error, "{a} {a}", "";
+            TWO(a: i32, b: i32) => CASE, Error, "{a} {b}", "";
+            AGAIN(a: i32, b: i32) => CASE, Error, "{a} {b} {a}", "";
+            OTHER_ORDER(a: i32, b: i32) => CASE, Error, "{b} {a}", "";
+            ESCAPED => CASE, Error, "{{a}}", "";
+            ESCAPED_VALUE(a: i32) => CASE, Error, "{{{a}}}", "";
+            DOUBLE_OPEN => CASE, Error, "{{", "";
+            DOUBLE_CLOSE => CASE, Error, "}}", "";
+            NOTHING => CASE, Error, "{}", "";
+            SPACED => CASE, Error, "{ a }", "";
+            TWO_WORDS => CASE, Error, "{a b}", "";
+            DIGIT => CASE, Error, "{0}", "";
+            UNCLOSED => CASE, Error, "{a", "";
+            UNOPENED => CASE, Error, "a}", "";
+            EXTRA_CLOSE(a: i32) => CASE, Error, "{a}}", "";
+            EXTRA_OPEN => CASE, Error, "{{a}", "";
+            JSON(a: i32) => CASE, Error, "{\"k\": {a}}", "";
+            UNDERSCORE(_x1: i32) => CASE, Error, "{_x1}", "";
+            NOT_ASCII => CASE, Error, "{é}", "";
+            BETWEEN_LETTERS(a: i32) => CASE, Error, "héllo {a} wörld", "";
+            OPEN => CASE, Error, "{", "";
+            CLOSE => CASE, Error, "}", "";
+            DOUBLE_OPEN_CLOSE => CASE, Error, "{{}", "";
+        }
+    }
+    use cases::Case;
+    for (value, want) in [
+        (Case::Empty {}, ""),
+        (Case::Plain {}, "plain"),
+        (Case::One { a: 1 }, "1"),
+        (Case::Adjacent { a: 1, b: 2 }, "12"),
+        (Case::Twice { a: 1 }, "1 1"),
+        (Case::Two { a: 1, b: 2 }, "1 2"),
+        (Case::Again { a: 1, b: 2 }, "1 2 1"),
+        (Case::OtherOrder { a: 1, b: 2 }, "2 1"),
+        (Case::Escaped {}, "{a}"),
+        (Case::EscapedValue { a: 1 }, "{1}"),
+        (Case::DoubleOpen {}, "{"),
+        (Case::DoubleClose {}, "}"),
+        (Case::Nothing {}, "{}"),
+        (Case::Spaced {}, "{ a }"),
+        (Case::TwoWords {}, "{a b}"),
+        (Case::Digit {}, "{0}"),
+        (Case::Unclosed {}, "{a"),
+        (Case::Unopened {}, "a}"),
+        (Case::ExtraClose { a: 1 }, "1}"),
+        (Case::ExtraOpen {}, "{a}"),
+        (Case::Json { a: 1 }, "{\"k\": 1}"),
+        (Case::Underscore { _x1: 1 }, "1"),
+        (Case::NotAscii {}, "{é}"),
+        (Case::BetweenLetters { a: 1 }, "héllo 1 wörld"),
+        (Case::Open {}, "{"),
+        (Case::Close {}, "}"),
+        (Case::DoubleOpenClose {}, "{}"),
+    ] {
+        assert_eq!(value.to_string(), want);
+        assert_eq!(Error::from(value).to_string(), want);
+    }
+    for (template, _, _) in common::FILL_EDGE_CASES {
+        assert!(
+            cases::ALL.iter().any(|code| code.message() == *template),
+            "no row for the template {template:?}"
         );
     }
 }
