@@ -9,7 +9,7 @@
   "phase": "ae",
   "wave": "1",
   "branch": "wave/phase-ae-1",
-  "base_commit": "@BASE@",
+  "base_commit": "94752a49b1d285c7f8ca813d3a63c091911c4a31",
   "parent_branch": "integrate/phase-ae",
   "trunk": "integrate/phase-ae",
   "stack": 0,

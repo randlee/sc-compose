@@ -12,7 +12,7 @@
   "mode": "aggressive",
   "qa": "quality-mgr",
   "reduce": [],
-  "base_commit": "@BASE@",
+  "base_commit": "94752a49b1d285c7f8ca813d3a63c091911c4a31",
   "architect": "arch-comp",
   "phase_lead": "team-lead",
   "report_bead": "quality_wave_review",
