@@ -79,8 +79,8 @@ for a production `workflow_dispatch` release.
 The root `Release` workflow creates the protected tag, publishes crates.io
 packages, builds the authoritative artifacts, and creates the GitHub Release.
 It deliberately does **not** publish production PyPI packages, update
-Homebrew, or submit `winget`. After verifying the GitHub Release, dispatch all
-three recovery-safe channel workflows with the same `v<version>` tag:
+Homebrew, submit `winget`, or publish NuGet. After verifying the GitHub Release,
+dispatch all four recovery-safe channel workflows with the same `v<version>` tag:
 
 - [ ] Run `.github/workflows/pypi-publish.yml` with `tag=v<version>` and
       `target=production`.
@@ -92,6 +92,12 @@ three recovery-safe channel workflows with the same `v<version>` tag:
 - [ ] Run `.github/workflows/winget-publish.yml` with `tag=v<version>`.
   - It verifies the published Windows ZIP before submitting the package update
     with `WINGET_GITHUB_TOKEN`.
+
+- [ ] Run `.github/workflows/nuget-publish.yml` on ref `v<version>` with
+      `tag=v<version>` after the `nuget` trusted publishing policy is configured.
+  - It verifies the selected tag, workspace version and published GitHub Release,
+    then builds the ScSha package and runs vectors on all six platforms before
+    publishing. A failed or skipped Windows x64 run stops publication.
 
 Each workflow may be safely re-dispatched for that release if its channel
 fails. Do not rerun the root `Release` workflow to recover an external-channel
@@ -109,6 +115,9 @@ failure.
       `sc-sha` from the GitHub Release assets
 - [ ] Verify the Homebrew formula update completed in `randlee/homebrew-tap`
 - [ ] Verify the `winget` submission/update was dispatched successfully
+- [ ] Verify `ScSha` is visible on NuGet at the expected version and the
+      `NuGet Publish` run passed all six vector jobs, including all three
+      Windows x64 vector runs, before its publish job.
 - [ ] Update `release/RELEASE-NOTES-TEMPLATE.md` with the actual release summary
 - [ ] Confirm the release workflow's `gate-and-tag` job created `v<version>` — do not tag manually; the tag branch is protected.
 - [ ] Verify the root release workflow created a GitHub Release pointing at the

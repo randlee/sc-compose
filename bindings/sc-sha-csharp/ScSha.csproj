@@ -7,6 +7,7 @@
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <PackageId>ScSha</PackageId>
+    <Authors>Randlee</Authors>
     <Description>SHA-256 identities for template text, compositions and order-independent sets.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/randlee/sc-compose</RepositoryUrl>
