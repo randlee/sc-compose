@@ -245,12 +245,20 @@ fn reads(root: &TokenStream, row: &Row) -> TokenStream {
 
 /// The enum with one variant per row, and its conversions.
 fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream, Fault> {
-    let mut attributes = TokenStream::new();
+    // The kind enum has its own derives, so it takes only what describes the set.
+    let (mut attributes, mut described) = (TokenStream::new(), TokenStream::new());
     let mut tokens = group.attributes.clone().into_iter();
     while let (Some(hash), Some(body)) = (tokens.next(), tokens.next()) {
         if body.to_string() == "[no_alloc]" {
             never_allocates(rows)?;
         } else {
+            let text = body.to_string();
+            if ["[doc", "[non_exhaustive", "[allow"]
+                .iter()
+                .any(|kept| text.starts_with(kept))
+            {
+                described.extend([hash.clone(), body.clone()]);
+            }
             attributes.extend([hash, body]);
         }
     }
@@ -304,7 +312,7 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
     }
     let mut values = vec![
         ("c", root.clone()),
-        ("attributes", attributes.clone()),
+        ("attributes", attributes),
         ("vis", group.visibility.clone()),
         ("group", ident(&group.name)),
         ("life", fill(life, &[])),
@@ -317,8 +325,8 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
     ];
     let mut out = fill(ERRORS, &values);
     if let Some(kind) = &group.kind {
-        values.push(("kind", ident(kind)));
-        out.extend(fill("$c::error_group! { $attributes #[allow(clippy::enum_variant_names)] $vis enum $kind covers ALL { $kinds } }", &values));
+        values.extend([("kind", ident(kind)), ("described", described)]);
+        out.extend(fill("$c::error_group! { $described #[allow(clippy::enum_variant_names)] $vis enum $kind covers ALL { $kinds } }", &values));
     }
     Ok(out)
 }

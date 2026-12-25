@@ -1,0 +1,10 @@
+{
+  "schema": "sc-error/1",
+  "code": "ERR_ARGUMENT",
+  "class": "ARGUMENT",
+  "severity": "error",
+  "message": "made at run time",
+  "details": {},
+  "hints": [],
+  "cause": []
+}

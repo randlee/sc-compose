@@ -38,6 +38,23 @@ assert_eq!(
 assert_eq!(DeviceError::DeviceLost {}.code().wire(), "DEVICE.LOST");
 ```
 
+A value that programs read and people do not need is marked `#[detail]`. It is in
+the details and in the enum, and the message stays as you wrote it:
+
+```rust
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum RefusedError;
+    DEVICE_REFUSED(#[detail] status: i32) => DEVICE, Error,
+        "The device refused.", "Close the other program.";
+}
+
+let error = sc_error::Error::from(RefusedError::DeviceRefused { status: -7 });
+assert_eq!(error.to_string(), "The device refused.");
+assert!(error.to_json().contains(r#""details":{"status":-7}"#));
+```
+
 ## Match a group of errors
 
 Use `error_group!` for a small set of codes or for codes declared by several
@@ -80,8 +97,10 @@ assert_eq!(action(&Error::internal("unexpected state")), "pass on");
   shared `Error` allocate are rejected: parameters must be typed and there can be
   at most two. Creating, converting, cloning, matching, writing and dropping that
   error allocate nothing.
-* Each `with_` method, `message()`, `fields()` and `to_json()` allocates. Calling
-  one is an explicit choice to allocate.
+* A generated enum is smaller than an `Error`: one with an `i32` and a `usize` is
+  16 bytes. Return the enum on a hot path and convert it where the error leaves it.
+* Each `with_` method, `message()`, `fields()`, `to_json()` and `{:?}` on an `Error`
+  allocates. Calling one is an explicit choice to allocate.
 
 ## Compatibility
 

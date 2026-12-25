@@ -97,7 +97,8 @@ pub struct ErrorFields<'a> {
     pub severity: Severity,
     /// Rendered occurrence message.
     pub message: Cow<'a, str>,
-    /// Occurrence hints in attachment order, followed by the row hint.
+    /// Occurrence hints in attachment order, followed by the row hint. Empty when the row
+    /// declares none, or when [`Error::from_code`] left it out.
     pub hints: Vec<String>,
     /// Structured details in first-insertion order.
     pub details: Vec<(&'static str, Field)>,
@@ -359,7 +360,8 @@ impl Error {
         let context = self.context.as_deref();
         let mut hints = context.map_or_else(Vec::new, |context| context.hints.clone());
         let template = self.code.hint();
-        if self.inline[0].is_some() || next_placeholder(template.as_bytes(), 0).is_none() {
+        let known = self.inline[0].is_some() || next_placeholder(template.as_bytes(), 0).is_none();
+        if known && !template.is_empty() {
             let mut hint = String::new();
             let _ = self.write_template(&mut hint, template);
             hints.push(hint);

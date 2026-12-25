@@ -12,7 +12,7 @@ The JSON Schema 2020-12 definition is [`error-1.json`](../schema/error-1.json).
 | severity | `error`, `warning` or `info` |
 | message | Occurrence text, without repeating source text |
 | details | Object; attached fields in insertion order, then typed parameters, then the row's static details |
-| hints | Occurrence guidance in attach order, then the rendered row hint |
+| hints | Occurrence guidance in attach order, then the rendered row hint. Empty when there is none: the row has no hint, or the code was chosen at run time and its hint needs values |
 | cause | Nearest-first array; nested shared errors are complete documents |
 
 An ordinary cause has `message`. An I/O cause also has `kind` and `os_error`
@@ -25,7 +25,11 @@ are numbers, `bool` is a boolean, `str` is text, and `ulid` is its 26 characters
 An `f64` is a number. JSON has no NaN or infinity, so those three values appear as the
 text `"NaN"`, `"inf"` and `"-inf"`; a reader of a float detail must allow for
 that. A field attached with the same key replaces the typed value, and a typed value
-replaces the row's static detail. A parameter without a type appears in the message only.
+replaces the row's static detail. A parameter without a type appears in the text only,
+and one marked `#[detail]` in the details only.
+
+An integer can be larger than 2^53. A reader that holds every number as a double, such as
+JavaScript, rounds it.
 
 An adapter that turns codes into identifiers cannot use a dotted code as a name.
 Read `code` as text.

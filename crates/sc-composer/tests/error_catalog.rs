@@ -187,3 +187,15 @@ fn the_sample_document_is_what_the_library_writes() {
     .unwrap();
     assert_eq!(actual, sample);
 }
+
+/// A code chosen at run time leaves out a hint that needs values; the schema test validates this file.
+#[test]
+fn the_sample_document_without_a_hint_is_what_the_library_writes() {
+    let error = sc_error::Error::from_code(sc_error::standard::ERR_ARGUMENT, "made at run time");
+    let actual: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    let sample: serde_json::Value = serde_json::from_str(include_str!(
+        "../../sc-error/tests/fixtures/document.no-hint.sample.json"
+    ))
+    .unwrap();
+    assert_eq!(actual, sample);
+}

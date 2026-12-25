@@ -164,7 +164,7 @@ fn fields_reports_everything() {
     assert_eq!(fields.class, codes::NOTICE);
     assert_eq!(fields.severity, Severity::Warning);
     assert_eq!(fields.message, "note x");
-    assert_eq!(fields.hints, [""]);
+    assert!(fields.hints.is_empty(), "the row declares no hint");
     assert_eq!(fields.cause.len(), 1);
     let bare = sc_error::Error::internal("m")
         .with_class(codes::NOTICE)

@@ -46,6 +46,8 @@ pub struct Param {
     pub scalar: Option<Ident>,
     pub label: Option<Literal>,
     pub description: Option<Literal>,
+    /// `#[detail]`: in the details only, never in the text.
+    pub detail: bool,
 }
 
 struct Reader {
@@ -232,21 +234,32 @@ fn code_name(
     classes: &[(Ident, Option<Literal>)],
     earlier: &[Row],
 ) -> Result<Ident, Fault> {
+    if reader.eat('#') {
+        return reader.fail("a code name; use `description = \"...\"`, not an attribute or `///`");
+    }
     let ident = reader.ident("a code name such as DEVICE_LOST")?;
     let name = ident.to_string();
+    if ["pub", "enum"].contains(&name.as_str()) {
+        let message = "expected a code name; the `enum` line goes before the first code";
+        return Err((ident.span(), message.into()));
+    }
     if !segment(&name) {
         let message = format!("`{name}` must be upper case, such as DEVICE_LOST");
         return Err((ident.span(), message));
     }
     let variant_name = variant(&name);
+    let constructor = name.to_ascii_lowercase();
     if TAKEN.contains(&name.as_str())
-        || classes.iter().any(|(class, _)| class.to_string() == name)
+        || classes
+            .iter()
+            .map(|(class, _)| class.to_string())
+            .any(|class| class == name || class == constructor)
         || earlier
             .iter()
             .any(|row| variant(&row.name.to_string()) == variant_name)
     {
         let message = format!(
-            "`{name}` clashes with another generated name; rename it and keep its text with `wire \"{name}\"`"
+            "`{name}` clashes with another generated name; rename it, and use a `wire` clause to keep its text"
         );
         return Err((ident.span(), message));
     }
@@ -349,15 +362,16 @@ fn row(
     reader.expect(",")?;
     let hint = reader.literal("the hint")?;
     let hinted = template(&hint, &name, &params)?;
-    if let Some(unused) = params
-        .iter()
-        .find(|p| !names(&pieces, &p.name) && !names(&hinted, &p.name))
-    {
-        let message = format!(
-            "`{}` appears in neither the message nor the hint",
-            unused.name
-        );
-        return Err((unused.name.span(), message));
+    for Param { name, detail, .. } in &params {
+        let shown = names(&pieces, name) || names(&hinted, name);
+        if shown == *detail {
+            let problem = if shown {
+                "is in the message or the hint; delete its `#[detail]`"
+            } else {
+                "appears in neither the message nor the hint; if it belongs in the details only, write `#[detail]` before it"
+            };
+            return Err((name.span(), format!("`{name}` {problem}")));
+        }
     }
     let (mut description, mut details) = (None, None);
     while reader.eat(',') {
@@ -394,6 +408,14 @@ fn row(
 }
 
 fn param(reader: &mut Reader) -> Result<Param, Fault> {
+    let detail = reader.eat('#');
+    if detail
+        && !reader
+            .group(Delimiter::Bracket)
+            .is_some_and(|mut body| body.word("detail") && body.tokens.peek().is_none())
+    {
+        return reader.fail("`#[detail]` before the parameter");
+    }
     let name = reader.ident("a parameter name")?;
     let (mut scalar, mut label) = (None, None);
     if reader.eat(':') {
@@ -408,12 +430,17 @@ fn param(reader: &mut Reader) -> Result<Param, Fault> {
             scalar = Some(found);
         }
     }
+    if detail && scalar.is_none() {
+        let message = format!("`{name}` needs a type, such as i32 or str, to be in the details");
+        return Err((name.span(), message));
+    }
     let description = reader.eat('=').then(|| reader.literal("a description"));
     Ok(Param {
         name,
         scalar,
         label,
         description: description.transpose()?,
+        detail,
     })
 }
 

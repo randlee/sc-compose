@@ -1,6 +1,6 @@
 """The published JSON schemas accept what the libraries write.
 
-Rust tests in crates/sc-composer/tests/error_catalog.rs keep both samples equal to real output.
+Rust tests in crates/sc-composer/tests/error_catalog.rs keep the samples equal to real output.
 """
 
 from __future__ import annotations
@@ -39,6 +39,12 @@ def test_the_sample_catalog_is_valid() -> None:
 def test_a_document_with_a_dotted_code_is_valid() -> None:
     sample = load(FIXTURES / "document.sample.json")
     assert sample["code"] == "DEMO.RATE_LOW"
+    DOCUMENT.validate(sample)
+
+
+def test_a_document_without_a_hint_is_valid() -> None:
+    sample = load(FIXTURES / "document.no-hint.sample.json")
+    assert sample["hints"] == []
     DOCUMENT.validate(sample)
 
 
