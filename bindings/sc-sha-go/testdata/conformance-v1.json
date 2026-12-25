@@ -219,6 +219,13 @@
       "sha256": "aaa3680682d5a991fa330bb932c3c01f118d98c6b818d3fd694d83bf3feefae5"
     },
     {
+      "name": "not-normalized-bare-cr",
+      "fields_hex": [
+        "610d620d0a63"
+      ],
+      "sha256": "a34d6cf0a33dbcf0cfd4120a3c606d66dbade432761cdcd2f3e42e7d41f1d68b"
+    },
+    {
       "name": "not-utf8",
       "fields_hex": [
         "ff00"
