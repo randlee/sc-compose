@@ -123,7 +123,7 @@ also calls the six-platform C# package workflow before release approval.
 
 | Output | Destination | Current release content |
 | --- | --- | --- |
-| Rust crates | crates.io | `sc-sha`, `sc-composer`, and `sc-compose`, in dependency order. |
+| Rust crates | crates.io | `sc-error-macros`, `sc-error`, `sc-sha`, `sc-composer`, and `sc-compose`, in dependency order. |
 | Python distributions | TestPyPI rehearsal, then PyPI | `sc-sha` and `sc-compose`; each ships one sdist and wheels for Linux, macOS, and Windows. |
 | CLI archives | GitHub Release | `sc-compose` archives for Linux x86_64, macOS arm64 and x86_64, and Windows x86_64 (MSVC and GNU); each includes bundled examples. |
 | Go module | `github.com/randlee/sc-compose/bindings/sc-sha-go` | Tags use `bindings/sc-sha-go/v<version>` and bundle a matching static CGo library for Linux/amd64, macOS/arm64, and Windows/amd64. |

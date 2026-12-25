@@ -205,6 +205,23 @@ fn group(reader: &mut Reader) -> Result<Option<Enum>, Fault> {
     }))
 }
 
+/// Reads a class name; it must be declared in `classes`.
+fn class(reader: &mut Reader, classes: &[(Ident, Option<Literal>)]) -> Result<Ident, Fault> {
+    let class = reader.ident("a class")?;
+    if !classes
+        .iter()
+        .any(|(known, _)| known.to_string() == class.to_string())
+    {
+        let known: Vec<_> = classes.iter().map(|(known, _)| known.to_string()).collect();
+        let message = format!(
+            "`{class}` is not declared in `classes`; it has: {}",
+            known.join(", ")
+        );
+        return Err((class.span(), message));
+    }
+    Ok(class)
+}
+
 /// Reads `wire "TEXT"` or `shares NAME`, and rejects a text an earlier row already has.
 fn code_text(
     reader: &mut Reader,
@@ -272,18 +289,7 @@ fn row(
     };
     let (wire, shares) = code_text(reader, &name, earlier)?;
     reader.expect("=>")?;
-    let class = reader.ident("a class")?;
-    if !classes
-        .iter()
-        .any(|(known, _)| known.to_string() == class.to_string())
-    {
-        let known: Vec<_> = classes.iter().map(|(known, _)| known.to_string()).collect();
-        let message = format!(
-            "`{class}` is not declared in `classes`; it has: {}",
-            known.join(", ")
-        );
-        return Err((class.span(), message));
-    }
+    let class = class(reader, classes)?;
     reader.expect(",")?;
     let severity = reader.ident("`Error`, `Warning` or `Info`")?;
     if !["Error", "Warning", "Info"].contains(&severity.to_string().as_str()) {

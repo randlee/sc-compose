@@ -13,6 +13,8 @@ mod device {
         DEVICE_TIMEOUT(status: i32, slot: usize) => DEVICE, Error, "status {status} at slot {slot}, limit {1,32} {{x}}", "Retry {slot}.";
         DEVICE_PHASE(phase: str, id: ulid) => DEVICE, Error, "{phase} {phase} {id}", "";
         DEVICE_RATE(rate: f64, on: bool) => DEVICE, Warning, "rate {rate}", "on {on}";
+        DEVICE_SIGNED(value: i64) => DEVICE, Error, "{value}", "";
+        DEVICE_UNSIGNED(small: u32, large: u64) => DEVICE, Error, "{small} {large}", "";
         DEVICE_AGAIN shares DEVICE_LOST => DEVICE, Error, "device lost again", "";
     }
 }
@@ -47,7 +49,7 @@ fn open() -> Result<(), Error> {
     Ok(())
 }
 
-fn every() -> [DeviceError; 5] {
+fn every() -> [DeviceError; 7] {
     [
         DeviceError::DeviceLost {},
         DeviceError::DeviceTimeout {
@@ -61,6 +63,11 @@ fn every() -> [DeviceError; 5] {
         DeviceError::DeviceRate {
             rate: 59.94,
             on: true,
+        },
+        DeviceError::DeviceSigned { value: i64::MIN },
+        DeviceError::DeviceUnsigned {
+            small: u32::MAX,
+            large: u64::MAX,
         },
         DeviceError::DeviceAgain {},
     ]

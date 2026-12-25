@@ -97,7 +97,7 @@ jobs:
         run: |
           rustup toolchain install 1.94.1 --profile minimal
           cargo +1.94.1 check --locked --all-targets \
-            -p sc-error -p sc-composer -p sc-composer-beads -p sc-compose-reports \
+            -p sc-error-macros -p sc-error -p sc-composer -p sc-composer-beads -p sc-compose-reports \
             -p sc-sha -p sc-sha-python -p sc-sha-go
           # The other crates link sc-config, which declares 1.98.1 but compiles here.
           cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version

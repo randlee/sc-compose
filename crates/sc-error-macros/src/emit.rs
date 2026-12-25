@@ -236,6 +236,30 @@ fn param_values(root: &TokenStream, param: &Param) -> Vec<(&'static str, TokenSt
     ]
 }
 
+/// The fields of one variant, each read back from the error by position.
+fn reads(root: &TokenStream, row: &Row) -> TokenStream {
+    row.params
+        .iter()
+        .enumerate()
+        .flat_map(|(at, param)| {
+            let at = TokenTree::Literal(Literal::usize_unsuffixed(at)).into();
+            let is_str = param
+                .scalar
+                .as_ref()
+                .is_some_and(|scalar| scalar.to_string() == "str");
+            let read = if is_str {
+                "$n: $c::__private::arg_static(error, $at)?,"
+            } else {
+                "$n: $c::__private::arg(error, $at)?,"
+            };
+            fill(
+                read,
+                &[("n", ident(&param.name)), ("c", root.clone()), ("at", at)],
+            )
+        })
+        .collect()
+}
+
 /// The enum with one variant per row, and its conversions.
 fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream, Fault> {
     let mut attributes = TokenStream::new();
@@ -252,14 +276,14 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
         .flat_map(|row| &row.params)
         .any(|param| param.scalar.is_none());
     let life = if borrows { "<'a>" } else { "" };
-    let (mut variants, mut code, mut read, mut show, mut convert, mut kinds) = (
-        TokenStream::new(),
-        TokenStream::new(),
-        TokenStream::new(),
-        TokenStream::new(),
-        TokenStream::new(),
-        TokenStream::new(),
-    );
+    let [
+        mut variants,
+        mut code,
+        mut read,
+        mut show,
+        mut convert,
+        mut kinds,
+    ] = [(); 6].map(|()| TokenStream::new());
     for (index, row) in rows.iter().enumerate() {
         let mut values = values(root, row);
         let shown = row.params.iter().filter(|p| names(&row.pieces, &p.name));
@@ -272,23 +296,7 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
         let (format, written) = format(row);
         values.push(("format", format));
         values.push(("written", written));
-        let reads = row.params.iter().enumerate().flat_map(|(at, param)| {
-            let at = TokenTree::Literal(Literal::usize_unsuffixed(at)).into();
-            let is_str = param
-                .scalar
-                .as_ref()
-                .is_some_and(|scalar| scalar.to_string() == "str");
-            let read = if is_str {
-                "$n: $c::__private::arg_static(error, $at)?,"
-            } else {
-                "$n: $c::__private::arg(error, $at)?,"
-            };
-            fill(
-                read,
-                &[("n", ident(&param.name)), ("c", root.clone()), ("at", at)],
-            )
-        });
-        values.push(("reads", reads.collect()));
+        values.push(("reads", reads(root, row)));
         values.push((
             "index",
             TokenTree::Literal(Literal::usize_unsuffixed(index)).into(),

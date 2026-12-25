@@ -17,7 +17,7 @@ roots = ["Error", "error_codes", "error_group"]
 
 [dependencies]
 allowed_dependents = ["sc-composer", "sc-compose-config", "sc-composer-beads", "sc-compose-reports", "sc-compose-packs", "sc-compose-py", "sc-compose", "sc-composer-beads-python"]
-allowed_dependencies = []
+allowed_dependencies = ["sc-error-macros"]
 forbidden_edges = []
 
 [references]
