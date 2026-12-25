@@ -1,0 +1,8 @@
+{
+ "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-ad/design.md and sc-sha-set-identity.md, so there are no intent items or crate limits to report",
+ "delivered": "GitHub #1303 to #1309 (sc-error 0.2) and #1320 (sc-sha set identity and the ScSha C# package). Release binaries build with Rust 1.101.0; libraries need 1.94.1",
+ "open": "#1310 stays open for 1.0 and for replies from atm-core, sc-runtime and sc-observability",
+ "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)",
+ "NuGet": "The first ScSha package is uploaded by hand by Rand",
+ "findings": "12 in the phase: 3 fixed, 9 declined, 0 open (from the beads). The generated findings table shows reviewer findings as neither fixed nor declined because of a tool defect, hxd-9njr"
+}
