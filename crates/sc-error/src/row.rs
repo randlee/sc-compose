@@ -95,7 +95,7 @@ pub struct CodeRow {
     pub message: &'static str,
     /// Hint template, same rules; may be empty.
     pub hint: &'static str,
-    /// Placeholder names in declaration order; `Error::new` args follow it.
+    /// Parameter names in declaration order, `#[detail]` ones included.
     pub params: &'static [&'static str],
     /// Static structured details shared by every occurrence of the code.
     pub details: &'static [(&'static str, &'static str)],

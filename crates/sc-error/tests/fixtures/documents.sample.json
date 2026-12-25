@@ -29,6 +29,16 @@
     "schema": "sc-error/1",
     "severity": "error"
   },
+  "constructor whose hint is empty": {
+    "cause": [],
+    "class": "ROW",
+    "code": "ONLY_HINT",
+    "details": {},
+    "hints": [],
+    "message": "advice",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
   "constructor with text": {
     "cause": [],
     "class": "ROW",
@@ -293,6 +303,18 @@
         "line": 3
       }
     },
+    "hints": [
+      "Do this."
+    ],
+    "message": "plain",
+    "schema": "sc-error/1",
+    "severity": "error"
+  },
+  "with an empty hint": {
+    "cause": [],
+    "class": "ROW",
+    "code": "PLAIN",
+    "details": {},
     "hints": [
       "Do this."
     ],

@@ -13,6 +13,7 @@ mod rows {
         pub enum RowError;
         PLAIN => ROW, Error, "plain", "Do this.";
         NO_HINT => ROW, Warning, "no hint", "";
+        ONLY_HINT(advice) => ROW, Error, "advice", "{advice}";
         TEXT(name) => ROW, Info, "text {name}", "Look at {name}.";
         TYPED(a: i32, b: u64) wire "ROW.TYPED" => ROW, Error, "typed {a} {b}", "";
         MORE(a: f64, b: bool, c: str, d: ulid) => ROW, Error, "more {a} {b} {c} {d}", "";
@@ -75,6 +76,8 @@ fn cases() -> Vec<(&'static str, Error)> {
         ("argument", Error::argument("name", "a number", "big")),
         ("usage", Error::usage("detail")),
         ("io", Error::io(Path::new("input"), missing())),
+        ("with an empty hint", rows::plain().with_hint("")),
+        ("constructor whose hint is empty", rows::only_hint("")),
         ("with a hint", rows::no_hint().with_hint("Try again.")),
         ("with a typed detail", rows::plain().with_detail(Place)),
         (

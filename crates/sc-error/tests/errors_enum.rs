@@ -384,9 +384,10 @@ fn an_enum_value_with_a_status_and_an_index_is_16_bytes() {
 #[allow(non_upper_case_globals, reason = "a class text can be lower case")]
 mod named_alike {
     sc_error::error_codes! {
-        classes { ROW, code, error, f, member, status, value, wire }
+        classes { ROW, SELF, code, error, f, member, status, r#type, value, wire }
         pub enum AlikeError kind AlikeKind;
         STATUS_BAD(status: i32, #[detail] r#type: u32) => status, Error, "status {status}", "";
+        TYPE_BAD => r#type, Error, "type", "", details { r#type: "x" };
         ERROR_BAD(error: str, value) => error, Error, "{error} {value}", "See {value}.";
     }
 }
@@ -409,6 +410,9 @@ fn a_class_can_have_the_name_of_a_parameter_or_of_a_generated_variable() {
     assert_eq!(AlikeError::of(&error), Some(status));
     assert_eq!(AlikeKind::of(&error), Some(AlikeKind::StatusBad));
     assert_eq!(named_alike::status_bad(5, 6).to_json(), error.to_json());
+    let json = named_alike::type_bad().to_json();
+    assert!(json.contains(r#""class":"type""#), "{json}");
+    assert!(json.contains(r#""details":{"type":"x"}"#), "{json}");
     let error = named_alike::error_bad("e", 7);
     let value = AlikeError::ErrorBad {
         error: "e",

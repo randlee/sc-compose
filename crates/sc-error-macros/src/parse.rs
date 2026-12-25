@@ -161,7 +161,7 @@ pub fn table(input: TokenStream) -> Result<Table, Fault> {
     };
     let classes = classes.list(|r| {
         let name = r.ident("a class name")?;
-        if TAKEN.contains(&name.to_string().as_str()) {
+        if ["ALL", "CLASSES", "CATALOG"].contains(&plain(&name).as_str()) {
             let message = format!("`{name}` is generated here; use another class name");
             return Err((name.span(), message));
         }

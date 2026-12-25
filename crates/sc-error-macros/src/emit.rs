@@ -67,7 +67,7 @@ pub fn table(table: &Table) -> Result<TokenStream, Fault> {
         let values = [
             ("c", root.clone()),
             ("name", ident(name)),
-            ("text", text(&name.to_string())),
+            ("text", text(&parse::plain(name))),
             ("doc", text(&format!("Class `{name}`."))),
             ("meaning", optional(meaning.as_ref())),
         ];
@@ -147,7 +147,7 @@ fn values(root: &TokenStream, row: &Row) -> Vec<(&'static str, TokenStream)> {
     let details = row.details.iter().flat_map(|(key, value)| {
         fill(
             "($k, $v),",
-            &[("k", text(&key.to_string())), ("v", literal(value))],
+            &[("k", text(&parse::plain(key))), ("v", literal(value))],
         )
     });
     vec![
