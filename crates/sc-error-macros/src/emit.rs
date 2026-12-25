@@ -1,7 +1,7 @@
 //! Writes the code, class, constructor, catalog and enum items of a declaration.
 
 use crate::Fault;
-use crate::parse::{Enum, Param, Piece, Row, Table, names};
+use crate::parse::{self, Enum, Param, Piece, Row, Table, names};
 use proc_macro::{Group, Ident, Literal, TokenStream, TokenTree};
 
 /// Replaces each `$name` in `template` with its tokens.
@@ -50,18 +50,8 @@ fn ident(value: &Ident) -> TokenStream {
     TokenTree::Ident(value.clone()).into()
 }
 
-fn renamed(name: &Ident, text: &str) -> TokenStream {
-    TokenTree::Ident(Ident::new(text, name.span())).into()
-}
-
-/// `DEVICE_LOST` as `DeviceLost`.
 fn variant(name: &Ident) -> TokenStream {
-    let name_text = name.to_string();
-    let words = name_text.split('_').map(|word| {
-        let (first, rest) = word.split_at(word.len().min(1));
-        format!("{first}{}", rest.to_ascii_lowercase())
-    });
-    renamed(name, &words.collect::<String>())
+    ident(&Ident::new(&parse::variant(&name.to_string()), name.span()))
 }
 
 pub fn table(table: &Table) -> Result<TokenStream, Fault> {
@@ -140,11 +130,14 @@ const ROW: &str = "
 fn values(root: &TokenStream, row: &Row) -> Vec<(&'static str, TokenStream)> {
     let name = row.name.to_string();
     let message = row.message.to_string();
+    // Raw, so that a code such as LOOP has a constructor too.
+    let ctor = Ident::new_raw(&name.to_ascii_lowercase(), row.name.span());
     let wire = match (&row.wire, &row.shares) {
         (Some(wire), _) => literal(wire),
         (None, Some(base)) => fill("$base.wire()", &[("base", ident(base))]),
         (None, None) => text(&name),
     };
+    let shares = Ident::new(&row.shares.is_some().to_string(), row.name.span());
     let each = |template: &str| -> TokenStream {
         row.params
             .iter()
@@ -160,22 +153,12 @@ fn values(root: &TokenStream, row: &Row) -> Vec<(&'static str, TokenStream)> {
     vec![
         ("c", root.clone()),
         ("name", ident(&row.name)),
-        ("ctor", renamed(&row.name, &name.to_ascii_lowercase())),
+        ("ctor", ident(&ctor)),
         ("variant", variant(&row.name)),
         ("doc", text(&format!("Code `{name}`: {message}"))),
         ("built", text(&format!("Builds `{name}`: {message}"))),
         ("wire", wire),
-        (
-            "shares",
-            fill(
-                if row.shares.is_some() {
-                    "true"
-                } else {
-                    "false"
-                },
-                &[],
-            ),
-        ),
+        ("shares", ident(&shares)),
         ("class", ident(&row.class)),
         ("severity", ident(&row.severity)),
         ("message", literal(&row.message)),

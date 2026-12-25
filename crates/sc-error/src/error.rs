@@ -9,8 +9,7 @@ use std::error::Error as StdError;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::fill::{expand, is_literal};
-use crate::macros::private::next_placeholder;
+use crate::fill::{expand, is_literal, next_placeholder};
 use crate::row::{Class, Code, Severity};
 use std::borrow::Cow;
 
@@ -112,29 +111,31 @@ const _: () = assert!(
     "`Error` promises 64 bytes at most"
 );
 
-impl Error {
-    /// Builds an error for `code`; the first two arguments are stored inline.
-    pub(crate) fn new(code: Code, args: impl IntoIterator<Item = Arg>) -> Self {
-        let mut args = args.into_iter();
-        let mut error = Self {
-            code,
-            inline: [args.next(), args.next()],
-            context: None,
-        };
-        let more: Vec<_> = args.collect();
-        if !more.is_empty() {
-            error.context().args = more;
-        }
-        error
+/// Builds an error, for generated constructors, which always pass the row's own values.
+/// The first two are stored inline.
+#[must_use]
+pub fn error(code: Code, args: impl IntoIterator<Item = Arg>) -> Error {
+    let mut args = args.into_iter();
+    let mut error = Error {
+        code,
+        inline: [args.next(), args.next()],
+        context: None,
+    };
+    let more: Vec<_> = args.collect();
+    if !more.is_empty() {
+        error.context().args = more;
     }
+    error
+}
 
+impl Error {
     /// Builds an error for a code chosen at run time, with its complete message.
     ///
     /// The row's values are not known here, so its message template is not used, and its hint is
     /// left out if it needs one. When the code is known, call its constructor instead.
     #[must_use]
     pub fn from_code(code: Code, message: impl Display) -> Self {
-        Self::new(code, []).with_message(message)
+        error(code, []).with_message(message)
     }
 
     /// Every argument with its parameter name.

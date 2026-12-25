@@ -1,6 +1,5 @@
 //! Message templates: the one formatter every error text goes through.
 
-use crate::macros::private::next_placeholder;
 use core::fmt::{self, Display, Write};
 
 /// Marker text written for a placeholder that has no argument.
@@ -73,4 +72,31 @@ fn unescape(out: &mut dyn Write, mut text: &str) -> fmt::Result {
         text = &text[at + 2..];
     }
     out.write_str(text)
+}
+
+/// Byte range of the next placeholder name in `text` at or after `from`.
+pub(crate) const fn next_placeholder(text: &[u8], from: usize) -> Option<(usize, usize)> {
+    let mut at = from;
+    while at < text.len() {
+        let byte = text[at];
+        if (byte == b'{' || byte == b'}') && at + 1 < text.len() && text[at + 1] == byte {
+            at += 2;
+            continue;
+        }
+        if byte == b'{' {
+            let mut end = at + 1;
+            while end < text.len()
+                && (text[end] == b'_'
+                    || text[end].is_ascii_alphabetic()
+                    || (end > at + 1 && text[end].is_ascii_digit()))
+            {
+                end += 1;
+            }
+            if end > at + 1 && end < text.len() && text[end] == b'}' {
+                return Some((at + 1, end));
+            }
+        }
+        at += 1;
+    }
+    None
 }

@@ -108,14 +108,49 @@ fn text_is_borrowed_from_the_error() {
 
 #[test]
 fn another_library_or_another_declaration_is_none_not_a_wrong_value() {
-    mod other_version {
+    mod extended {
         sc_error::error_codes! {
             classes { DEVICE }
-            DEVICE_TIMEOUT(status: str) => DEVICE, Error, "{status}", "";
+            DEVICE_TIMEOUT(status: i32, slot: usize, id: u32) => DEVICE, Error, "{status} {slot} {id}", "";
         }
     }
+    macro_rules! other_version {
+        ($($params:tt)*) => {{
+            sc_error::error_codes! {
+                classes { DEVICE }
+                DEVICE_TIMEOUT($($params)*) => DEVICE, Error, "{status} {slot}", "";
+            }
+            device_timeout
+        }};
+    }
+    let reordered = other_version!(slot: usize, status: i32)(1, 2);
+    let retyped = other_version!(status: str, slot: usize)("x", 1);
+    let same = other_version!(status: i32, slot: usize)(-7, 3);
+    let expected = DeviceError::DeviceTimeout {
+        status: -7,
+        slot: 3,
+    };
     assert_eq!(DeviceError::of(&Error::usage("x")), None);
-    assert_eq!(DeviceError::of(&other_version::device_timeout("x")), None);
+    assert_eq!(DeviceError::of(&reordered), None);
+    assert_eq!(DeviceError::of(&retyped), None);
+    assert_eq!(DeviceError::of(&same), Some(expected));
+    assert_eq!(DeviceError::of(&extended::device_timeout(1, 2, 3)), None);
+}
+
+#[test]
+fn a_code_named_like_a_keyword_works() {
+    mod codes {
+        sc_error::error_codes! {
+            classes { FLOW }
+            pub enum FlowError;
+            LOOP(count: u32) => FLOW, Error, "looped {count} times", "";
+        }
+    }
+    let error = codes::r#loop(3);
+    assert_eq!(
+        codes::FlowError::of(&error),
+        Some(codes::FlowError::Loop { count: 3 })
+    );
 }
 
 #[test]
