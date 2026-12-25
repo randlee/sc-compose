@@ -4,8 +4,8 @@ A team tried sc-error 0.2.0 at `1394ff79` before the 1.11.0 release. They found 
 and several smaller ones. The full review is in [PR 1330](https://github.com/randlee/sc-compose/pull/1330) (comments 8076563715
 and 8076596734). The decision record is ADR-0029 D11, items 7 and 8.
 
-The complete change is built and tested on `scratch/phase-af-trial-fixes` at `bba1d3fbff802616328f781a0b2e88e0f154871f`.
-One bead merges it.
+The complete change is built and tested on `scratch/phase-af-trial-fixes` at `39287be048c5d83f5d172df19545c9d9c677260c`.
+Three beads merge it: the main change, a test from the wave review, and a fix from the final review.
 
 ## Fixed
 
@@ -25,6 +25,9 @@ The wider tests found more, also fixed:
   and the generated code used those names for its own items and variables.
 - A class named `ALL`, `CLASSES` or `CATALOG` gave a compiler error about generated code; it is now a clear message.
 - A parameter `r#type` could not be used as `{type}`, and its details key was `r#type`.
+- With an enum, a row whose parameter has the name of its code, such as `SLOT(slot: usize)`, did not compile. The final review
+  found it. The generated variable now gets another name.
+- A code such as `SELF_`, whose variant would be the keyword `Self`, now gives a clear message.
 
 ## Why the tests missed the main fault
 
