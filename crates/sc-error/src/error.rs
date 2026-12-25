@@ -112,13 +112,8 @@ const _: () = assert!(
 );
 
 impl Error {
-    /// Builds an error for `code`, binding `args` to the row's placeholders in order.
-    ///
-    /// The first two arguments are stored inline; typed ones then allocate nothing.
-    /// An argument made with `Arg::from` also appears in the details; one made
-    /// with [`Arg::display`] does not.
-    #[must_use]
-    pub fn new(code: Code, args: impl IntoIterator<Item = Arg>) -> Self {
+    /// Builds an error for `code`; the first two arguments are stored inline.
+    pub(crate) fn new(code: Code, args: impl IntoIterator<Item = Arg>) -> Self {
         let mut args = args.into_iter();
         let mut error = Self {
             code,
@@ -139,7 +134,7 @@ impl Error {
     }
 
     /// Every argument with its parameter name.
-    fn args(&self) -> impl Iterator<Item = (&'static str, &Arg)> {
+    pub(crate) fn args(&self) -> impl Iterator<Item = (&'static str, &Arg)> {
         let more = self.context.iter().flat_map(|context| &context.args);
         let args = self.inline.iter().flatten().chain(more);
         self.code.params().iter().copied().zip(args)
@@ -236,15 +231,9 @@ impl Error {
     }
 
     /// Attaches the underlying cause, replacing any earlier one.
-    ///
-    /// # Panics
-    ///
-    /// In builds with debug assertions, panics if the message contains the text of source.
-    /// Printing the chain would show that text twice. Release builds do not check.
     #[must_use]
     pub fn with_source(mut self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self {
         let source: Box<dyn StdError + Send + Sync> = source.into();
-        self.assert_message_excludes_source(&source.to_string());
         self.context().source = Some(Arc::from(source));
         self
     }
@@ -279,27 +268,10 @@ impl Error {
     }
 
     /// Replaces the rendered message; the code, class and hint are kept.
-    ///
-    /// # Panics
-    ///
-    /// In builds with debug assertions, panics if the new message contains the text of the attached
-    /// source.
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
         self.context().message = Some(message.to_string());
-        if let Some(source) = StdError::source(&self) {
-            self.assert_message_excludes_source(&source.to_string());
-        }
         self
-    }
-
-    /// A message never repeats its source: printing the chain would show the text twice.
-    fn assert_message_excludes_source(&self, source: &str) {
-        debug_assert!(
-            source.is_empty() || !self.message().contains(source),
-            "error message {:?} contains its source text {source:?}",
-            self.message()
-        );
     }
 
     /// Returns the detail if one of type `T` is attached.

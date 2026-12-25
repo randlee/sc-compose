@@ -69,8 +69,8 @@ pub mod private {
 /// mod codes {
 ///     sc_error::error_codes! {
 ///         classes { DEVICE }
-///         LOST as lost() => DEVICE, Error, "device lost", "Reconnect it.";
-///         BUSY as busy() => DEVICE, Error, "device busy", "Wait.";
+///         LOST => DEVICE, Error, "device lost", "Reconnect it.";
+///         BUSY => DEVICE, Error, "device busy", "Wait.";
 ///     }
 /// }
 /// sc_error::error_group! {

@@ -9,9 +9,9 @@ no dependencies.
 mod codes {
     sc_error::error_codes! {
         classes { DEVICE = "The device failed." }
-        DEVICE_LOST as device_lost() wire "DEVICE.LOST"
+        DEVICE_LOST wire "DEVICE.LOST"
             => DEVICE, Error, "device lost", "Reconnect the device.";
-        DEVICE_TIMEOUT as device_timeout(status: i32, slot: usize)
+        DEVICE_TIMEOUT(status: i32, slot: usize)
             => DEVICE, Error, "status {status} at slot {slot}", "Retry the call.";
     }
 }

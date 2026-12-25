@@ -1,0 +1,16 @@
+[package]
+name = "sc-error-macros"
+authors.workspace = true
+version = "0.2.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "The generator behind `sc_error::error_codes!`. Depend on `sc-error`, not on this crate."
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true

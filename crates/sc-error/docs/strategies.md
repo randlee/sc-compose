@@ -32,9 +32,9 @@ use sc_error::Error;
 mod codes {
     sc_error::error_codes! {
         classes { SETTINGS = "The settings cannot be used." }
-        SETTINGS_PORT as settings_port(port: u32 = "The port in the file.") => SETTINGS, Error,
+        SETTINGS_PORT(port: u32 = "The port in the file.") => SETTINGS, Error,
             "port {port} is out of range", "Use a port from 1 to 65535.";
-        SETTINGS_READ as settings_read(name) => SETTINGS, Error,
+        SETTINGS_READ(name) => SETTINGS, Error,
             "cannot read settings {name}", "Check that the file exists and is readable.";
     }
 }
@@ -95,8 +95,8 @@ use sc_error::Error;
 mod device {
     sc_error::error_codes! {
         classes { DEVICE = "The device failed." }
-        DEVICE_LOST as device_lost() wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
-        DEVICE_BUSY as device_busy() wire "DEVICE.BUSY" => DEVICE, Error, "device busy", "Wait, then retry.";
+        DEVICE_LOST wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
+        DEVICE_BUSY wire "DEVICE.BUSY" => DEVICE, Error, "device busy", "Wait, then retry.";
     }
 }
 
@@ -179,7 +179,7 @@ use sc_error::{Class, Error, conflicting_classes, standard, uncovered_classes};
 mod store {
     sc_error::error_codes! {
         classes { STORE = "The store cannot be used." }
-        STORE_FULL as store_full() => STORE, Error, "the store is full", "Delete old entries.";
+        STORE_FULL => STORE, Error, "the store is full", "Delete old entries.";
     }
 }
 
@@ -225,9 +225,9 @@ dropping such an error never allocates. Neither does writing its message to a
 mod audio {
     sc_error::error_codes! {
         classes { AUDIO = "The audio stream failed." }
-        AUDIO_LATE as audio_late(status: i32, frame: usize) => AUDIO, Error,
+        AUDIO_LATE(status: i32, frame: usize) => AUDIO, Error,
             "status {status} at frame {frame}", "Use a larger buffer.";
-        AUDIO_LOST as audio_lost(status: i32, id: ulid) => AUDIO, Error,
+        AUDIO_LOST(status: i32, id: ulid) => AUDIO, Error,
             "stream lost with status {status} (id {id})", "Reopen the stream.";
     }
 }
@@ -292,7 +292,7 @@ its value.
 mod login {
     sc_error::error_codes! {
         classes { LOGIN = "Signing in failed." }
-        LOGIN_REFUSED as login_refused(key_name) => LOGIN, Error,
+        LOGIN_REFUSED(key_name) => LOGIN, Error,
             "the key {key_name} was refused", "Replace the key {key_name}.";
     }
 }
@@ -354,8 +354,8 @@ use sc_error::Error;
 mod codes {
     sc_error::error_codes! {
         classes { LINK = "The link cannot be used." }
-        LINK_DOWN as link_down() wire "NET.LINK.DOWN" => LINK, Error, "the link is down", "Check the cable.";
-        LINK_SLOW as link_slow(rate: i64) wire "NET.LINK.SLOW" => LINK, Error, "the link runs at {rate}", "Lower the load.";
+        LINK_DOWN wire "NET.LINK.DOWN" => LINK, Error, "the link is down", "Check the cable.";
+        LINK_SLOW(rate: i64) wire "NET.LINK.SLOW" => LINK, Error, "the link runs at {rate}", "Lower the load.";
     }
 }
 

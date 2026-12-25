@@ -18,5 +18,8 @@ workspace = true
 [features]
 conformance = []
 
+[dependencies]
+sc-error-macros = { path = "../sc-error-macros", version = "0.2.0" }
+
 [dev-dependencies]
 allocation-counter = "0.8"

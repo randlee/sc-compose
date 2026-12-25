@@ -5,16 +5,16 @@ use sc_error::{Error, Field, Finite, Ulid};
 mod codes {
     sc_error::error_codes! {
         classes { DEVICE }
-        STATUS as status(status: i32) => DEVICE, Error, "status {status}", "Look up {status}.";
-        SIGNED as signed(value: i64) => DEVICE, Error, "{value}", "";
-        BITS as bits(value: u32) => DEVICE, Error, "{value}", "";
-        COUNT as count(value: u64) => DEVICE, Error, "{value}", "";
-        INDEX as index(value: usize) => DEVICE, Error, "{value}", "";
-        READY as ready(value: bool) => DEVICE, Error, "{value}", "";
-        RATE as rate(value: f64) => DEVICE, Error, "{value}", "";
-        STAMP as stamp(value: ulid) => DEVICE, Error, "{value}", "";
-        PHASE as phase(value: str, index: i32) => DEVICE, Error, "{value} {index}", "";
-        MANY as many(path, a: i64, b: "number", c: bool) => DEVICE, Error, "{path} {a} {b} {c}", "",
+        STATUS(status: i32) => DEVICE, Error, "status {status}", "Look up {status}.";
+        SIGNED(value: i64) => DEVICE, Error, "{value}", "";
+        BITS(value: u32) => DEVICE, Error, "{value}", "";
+        COUNT(value: u64) => DEVICE, Error, "{value}", "";
+        INDEX(value: usize) => DEVICE, Error, "{value}", "";
+        READY(value: bool) => DEVICE, Error, "{value}", "";
+        RATE(value: f64) => DEVICE, Error, "{value}", "";
+        STAMP(value: ulid) => DEVICE, Error, "{value}", "";
+        PHASE(value: str, index: i32) => DEVICE, Error, "{value} {index}", "";
+        MANY(path, a: i64, b: "number", c: bool) => DEVICE, Error, "{path} {a} {b} {c}", "",
             details { a: "row", origin: "table" };
     }
 }
