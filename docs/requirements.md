@@ -1699,7 +1699,9 @@ family and is not one of the 30 cells above. Each target builds the library and
 runs the shared vectors on its own runner. **No version is published unless the
 vectors passed on Windows x64**, and on the other five, in the same workflow
 run. This check is small, so it also runs on a pull request that changes the hash
-crate or an adapter; FR-25.4 does not restrict it.
+crate or an adapter; FR-25.4 does not restrict it. A publish builds, tests and
+pushes the package in one workflow run, so the retained-bytes rule of FR-25.4
+does not apply to it.
 
 ### FR-24: Advanced Beads Pour
 

@@ -86,6 +86,8 @@ hash crate or its adapters:
 `nuget-publish.yml` is started by hand on a release tag. Its push job needs all of the above, so a failed Windows x64 run stops
 the publish. It signs in with NuGet trusted publishing: no long-lived key is stored.
 
+There is no boundary file for C#: those files check Rust crates, and C# has none. `CLAUDE.md` rule 10 states the limit.
+
 **This stays in our repository.** The shared `sc-publish` kit has no NuGet support, and it is not needed: the kit
 already lets a repository add its own preflight workflow.
 

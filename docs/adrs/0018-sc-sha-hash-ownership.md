@@ -113,10 +113,9 @@ section for the accepted text.
   instead of silently landing.
 - PR #358's hash work was migrated during M.1/M.2; `sc-composer` now calls
   `sc-sha` rather than carrying a duplicate `template_hash.rs` implementation.
-- `sc-sha`'s API surface is deliberately minimal (two functions); any future
-  hash-domain addition (e.g. a raw-byte variant) requires a new ADR rather
-  than a silent extension, consistent with the "no duplicate implementation"
-  constraint carried throughout the phase-M plan.
+- `sc-sha`'s API surface is deliberately minimal: four hash operations and
+  `SetTotal`. A new hash domain requires a new ADR or a dated amendment to this
+  one, never a silent extension.
 
 ## References
 
