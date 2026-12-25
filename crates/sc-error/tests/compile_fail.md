@@ -157,3 +157,75 @@ sc_error::error_codes! {
     B wire "A" => DEVICE, Error, "other", "";
 }
 ```
+
+## Name that is generated already
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    ALL => DEVICE, Error, "other", "";
+}
+```
+
+## Two names with one variant
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    A_ => DEVICE, Error, "other", "";
+}
+```
+
+## Name of a class
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    DEVICE => DEVICE, Error, "other", "";
+}
+```
+
+## Constructor name from an older version
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B as b => DEVICE, Error, "other", "";
+}
+```
+
+## Description given twice
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B => DEVICE, Error, "other", "", description = "x", description = "y";
+}
+```
+
+## Details given twice, the first empty
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B => DEVICE, Error, "other", "", details {}, details { retry: "yes" };
+}
+```

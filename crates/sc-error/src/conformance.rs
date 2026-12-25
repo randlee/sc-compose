@@ -1,6 +1,7 @@
 //! A complete reference failure and dependency-free adapter conformance checks.
 
 use crate::__private::{ClassRow, CodeRow, class, code};
+use crate::error::error;
 use crate::{Arg, Detail, Error, Field, Finite};
 use std::{error::Error as StdError, fmt, path::Path};
 
@@ -50,7 +51,7 @@ pub fn full_failure() -> Error {
     .with_hint("nested-hint-marker");
     // This reusable test fixture deliberately asserts its fixed finite input.
     let float = Field::Float(Finite::new(0.1).expect("finite conformance constant"));
-    Error::new(code(&PROBE_ROW), [Arg::display("default-marker")])
+    error(code(&PROBE_ROW), [Arg::display("default-marker")])
         .with_message("custom-message-marker")
         .with_hint("occurrence-first-marker")
         .with_hint("occurrence-second-marker")

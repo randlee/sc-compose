@@ -5,6 +5,9 @@ use proc_macro::{Delimiter, Ident, Literal, Span, TokenStream, TokenTree};
 use std::iter::Peekable;
 use std::vec::IntoIter;
 
+/// Names the declaration generates itself, or that cannot be a constructor.
+const TAKEN: [&str; 6] = ["ALL", "CLASSES", "CATALOG", "SELF", "SUPER", "CRATE"];
+
 const TYPES: [&str; 9] = [
     "i32", "i64", "u32", "u64", "usize", "f64", "bool", "str", "ulid",
 ];
@@ -205,6 +208,51 @@ fn group(reader: &mut Reader) -> Result<Option<Enum>, Fault> {
     }))
 }
 
+/// The names a message offers instead of an unknown one.
+fn listed<'a>(names: impl Iterator<Item = &'a Ident>) -> String {
+    let names: Vec<_> = names.map(Ident::to_string).collect();
+    if names.is_empty() {
+        return "none".into();
+    }
+    names.join(", ")
+}
+
+/// `DEVICE_LOST` as `DeviceLost`.
+pub fn variant(name: &str) -> String {
+    let words = name.split('_').map(|word| {
+        let (first, rest) = word.split_at(word.len().min(1));
+        format!("{first}{}", rest.to_ascii_lowercase())
+    });
+    words.collect()
+}
+
+/// Reads a code name; the items made from it must be free in this declaration.
+fn code_name(
+    reader: &mut Reader,
+    classes: &[(Ident, Option<Literal>)],
+    earlier: &[Row],
+) -> Result<Ident, Fault> {
+    let ident = reader.ident("a code name such as DEVICE_LOST")?;
+    let name = ident.to_string();
+    if !segment(&name) {
+        let message = format!("`{name}` must be upper case, such as DEVICE_LOST");
+        return Err((ident.span(), message));
+    }
+    let variant_name = variant(&name);
+    if TAKEN.contains(&name.as_str())
+        || classes.iter().any(|(class, _)| class.to_string() == name)
+        || earlier
+            .iter()
+            .any(|row| variant(&row.name.to_string()) == variant_name)
+    {
+        let message = format!(
+            "`{name}` clashes with another generated name; rename it and keep its text with `wire \"{name}\"`"
+        );
+        return Err((ident.span(), message));
+    }
+    Ok(ident)
+}
+
 /// Reads a class name; it must be declared in `classes`.
 fn class(reader: &mut Reader, classes: &[(Ident, Option<Literal>)]) -> Result<Ident, Fault> {
     let class = reader.ident("a class")?;
@@ -212,11 +260,8 @@ fn class(reader: &mut Reader, classes: &[(Ident, Option<Literal>)]) -> Result<Id
         .iter()
         .any(|(known, _)| known.to_string() == class.to_string())
     {
-        let known: Vec<_> = classes.iter().map(|(known, _)| known.to_string()).collect();
-        let message = format!(
-            "`{class}` is not declared in `classes`; it has: {}",
-            known.join(", ")
-        );
+        let known = listed(classes.iter().map(|(known, _)| known));
+        let message = format!("`{class}` is not declared in `classes`; it has: {known}");
         return Err((class.span(), message));
     }
     Ok(class)
@@ -278,16 +323,16 @@ fn row(
     classes: &[(Ident, Option<Literal>)],
     earlier: &[Row],
 ) -> Result<Row, Fault> {
-    let name = reader.ident("a code name such as DEVICE_LOST")?;
-    if !segment(&name.to_string()) {
-        let message = format!("`{name}` must be upper case, such as DEVICE_LOST");
-        return Err((name.span(), message));
-    }
+    let name = code_name(reader, classes, earlier)?;
     let params = match reader.group(Delimiter::Parenthesis) {
         Some(mut params) => params.list(param)?,
         None => Vec::new(),
     };
     let (wire, shares) = code_text(reader, &name, earlier)?;
+    if reader.word("as") {
+        return reader
+            .fail("`=>`; delete `as` and this name, the constructor is the lower-case code name");
+    }
     reader.expect("=>")?;
     let class = class(reader, classes)?;
     reader.expect(",")?;
@@ -314,22 +359,22 @@ fn row(
         );
         return Err((unused.name.span(), message));
     }
-    let (mut description, mut details) = (None, Vec::new());
+    let (mut description, mut details) = (None, None);
     while reader.eat(',') {
-        if reader.word("description") {
+        if description.is_none() && reader.word("description") {
             reader.expect("=")?;
             description = Some(reader.literal("the description")?);
-        } else if reader.word("details") {
+        } else if details.is_none() && reader.word("details") {
             let Some(mut body) = reader.group(Delimiter::Brace) else {
                 return reader.fail("`{ key: \"value\" }`");
             };
-            details = body.list(|r| {
+            details = Some(body.list(|r| {
                 let key = r.ident("a key")?;
                 r.expect(":")?;
                 Ok((key, r.literal("a value")?))
-            })?;
+            })?);
         } else {
-            return reader.fail("`description = \"...\"` or `details { ... }`");
+            return reader.fail("`description = \"...\"` or `details { ... }`, each once");
         }
     }
     reader.expect(";")?;
@@ -344,7 +389,7 @@ fn row(
         pieces,
         hint,
         description,
-        details,
+        details: details.unwrap_or_default(),
     })
 }
 
@@ -423,12 +468,7 @@ fn template(literal: &Literal, row: &Ident, params: &[Param]) -> Result<Vec<Piec
         if let Piece::Name(name) = piece
             && !params.iter().any(|param| param.name.to_string() == *name)
         {
-            let known: Vec<_> = params.iter().map(|p| p.name.to_string()).collect();
-            let known = if known.is_empty() {
-                "none".into()
-            } else {
-                known.join(", ")
-            };
+            let known = listed(params.iter().map(|p| &p.name));
             let message = format!("`{{{name}}}` is not a parameter of {row}; it has: {known}");
             return Err((literal.span(), message));
         }
