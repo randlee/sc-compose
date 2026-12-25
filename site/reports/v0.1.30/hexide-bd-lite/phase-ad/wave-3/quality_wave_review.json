@@ -1,0 +1,11 @@
+{
+  "reviewer": "quality-mgr@sc-compose",
+  "mode": "conservative",
+  "frozen_head": "b4319bc621e1b40a38710fd3620182f79c528ec5",
+  "scope": [
+    "4eec6de4c8894042ff502c7d4d3a9cfe1e7cf942..b4319bc6: CHANGELOG.md (+11) and one conformance vector (not-normalized-bare-cr, +7). Vector hash recomputed independently in Python (a34d6cf0...d68b, match). cargo test -p sc-sha -p sc-sha-go rc=0. Not run: CI at this head, other crates (no code changed)."
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": []
+}

@@ -1,0 +1,46 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "bindings/sc-sha-go/testdata/conformance-v1.json",
+    "CHANGELOG.md"
+  ],
+  "frozen_head": "b4319bc621e1b40a38710fd3620182f79c528ec5",
+  "crates": [],
+  "findings": [
+    {
+      "id": "comp-phase-ad.12",
+      "severity": "important",
+      "location": "bindings/sc-sha-go/testdata/conformance-v1.json:213",
+      "summary": "The shared item vectors have a CRLF but no bare CR, which #1320 asks for",
+      "net_line_delta": 0,
+      "outcome": "fixed dc9c52a3d4ab634d2f97e1801408b900aeb9a289"
+    },
+    {
+      "id": "comp-phase-ad.13",
+      "severity": "important",
+      "location": "CHANGELOG.md:6",
+      "summary": "The changelog omits #1320 and the phase ac output and warning changes",
+      "net_line_delta": 0,
+      "outcome": "fixed b4319bc621e1b40a38710fd3620182f79c528ec5"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-phase-ad.12",
+      "call": "fix",
+      "fix_bead": "comp-phase-ad.wave3-bare_cr_vector",
+      "reason": "The second comment on #1320 asks for a CR and a CRLF inside a field, pinned in every binding. The code is right; the proof is incomplete. One vector, no production code."
+    },
+    {
+      "finding": "comp-phase-ad.13",
+      "call": "fix",
+      "fix_bead": "comp-phase-ad.wave3-changelog_gaps",
+      "reason": "The final newline changes rendered output (ADR-0026 D13) and users of 1.10.1 are not told. Changelog text only."
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Wave 3 is a fix wave for the two findings of the phase-end architect review. The conservative review and QA reported 0 findings, so there is nothing to pour and wave 3 can land.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ad.12|fix|comp-phase-ad.wave3-bare_cr_vector|#1320 asks for a CR and a CRLF inside a field|comp-phase-ad.wave3_end-hexide_wave_triage\ncomp-phase-ad.13|fix|comp-phase-ad.wave3-changelog_gaps|CHANGELOG.md:6 omitted #1320 and the phase ac output change|comp-phase-ad.wave3_end-hexide_wave_triage\n\nNet production lines: 0, budget 0. Design questions from developers: 0; one question about who pushes.\nFindings: wave 3 has 2 with 2 fix beads, in different files with no shared cause. The phase has 12 findings, 3 fix calls and 3 fix beads. No closed finding lacks a reason.\n\nEvidence: the reviewer and QA each recalculated the vector's hash and agree. C# Package run 51738072306 shows 35 passed, 0 failed, three times on each of the six platforms. When this was written, 20 checks on this head had passed and the three main test jobs were still running; they must pass before PR #1332 merges.\n\nWhat went wrong: my changelog text was in a bead comment, and the terminal view strips Markdown. compl copied it from there, so 820d59e1 lost its formatting and needed a second commit. I had warned only the lead. Exact file content belongs in a file with a checksum, which is how the redo was done.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 0 | 0 | 0 | 0 | 0 |\n| sc-error | 25 | 0 | 25 | 0 | 0 |\n| sc-sha-go | 0 | 0 | 0 | 0 | 0 |\n| sc-sha-python | 15 | 0 | 15 | 0 | 0 |\n| workflows | 6 | 0 | 6 | 0 | 0 |"
+}
