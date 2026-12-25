@@ -54,9 +54,7 @@ pub(crate) fn validation_error(diagnostics: Vec<crate::Diagnostic>) -> crate::Co
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join("\n");
-    sc_error::Error::from_code(code, &message)
-        .with_message(&message)
-        .with_detail(crate::ValidationDiagnostics(diagnostics))
+    sc_error::Error::from_code(code, message).with_detail(crate::ValidationDiagnostics(diagnostics))
 }
 
 pub(crate) fn validate_expanded_with_delimiters(

@@ -6,15 +6,15 @@ use std::fmt::Write as _;
 mod codes {
     sc_error::error_codes! {
         classes { DEVICE }
-        LOST as lost() wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
-        TIMEOUT as timeout(status: i32, index: usize) => DEVICE, Error, "status {status} at {index}", "Retry {index}.";
-        WIDE as wide(low: i64, high: u64) => DEVICE, Error, "{low} to {high}", "";
-        PHASES as phases(from: str, to: str) => DEVICE, Error, "{from} to {to}", "";
-        MIXED as mixed(phase: str, index: u32) => DEVICE, Error, "{phase} {index}", "";
-        RANGE as range(low: f64, high: f64) => DEVICE, Error, "{low} to {high}", "";
-        STAMPED as stamped(ready: bool, id: ulid) => DEVICE, Error, "{ready} (id {id})", "";
-        THREE as three(a: i64, b: i64, c: i64) => DEVICE, Error, "{a} {b} {c}", "";
-        NAMED as named(name, index: i64) => DEVICE, Error, "{name} {index}", "";
+        LOST wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
+        TIMEOUT(status: i32, index: usize) => DEVICE, Error, "status {status} at {index}", "Retry {index}.";
+        WIDE(low: i64, high: u64) => DEVICE, Error, "{low} to {high}", "";
+        PHASES(from: str, to: str) => DEVICE, Error, "{from} to {to}", "";
+        MIXED(phase: str, index: u32) => DEVICE, Error, "{phase} {index}", "";
+        RANGE(low: f64, high: f64) => DEVICE, Error, "{low} to {high}", "";
+        STAMPED(ready: bool, id: ulid) => DEVICE, Error, "{ready} (id {id})", "";
+        THREE(a: i64, b: i64, c: i64) => DEVICE, Error, "{a} {b} {c}", "";
+        NAMED(name, index: i64) => DEVICE, Error, "{name} {index}", "";
     }
 }
 

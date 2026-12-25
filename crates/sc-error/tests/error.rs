@@ -7,9 +7,9 @@ use std::fmt;
 mod codes {
     sc_error::error_codes! {
     classes { RESOLVE, NOTICE }
-    T_MISSING as t_missing(path) => RESOLVE, Error, "cannot find {path}", "check {path}";
-    T_FAMILY as t_family() => RESOLVE, Error, "family code", "";
-    T_NOTE as t_note(what) => NOTICE, Warning, "note {what}", "";
+    T_MISSING(path) => RESOLVE, Error, "cannot find {path}", "check {path}";
+    T_FAMILY => RESOLVE, Error, "family code", "";
+    T_NOTE(what) => NOTICE, Warning, "note {what}", "";
     }
 }
 
@@ -54,7 +54,7 @@ const _: () = assert_send_sync::<Code>();
 
 #[test]
 fn new_binds_args_in_param_order() {
-    let err = Error::new(codes::T_MISSING, ["a.txt".into()]);
+    let err = sc_error::__private::error(codes::T_MISSING, ["a.txt".into()]);
     assert_eq!(err.message(), "cannot find a.txt");
     assert_eq!(err.fields().hints.pop().unwrap_or_default(), "check a.txt");
     assert_eq!(err.code(), codes::T_MISSING);
@@ -65,15 +65,15 @@ fn new_binds_args_in_param_order() {
 #[test]
 fn new_with_wrong_arg_count_never_panics() {
     assert_eq!(
-        Error::new(codes::T_MISSING, []).message(),
+        sc_error::__private::error(codes::T_MISSING, []).message(),
         "cannot find <missing:path>"
     );
     assert_eq!(
-        Error::new(codes::T_MISSING, [1_i64, 2, 3].map(Into::into)).message(),
+        sc_error::__private::error(codes::T_MISSING, [1_i64, 2, 3].map(Into::into)).message(),
         "cannot find 1"
     );
     assert_eq!(
-        Error::new(codes::T_FAMILY, [1_i64.into()]).message(),
+        sc_error::__private::error(codes::T_FAMILY, [1_i64.into()]).message(),
         "family code"
     );
 }
@@ -234,22 +234,4 @@ fn message_is_the_same_on_each_read() {
     let first = err.message();
     assert_eq!(first, "cannot find a");
     assert_eq!(err.fields().message, "cannot find a");
-}
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic(expected = "contains its source text")]
-fn with_message_after_with_source_applies_the_same_rule() {
-    let _ = codes::t_missing("p")
-        .with_source(Cause("whole cause"))
-        .with_message("failed: whole cause");
-}
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic(expected = "contains its source text")]
-fn with_source_after_with_message_applies_the_same_rule() {
-    let _ = codes::t_missing("p")
-        .with_message("failed: whole cause")
-        .with_source(Cause("whole cause"));
 }

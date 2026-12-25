@@ -3,7 +3,7 @@
 mod generated {
     sc_error::error_codes! {
         classes { GRAPH = "Graph rows." }
-        GRAPH_CYCLE as graph_cycle(node: "text" = "The graph node.", edge) => GRAPH, Error,
+        GRAPH_CYCLE(node: "text" = "The graph node.", edge) => GRAPH, Error,
             "graph has a cycle through {node}", "remove the edge {edge}",
             description = "Raised when the pour graph contains a cycle.";
     }
@@ -28,19 +28,11 @@ mod by_hand {
         };
         sc_error::__private::code(&ROW)
     };
-    const _: () = assert!(
-        sc_error::__private::ctor_matches("GRAPH_CYCLE", "graph_cycle"),
-        "constructor name must be the lower-cased code name",
-    );
-    const _: () = assert!(
-        sc_error::__private::class_declared(GRAPH, CLASSES),
-        "row class must be declared in this call's classes block",
-    );
     pub fn graph_cycle(
         node: impl ::core::fmt::Display,
         edge: impl ::core::fmt::Display,
     ) -> sc_error::Error {
-        sc_error::Error::new(
+        sc_error::__private::error(
             GRAPH_CYCLE,
             [sc_error::Arg::display(node), sc_error::Arg::display(edge)],
         )

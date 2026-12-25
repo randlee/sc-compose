@@ -12,10 +12,12 @@ use core::fmt::{self, Display};
 /// placeholder's name. One made with [`Arg::display`] appears in the message
 /// and hint only.
 #[derive(Clone, Debug)]
-pub struct Arg(Value);
+pub struct Arg(pub(crate) Value);
 
+/// The stored value; not public API.
 #[derive(Clone, Debug)]
-enum Value {
+#[allow(missing_docs, reason = "not public API")]
+pub enum Value {
     Int(i64),
     UInt(u64),
     Float(f64),

@@ -349,8 +349,7 @@ impl OutputCheckError {
         let error = self;
         let mut shared = match error.diagnostics.first() {
             Some(diagnostic) => {
-                let mut shared = sc_error::Error::from_code(diagnostic.code, &diagnostic.message)
-                    .with_message(&diagnostic.message);
+                let mut shared = sc_error::Error::from_code(diagnostic.code, &diagnostic.message);
                 if let Some(path) = &diagnostic.path {
                     shared = shared.with_field("path", path.as_path());
                 }

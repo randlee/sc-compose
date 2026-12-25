@@ -864,7 +864,12 @@ name = "sc-error"
 version = "0.2.0"
 dependencies = [
  "allocation-counter",
+ "sc-error-macros",
 ]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.0"
 
 [[package]]
 name = "sc-lint-attributes"

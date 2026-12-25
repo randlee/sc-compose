@@ -1,0 +1,169 @@
+//! The enum `error_codes!` generates: values in, values out, and no allocation.
+
+use sc_error::{Error, Ulid};
+use std::fmt::Write as _;
+
+mod device {
+    sc_error::error_codes! {
+        classes { DEVICE = "The device failed." }
+        /// What a device can report.
+        #[no_alloc]
+        pub enum DeviceError kind DeviceErrorKind;
+        DEVICE_LOST wire "DEVICE.LOST" => DEVICE, Error, "device lost", "Reconnect it.";
+        DEVICE_TIMEOUT(status: i32, slot: usize) => DEVICE, Error, "status {status} at slot {slot}, limit {1,32} {{x}}", "Retry {slot}.";
+        DEVICE_PHASE(phase: str, id: ulid) => DEVICE, Error, "{phase} {phase} {id}", "";
+        DEVICE_RATE(rate: f64, on: bool) => DEVICE, Warning, "rate {rate}", "on {on}";
+        DEVICE_SIGNED(value: i64) => DEVICE, Error, "{value}", "";
+        DEVICE_UNSIGNED(small: u32, large: u64) => DEVICE, Error, "{small} {large}", "";
+        DEVICE_AGAIN shares DEVICE_LOST => DEVICE, Error, "device lost again", "";
+    }
+}
+use device::{DeviceError, DeviceErrorKind};
+
+mod files {
+    sc_error::error_codes! {
+        classes { FILES }
+        pub enum FileError;
+        FILE_BAD(name, line: u32, column: u32) => FILES, Error, "{name}:{line}:{column} é", "";
+    }
+}
+use files::FileError;
+
+struct Sink;
+impl std::fmt::Write for Sink {
+    fn write_str(&mut self, _: &str) -> std::fmt::Result {
+        Ok(())
+    }
+}
+
+fn allocations(run: impl FnOnce()) -> u64 {
+    allocation_counter::measure(run).count_total
+}
+
+fn poll(status: i32) -> Result<(), DeviceError> {
+    Err(DeviceError::DeviceTimeout { status, slot: 3 })
+}
+
+fn open() -> Result<(), Error> {
+    poll(-7)?;
+    Ok(())
+}
+
+fn every() -> [DeviceError; 7] {
+    [
+        DeviceError::DeviceLost {},
+        DeviceError::DeviceTimeout {
+            status: i32::MIN,
+            slot: usize::MAX,
+        },
+        DeviceError::DevicePhase {
+            phase: "open",
+            id: Ulid::from(7),
+        },
+        DeviceError::DeviceRate {
+            rate: 59.94,
+            on: true,
+        },
+        DeviceError::DeviceSigned { value: i64::MIN },
+        DeviceError::DeviceUnsigned {
+            small: u32::MAX,
+            large: u64::MAX,
+        },
+        DeviceError::DeviceAgain {},
+    ]
+}
+
+#[test]
+fn values_survive_the_trip_through_the_shared_error() {
+    let error = open().unwrap_err();
+    assert_eq!(error.to_string(), "status -7 at slot 3, limit {1,32} {x}");
+    match DeviceError::of(&error) {
+        Some(DeviceError::DeviceTimeout { status, slot }) => assert_eq!((status, slot), (-7, 3)),
+        other => panic!("{other:?}"),
+    }
+    for value in every() {
+        let error = Error::from(value);
+        assert_eq!(DeviceError::of(&error), Some(value));
+        assert_eq!(
+            (error.code(), error.to_string()),
+            (value.code(), value.to_string())
+        );
+    }
+}
+
+#[test]
+fn text_is_borrowed_from_the_error() {
+    let error = files::file_bad("a.toml", 4, 2);
+    let Some(FileError::FileBad { name, line, column }) = FileError::of(&error) else {
+        panic!("not recognised");
+    };
+    assert_eq!((name, line, column), ("a.toml", 4, 2));
+    let mut read = 0;
+    assert_eq!(
+        allocations(|| read = FileError::of(&error).map_or(0, |e| e.code().wire().len())),
+        0
+    );
+    assert_eq!(read, 8);
+}
+
+#[test]
+fn another_library_or_another_declaration_is_none_not_a_wrong_value() {
+    mod other_version {
+        sc_error::error_codes! {
+            classes { DEVICE }
+            DEVICE_TIMEOUT(status: str) => DEVICE, Error, "{status}", "";
+        }
+    }
+    assert_eq!(DeviceError::of(&Error::usage("x")), None);
+    assert_eq!(DeviceError::of(&other_version::device_timeout("x")), None);
+}
+
+#[test]
+fn the_kind_has_no_values_and_reads_text() {
+    use std::collections::HashSet;
+    let kinds: HashSet<_> = every()
+        .iter()
+        .filter_map(|e| DeviceErrorKind::of_code(e.code()))
+        .collect();
+    assert_eq!(kinds.len(), DeviceErrorKind::ALL.len());
+    assert_eq!(
+        DeviceErrorKind::of_wire("DEVICE.LOST"),
+        Some(DeviceErrorKind::DeviceLost)
+    );
+}
+
+#[test]
+fn a_no_alloc_enum_never_allocates_in_any_use() {
+    for value in every() {
+        let count = allocations(|| {
+            let value = std::hint::black_box(value);
+            write!(Sink, "{value}").unwrap();
+            let error = Error::from(value);
+            write!(Sink, "{error}").unwrap();
+            let copy = error.clone();
+            assert_eq!(DeviceError::of(&copy), Some(value));
+        });
+        assert_eq!(count, 0, "{value:?}");
+    }
+}
+
+#[test]
+fn an_enum_value_never_allocates_even_with_text_and_three_parameters() {
+    let count = allocations(|| {
+        let value = std::hint::black_box(FileError::FileBad {
+            name: "a",
+            line: 1,
+            column: 2,
+        });
+        let copy = value;
+        write!(Sink, "{copy}").unwrap();
+    });
+    assert_eq!(count, 0);
+}
+
+#[test]
+fn a_source_whose_text_is_in_the_message_does_not_panic() {
+    let error =
+        Error::internal("connect timeout expired").with_source(std::io::Error::other("timeout"));
+    assert_eq!(error.with_message("timeout").to_string(), "timeout");
+}
