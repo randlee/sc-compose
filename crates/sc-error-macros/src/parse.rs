@@ -6,7 +6,7 @@ use std::iter::Peekable;
 use std::vec::IntoIter;
 
 /// Names the declaration generates itself, or that cannot be a constructor.
-const TAKEN: [&str; 6] = ["ALL", "CLASSES", "CATALOG", "SELF", "SUPER", "CRATE"];
+const TAKEN: [&str; 5] = ["ALL", "CLASSES", "CATALOG", "SUPER", "CRATE"];
 
 const TYPES: [&str; 9] = [
     "i32", "i64", "u32", "u64", "usize", "f64", "bool", "str", "ulid",
@@ -42,7 +42,7 @@ pub struct Row {
 
 pub struct Param {
     pub name: Ident,
-    /// The variable that holds it; its name when no class has that name.
+    /// The variable that holds it; its name when no class or constructor has that name.
     pub local: Ident,
     /// A supported scalar type; `None` for text.
     pub scalar: Option<Ident>,
@@ -261,9 +261,10 @@ fn code_name(
     let variant_name = variant(&name);
     let constructor = name.to_ascii_lowercase();
     if TAKEN.contains(&name.as_str())
+        || variant_name == "Self"
         || classes
             .iter()
-            .map(|(class, _)| class.to_string())
+            .map(|(class, _)| plain(class))
             .any(|class| class == name || class == constructor)
         || earlier
             .iter()
@@ -349,7 +350,7 @@ fn row(
 ) -> Result<Row, Fault> {
     let name = code_name(reader, classes, earlier)?;
     let params = match reader.group(Delimiter::Parenthesis) {
-        Some(mut params) => params.list(|r| param(r, classes))?,
+        Some(mut params) => params.list(|r| param(r, &name, classes))?,
         None => Vec::new(),
     };
     let (wire, shares) = code_text(reader, &name, earlier)?;
@@ -424,7 +425,11 @@ fn shown(params: &[Param], message: &[Piece], hint: &[Piece]) -> Result<(), Faul
     Ok(())
 }
 
-fn param(reader: &mut Reader, classes: &[(Ident, Option<Literal>)]) -> Result<Param, Fault> {
+fn param(
+    reader: &mut Reader,
+    code: &Ident,
+    classes: &[(Ident, Option<Literal>)],
+) -> Result<Param, Fault> {
     let detail = reader.eat('#');
     if detail
         && !reader
@@ -452,10 +457,11 @@ fn param(reader: &mut Reader, classes: &[(Ident, Option<Literal>)]) -> Result<Pa
         return Err((name.span(), message));
     }
     let description = reader.eat('=').then(|| reader.literal("a description"));
-    // A class is a constant, and a constant cannot be the name of a variable.
+    // A variable cannot have the name of a constant (a class), and would hide the constructor.
     let local = if classes
         .iter()
         .any(|(class, _)| plain(class) == plain(&name))
+        || code.to_string().to_ascii_lowercase() == plain(&name)
     {
         Ident::new(&format!("{}_", plain(&name)), name.span())
     } else {

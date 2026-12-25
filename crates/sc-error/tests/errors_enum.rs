@@ -384,20 +384,22 @@ fn an_enum_value_with_a_status_and_an_index_is_16_bytes() {
     assert_eq!(size_of::<refused::RefusedError>(), 16);
 }
 
-/// Classes with the names of parameters and of the variables in the generated code.
+/// Classes, codes and parameters with the same names, also those of the generated variables.
 #[allow(non_upper_case_globals, reason = "a class text can be lower case")]
 mod named_alike {
     sc_error::error_codes! {
         classes { ROW, SELF, code, error, f, member, status, r#type, value, wire }
         pub enum AlikeError kind AlikeKind;
         STATUS_BAD(status: i32, #[detail] r#type: u32) => status, Error, "status {status}", "";
+        SLOT(slot: usize) => value, Error, "slot {slot}", "";
+        LOOP(r#loop) => wire, Error, "loop {loop}", "";
         TYPE_BAD => r#type, Error, "type", "", details { r#type: "x" };
         ERROR_BAD(error: str, value) => error, Error, "{error} {value}", "See {value}.";
     }
 }
 
 #[test]
-fn a_class_can_have_the_name_of_a_parameter_or_of_a_generated_variable() {
+fn classes_parameters_and_codes_can_have_the_same_name() {
     use named_alike::{AlikeError, AlikeKind};
     let status = AlikeError::StatusBad {
         status: 5,
@@ -414,6 +416,13 @@ fn a_class_can_have_the_name_of_a_parameter_or_of_a_generated_variable() {
     assert_eq!(AlikeError::of(&error), Some(status));
     assert_eq!(AlikeKind::of(&error), Some(AlikeKind::StatusBad));
     assert_eq!(named_alike::status_bad(5, 6).to_json(), error.to_json());
+    assert_eq!(
+        Error::from(AlikeError::Slot { slot: 1 }).to_string(),
+        "slot 1"
+    );
+    assert_eq!(named_alike::slot(1).to_string(), "slot 1");
+    let error = Error::from(AlikeError::Loop { r#loop: "x" });
+    assert_eq!(error.to_string(), "loop x");
     let json = named_alike::type_bad().to_json();
     assert!(json.contains(r#""class":"type""#), "{json}");
     assert!(json.contains(r#""details":{"type":"x"}"#), "{json}");
