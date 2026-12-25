@@ -1,0 +1,64 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ae-1.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ae",
+  "wave": "1",
+  "branch": "wave/phase-ae-1",
+  "base_commit": "@BASE@",
+  "parent_branch": "integrate/phase-ae",
+  "trunk": "integrate/phase-ae",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "module": "crates/sc-error-macros",
+    "id": "land_generator",
+    "title": "Land the sc-error generator, its tests and its release wiring",
+    "line_budget": 760,
+    "description": "The code is written and tested on macOS. Merge it; do not write it again. SOURCE: branch scratch/phase-ae-sc-error-macros at 204c0892b8536d2529cd3a0c4f9de47e0179e4fd, cut from develop at 0b04edfc. TASKS: (1) On wave/phase-ae-1 run git merge --no-ff 204c0892b8536d2529cd3a0c4f9de47e0179e4fd. The base differs from 0b04edfc only in plan and record files, so no conflict is expected; if there is one, stop and report it here. git diff 204c0892b8536d2529cd3a0c4f9de47e0179e4fd HEAD must then list only files changed by PR 1335. (2) Boundary files: add boundaries/sc-error-macros/shared-library.toml, modelled on boundaries/sc-error/shared-library.toml, with facade error_codes, allowed_dependents only sc-error and allowed_dependencies empty; in boundaries/sc-error/shared-library.toml set allowed_dependencies to sc-error-macros. (3) Release: in release/sc-publish-install.json add sc-error-macros with the same fields as sc-error, version 0.2.0, publish_order 1, and move each other crate down by one (sc-error 2 to sc-compose 9). Regenerate release/publish-artifacts.toml from it as commit ac39e1b9 did; never edit it by hand. (4) .github/workflows/ci.yml: add -p sc-error-macros to the existing 1.94.1 package list; no new job or step. docs/publishing.md line 126: name sc-error-macros and sc-error first in the crates.io row. (5) Tests: add crates/sc-error/tests/compile_fail.md, included from crates/sc-error/src/lib.rs under cfg(doctest) as the README is. Start with one table that compiles; then one compile_fail block for each row of design.md section 4, each changing exactly one thing in that table, so a block can only fail for its own mistake. Extend tests/errors_enum.rs with u32, i64 and u64 or usize parameters, whichever of the nine types it does not cover, still counting zero allocations. BUDGET: 760 is the measured growth of the merged code (920 new, 163 removed). Add no other production code; report a smaller design if you see one. If a check fails, fix a defect of this code here and say so on the bead; report anything else to the phase lead. RECORDS: ADR-0029 D11. CONTRACT: docs/plans/phase-ae/design.md sections 2 to 5. REPORT: merge commit, and each command with its exit code and counts.",
+    "paths": "the files changed by the source commit; boundaries/sc-error-macros/shared-library.toml; boundaries/sc-error/shared-library.toml; release/sc-publish-install.json; release/publish-artifacts.toml; .github/workflows/ci.yml; docs/publishing.md; crates/sc-error/src/lib.rs; crates/sc-error/tests/compile_fail.md; crates/sc-error/tests/errors_enum.rs",
+    "commands": "cargo test --workspace; just lint; cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version; python3 -m pytest bindings/python/tests; python3 -m pytest bindings/sc-composer-beads-python/tests; python3 -m pytest .github/scripts/tests; python3 -m pytest scripts/tests"
+   },
+   {
+    "dev": "",
+    "module": "crates/sc-error/docs",
+    "id": "guide",
+    "needs": [
+     "land_generator"
+    ],
+    "title": "Teach the generated enum in the README, guide and changelog",
+    "line_budget": 0,
+    "description": "Documentation only. Examples are doctests and must compile. (1) crates/sc-error/README.md: the first example declares a no_alloc enum, returns it from one function and converts it with the question mark in another, as in design.md section 2; then show of() reading it back. Match a group of errors keeps error_group for codes from several crates. Size and allocation: state what no_alloc guarantees and that the with_ methods, message(), fields() and to_json() allocate. (2) crates/sc-error/docs/strategies.md: section 1 uses the enum; section 3 matches with of(), and says when to use the kind enum and error_group; section 5 (real-time code) uses no_alloc; section 6 says adding a row to a public enum breaks exhaustive matches unless the enum is non_exhaustive; section 9 maps an existing error enum to one declaration, row by row. Say once that of() returns None for a code another library version declared with other parameters. (3) CHANGELOG.md, Unreleased, Upgrading to sc-error 0.2: replace the Error::new bullet with: Error::new is no longer public, call the generated constructor, or Error::from_code(code, message) when the code is known only at run time; from_code takes the complete message. Add: delete the as constructor clause from rows, the constructor is the lower-case code name; two codes with one text need shares. Under Added: the generated enum, no_alloc, the kind enum, and the new crate sc-error-macros, which users do not add themselves. Do not mention the debug panic: 0.1 had the check, so say under Changed that attaching a source whose text the message repeats no longer panics in debug builds. (4) docs/migration-notes.md and docs/project-plan.md: correct any sentence the above makes wrong; otherwise leave them. Never write 1.0 for sc-error and never name a consumer. RECORDS: ADR-0029 D11. CONTRACT: docs/plans/phase-ae/design.md sections 2, 3 and 7.",
+    "paths": "crates/sc-error/README.md; crates/sc-error/docs/strategies.md; crates/sc-error/docs/error-document.md; CHANGELOG.md; docs/migration-notes.md; docs/project-plan.md",
+    "commands": "cargo test -p sc-error; just lint"
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ae",
+ "ref": "wave1",
+ "relations": [
+  {
+   "from": "step:wave_pr",
+   "to": "bead:comp-phase-ae.records",
+   "type": "blocks"
+  },
+  {
+   "from": "step:land_generator",
+   "to": "bead:comp-phase-ae.records",
+   "type": "blocks"
+  },
+  {
+   "from": "step:guide",
+   "to": "bead:comp-phase-ae.records",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

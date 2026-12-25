@@ -25,6 +25,9 @@ things they describe no longer exist: `Error::uncoded`, the `ErrorJson` wrapper 
 `Error::to_json`), and exceptions raised by the wheels (they return `T | ScError`; a missing, surplus or
 unknown argument stays a Python `TypeError`). Where an earlier section names one of them, D9 applies.
 
+Amended 2026-12-25 (D11): `error_codes!` becomes a procedural macro in `sc-error-macros`. Earlier text that says sc-error has no
+dependencies, that no proc-macro is allowed, or that a row names its constructor is superseded by D11.
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -566,6 +569,25 @@ D1, D2 or D7, it supersedes them. The signatures, grammar and examples are in
    a row.
 8. **Minimum Rust version.** 1.94.1, the version atm-core builds with. See ADR-0027 D7.
 9. **Tests.** `allocation-counter` is approved as a development dependency, because this workspace forbids `unsafe`.
+
+### D11. A generator, and compile errors instead of panics (amendment, 2026-12-25)
+
+Rand, 2026-12-25: "hexide designs are written panic free when possible. we should aim for compile errors, not panics. I thought
+we would build macro generator for this critical function (sc-error)." Where it conflicts with D1, D2 or D10, it supersedes
+them. The syntax, rules and measurements are in [the phase-ae design](../plans/phase-ae/design.md).
+
+1. **Generator.** `error_codes!` is a procedural macro in a new crate, `sc-error-macros`, which depends on nothing outside
+   the Rust toolchain. `sc-error` depends on it and on nothing else. Users depend on `sc-error` only. The two are
+   released together.
+2. **One declaration (D2).** A row is `NAME(params) => ...`. The constructor name is generated, so `as ctor` is gone.
+3. **Enum.** `enum Name;` in the declaration generates an enum with one variant per row and the row's parameters as fields. It
+   is `Copy` and cannot allocate. `?` converts it to `Error`, and `Name::of(&error)` reads it back.
+4. **No allocation (D10.2).** `#[no_alloc]` on the enum makes a row whose `Error` would allocate a compile error.
+5. **No deliberate panic.** The debug check that a message does not repeat its source is removed. A rule that can be checked at
+   compile time is a compile error at the wrong token.
+6. **No missing values.** `Error::new` is no longer public API, because it accepts values that do not match the row.
+   `Error::from_code(code, message)` takes the complete message instead of one value, and leaves out a hint that needs
+   values.
 
 ## Prototype gate
 

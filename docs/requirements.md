@@ -101,8 +101,9 @@ runtime.
 - `sc-composer` must remain runtime-agnostic.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
-- sc-error depends on nothing in this repository and names nothing from
-  sc-compose or ATM; any crate may depend on it (CLAUDE.md rule 17, ADR-0029).
+- sc-error depends only on its generator, sc-error-macros, which has no
+  dependencies. Neither names anything from sc-compose or ATM; any crate may
+  depend on sc-error (CLAUDE.md rule 17, ADR-0029 D11).
 - If an external system needs integration-specific behavior, that adaptation
   must live outside this repository rather than inside the core composition
   semantics.
@@ -2658,9 +2659,9 @@ Boundary rules:
   that one change and release, each removed or changed public item is named
   with its replacement in the CHANGELOG, and it does not weaken the general
   major-version rule.
-- Exception: the move to sc-error 0.2 in 1.11.0 (ADR-0029 D10) ships as a minor
-  release on the same terms (Rand, 2026-12-24): it is no more breaking than the
-  1.10.0 change, is limited to that move, and the CHANGELOG names each changed
+- Exception: the move to sc-error 0.2 in 1.11.0 (ADR-0029 D10 and
+  D11) ships as a minor release on the same terms (Rand, 2026-12-24): it is no
+  more breaking than the 1.10.0 change, is limited to that move, and the CHANGELOG names each changed
   public item with its replacement.
 - [ADR-0009](adrs/0009-phase-d-python-binding-parity-sequencing.md) governs
   Phase D delivery sequencing and Python parity scope; it is intentionally out
