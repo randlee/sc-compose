@@ -217,3 +217,15 @@ sc_error::error_codes! {
     B => DEVICE, Error, "other", "", description = "x", description = "y";
 }
 ```
+
+## Details given twice, the first empty
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B => DEVICE, Error, "other", "", details {}, details { retry: "yes" };
+}
+```
