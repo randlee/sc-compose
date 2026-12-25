@@ -61,7 +61,9 @@ This repo is intentionally independent from ATM. Do not introduce
     may depend on `sc-sha` plus its approved pinned UniFFI generation/runtime
     dependencies; it must not depend on `sc-compose`, `sc-composer`, ATM code,
     filesystem/resolver policy, or another adapter. `sc-sha` must not depend
-    on it. See [ADR-0018](./docs/adrs/0018-sc-sha-hash-ownership.md) and
+    on it. Its interface file and native library also serve
+    `bindings/sc-sha-csharp`, which is generated C# with no Rust crate and no
+    package dependencies. See [ADR-0018](./docs/adrs/0018-sc-sha-hash-ownership.md) and
     [ADR-0020](./docs/adrs/0020-generated-go-binding-strategy.md).
 11. `sc-composer-beads` is the host-neutral Beads formula-composition library.
     It may depend only on `sc-error`, `sc-composer`, workspace serde/error dependencies,

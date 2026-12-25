@@ -1,0 +1,10 @@
+# Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
+phase = "ad"
+team = "sc-compose"
+phase-lead = "team-lead"
+root = "comp-phase-ad"
+plan = "docs/plans/phase-ad/phase-ad.jsonl"
+integration_branch = "integrate/phase-ad"
+
+[plugin]
+profile = "hexide-bd-lite"
