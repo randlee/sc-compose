@@ -338,3 +338,12 @@ sc_error::error_codes! {
     B => DEVICE, Error, "other", "";
 }
 ```
+
+## Class with a generated name
+
+```compile_fail
+sc_error::error_codes! {
+    classes { ALL }
+    A => ALL, Error, "a", "";
+}
+```

@@ -154,22 +154,22 @@ macro_rules! error_group {
 
             /// Returns the member for the error's code; `None` when it is outside the group.
             #[must_use]
-            pub fn of(error: &$crate::Error) -> ::core::option::Option<Self> {
-                Self::of_code(error.code())
+            pub fn of(__error: &$crate::Error) -> ::core::option::Option<Self> {
+                Self::of_code(__error.code())
             }
 
             /// Returns the member for `code`.
             #[must_use]
-            pub fn of_code(code: $crate::Code) -> ::core::option::Option<Self> {
-                Self::of_wire(code.wire())
+            pub fn of_code(__code: $crate::Code) -> ::core::option::Option<Self> {
+                Self::of_wire(__code.wire())
             }
 
             /// Returns the member for a code's wire text, whatever produced it.
             #[must_use]
-            pub fn of_wire(wire: &::core::primitive::str) -> ::core::option::Option<Self> {
-                for member in Self::ALL {
-                    if member.code().wire() == wire {
-                        return ::core::option::Option::Some(*member);
+            pub fn of_wire(__wire: &::core::primitive::str) -> ::core::option::Option<Self> {
+                for __member in Self::ALL {
+                    if __member.code().wire() == __wire {
+                        return ::core::option::Option::Some(*__member);
                     }
                 }
                 ::core::option::Option::None

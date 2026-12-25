@@ -379,3 +379,41 @@ fn a_derive_on_the_enum_does_not_reach_the_kind_enum() {
 fn an_enum_value_with_a_status_and_an_index_is_16_bytes() {
     assert_eq!(size_of::<refused::RefusedError>(), 16);
 }
+
+/// Classes with the names of parameters and of the variables in the generated code.
+#[allow(non_upper_case_globals, reason = "a class text can be lower case")]
+mod named_alike {
+    sc_error::error_codes! {
+        classes { ROW, code, error, f, member, status, value, wire }
+        pub enum AlikeError kind AlikeKind;
+        STATUS_BAD(status: i32, #[detail] r#type: u32) => status, Error, "status {status}", "";
+        ERROR_BAD(error: str, value) => error, Error, "{error} {value}", "See {value}.";
+    }
+}
+
+#[test]
+fn a_class_can_have_the_name_of_a_parameter_or_of_a_generated_variable() {
+    use named_alike::{AlikeError, AlikeKind};
+    let status = AlikeError::StatusBad {
+        status: 5,
+        r#type: 6,
+    };
+    assert_eq!(status.to_string(), "status 5");
+    let error = Error::from(status);
+    assert_eq!(error.class(), named_alike::status);
+    assert!(
+        error
+            .to_json()
+            .contains(r#""details":{"status":5,"type":6}"#)
+    );
+    assert_eq!(AlikeError::of(&error), Some(status));
+    assert_eq!(AlikeKind::of(&error), Some(AlikeKind::StatusBad));
+    assert_eq!(named_alike::status_bad(5, 6).to_json(), error.to_json());
+    let error = named_alike::error_bad("e", 7);
+    let value = AlikeError::ErrorBad {
+        error: "e",
+        value: "7",
+    };
+    assert_eq!(AlikeError::of(&error), Some(value));
+    assert_eq!(Error::from(value).to_json(), error.to_json());
+}

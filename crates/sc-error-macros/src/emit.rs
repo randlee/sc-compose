@@ -73,8 +73,8 @@ pub fn table(table: &Table) -> Result<TokenStream, Fault> {
         ];
         out.extend(fill(
             "#[doc = $doc] pub const $name: $c::Class = {
-                static ROW: $c::__private::ClassRow = $c::__private::ClassRow { name: $text };
-                $c::__private::class(&ROW)
+                static __ROW: $c::__private::ClassRow = $c::__private::ClassRow { name: $text };
+                $c::__private::class(&__ROW)
             };",
             &values,
         ));
@@ -116,12 +116,12 @@ pub fn table(table: &Table) -> Result<TokenStream, Fault> {
 
 const ROW: &str = "
     #[doc = $doc] pub const $name: $c::Code = {
-        static ROW: $c::__private::CodeRow = $c::__private::CodeRow {
+        static __ROW: $c::__private::CodeRow = $c::__private::CodeRow {
             wire: $wire, class: $class, severity: $c::Severity::$severity,
             message: $message, hint: $hint, params: &[$param_texts],
             details: &[$details], shares_wire: $shares,
         };
-        $c::__private::code(&ROW)
+        $c::__private::code(&__ROW)
     };
     #[doc = $built]
     #[allow(clippy::needless_pass_by_value, reason = \"generated; callers pass temporaries\")]
@@ -166,20 +166,33 @@ fn values(root: &TokenStream, row: &Row) -> Vec<(&'static str, TokenStream)> {
         ("description", optional(row.description.as_ref())),
         ("details", details.collect()),
         ("param_texts", each("$text,")),
-        ("inputs", each("$name: $input,")),
+        ("inputs", each("$local: $input,")),
         ("args", each("$arg,")),
         (
             "placeholders",
             each("$c::__private::placeholder($text, $label, $description),"),
         ),
         ("fields", each("#[doc = $about] $name: $field,")),
-        ("names", each("$name,")),
+        ("binds", row.params.iter().flat_map(bind).collect()),
+        ("names", each("$local,")),
     ]
+}
+
+/// The parameter's field in a pattern: `slot`, or `status: status_`.
+fn bind(param: &Param) -> TokenStream {
+    let (name, local) = (ident(&param.name), ident(&param.local));
+    let template = if name.to_string() == local.to_string() {
+        "$name,"
+    } else {
+        "$name: $local,"
+    };
+    fill(template, &[("name", name), ("local", local)])
 }
 
 fn param_values(root: &TokenStream, param: &Param) -> Vec<(&'static str, TokenStream)> {
     let c = ("c", root.clone());
     let name = ("name", ident(&param.name));
+    let local = ("local", ident(&param.local));
     let (input, field) = match param.scalar.as_ref().map(Ident::to_string).as_deref() {
         None => ("impl ::core::fmt::Display", "&'a ::core::primitive::str"),
         Some("str") => (
@@ -191,25 +204,26 @@ fn param_values(root: &TokenStream, param: &Param) -> Vec<(&'static str, TokenSt
     };
     let t = ("t", param.scalar.as_ref().map(ident).unwrap_or_default());
     let arg = if param.scalar.is_some() {
-        "<$c::Arg as ::core::convert::From<_>>::from($name)"
+        "<$c::Arg as ::core::convert::From<_>>::from($local)"
     } else {
-        "$c::Arg::display($name)"
+        "$c::Arg::display($local)"
     };
     let label = param
         .scalar
         .as_ref()
         .map(|scalar| text(&scalar.to_string()));
-    let about = param
-        .description
-        .as_ref()
-        .map_or_else(|| text(&format!("The value of `{}`.", param.name)), literal);
+    let about = param.description.as_ref().map_or_else(
+        || text(&format!("The value of `{}`.", parse::plain(&param.name))),
+        literal,
+    );
     vec![
         c.clone(),
-        name.clone(),
+        name,
+        local.clone(),
         ("input", fill(input, &[c.clone(), t.clone()])),
         ("field", fill(field, &[c.clone(), t])),
-        ("arg", fill(arg, &[c, name])),
-        ("text", text(&param.name.to_string())),
+        ("arg", fill(arg, &[c, local])),
+        ("text", text(&parse::plain(&param.name))),
         (
             "label",
             label.unwrap_or_else(|| optional(param.label.as_ref())),
@@ -231,9 +245,9 @@ fn reads(root: &TokenStream, row: &Row) -> TokenStream {
                 .as_ref()
                 .is_some_and(|scalar| scalar.to_string() == "str");
             let read = if is_str {
-                "$n: $c::__private::arg_static(error, $at)?,"
+                "$n: $c::__private::arg_static(__error, $at)?,"
             } else {
-                "$n: $c::__private::arg(error, $at)?,"
+                "$n: $c::__private::arg(__error, $at)?,"
             };
             fill(
                 read,
@@ -278,12 +292,7 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
     for (index, row) in rows.iter().enumerate() {
         let mut values = values(root, row);
         let shown = row.params.iter().filter(|p| names(&row.pieces, &p.name));
-        values.push((
-            "shown",
-            shown
-                .flat_map(|p| fill("$n,", &[("n", ident(&p.name))]))
-                .collect(),
-        ));
+        values.push(("shown", shown.flat_map(bind).collect()));
         let (format, written) = format(row);
         values.push(("format", format));
         values.push(("written", written));
@@ -299,7 +308,7 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
             "Self::$variant { $shown .. } => ::core::write!(__out, $format, $written),",
             &values,
         ));
-        convert.extend(fill("$group::$variant { $names } => $ctor($names),", &{
+        convert.extend(fill("$group::$variant { $binds } => $ctor($names),", &{
             values.push(("group", ident(&group.name)));
             values
         }));
@@ -345,8 +354,8 @@ const ERRORS: &str = "
 
         /// Reads the error's values; `None` when it is not one of these errors.
         #[must_use]
-        pub fn of(error: &'a $c::Error) -> ::core::option::Option<Self> {
-            ::core::option::Option::Some(match $c::__private::position(error.code(), ALL)? {
+        pub fn of(__error: &'a $c::Error) -> ::core::option::Option<Self> {
+            ::core::option::Option::Some(match $c::__private::position(__error.code(), ALL)? {
                 $read
                 _ => return ::core::option::Option::None,
             })
@@ -362,7 +371,7 @@ const ERRORS: &str = "
     impl<'a> ::core::error::Error for $group $life {}
 
     impl<'a> ::core::convert::From<$group $life> for $c::Error {
-        fn from(error: $group $life) -> Self { match error { $convert } }
+        fn from(__error: $group $life) -> Self { match __error { $convert } }
     }";
 
 /// The message as a format string with its arguments in order.
@@ -378,8 +387,8 @@ fn format(row: &Row) -> (TokenStream, TokenStream) {
                 let param = row
                     .params
                     .iter()
-                    .find(|param| param.name.to_string() == *name);
-                written.extend(param.map(|p| fill("$n,", &[("n", ident(&p.name))])));
+                    .find(|param| parse::plain(&param.name) == *name);
+                written.extend(param.map(|p| fill("$n,", &[("n", ident(&p.local))])));
             }
         }
     }

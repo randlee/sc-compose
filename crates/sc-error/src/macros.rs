@@ -190,6 +190,7 @@ pub mod private {
 ///   the lower-case name: `device_lost`, or `r#loop` for `LOOP`.
 ///   `ALL`, `CLASSES`, `CATALOG`, `SELF`, `SUPER`, `CRATE` and the declared
 ///   class names cannot be code names; use another name with a `wire` clause.
+///   A class can have any other name; names that start with `__` are for the generated code.
 /// * `enum Name;` adds an enum with one variant per row, named `DeviceLost`
 ///   for `DEVICE_LOST`, whose fields are the row's parameters. It is `Copy` and
 ///   never allocates. `?` turns it into an [`Error`](crate::Error), and
