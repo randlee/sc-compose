@@ -8,6 +8,9 @@ rust-version.workspace = true
 repository.workspace = true
 homepage.workspace = true
 description = "The generator behind `sc_error::error_codes!`. Depend on `sc-error`, not on this crate."
+readme = "README.md"
+keywords = ["error", "error-codes", "macro"]
+categories = ["rust-patterns"]
 
 [lib]
 proc-macro = true

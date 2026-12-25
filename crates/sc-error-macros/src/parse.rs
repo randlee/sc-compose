@@ -205,20 +205,12 @@ fn group(reader: &mut Reader) -> Result<Option<Enum>, Fault> {
     }))
 }
 
-fn row(
+/// Reads `wire "TEXT"` or `shares NAME`, and rejects a text an earlier row already has.
+fn code_text(
     reader: &mut Reader,
-    classes: &[(Ident, Option<Literal>)],
+    name: &Ident,
     earlier: &[Row],
-) -> Result<Row, Fault> {
-    let name = reader.ident("a code name such as DEVICE_LOST")?;
-    if !segment(&name.to_string()) {
-        let message = format!("`{name}` must be upper case, such as DEVICE_LOST");
-        return Err((name.span(), message));
-    }
-    let params = match reader.group(Delimiter::Parenthesis) {
-        Some(mut params) => params.list(param)?,
-        None => Vec::new(),
-    };
+) -> Result<(Option<Literal>, Option<Ident>), Fault> {
     let wire = reader
         .word("wire")
         .then(|| reader.literal("the code's text"));
@@ -261,6 +253,24 @@ fn row(
             }
         }
     }
+    Ok((wire, shares))
+}
+
+fn row(
+    reader: &mut Reader,
+    classes: &[(Ident, Option<Literal>)],
+    earlier: &[Row],
+) -> Result<Row, Fault> {
+    let name = reader.ident("a code name such as DEVICE_LOST")?;
+    if !segment(&name.to_string()) {
+        let message = format!("`{name}` must be upper case, such as DEVICE_LOST");
+        return Err((name.span(), message));
+    }
+    let params = match reader.group(Delimiter::Parenthesis) {
+        Some(mut params) => params.list(param)?,
+        None => Vec::new(),
+    };
+    let (wire, shares) = code_text(reader, &name, earlier)?;
     reader.expect("=>")?;
     let class = reader.ident("a class")?;
     if !classes

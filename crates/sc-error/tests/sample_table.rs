@@ -136,11 +136,22 @@ fn undeclared_placeholder_renders_a_marker_instead_of_panicking() {
 }
 
 #[test]
-fn from_code_fills_the_detail_placeholder() {
+fn from_code_takes_the_complete_message() {
     let err = sc_error::Error::from_code(codes::DEMO_POUR_DETAIL, "free text {not_filled}");
     assert_eq!(err.message(), "free text {not_filled}");
     assert_eq!(err.fields().hints.pop().unwrap_or_default(), "see the log");
     assert_eq!(err.code(), codes::DEMO_POUR_DETAIL);
+}
+
+#[test]
+fn from_code_never_shows_a_missing_value() {
+    for &code in codes::ALL.iter().chain(sc_error::standard::ALL) {
+        let err = sc_error::Error::from_code(code, "whole message");
+        assert_eq!(err.message(), "whole message");
+        assert!(!err.to_json().contains("<missing:"), "{code}");
+    }
+    let hintless = sc_error::Error::from_code(sc_error::standard::ERR_ARGUMENT, "bad");
+    assert!(hintless.fields().hints.is_empty());
 }
 
 #[test]

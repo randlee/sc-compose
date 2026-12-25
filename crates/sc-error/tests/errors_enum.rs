@@ -134,7 +134,7 @@ fn a_no_alloc_enum_never_allocates_in_any_use() {
             let error = Error::from(value);
             write!(Sink, "{error}").unwrap();
             let copy = error.clone();
-            assert!(DeviceError::of(&copy) == Some(value));
+            assert_eq!(DeviceError::of(&copy), Some(value));
         });
         assert_eq!(count, 0, "{value:?}");
     }

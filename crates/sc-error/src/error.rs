@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::fill::{expand, is_literal};
+use crate::macros::private::next_placeholder;
 use crate::row::{Class, Code, Severity};
 use std::borrow::Cow;
 
@@ -127,10 +128,13 @@ impl Error {
         error
     }
 
-    /// Builds an error for a code chosen at run time, filling `{detail}`.
+    /// Builds an error for a code chosen at run time, with its complete message.
+    ///
+    /// The row's values are not known here, so its message template is not used, and its hint is
+    /// left out if it needs one. When the code is known, call its constructor instead.
     #[must_use]
-    pub fn from_code(code: Code, detail: impl Display) -> Self {
-        Self::new(code, [Arg::display(detail)])
+    pub fn from_code(code: Code, message: impl Display) -> Self {
+        Self::new(code, []).with_message(message)
     }
 
     /// Every argument with its parameter name.
@@ -353,9 +357,12 @@ impl Error {
         }
         let context = self.context.as_deref();
         let mut hints = context.map_or_else(Vec::new, |context| context.hints.clone());
-        let mut hint = String::new();
-        let _ = self.write_template(&mut hint, self.code.hint());
-        hints.push(hint);
+        let template = self.code.hint();
+        if self.inline[0].is_some() || next_placeholder(template.as_bytes(), 0).is_none() {
+            let mut hint = String::new();
+            let _ = self.write_template(&mut hint, template);
+            hints.push(hint);
+        }
         let mut details: Vec<_> = context
             .map_or(&[][..], |context| &context.details)
             .iter()

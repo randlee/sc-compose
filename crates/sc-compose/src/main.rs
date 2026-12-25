@@ -68,11 +68,7 @@ pub(crate) fn write_stdout(
     };
     result.and_then(|()| stdout.flush()).map_err(|error| {
         CommandError::stdout_write(
-            sc_error::Error::from_code(
-                sc_composer::codes::ERR_RENDER_WRITE,
-                "failed to write stdout",
-            )
-            .with_source(error),
+            sc_composer::codes::err_render_write("failed to write stdout").with_source(error),
         )
     })
 }
@@ -220,22 +216,16 @@ fn write_json_to<D: Serialize>(
         serde_json::to_string_pretty(&sc_composer::DiagnosticEnvelope::new(payload, diagnostics))
             .map_err(|error| {
             CommandError::new(
-                sc_error::Error::from_code(
-                    sc_composer::codes::ERR_RENDER_WRITE,
-                    "failed to write JSON output",
-                )
-                .with_source(error),
+                sc_composer::codes::err_render_write("failed to write JSON output")
+                    .with_source(error),
             )
         })?;
     writeln!(writer, "{output}")
         .and_then(|()| writer.flush())
         .map_err(|error| {
             CommandError::stdout_write(
-                sc_error::Error::from_code(
-                    sc_composer::codes::ERR_RENDER_WRITE,
-                    "failed to write JSON output",
-                )
-                .with_source(error),
+                sc_composer::codes::err_render_write("failed to write JSON output")
+                    .with_source(error),
             )
         })
 }
