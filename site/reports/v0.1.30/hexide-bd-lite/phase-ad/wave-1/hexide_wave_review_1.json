@@ -1,0 +1,87 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive (deployed by team-lead@sc-compose)",
+  "mode": "aggressive",
+  "frozen_head": "06d0d30cd73612512710b5e9241b019b640454c5",
+  "scope": [
+    "files changed 8f1be22d..06d0d30c (77 files)"
+  ],
+  "crates": [
+    {
+      "crate": "crates/sc-error",
+      "lines": 1266,
+      "limit": 1000,
+      "note": "sc-lint.toml has one max_production_lines = 1000 and no per-crate budgets. sc-composer (12845) and sc-compose (5113) are far above 1000 and the lint passes, so the limit applies per file. Every sc-error file is under 1000. No per-crate budget exists for any crate in scope (growth rule: crate with none)."
+    }
+  ],
+  "net_line_delta": 0,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "simplification",
+      "file": "crates/sc-error/src/error.rs",
+      "line": "351",
+      "evidence": "cause.push(Cause::Error {\n                    code: error.code(),\n                    class: error.class(),\n                    message: error.message().into_owned(),\n                    document: error.to_json(),\n                });",
+      "rule": "rule 4 one source of truth; default 13",
+      "fix": "Store the inner sc_error::Error (Arc clone or reference via the source chain) in Cause::Error and have to_json serialize it when writing the cause array; drop the eager `document` String.",
+      "bead": "comp-phase-ad.2"
+    },
+    {
+      "id": "F2",
+      "severity": "violation",
+      "file": "crates/sc-error/src/error.rs",
+      "line": "375",
+      "evidence": "let _ = self.write_template(&mut hint, self.code.hint());\n        hints.push(hint);",
+      "rule": "rule 3 errors as values (not hardened)",
+      "fix": "Skip pushing when the rendered hint is empty; if a fmt error is possible, render as `<missing>` marker consistently or propagate it rather than `let _`.",
+      "bead": "comp-phase-ad.3"
+    },
+    {
+      "id": "F3",
+      "severity": "question",
+      "file": "crates/sc-error/src/error.rs",
+      "line": "287",
+      "evidence": "debug_assert!(\n            source.is_empty() || !self.message().contains(source),\n            \"error message {:?} contains its source text {source:?}\",",
+      "rule": "default: no panics on input (not hardened)",
+      "fix": "Move the check into the conformance/catalog test helpers (check.rs) or a test-only assertion over declared rows, and remove it from the runtime builder path.",
+      "bead": "comp-phase-ad.4"
+    },
+    {
+      "id": "F4",
+      "severity": "simplification",
+      "file": "crates/sc-error/src/group.rs",
+      "line": "9",
+      "evidence": "const fn count(code: Code, codes: &[Code]) -> usize {\n        let wire = code.wire().as_bytes();\n        let (mut found, mut index) = (0, 0);\n        while index < codes.len() {\n            if is_name(wire, 0, wire.len(), codes[index].wire()) {",
+      "rule": "Duplicated (hunt for excess)",
+      "fix": "Add `const fn str_eq(a: &str, b: &str) -> bool` in macros::private; express class_declared, count and is_name callers with it; keep one copy.",
+      "bead": "comp-phase-ad.5"
+    },
+    {
+      "id": "F5",
+      "severity": "question",
+      "file": "crates/sc-composer-beads/src/error.rs",
+      "line": "188",
+      "evidence": "set.iter().any(|code| code.same_row(error.code()))",
+      "rule": "rule 4 one source of truth (code identity)",
+      "fix": "Owner decision: either make error_group! able to distinguish shares variants (row-based lookup) so beads uses a group for POLICY_ERRORS/refused, or document `==` as wire identity and add a clippy-visible lint/test that bans `== codes::` on shared-wire codes.",
+      "bead": "comp-phase-ad.6"
+    },
+    {
+      "id": "F6",
+      "severity": "simplification",
+      "file": "crates/sc-error/src/fill.rs",
+      "line": "27",
+      "evidence": "pub fn fill(template: &str, args: &[&dyn Display]) -> String {\n    let mut names: Vec<&str> = Vec::new();",
+      "rule": "Duplicated (two template binding semantics)",
+      "fix": "Question for the owner whether fill stays public; if it does, document the positional rule beside the named rule, or migrate the message-template callers to error_codes! rows and make fill crate-private.",
+      "bead": "comp-phase-ad.7"
+    }
+  ],
+  "not_checked": [
+    ".sc/hexide/exception.yaml does not exist at the revision; no exceptions to apply or validate.",
+    "Docs, CHANGELOG, schemas, site HTML, workflow YAML, release manifests and toolchain pin files (rust-toolchain.toml, Cargo.toml version bumps) were checked only for consistency of the diff, not reviewed line by line.",
+    "The sc-error tests (allocations.rs, parameters.rs, hygiene.rs, group.rs and others) are test code and outside the production budget; they were not audited for redundancy.",
+    "cli_reference.rs, required_paths.rs, extract/mod.rs and sc-sha manifest.rs changes are mechanical (clippy 1.101 rewrites, Cow message, item moves); reviewed and no finding.",
+    "Consumer checkouts (~/github/atm-core, ~/github/atm-bd) were not searched for sc_error use; no deletion is proposed, so no deletion depends on that search.",
+    "Base-revision production count for sc-error was not measured, so the wave's net growth figure is not reported."
+  ]
+}
