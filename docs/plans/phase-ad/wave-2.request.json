@@ -76,6 +76,16 @@
     "paths": ".github/workflows/nuget-publish.yml; .github/workflows/release-preflight.yml (generated); .github/scripts/tests; release/sc-publish-install.json; release/sc-publish-pin.toml; docs/release-checklist.md; docs/publishing.md",
     "commands": "python3 -m pytest .github/scripts/tests; go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/nuget-publish.yml .github/workflows/release-preflight.yml; just lint",
     "dev": ""
+   },
+   {
+    "id": "document_debug_panic",
+    "module": "crates/sc-error",
+    "title": "Document the debug-only panic of with_source and with_message (wave 1 review F3)",
+    "line_budget": 0,
+    "description": "ROOT CAUSE: in debug builds Error::with_source and Error::with_message panic when the message contains the text of the source. The accepted design keeps that check (docs/plans/phase-ad/design.md line 169), but neither public method says so, and the panic can be triggered by runtime data: a code with message cannot open {name}, name busy-cam and an I/O source whose text is busy panics in a debug build and works in a release build. The check itself stays; do not change or remove any code or test. FIX, rustdoc only, in crates/sc-error/src/error.rs: (1) Above pub fn with_source add a section # Panics with this text: In builds with debug assertions, panics if the message contains the text of source. Printing the chain would show that text twice. Release builds do not check. (2) Above pub fn with_message add the same section, reading: panics if the new message contains the text of the attached source. TESTS: none new; with_message_after_with_source_applies_the_same_rule and with_source_after_with_message_applies_the_same_rule in crates/sc-error/tests/error.rs already cover the behaviour. RECORDS: docs/plans/phase-ad/design.md line 169. REPORT: each command with exit code and counts.",
+    "paths": "crates/sc-error/src/error.rs",
+    "commands": "cargo test -p sc-error; cargo doc -p sc-error --no-deps; just lint",
+    "dev": ""
    }
   ]
  },

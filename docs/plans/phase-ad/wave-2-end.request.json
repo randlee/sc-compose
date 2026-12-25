@@ -28,7 +28,8 @@
    "comp-phase-ad.wave2-python_set_hash",
    "comp-phase-ad.wave2-go_set_hash",
    "comp-phase-ad.wave2-csharp_package",
-   "comp-phase-ad.wave2-nuget_publish"
+   "comp-phase-ad.wave2-nuget_publish",
+   "comp-phase-ad.wave2-document_debug_panic"
   ]
  },
  "bead_variables": {},
@@ -93,6 +94,16 @@
   {
    "from": "step:quality_wave_review",
    "to": "bead:comp-phase-ad.wave2-wave_pr",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:comp-phase-ad.wave2-document_debug_panic",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:comp-phase-ad.wave2-document_debug_panic",
    "type": "blocks"
   }
  ],
