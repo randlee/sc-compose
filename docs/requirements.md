@@ -2191,9 +2191,10 @@ Implemented in Phase HTML-Report.
   the escaping. There is no
   frontmatter key, option or configuration entry for it, and the message must
   not recommend an `{% autoescape %}` block.
-- These rules cover the warning only. The `html_escape_mode` setting that issue
-  #607 also asks for is neither built nor declined by the owner; #607 stays
-  open for it.
+- There is no `html_escape_mode` setting, neither as a frontmatter key nor as an
+  option. Issue #607 asked for one; the owner declined it (Rand 2026-12-24). An
+  author turns escaping off for one value with `| safe`, and for a part or the
+  whole of a template with `{% autoescape false %}`.
 - Dry-run, diagnostics, validation, and output-path rules apply to HTML
   templates the same way they apply to other file-mode templates.
 
