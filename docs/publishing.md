@@ -4,7 +4,7 @@
 
 This repo is the publishing source of truth for the `sc-sha`, `sc-composer`,
 and `sc-compose` release family, including the `sc-sha` and `sc-compose`
-Python distributions and the `sc-sha-go` module.
+Python distributions, the `sc-sha-go` module, and the `ScSha` NuGet package.
 
 ## Versioning
 
@@ -82,6 +82,43 @@ Manual verification steps:
 - verify the target version is unpublished before tagging:
   - `python3 .github/scripts/release_artifacts.py check-version-unpublished --manifest release/publish-artifacts.toml --version <X.Y.Z>`
 
+## ScSha on NuGet
+
+The first version, `ScSha 1.11.0-preview.1`, was uploaded to NuGet by hand by
+Rand. Later versions use `.github/workflows/nuget-publish.yml`; no first-upload
+or account setup is performed by that workflow.
+
+Configure trusted publishing after the package exists. The owner creates a
+NuGet trusted publishing policy with these fields:
+
+- Repository: `randlee/sc-compose`
+- Workflow: `nuget-publish.yml`
+- Environment: `nuget`
+
+The GitHub environment `nuget` needs the secret `NUGET_USER`, containing the
+NuGet account profile name. This is a username, not a stored API key.
+The workflow uses [NuGet/login](https://github.com/NuGet/login) with GitHub OIDC
+to obtain a short-lived key for the publish step. No long-lived NuGet API key
+is stored. Account, environment and policy creation remain owner setup work.
+
+For a later published GitHub Release, dispatch on that release's tag:
+
+```sh
+gh workflow run nuget-publish.yml --ref v<version> -f tag=v<version>
+```
+
+The run refuses a branch ref, a mismatched workspace version, a missing release
+or a draft release. It calls `csharp-package.yml` to build and test all six
+native targets in that same run. The three Windows x64 vector runs and the
+other five targets must succeed before the publish job can start; there is no
+conditional or error-tolerant path around them. The package downloaded by the
+publish job is that run's sole `scsha-nupkg` artifact. Repeating publication is
+safe because `dotnet nuget push` uses `--skip-duplicate`.
+
+Unlike retained GitHub Release artifacts in other channels, ScSha is rebuilt
+and tested in the publishing run, as required by FR-25.5. Release Preflight
+also calls the six-platform C# package workflow before release approval.
+
 ## Next-Release Outputs And Channels
 
 | Output | Destination | Current release content |
@@ -90,6 +127,7 @@ Manual verification steps:
 | Python distributions | TestPyPI rehearsal, then PyPI | `sc-sha` and `sc-compose`; each ships one sdist and wheels for Linux, macOS, and Windows. |
 | CLI archives | GitHub Release | `sc-compose` archives for Linux x86_64, macOS arm64 and x86_64, and Windows x86_64 (MSVC and GNU); each includes bundled examples. |
 | Go module | `github.com/randlee/sc-compose/bindings/sc-sha-go` | Tags use `bindings/sc-sha-go/v<version>` and bundle a matching static CGo library for Linux/amd64, macOS/arm64, and Windows/amd64. |
+| C# package | NuGet | `ScSha` for `netstandard2.1` and `net10.0`, with native libraries for all six supported targets. |
 | macOS/Linux package manager | `randlee/homebrew-tap` | Homebrew formula `sc-compose`. |
 | Windows package manager | `randlee/scoop-bucket` | Scoop manifest `sc-compose.json`. |
 | Windows package manager | `microsoft/winget-pkgs` | Winget package `randlee.sc-compose`. |

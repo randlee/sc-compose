@@ -236,6 +236,11 @@ impl Error {
     }
 
     /// Attaches the underlying cause, replacing any earlier one.
+    ///
+    /// # Panics
+    ///
+    /// In builds with debug assertions, panics if the message contains the text of source.
+    /// Printing the chain would show that text twice. Release builds do not check.
     #[must_use]
     pub fn with_source(mut self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self {
         let source: Box<dyn StdError + Send + Sync> = source.into();
@@ -274,6 +279,11 @@ impl Error {
     }
 
     /// Replaces the rendered message; the code, class and hint are kept.
+    ///
+    /// # Panics
+    ///
+    /// In builds with debug assertions, panics if the new message contains the text of the attached
+    /// source.
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
         self.context().message = Some(message.to_string());

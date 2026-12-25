@@ -286,7 +286,7 @@
     "winget": {"workflow": "winget-publish.yml", "dispatch_inputs": {}, "identifier": "randlee.sc-compose", "installer_target": "x86_64-pc-windows-msvc"}
   },
   "archive_verification": ["python3", ".github/scripts/stage_examples_smoke.py", "{stage_dir}", "{target}", "{manifest}"],
-  "sc_publish_pin": {"repository": "https://github.com/randlee/sc-publish", "revision": "5ab71358f79dba9cc1bfd4a79a7c74cd4e1f09db"},
+  "sc_publish_pin": {"repository": "https://github.com/randlee/sc-publish", "revision": "1efe07b3b98c0726b2c1135c499b5e278b5a0b37"},
   "rc_python_compatibility": {
     "versions": [
       "3.9",
@@ -325,7 +325,8 @@
     }
   },
   "preflight_workflows": [
-    {"id": "install-matrix", "description": "Full five-family x six-coordinate install matrix on real target runners", "uses": "./.github/workflows/go-native-preflight.yml"}
+    {"id": "install-matrix", "description": "Full five-family x six-coordinate install matrix on real target runners", "uses": "./.github/workflows/go-native-preflight.yml"},
+    {"id": "csharp-package", "description": "C# package built and tested on six platforms", "uses": "./.github/workflows/csharp-package.yml"}
   ],
   "preflight_checks": [
     {"id": "cli-reference-fresh", "description": "Generated CLI reference matches the live sc-compose model (docli)", "run": "python3 scripts/generate_cli_reference.py --check --install-docli"},

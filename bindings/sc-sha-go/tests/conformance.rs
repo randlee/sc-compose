@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use sc_sha_go::{
     CanonicalSource, ResolvedIncludeEdge, ResolvedTemplateManifest, ResolvedTemplateNode,
-    ScShaError, calculate_composition_hash, calculate_hash,
+    ScShaError, add_to_set_total, calculate_composition_hash, calculate_hash, calculate_item_hash,
+    calculate_set_hash, empty_set_total, remove_from_set_total,
 };
 use serde::Deserialize;
 
@@ -10,6 +11,41 @@ use serde::Deserialize;
 struct Vectors {
     hash_cases: Vec<HashCase>,
     composition_cases: Vec<CompositionCase>,
+    item_cases: Vec<ItemCase>,
+    total_cases: Vec<TotalCase>,
+    #[serde(rename = "set_cases")]
+    sets: Vec<SetCase>,
+}
+
+#[derive(Deserialize)]
+struct ItemCase {
+    name: String,
+    fields_hex: Vec<String>,
+    sha256: String,
+}
+
+#[derive(Deserialize)]
+struct TotalCase {
+    name: String,
+    start_hex: String,
+    steps: Vec<TotalStep>,
+    total_hex: Option<String>,
+    error_code: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TotalStep {
+    op: String,
+    item_sha256: String,
+}
+
+#[derive(Deserialize)]
+struct SetCase {
+    name: String,
+    header_hex: Vec<String>,
+    total_hex: String,
+    sha256: Option<String>,
+    error_code: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -169,6 +205,68 @@ fn adapter_matches_shared_composition_vectors() {
                 case.name
             ),
             _ => panic!("{} must define exactly one expected result", case.name),
+        }
+    }
+}
+
+#[test]
+fn adapter_matches_shared_item_vectors() {
+    for case in vectors().item_cases {
+        let fields = case
+            .fields_hex
+            .iter()
+            .map(|field| decode_hex(field))
+            .collect();
+        assert_eq!(
+            calculate_item_hash(fields).sha256,
+            case.sha256,
+            "{}",
+            case.name
+        );
+    }
+}
+
+#[test]
+fn adapter_matches_shared_total_vectors() {
+    assert_eq!(empty_set_total(), vec![0; 32]);
+    for case in vectors().total_cases {
+        let mut result = Ok(decode_hex(&case.start_hex));
+        for step in case.steps {
+            result = result.and_then(|total| match step.op.as_str() {
+                "add" => add_to_set_total(total, step.item_sha256),
+                "remove" => remove_from_set_total(total, step.item_sha256),
+                other => panic!("unknown vector operation {other}"),
+            });
+        }
+        match (result, case.total_hex, case.error_code) {
+            (Ok(actual), Some(expected), None) => {
+                assert_eq!(actual, decode_hex(&expected), "{}", case.name);
+            }
+            (Err(error), None, Some(expected)) => {
+                assert_eq!(error_code(&error), expected, "{}", case.name);
+            }
+            _ => panic!("{} has an unexpected result", case.name),
+        }
+    }
+}
+
+#[test]
+fn adapter_matches_shared_set_vectors() {
+    for case in vectors().sets {
+        let header = case
+            .header_hex
+            .iter()
+            .map(|field| decode_hex(field))
+            .collect();
+        let result = calculate_set_hash(header, decode_hex(&case.total_hex));
+        match (result, case.sha256, case.error_code) {
+            (Ok(actual), Some(expected), None) => {
+                assert_eq!(actual.sha256, expected, "{}", case.name);
+            }
+            (Err(error), None, Some(expected)) => {
+                assert_eq!(error_code(&error), expected, "{}", case.name);
+            }
+            _ => panic!("{} has an unexpected result", case.name),
         }
     }
 }

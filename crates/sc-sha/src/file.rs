@@ -5,6 +5,8 @@ use std::fmt::{Display, Formatter};
 
 use sha2::{Digest, Sha256};
 
+use crate::digest::digest_type;
+
 /// Input to [`crate::calculate_hash`].
 #[derive(Debug, Copy, Clone)]
 pub enum HashInput<'a> {
@@ -65,66 +67,9 @@ impl Display for ShaError {
 
 impl std::error::Error for ShaError {}
 
-/// A SHA-256 digest over normalized UTF-8 template text.
-#[derive(Debug, Copy, Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct TemplateSha256([u8; 32]);
-
-impl TemplateSha256 {
-    /// Construct a digest from its canonical raw 32-byte representation.
-    #[must_use]
-    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
-        Self(bytes)
-    }
-
-    /// Borrow the raw 32-byte digest.
-    #[must_use]
-    pub const fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
-
-    /// Render the digest as lowercase hexadecimal.
-    #[must_use]
-    pub fn to_hex(self) -> String {
-        self.to_string()
-    }
-
-    /// Parse a canonical 64-character hexadecimal SHA-256 digest.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ShaError::InvalidDigestHex`] when the input is not exactly
-    /// 64 hexadecimal characters.
-    pub fn from_hex(value: &str) -> Result<Self, ShaError> {
-        if value.len() != 64 {
-            return Err(ShaError::InvalidDigestHex);
-        }
-
-        let mut bytes = [0; 32];
-        for (index, [high, low]) in value.as_bytes().as_chunks::<2>().0.iter().enumerate() {
-            let high = hex_nibble(*high).ok_or(ShaError::InvalidDigestHex)?;
-            let low = hex_nibble(*low).ok_or(ShaError::InvalidDigestHex)?;
-            bytes[index] = (high << 4) | low;
-        }
-        Ok(Self(bytes))
-    }
-}
-
-fn hex_nibble(value: u8) -> Option<u8> {
-    match value {
-        b'0'..=b'9' => Some(value - b'0'),
-        b'a'..=b'f' => Some(value - b'a' + 10),
-        b'A'..=b'F' => Some(value - b'A' + 10),
-        _ => None,
-    }
-}
-
-impl Display for TemplateSha256 {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        for byte in self.0 {
-            write!(f, "{byte:02x}")?;
-        }
-        Ok(())
-    }
+digest_type! {
+    /// A SHA-256 digest over normalized UTF-8 template text.
+    TemplateSha256
 }
 
 /// Hash strict-UTF-8 text after applying universal newline normalization.
@@ -143,9 +88,9 @@ pub fn calculate_hash(input: HashInput<'_>) -> Result<HashResult, ShaError> {
     let text = std::str::from_utf8(utf8_file_bytes).map_err(|_error| ShaError::InvalidUtf8)?;
     let normalized = normalize_newlines(text);
     let digest = Sha256::digest(normalized.as_bytes());
-    let mut bytes = [0; 32];
-    bytes.copy_from_slice(&digest);
-    Ok(HashResult::Template(TemplateSha256(bytes)))
+    Ok(HashResult::Template(TemplateSha256::from_bytes(
+        digest.into(),
+    )))
 }
 
 fn normalize_newlines(text: &str) -> Cow<'_, str> {
