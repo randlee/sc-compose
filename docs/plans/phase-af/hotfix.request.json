@@ -1,0 +1,32 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-hotfix.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-hotfix-af-1.formula.toml",
+ "formula_name": "hexide-hotfix",
+ "compose_variables": {
+  "phase": "af",
+  "branch": "phase-af",
+  "base_commit": "1394ff7979f662f3b0e8d1c4aa381c87d644ed0d",
+  "phase_lead": "team-lead",
+  "architect": "arch-comp",
+  "qa": "quality-mgr",
+  "issues": [
+   {
+    "id": "trial_fixes",
+    "title": "Fix the sc-error trial findings: JSON and schema agree, detail parameters, name clashes",
+    "dev": "LEAD-CHOOSES",
+    "line_budget": 66,
+    "path": "clear",
+    "paths": "crates/sc-error, crates/sc-error-macros, crates/sc-composer/tests, scripts/tests/test_error_schemas.py, bindings/python/tests/test_document_keys_match_schema.py, CHANGELOG.md",
+    "commands": "cargo test --workspace; cargo +1.94.1 test -p sc-error -p sc-error-macros; uv run -q --no-project --with pytest --with jsonschema python -m pytest -q scripts/tests/test_error_schemas.py",
+    "description": "The complete change is on scratch/phase-af-trial-fixes at 031b3d418dca36ff11d13b83392e99f9fcc2a04f. Merge that commit into the phase branch with git merge --no-ff; do not rewrite it. docs/plans/phase-af/design.md lists each finding, its cause and its change; ADR-0029 D11 items 7 and 8 are the rule.\nWHAT IT CHANGES: the schema lets hints be empty; an empty row hint is left out instead of written as an empty text; a detail marker for values that only programs read; the kind enum no longer receives the derives of the main enum; class names no longer clash with parameters or generated variables; clearer compile errors; guide, README and CHANGELOG.\nDELIBERATE CHANGE OF EXPECTATION: one test each in parameters.rs and error.rs expected a list with one empty text; they now expect an empty list; test_document_keys_match_schema.py checks for a hint itself, because D11 item 7 says so. No test is deleted.\nYOUR WORK: 1. Merge. 2. Read the whole diff against the design and fix anything that is wrong in a commit of your own. 3. Prove that the new tests find the original faults and record both outputs on this bead: put the old schema back and run the schema test (8 failures expected), restore it; put the old error.rs back and run error_documents (1 failure expected), restore it. 4. Run full just lint, the commands below and the Python binding tests, and record the results with the commit id.\nBUDGET: 66 production lines by sc-lint (sc-error-macros 894 to 959, sc-error 1135 to 1136). Tests never count. Commit with this bead id in the subject; do not push."
+   }
+  ]
+ },
+ "bead_variables": {},
+ "pour_authorization": "CreatePersistentBeads",
+ "parent": "comp-phase-af",
+ "ref": "hotfix"
+}
