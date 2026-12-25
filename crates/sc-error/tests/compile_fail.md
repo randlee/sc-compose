@@ -347,3 +347,12 @@ sc_error::error_codes! {
     A => ALL, Error, "a", "";
 }
 ```
+
+## Code whose variant would be `Self`
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    SELF_ => DEVICE, Error, "a", "";
+}
+```
