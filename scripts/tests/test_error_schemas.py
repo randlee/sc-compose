@@ -1,6 +1,6 @@
 """The published JSON schemas accept what the libraries write.
 
-Rust tests in crates/sc-composer/tests/error_catalog.rs keep both samples equal to real output.
+Rust tests in crates/sc-composer/tests (error_catalog.rs, error_documents.rs) keep the samples equal to real output.
 """
 
 from __future__ import annotations
@@ -40,6 +40,11 @@ def test_a_document_with_a_dotted_code_is_valid() -> None:
     sample = load(FIXTURES / "document.sample.json")
     assert sample["code"] == "DEMO.RATE_LOW"
     DOCUMENT.validate(sample)
+
+
+@pytest.mark.parametrize("name", sorted(load(FIXTURES / "documents.sample.json")))
+def test_every_way_to_build_an_error_gives_a_valid_document(name: str) -> None:
+    DOCUMENT.validate(load(FIXTURES / "documents.sample.json")[name])
 
 
 @pytest.mark.parametrize("code", BAD_CODES)

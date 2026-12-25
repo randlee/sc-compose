@@ -21,9 +21,11 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 - `ErrorFields`, `Cause`, `Catalog`, `CatalogEntry` and `PlaceholderDoc` are `#[non_exhaustive]`: add `..` to patterns and a `_` arm to a `match` on `Cause`.
 - A code's text must be upper-case segments that start with a letter. A constant such as `_X` no longer compiles as a code.
 - `code` in both JSON schemas may contain dots. A reader that copied the old pattern must update it before it sees such a code. No sc-compose code has a dot.
+- A row without a hint gives an empty `hints` list, no longer a list with one empty text. The schema `sc-error/1` allows the empty list, which `Error::from_code` could already write. Every sc-compose code has a hint, so its CLI and wheels do not change.
 
 ### Added
 
+- `#[detail]` before a typed parameter of `error_codes!`: the value is in the details and in the generated enum, and the message does not show it.
 - `error_codes!` generates an enum with values, `#[no_alloc]` checks that conversion to `Error` cannot allocate, and `kind` generates the matching enum without values. The new `sc-error-macros` crate provides the generator; users depend on `sc-error` and do not add `sc-error-macros` themselves.
 - `sc-error` 0.2.0. An `Error` is at most 64 bytes on 64-bit targets, and one with up to two typed parameters and nothing attached never allocates.
 - `error_codes!` accepts typed parameters (`i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`, `ulid`), which also appear in `details`, and a `wire "DEVICE.LOST"` clause.

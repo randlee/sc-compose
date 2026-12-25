@@ -42,10 +42,14 @@ pub struct Row {
 
 pub struct Param {
     pub name: Ident,
+    /// The variable that holds it; its name when no class has that name.
+    pub local: Ident,
     /// A supported scalar type; `None` for text.
     pub scalar: Option<Ident>,
     pub label: Option<Literal>,
     pub description: Option<Literal>,
+    /// `#[detail]`: in the details only, never in the text.
+    pub detail: bool,
 }
 
 struct Reader {
@@ -157,6 +161,10 @@ pub fn table(input: TokenStream) -> Result<Table, Fault> {
     };
     let classes = classes.list(|r| {
         let name = r.ident("a class name")?;
+        if TAKEN.contains(&name.to_string().as_str()) {
+            let message = format!("`{name}` is generated here; use another class name");
+            return Err((name.span(), message));
+        }
         let meaning = r.eat('=').then(|| r.literal("the meaning of the class"));
         Ok((name, meaning.transpose()?))
     })?;
@@ -210,11 +218,16 @@ fn group(reader: &mut Reader) -> Result<Option<Enum>, Fault> {
 
 /// The names a message offers instead of an unknown one.
 fn listed<'a>(names: impl Iterator<Item = &'a Ident>) -> String {
-    let names: Vec<_> = names.map(Ident::to_string).collect();
+    let names: Vec<_> = names.map(plain).collect();
     if names.is_empty() {
         return "none".into();
     }
     names.join(", ")
+}
+
+/// The name as text: `type` for `r#type`.
+pub fn plain(name: &Ident) -> String {
+    name.to_string().trim_start_matches("r#").to_owned()
 }
 
 /// `DEVICE_LOST` as `DeviceLost`.
@@ -232,21 +245,32 @@ fn code_name(
     classes: &[(Ident, Option<Literal>)],
     earlier: &[Row],
 ) -> Result<Ident, Fault> {
+    if reader.eat('#') {
+        return reader.fail("a code name; use `description = \"...\"`, not an attribute or `///`");
+    }
     let ident = reader.ident("a code name such as DEVICE_LOST")?;
     let name = ident.to_string();
+    if ["pub", "enum"].contains(&name.as_str()) {
+        let message = "expected a code name; the `enum` line goes before the first code";
+        return Err((ident.span(), message.into()));
+    }
     if !segment(&name) {
         let message = format!("`{name}` must be upper case, such as DEVICE_LOST");
         return Err((ident.span(), message));
     }
     let variant_name = variant(&name);
+    let constructor = name.to_ascii_lowercase();
     if TAKEN.contains(&name.as_str())
-        || classes.iter().any(|(class, _)| class.to_string() == name)
+        || classes
+            .iter()
+            .map(|(class, _)| class.to_string())
+            .any(|class| class == name || class == constructor)
         || earlier
             .iter()
             .any(|row| variant(&row.name.to_string()) == variant_name)
     {
         let message = format!(
-            "`{name}` clashes with another generated name; rename it and keep its text with `wire \"{name}\"`"
+            "`{name}` clashes with another generated name; rename it, and use a `wire` clause to keep its text"
         );
         return Err((ident.span(), message));
     }
@@ -325,7 +349,7 @@ fn row(
 ) -> Result<Row, Fault> {
     let name = code_name(reader, classes, earlier)?;
     let params = match reader.group(Delimiter::Parenthesis) {
-        Some(mut params) => params.list(param)?,
+        Some(mut params) => params.list(|r| param(r, classes))?,
         None => Vec::new(),
     };
     let (wire, shares) = code_text(reader, &name, earlier)?;
@@ -349,16 +373,7 @@ fn row(
     reader.expect(",")?;
     let hint = reader.literal("the hint")?;
     let hinted = template(&hint, &name, &params)?;
-    if let Some(unused) = params
-        .iter()
-        .find(|p| !names(&pieces, &p.name) && !names(&hinted, &p.name))
-    {
-        let message = format!(
-            "`{}` appears in neither the message nor the hint",
-            unused.name
-        );
-        return Err((unused.name.span(), message));
-    }
+    shown(&params, &pieces, &hinted)?;
     let (mut description, mut details) = (None, None);
     while reader.eat(',') {
         if description.is_none() && reader.word("description") {
@@ -393,7 +408,31 @@ fn row(
     })
 }
 
-fn param(reader: &mut Reader) -> Result<Param, Fault> {
+/// Every parameter is in the text, or marked `#[detail]`; never both.
+fn shown(params: &[Param], message: &[Piece], hint: &[Piece]) -> Result<(), Fault> {
+    for Param { name, detail, .. } in params {
+        let shown = names(message, name) || names(hint, name);
+        if shown == *detail {
+            let problem = if shown {
+                "is in the message or the hint; delete its `#[detail]`"
+            } else {
+                "appears in neither the message nor the hint; if it belongs in the details only, write `#[detail]` before it"
+            };
+            return Err((name.span(), format!("`{name}` {problem}")));
+        }
+    }
+    Ok(())
+}
+
+fn param(reader: &mut Reader, classes: &[(Ident, Option<Literal>)]) -> Result<Param, Fault> {
+    let detail = reader.eat('#');
+    if detail
+        && !reader
+            .group(Delimiter::Bracket)
+            .is_some_and(|mut body| body.word("detail") && body.tokens.peek().is_none())
+    {
+        return reader.fail("`#[detail]` before the parameter");
+    }
     let name = reader.ident("a parameter name")?;
     let (mut scalar, mut label) = (None, None);
     if reader.eat(':') {
@@ -408,12 +447,27 @@ fn param(reader: &mut Reader) -> Result<Param, Fault> {
             scalar = Some(found);
         }
     }
+    if detail && scalar.is_none() {
+        let message = format!("`{name}` needs a type, such as i32 or str, to be in the details");
+        return Err((name.span(), message));
+    }
     let description = reader.eat('=').then(|| reader.literal("a description"));
+    // A class is a constant, and a constant cannot be the name of a variable.
+    let local = if classes
+        .iter()
+        .any(|(class, _)| plain(class) == plain(&name))
+    {
+        Ident::new(&format!("{}_", plain(&name)), name.span())
+    } else {
+        name.clone()
+    };
     Ok(Param {
         name,
+        local,
         scalar,
         label,
         description: description.transpose()?,
+        detail,
     })
 }
 
@@ -466,7 +520,7 @@ fn template(literal: &Literal, row: &Ident, params: &[Param]) -> Result<Vec<Piec
     let pieces = pieces(&string(literal)?);
     for piece in &pieces {
         if let Piece::Name(name) = piece
-            && !params.iter().any(|param| param.name.to_string() == *name)
+            && !params.iter().any(|param| plain(&param.name) == *name)
         {
             let known = listed(params.iter().map(|p| &p.name));
             let message = format!("`{{{name}}}` is not a parameter of {row}; it has: {known}");
@@ -477,7 +531,7 @@ fn template(literal: &Literal, row: &Ident, params: &[Param]) -> Result<Vec<Piec
 }
 
 pub fn names(pieces: &[Piece], name: &Ident) -> bool {
-    let name = name.to_string();
+    let name = plain(name);
     pieces
         .iter()
         .any(|piece| matches!(piece, Piece::Name(used) if *used == name))

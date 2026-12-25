@@ -179,7 +179,7 @@ pub mod private {
 /// error_codes! {
 ///     classes { CLASS [= "text"], ... }
 ///     [#[no_alloc]] [pub enum Name [kind KindName];]
-///     NAME[(param [: type | : "label"] [= "text"], ...)] [wire "TEXT" | shares NAME] => CLASS, Severity, "message", "hint"
+///     NAME[([#[detail]] param [: type | : "label"] [= "text"], ...)] [wire "TEXT" | shares NAME] => CLASS, Severity, "message", "hint"
 ///         [, description = "catalog text"] [, details { key: "value" }];         // zero or more rows
 /// }
 /// ```
@@ -190,6 +190,7 @@ pub mod private {
 ///   the lower-case name: `device_lost`, or `r#loop` for `LOOP`.
 ///   `ALL`, `CLASSES`, `CATALOG`, `SELF`, `SUPER`, `CRATE` and the declared
 ///   class names cannot be code names; use another name with a `wire` clause.
+///   A class can have any other name; names that start with `__` are for the generated code.
 /// * `enum Name;` adds an enum with one variant per row, named `DeviceLost`
 ///   for `DEVICE_LOST`, whose fields are the row's parameters. It is `Copy` and
 ///   never allocates. `?` turns it into an [`Error`](crate::Error), and
@@ -211,6 +212,8 @@ pub mod private {
 ///   `bool`, `str` (a `&'static str`) or `ulid` (a [`Ulid`](crate::Ulid)). The constructor then
 ///   takes exactly that type, and the value also appears in the details under
 ///   the parameter's name. Up to two typed parameters allocate nothing.
+/// * Every parameter must be in the message or the hint. `#[detail]` before a typed one means the
+///   opposite: programs read it, in the details and with `Name::of`, and the text never shows it.
 /// * A quoted `label`, or none, takes any `impl Display` and stores its text.
 ///   The label is documentation only.
 /// * `CLASS` must be declared in the same call.
@@ -250,7 +253,7 @@ pub mod private {
 ///
 /// A `{placeholder}` that is not a declared param, or a declared param that
 /// neither the message nor the hint uses, does not compile (rule: every
-/// placeholder is declared and every param is used; `{{`, `}}` and brace text
+/// placeholder is declared and every param is used or marked `#[detail]`; `{{`, `}}` and brace text
 /// that is not `{identifier}`, such as `{1,32}`, are ignored):
 ///
 /// ```compile_fail

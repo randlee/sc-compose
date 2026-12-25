@@ -48,6 +48,11 @@ assert_eq!(error.to_string(), "port 70000 is out of range");
 assert!(error.to_json().contains(r#""details":{"port":70000}"#));
 ```
 
+A typed value must be in the message or the hint, so that a forgotten one does not
+compile. If only programs need it, write `#[detail]` before it, as in
+`DEVICE_REFUSED(#[detail] status: i32)`. It is then in the details and in the enum, and
+the text does not change.
+
 **Alternative.** One code with varied text. There is less to declare, but a
 caller can tell the cases apart only by reading the message.
 
@@ -115,8 +120,9 @@ assert_eq!(action(device::device_busy()).unwrap(), "retry");
 assert!(action(Error::usage("no device named")).is_err());
 ```
 
-The generated enum has a variant for every row. A kind enum generated with
-`kind DeviceKind` provides the same code set without values.
+The generated enum has a variant for every row. `pub enum DeviceError kind DeviceKind;`
+also generates `DeviceKind`, the same code set without values. A `#[derive(...)]` you add
+applies to `DeviceError` only; `DeviceKind` already has `Eq` and `Hash`.
 `DeviceError::of(&error)` returns `None` if another library version declared
 that code with different parameters; it never guesses values.
 
@@ -206,7 +212,9 @@ assert_eq!(exit_status(&result.unwrap_err()), 75);
 ```
 
 Two libraries that use one class name share one class. If they mean different
-things, `conflicting_classes` reports the name; decide by code for those errors.
+things, `conflicting_classes` reports the name; decide by code for those errors. To
+share a class on purpose, declare it in both with the same description, which must not
+be empty. A row can only use a class of its own declaration.
 
 **Alternative.** A table by code. It is finer, and must grow with every code.
 
@@ -218,6 +226,11 @@ whose conversion to `Error` would allocate. Creating, converting, cloning,
 matching, writing and dropping such an error never allocates. Neither does
 writing its message to a `fmt::Write` that does not allocate. Test it with a
 counting allocator.
+
+Return the enum, not `Error`, from the real-time functions. It is `Copy` and smaller: 16
+bytes with an `i32` and a `usize`, where an `Error` is 64. Convert it with `?` where the
+error leaves the real-time code. A status that the message should not show is a
+`#[detail]` parameter; it does not allocate either.
 
 ```rust
 use sc_error::Error;
@@ -248,7 +261,7 @@ The types are `i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str` (a
 code creates it and passes its 128 bits; this crate has no clock and no random source.
 
 `message()` allocates when the row has placeholders. To avoid that, write the
-error itself: `write!(out, "{error}")`. `fields()` and `to_json()` allocate. Call them
+error itself: `write!(out, "{error}")`. `fields()`, `to_json()` and `{error:?}` allocate. Call them
 off the real-time thread.
 
 **Alternative.** Attach text, hints and details off the hot path. The error says
@@ -381,6 +394,17 @@ assert_eq!(LinkError::LinkDown {}.code().wire(), "NET.LINK.DOWN");
 The declaration is row by row: each old variant's name and values appear once
 in the generated enum and its matching row. The generated constructor is the
 lower-case code name.
+
+What differs from a hand-written enum:
+
+* A variant is named after its code: `LINK_DOWN` gives `LinkDown`, whatever `wire` says.
+* A class has no `wire` clause; its name is its text. Classes, codes and constructors
+  share one set of names, so a class cannot have the name of a code.
+* A value that every old variant carried is declared in every row. Mark it `#[detail]`
+  where the published message does not show it.
+* The enum has `PartialEq`. Add `#[derive(Eq, Hash)]` if you need them; an `f64` value
+  rules them out. `Error` has no `PartialEq`: in tests, compare `error.code()` or
+  `LinkError::of(&error)`.
 
 **Alternative.** Keep the enum and convert at the boundary. It is slower to
 finish, and the same facts are then declared twice.

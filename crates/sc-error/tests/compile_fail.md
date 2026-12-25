@@ -253,3 +253,97 @@ sc_error::error_codes! {
     B => DEVICE, Error, "other", "", details {}, details { retry: "yes" };
 }
 ```
+
+## Detail parameter that the message shows
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(#[detail] status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Detail parameter that the hint shows
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(#[detail] status: i32, slot: usize) => DEVICE, Error, "slot {slot}", "look up {status}";
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Unknown marker on a parameter
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(#[details] status: i32, slot: usize) => DEVICE, Error, "slot {slot}", "";
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Class with the name of a constructor
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE, b }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Enum after the first code
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    B => DEVICE, Error, "other", "";
+    pub enum F;
+}
+```
+
+## Comment on a code
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "";
+    /// Something else failed.
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Detail parameter without a type
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    pub enum E;
+    A(#[detail] status, slot: usize) => DEVICE, Error, "slot {slot}", "";
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Class with a generated name
+
+```compile_fail
+sc_error::error_codes! {
+    classes { ALL }
+    A => ALL, Error, "a", "";
+}
+```
