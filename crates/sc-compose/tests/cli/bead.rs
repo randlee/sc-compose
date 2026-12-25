@@ -1198,8 +1198,9 @@ fn missing_direct_formula_reports_typed_source_failure() {
 fn assert_receipt_paths_exist_or_are_ephemeral(payload: &serde_json::Value) -> Vec<String> {
     let ephemeral: Vec<String> = payload
         .get("ephemeral_paths")
-        .map(|fields| serde_json::from_value(fields.clone()).expect("ephemeral_paths"))
-        .unwrap_or_default();
+        .map_or_else(Vec::new, |fields| {
+            serde_json::from_value(fields.clone()).expect("ephemeral_paths")
+        });
     for (field, path) in [
         ("rendered_formula", &payload["rendered_formula"]),
         ("graph.plan_path", &payload["graph"]["plan_path"]),

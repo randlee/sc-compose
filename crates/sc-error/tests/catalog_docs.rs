@@ -10,33 +10,25 @@ mod documented {
     }
 }
 
+fn doc(doc: &sc_error::PlaceholderDoc) -> [&'static str; 3] {
+    [doc.name, doc.kind, doc.description]
+}
+
 #[test]
 fn catalog_carries_class_and_placeholder_docs() {
-    use sc_error::PlaceholderDoc;
     let catalog = documented::CATALOG;
     assert_eq!(catalog.class_descriptions, ["Graph errors.", ""]);
     assert_eq!(
-        catalog.errors[0].placeholders,
-        [
-            PlaceholderDoc {
-                name: "node",
-                kind: "text",
-                description: "The node."
-            },
-            PlaceholderDoc {
-                name: "edge",
-                kind: "",
-                description: ""
-            },
-        ]
+        catalog.errors[0]
+            .placeholders
+            .iter()
+            .map(doc)
+            .collect::<Vec<_>>(),
+        [["node", "text", "The node."], ["edge", "", ""]]
     );
     assert_eq!(
-        catalog.errors[1].placeholders[0],
-        PlaceholderDoc {
-            name: "detail",
-            kind: "text",
-            description: "What failed.",
-        }
+        doc(&catalog.errors[1].placeholders[0]),
+        ["detail", "text", "What failed."]
     );
     assert_eq!(documented::graph_cycle("a", "b").to_string(), "cycle a");
     assert_eq!(documented::other_x("failed").to_string(), "failed");

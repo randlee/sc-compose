@@ -369,7 +369,7 @@ mod declaration_location_tests {
             let error = parse_template_document(source).unwrap_err();
             let cause = error
                 .source()
-                .map_or_else(|| error.message().to_owned(), ToString::to_string);
+                .map_or_else(|| error.message().into_owned(), ToString::to_string);
             assert!(cause.contains(&format!("line {line}, column")), "{cause}");
         }
     }

@@ -1257,6 +1257,28 @@ mod tests {
         }
     }
 
+    /// A conflict shares its wire text with `plan_changed`, which is an error here.
+    #[test]
+    fn an_ordinary_conflict_under_a_revision_policy_is_recorded_in_the_receipt() {
+        let (mut w, bd, _) = poured(&plan_v1());
+        bd.add_parent("plain-1");
+        let options = GraphRevisionOptions::new(
+            ExistingGraphTarget::PourRoot(BeadId::new("plain-1").unwrap()),
+            UncommittedPolicy::Refuse,
+        );
+        w.request.operation = BeadOperation::Repour;
+        let before = bd.snapshot();
+        let receipt = execute_revision_with_runner(&w.request, &options, &bd).unwrap();
+        assert_eq!(
+            receipt.outcome,
+            BeadOutcome::Refused {
+                code: "BEADS_GRAPH_CONFLICT".into()
+            },
+            "{receipt:#?}"
+        );
+        assert_eq!(bd.snapshot(), before);
+    }
+
     #[test]
     fn cyclic_existing_repour_refuses_before_any_field_or_edge_write() {
         let (mut w, bd, root) = poured(&plan_v1());

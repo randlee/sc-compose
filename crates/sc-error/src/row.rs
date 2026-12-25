@@ -1,30 +1,25 @@
-//! Declared rows: classes, severities and codes, compared by identity.
+//! Declared rows: classes, severities and codes, compared by their text.
 
 use core::fmt;
 use core::hash::{Hash, Hasher};
 
-/// A declared error class; one `static` row per class gives it identity.
+/// Data of a declared class; built by `error_codes!` only.
 #[derive(Debug)]
 pub struct ClassRow {
     /// Class name, for example `RESOLVE`.
     pub name: &'static str,
 }
 
-/// An error class declared by a library; the row address is its identity.
+/// An error class declared by a library; its name is its identity.
 ///
-/// Two `Class` values are equal when they point at the same row, so copies
-/// compare equal and two classes that share a name do not. Adapters key exit
-/// and exception tables by `Class`.
+/// Classes with one name are the same class, whichever library or version
+/// declared them. Adapters key exit and exception tables by `Class`; an
+/// application that links several libraries checks their names with
+/// [`conflicting_classes`](crate::conflicting_classes).
 #[derive(Clone, Copy)]
-pub struct Class(&'static ClassRow);
+pub struct Class(pub(crate) &'static ClassRow);
 
 impl Class {
-    /// Wraps a `static` row. The row must be a `static`, never a `const`.
-    #[must_use]
-    pub const fn new(row: &'static ClassRow) -> Self {
-        Self(row)
-    }
-
     /// Returns the class name.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -34,7 +29,7 @@ impl Class {
 
 impl PartialEq for Class {
     fn eq(&self, other: &Self) -> bool {
-        core::ptr::eq(self.0, other.0)
+        core::ptr::eq(self.0, other.0) || self.0.name == other.0.name
     }
 }
 
@@ -42,7 +37,7 @@ impl Eq for Class {}
 
 impl Hash for Class {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        core::ptr::hash(self.0, state);
+        self.0.name.hash(state);
     }
 }
 
@@ -87,7 +82,7 @@ impl fmt::Display for Severity {
     }
 }
 
-/// One declared code: wire spelling, class, severity, templates, placeholders.
+/// Data of a declared code; built by `error_codes!` only.
 #[derive(Debug)]
 pub struct CodeRow {
     /// Stable wire spelling, for example `GRAPH_CYCLE`.
@@ -108,20 +103,15 @@ pub struct CodeRow {
     pub shares_wire: bool,
 }
 
-/// A declared error code; the row address is its identity.
+/// A declared error code; its wire text is its identity.
 ///
-/// Equality and hashing use the row address, so copies compare equal and two
-/// rows with the same wire string do not.
+/// Codes with one text are equal and hash equally, whichever copy of a library
+/// declared them. A `shares` variant therefore equals its base;
+/// [`same_row`](Self::same_row) tells them apart.
 #[derive(Clone, Copy)]
-pub struct Code(&'static CodeRow);
+pub struct Code(pub(crate) &'static CodeRow);
 
 impl Code {
-    /// Wraps a `static` row. The row must be a `static`, never a `const`.
-    #[must_use]
-    pub const fn new(row: &'static CodeRow) -> Self {
-        Self(row)
-    }
-
     /// Returns the wire spelling.
     #[must_use]
     pub const fn wire(self) -> &'static str {
@@ -164,6 +154,15 @@ impl Code {
         self.0.shares_wire
     }
 
+    /// True when both values are the same declared row.
+    ///
+    /// Only the crate that declares both can use this, to tell a `shares`
+    /// variant from its base. Everywhere else they are the same code.
+    #[must_use]
+    pub fn same_row(self, other: Self) -> bool {
+        core::ptr::eq(self.0, other.0)
+    }
+
     /// Returns the placeholder names in declaration order.
     #[must_use]
     pub const fn params(self) -> &'static [&'static str] {
@@ -173,7 +172,7 @@ impl Code {
 
 impl PartialEq for Code {
     fn eq(&self, other: &Self) -> bool {
-        core::ptr::eq(self.0, other.0)
+        self.same_row(*other) || self.0.wire == other.0.wire
     }
 }
 
@@ -181,7 +180,7 @@ impl Eq for Code {}
 
 impl Hash for Code {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        core::ptr::hash(self.0, state);
+        self.0.wire.hash(state);
     }
 }
 

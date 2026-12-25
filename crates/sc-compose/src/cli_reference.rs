@@ -82,16 +82,13 @@ fn command_model_with_globals(
         version: command.get_version().map(str::to_owned),
         description: command
             .get_about()
-            .map(ToString::to_string)
-            .unwrap_or_default(),
+            .map_or_else(String::new, ToString::to_string),
         long_description: command
             .get_long_about()
-            .map(ToString::to_string)
-            .unwrap_or_default(),
+            .map_or_else(String::new, ToString::to_string),
         epilogue: command
             .get_after_help()
-            .map(ToString::to_string)
-            .unwrap_or_default(),
+            .map_or_else(String::new, ToString::to_string),
         usage: command
             .clone()
             .bin_name(path.to_owned())
@@ -113,7 +110,7 @@ fn command_arguments(command: &Command) -> (Vec<OptionModel>, Vec<ArgumentModel>
         }
         let long = arg.get_long().map(|value| format!("--{value}"));
         let short = arg.get_short().map(|value| format!("-{value}"));
-        let help = arg.get_help().map(ToString::to_string).unwrap_or_default();
+        let help = arg.get_help().map_or_else(String::new, ToString::to_string);
         let default_value = arg
             .get_default_values()
             .first()
@@ -172,8 +169,7 @@ fn option_model(
         help,
         long_help: arg
             .get_long_help()
-            .map(ToString::to_string)
-            .unwrap_or_default(),
+            .map_or_else(String::new, ToString::to_string),
         value_name,
         required: arg.is_required_set(),
         default_value,

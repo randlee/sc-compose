@@ -1,7 +1,7 @@
 //! Message templates: the one formatter every error text goes through.
 
 use crate::macros::private::next_placeholder;
-use core::fmt::Display;
+use core::fmt::{self, Display, Write};
 
 /// Marker text written for a placeholder that has no argument.
 const MISSING_PREFIX: &str = "<missing:";
@@ -26,7 +26,8 @@ const MISSING_PREFIX: &str = "<missing:";
 #[must_use]
 pub fn fill(template: &str, args: &[&dyn Display]) -> String {
     let mut names: Vec<&str> = Vec::new();
-    expand(template, |name| {
+    let mut out = String::with_capacity(template.len());
+    let _ = expand(&mut out, template, |name| {
         let slot = names
             .iter()
             .position(|seen| *seen == name)
@@ -34,34 +35,42 @@ pub fn fill(template: &str, args: &[&dyn Display]) -> String {
                 names.push(name);
                 names.len() - 1
             });
-        args.get(slot).map(ToString::to_string)
-    })
+        args.get(slot).copied()
+    });
+    out
 }
 
-/// Fills `template` binding each name through `params` (the row's order).
-pub(crate) fn fill_params(template: &str, params: &[&str], args: &[String]) -> String {
-    expand(template, |name| {
-        let slot = params.iter().position(|param| *param == name)?;
-        args.get(slot).cloned()
-    })
+/// True when `template` is its own rendering: no placeholder and no doubled brace.
+pub(crate) fn is_literal(template: &str) -> bool {
+    next_placeholder(template.as_bytes(), 0).is_none()
+        && !template.contains("{{")
+        && !template.contains("}}")
 }
 
-fn expand<'t>(template: &'t str, mut lookup: impl FnMut(&'t str) -> Option<String>) -> String {
-    let unescape = |text: &str| text.replace("{{", "{").replace("}}", "}");
-    let mut out = String::with_capacity(template.len());
+/// Writes `template` to `out`; `lookup` finds a named value.
+pub(crate) fn expand<'t, 'a>(
+    out: &mut dyn Write,
+    template: &'t str,
+    mut lookup: impl FnMut(&'t str) -> Option<&'a dyn Display>,
+) -> fmt::Result {
     let mut from = 0;
     while let Some((start, end)) = next_placeholder(template.as_bytes(), from) {
-        out.push_str(&unescape(&template[from..start - 1]));
+        unescape(out, &template[from..start - 1])?;
         let name = &template[start..end];
-        if let Some(value) = lookup(name) {
-            out.push_str(&value);
-        } else {
-            out.push_str(MISSING_PREFIX);
-            out.push_str(name);
-            out.push('>');
+        match lookup(name) {
+            Some(value) => write!(out, "{value}")?,
+            None => write!(out, "{MISSING_PREFIX}{name}>")?,
         }
         from = end + 1;
     }
-    out.push_str(&unescape(&template[from..]));
-    out
+    unescape(out, &template[from..])
+}
+
+/// Writes `text` with each doubled brace as one.
+fn unescape(out: &mut dyn Write, mut text: &str) -> fmt::Result {
+    while let Some(at) = text.find("{{").into_iter().chain(text.find("}}")).min() {
+        out.write_str(&text[..=at])?;
+        text = &text[at + 2..];
+    }
+    out.write_str(text)
 }

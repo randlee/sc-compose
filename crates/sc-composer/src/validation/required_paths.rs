@@ -43,19 +43,19 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                 codes::ERR_VAL_MISSING_REQUIRED,
                 codes::err_val_missing_required(variable)
                     .message()
-                    .to_owned(),
+                    .into_owned(),
             )),
             RequiredPathStatus::MissingNested { missing_path } => Some((
                 codes::ERR_VAL_MISSING_NESTED_FIELD,
                 codes::err_val_missing_nested_field(&missing_path)
                     .message()
-                    .to_owned(),
+                    .into_owned(),
             )),
             RequiredPathStatus::ShapeMismatch { at_path } => Some((
                 codes::ERR_VAL_SHAPE_MISMATCH,
                 codes::err_val_shape_mismatch(variable, &at_path)
                     .message()
-                    .to_owned(),
+                    .into_owned(),
             )),
         };
         if let Some((code, message)) = diagnostic {
@@ -76,7 +76,7 @@ pub(super) fn required_path_diagnostics(state: &ValidationState) -> Vec<Diagnost
                 variable,
                 codes::err_val_array_shape_mismatch(variable, json_type_name(value))
                     .message()
-                    .to_owned(),
+                    .into_owned(),
                 include_chain,
                 source,
             ));

@@ -1,12 +1,13 @@
 //! A complete reference failure and dependency-free adapter conformance checks.
 
-use crate::{Detail, Error, Field, Finite};
+use crate::__private::{ClassRow, CodeRow, class, code};
+use crate::{Arg, Detail, Error, Field, Finite};
 use std::{error::Error as StdError, fmt, path::Path};
 
-static PROBE_CLASS: crate::ClassRow = crate::ClassRow { name: "PROBE" };
-static PROBE_ROW: crate::CodeRow = crate::CodeRow {
+static PROBE_CLASS: ClassRow = ClassRow { name: "PROBE" };
+static PROBE_ROW: CodeRow = CodeRow {
     wire: "ERR_CONFORMANCE",
-    class: crate::Class::new(&PROBE_CLASS),
+    class: class(&PROBE_CLASS),
     severity: crate::Severity::Error,
     message: "probe: {detail}",
     hint: "probe-row-hint",
@@ -49,7 +50,7 @@ pub fn full_failure() -> Error {
     .with_hint("nested-hint-marker");
     // This reusable test fixture deliberately asserts its fixed finite input.
     let float = Field::Float(Finite::new(0.1).expect("finite conformance constant"));
-    Error::new(crate::Code::new(&PROBE_ROW), &[&"default-marker"])
+    Error::new(code(&PROBE_ROW), [Arg::display("default-marker")])
         .with_message("custom-message-marker")
         .with_hint("occurrence-first-marker")
         .with_hint("occurrence-second-marker")
