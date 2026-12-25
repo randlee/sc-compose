@@ -91,6 +91,46 @@ fn values_survive_the_trip_through_the_shared_error() {
     }
 }
 
+/// The generator splits a template once, and `Error` reads it again when it is written.
+#[test]
+fn the_enum_and_the_shared_error_read_braces_the_same_way() {
+    mod edges {
+        sc_error::error_codes! {
+            classes { EDGE }
+            pub enum Edge;
+            DOUBLED(a: i32) => EDGE, Error, "{{a}} {{{a}}} {{ }} {a}", "";
+            CLOSE_AFTER(a: i32) => EDGE, Error, "{a}} }", "";
+            CLOSE_BEFORE(a: i32) => EDGE, Error, "}} {a} } {}}", "";
+            OPEN_BEFORE(a: i32) => EDGE, Error, "{open {a}", "";
+            OPEN_AFTER(a: i32) => EDGE, Error, "{a} {open", "";
+            DOUBLED_OPEN(a: i32) => EDGE, Error, "{{{a} {{}", "";
+            JSON(a: i32) => EDGE, Error, "{\"k\": {a}}", "";
+            NOT_NAMES(a: i32) => EDGE, Error, "{} {a b} { a } {9a} {0} {é} {1,32} {a}", "";
+            LETTERS(x_1: str) => EDGE, Error, "é{x_1}é{x_1}{x_1}", "";
+            NO_NAMES => EDGE, Error, "{{a}} {} }", "";
+        }
+    }
+    use edges::Edge;
+    for (value, want) in [
+        (Edge::Doubled { a: 1 }, "{a} {1} { } 1"),
+        (Edge::CloseAfter { a: 1 }, "1} }"),
+        (Edge::CloseBefore { a: 1 }, "} 1 } {}"),
+        (Edge::OpenBefore { a: 1 }, "{open 1"),
+        (Edge::OpenAfter { a: 1 }, "1 {open"),
+        (Edge::DoubledOpen { a: 1 }, "{1 {}"),
+        (Edge::Json { a: 1 }, "{\"k\": 1}"),
+        (
+            Edge::NotNames { a: 1 },
+            "{} {a b} { a } {9a} {0} {é} {1,32} 1",
+        ),
+        (Edge::Letters { x_1: "{a}" }, "é{a}é{a}{a}"),
+        (Edge::NoNames {}, "{a} {} }"),
+    ] {
+        assert_eq!(value.to_string(), want);
+        assert_eq!(Error::from(value).to_string(), want);
+    }
+}
+
 #[test]
 fn text_is_borrowed_from_the_error() {
     let error = files::file_bad("a.toml", 4, 2);
