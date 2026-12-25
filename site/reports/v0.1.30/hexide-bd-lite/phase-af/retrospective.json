@@ -2,9 +2,9 @@
  "reviewer": "hexide-bd-architect arch-comp",
  "mode": "retrospective",
  "scope": [
-  "1394ff7979f662f3b0e8d1c4aa381c87d644ed0d...3b96d76dbab5c23af31af4f051e2f9a6723fd30c"
+  "1394ff7979f662f3b0e8d1c4aa381c87d644ed0d...e89c6fd1dcba34be2641cd30db3fb027815f8610"
  ],
- "frozen_head": "3b96d76dbab5c23af31af4f051e2f9a6723fd30c",
+ "frozen_head": "e89c6fd1dcba34be2641cd30db3fb027815f8610",
  "crates": [
   {
    "crate": "python",
@@ -74,7 +74,7 @@
  ],
  "findings": [],
  "net_line_delta": 0,
- "summary": "Phase af fixed what a team found when it tried sc-error 0.2.0. The fault that blocked the release is gone: what the library writes and what the schema accepts now agree, and a test checks every way to build an error. The final review found one more fault, which is fixed too. The process was weaker than the result, mostly through my own mistakes.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | +73: sc-error 1135 to 1137, sc-error-macros 894 to 965. Budget 67 + 0 + 6 |\n| findings with a bead | 3: 2 fixed, 1 declined |\n| findings before the first wave | 8, all fixed in the scratch branch; they have no beads |\n| tests removed | 2, each with a named replacement |\n\nHow this was checked: a separate agent read the git history, beads and messages without my view, and I checked its main claims. It built and tested nothing. I also designed the change, wrote the fixes, triaged the findings and did the final review. The fixes re-review by QA was still to come when this was written.",
+ "summary": "Phase af fixed what a team found when it tried sc-error 0.2.0. The fault that blocked the release is gone: what the library writes and what the schema accepts now agree, and a test checks every way to build an error. The final review found one more fault, which is fixed too. The process was weaker than the result, mostly through my own mistakes.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | +73: sc-error 1135 to 1137, sc-error-macros 894 to 965. Budget 67 + 0 + 6 |\n| findings with a bead | 3: 2 fixed, 1 declined |\n| findings before the first wave | 8, all fixed in the scratch branch; they have no beads |\n| tests removed | 2, each with a named replacement |\n\nHow this was checked: a separate agent read the git history, beads and messages without my view, and I checked its main claims. It built and tested nothing. I also designed the change, wrote the fixes, triaged the findings and did the final review. QA then repeated the workspace tests and the proof for the last fix at e89c6fd1, and passed it.",
  "retrospective": {
   "went_sideways": "1. I said that compl had closed trial_fixes without evidence, and repeated it for the wave 2 bead. Both were wrong: the results were in bead comments, and `bd show --json` leaves comments out. compl repeated both proofs for nothing. The bead text and the wave 1 report are corrected.\n2. Development started at 21:58 UTC while a second review of the design was still running. That review found 8 more points, one of them blocking, so the commit to merge changed at 22:06 and the merge was made again. The hotfix_plan_finalize bead still names the old merge f02e7525, which is not on the branch.\n3. The findings audit closed 24 seconds before the final review filed comp-011en, so its result was out of date (hxd-q2ek).\n4. The code was ready early; most of the time went to reviews and CI. The plan pull request alone took 25 minutes, and two small follow-up fixes each got their own wave.",
   "helped": "1. The change was complete and tested in a scratch branch first, so merging it was quick.\n2. Both new tests were run against the old schema and the old writer, and failed there. That proves they find the reported fault.\n3. Using sc-error from a separate crate with unusual names found the last fault. Five earlier checks had read or tested the code and missed it.",

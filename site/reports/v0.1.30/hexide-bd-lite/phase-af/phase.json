@@ -5,31 +5,31 @@
   "number": "1351"
  },
  "base": "1394ff7979f662f3b0e8d1c4aa381c87d644ed0d",
- "final": "3b96d76dbab5c23af31af4f051e2f9a6723fd30c",
+ "final": "e89c6fd1dcba34be2641cd30db3fb027815f8610",
  "start": "2026-12-25 21:58 UTC",
- "end": "2026-12-25 22:44 UTC",
- "wall_h": 0.8,
+ "end": "2026-12-25 22:51 UTC",
+ "wall_h": 0.9,
  "headline": {
   "prod_base": 34740,
   "prod_final": 34813,
   "prod_delta": 73,
-  "dev_hours": 0.4,
+  "dev_hours": 0.5,
   "findings": 2,
   "fixed": 0,
-  "fix_beads": 1
+  "fix_beads": 2
  },
  "deliverables": [],
  "notes": {
   "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-af/design.md and ADR-0029 D11 items 7 and 8, so there are no intent items to report",
   "delivered": "The JSON that sc-error writes always matches its schema; #[detail] marks a parameter that is stored but not shown; an enum with kind can derive Eq and Hash; names of classes, parameters and codes no longer clash with generated code",
-  "open": "The fixes re-review and CI at the final head were still to come when this was written",
+  "open": "CI at the final head was still running when this was written",
   "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)",
   "findings": "3 with a bead: 2 fixed, 1 declined. The generated table may show them as open because of a tool defect, hxd-9njr"
  },
  "agents": [
   {
    "agent": "compl",
-   "dev_h": 0.3
+   "dev_h": 0.4
   },
   {
    "agent": "arch-comp",
