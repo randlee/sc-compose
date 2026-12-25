@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ad wave 3</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ad wave 3</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-3 hexide-bd-reviewer</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>18</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-3 quality-mgr@sc-compose</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-3 hexide-bd-architect arch-comp</a></th><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;b4319bc621e1b40a38710fd3620182f79c528ec5&quot;,&quot;scope&quot;:[&quot;git diff 4eec6de4..b4319bc6: bindings/sc-sha-go/testdata/conformance-v1.json (+7, bare CR item vector) and CHANGELOG.md (+11, 1.11.0 entries). No production code. Checked: (1) the new vector &#x27;not-normalized-bare-cr&#x27; (fields_hex 610d620d0a63, sha256 a34d6cf0...d68b) is placed directly after not-normalized-crlf. I recomputed it outside the repo with the framing in crates/sc-sha/src/{set.rs,framing.rs} (domain &#x27;sc-sha/item/v1&#x27;, byte 1, u64 BE field count, u64 BE length-prefixed fields) and got the same digest. The same script reproduces the existing not-normalized-crlf digest. (2) CHANGELOG.md at the frozen head has SHA-256 e45ebda26be484719e034879bcbe88613d6c7b2766d3b3b430c0356141664c7b, which equals the architect&#x27;s CHANGELOG.expected.md from the reopen comment. The diff only adds lines: the new &#x27;Rendered output changes&#x27; subsection under Unreleased, 4 Added entries and 3 Fixed entries. It touches no released section and no existing Unreleased entry. Markdown formatting (backticks, &#x27;-&#x27; bullets, single-line entries) is restored. The symbols named in the entries (calculate_item_hash, SetTotal, calculate_set_hash, WARN_RENDER_ESCAPED_MARKUP, WARN_LINT_CDATA_*) exist in the source. Not reviewed: C# Package CI count (CI not available read-only); behavioural truth of CHANGELOG claims (architect-verified); builds and tests (no production code).&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:18,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>b4319bc621e1b40a38710fd3620182f79c528ec5</code> · scope git diff 4eec6de4..b4319bc6: bindings/sc-sha-go/testdata/conformance-v1.json (+7, bare CR item vector) and CHANGELOG.md (+11, 1.11.0 entries). No production code. Checked: (1) the new vector &#x27;not-normalized-bare-cr&#x27; (fields_hex 610d620d0a63, sha256 a34d6cf0...d68b) is placed directly after not-normalized-crlf. I recomputed it outside the repo with the framing in crates/sc-sha/src/{set.rs,framing.rs} (domain &#x27;sc-sha/item/v1&#x27;, byte 1, u64 BE field count, u64 BE length-prefixed fields) and got the same digest. The same script reproduces the existing not-normalized-crlf digest. (2) CHANGELOG.md at the frozen head has SHA-256 e45ebda26be484719e034879bcbe88613d6c7b2766d3b3b430c0356141664c7b, which equals the architect&#x27;s CHANGELOG.expected.md from the reopen comment. The diff only adds lines: the new &#x27;Rendered output changes&#x27; subsection under Unreleased, 4 Added entries and 3 Fixed entries. It touches no released section and no existing Unreleased entry. Markdown formatting (backticks, &#x27;-&#x27; bullets, single-line entries) is restored. The symbols named in the entries (calculate_item_hash, SetTotal, calculate_set_hash, WARN_RENDER_ESCAPED_MARKUP, WARN_LINT_CDATA_*) exist in the source. Not reviewed: C# Package CI count (CI not available read-only); behavioural truth of CHANGELOG claims (architect-verified); builds and tests (no production code). · net line delta 18</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr@sc-compose <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr@sc-compose&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;b4319bc621e1b40a38710fd3620182f79c528ec5&quot;,&quot;scope&quot;:[&quot;4eec6de4c8894042ff502c7d4d3a9cfe1e7cf942..b4319bc6: CHANGELOG.md (+11) and one conformance vector (not-normalized-bare-cr, +7). Vector hash recomputed independently in Python (a34d6cf0...d68b, match). cargo test -p sc-sha -p sc-sha-go rc=0. Not run: CI at this head, other crates (no code changed).&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>b4319bc621e1b40a38710fd3620182f79c528ec5</code> · scope 4eec6de4c8894042ff502c7d4d3a9cfe1e7cf942..b4319bc6: CHANGELOG.md (+11) and one conformance vector (not-normalized-bare-cr, +7). Vector hash recomputed independently in Python (a34d6cf0...d68b, match). cargo test -p sc-sha -p sc-sha-go rc=0. Not run: CI at this head, other crates (no code changed). · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;bindings/sc-sha-go/testdata/conformance-v1.json&quot;,&quot;CHANGELOG.md&quot;],&quot;frozen_head&quot;:&quot;b4319bc621e1b40a38710fd3620182f79c528ec5&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ad.12&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;bindings/sc-sha-go/testdata/conformance-v1.json:213&quot;,&quot;summary&quot;:&quot;The shared item vectors have a CRLF but no bare CR, which #1320 asks for&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed dc9c52a3d4ab634d2f97e1801408b900aeb9a289&quot;},{&quot;id&quot;:&quot;comp-phase-ad.13&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;CHANGELOG.md:6&quot;,&quot;summary&quot;:&quot;The changelog omits #1320 and the phase ac output and warning changes&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed b4319bc621e1b40a38710fd3620182f79c528ec5&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ad.12&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ad.wave3-bare_cr_vector&quot;,&quot;reason&quot;:&quot;The second comment on #1320 asks for a CR and a CRLF inside a field, pinned in every binding. The code is right; the proof is incomplete. One vector, no production code.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.13&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ad.wave3-changelog_gaps&quot;,&quot;reason&quot;:&quot;The final newline changes rendered output (ADR-0026 D13) and users of 1.10.1 are not told. Changelog text only.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 3 is a fix wave for the two findings of the phase-end architect review. The conservative review and QA reported 0 findings, so there is nothing to pour and wave 3 can land.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ad.12|fix|comp-phase-ad.wave3-bare_cr_vector|#1320 asks for a CR and a CRLF inside a field|comp-phase-ad.wave3_end-hexide_wave_triage\ncomp-phase-ad.13|fix|comp-phase-ad.wave3-changelog_gaps|CHANGELOG.md:6 omitted #1320 and the phase ac output change|comp-phase-ad.wave3_end-hexide_wave_triage\n\nNet production lines: 0, budget 0. Design questions from developers: 0; one question about who pushes.\nFindings: wave 3 has 2 with 2 fix beads, in different files with no shared cause. The phase has 12 findings, 3 fix calls and 3 fix beads. No closed finding lacks a reason.\n\nEvidence: the reviewer and QA each recalculated the vector&#x27;s hash and agree. C# Package run 51738072306 shows 35 passed, 0 failed, three times on each of the six platforms. When this was written, 20 checks on this head had passed and the three main test jobs were still running; they must pass before PR #1332 merges.\n\nWhat went wrong: my changelog text was in a bead comment, and the terminal view strips Markdown. compl copied it from there, so 820d59e1 lost its formatting and needed a second commit. I had warned only the lead. Exact file content belongs in a file with a checksum, which is how the redo was done.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 0 | 0 | 0 | 0 | 0 |\n| sc-error | 25 | 0 | 25 | 0 | 0 |\n| sc-sha-go | 0 | 0 | 0 | 0 | 0 |\n| sc-sha-python | 15 | 0 | 15 | 0 | 0 |\n| workflows | 6 | 0 | 6 | 0 | 0 |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>b4319bc621e1b40a38710fd3620182f79c528ec5</code> · scope bindings/sc-sha-go/testdata/conformance-v1.json, CHANGELOG.md · net line delta 0</p>
+  <p class="section-summary">Wave 3 is a fix wave for the two findings of the phase-end architect review. The conservative review and QA reported 0 findings, so there is nothing to pour and wave 3 can land.
+
+finding|call|fix bead|reason|decided in
+comp-phase-ad.12|fix|comp-phase-ad.wave3-bare_cr_vector|#1320 asks for a CR and a CRLF inside a field|comp-phase-ad.wave3_end-hexide_wave_triage
+comp-phase-ad.13|fix|comp-phase-ad.wave3-changelog_gaps|CHANGELOG.md:6 omitted #1320 and the phase ac output change|comp-phase-ad.wave3_end-hexide_wave_triage
+
+Net production lines: 0, budget 0. Design questions from developers: 0; one question about who pushes.
+Findings: wave 3 has 2 with 2 fix beads, in different files with no shared cause. The phase has 12 findings, 3 fix calls and 3 fix beads. No closed finding lacks a reason.
+
+Evidence: the reviewer and QA each recalculated the vector&#x27;s hash and agree. C# Package run 51738072306 shows 35 passed, 0 failed, three times on each of the six platforms. When this was written, 20 checks on this head had passed and the three main test jobs were still running; they must pass before PR #1332 merges.
+
+What went wrong: my changelog text was in a bead comment, and the terminal view strips Markdown. compl copied it from there, so 820d59e1 lost its formatting and needed a second commit. I had warned only the lead. Exact file content belongs in a file with a checksum, which is how the redo was done.
+
+Removal findings, whole phase (lines):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| docs | 0 | 0 | 0 | 0 | 0 |
+| sc-error | 25 | 0 | 25 | 0 | 0 |
+| sc-sha-go | 0 | 0 | 0 | 0 | 0 |
+| sc-sha-python | 15 | 0 | 15 | 0 | 0 |
+| workflows | 6 | 0 | 6 | 0 | 0 |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.12</th><td>important</td><td><code>bindings/sc-sha-go/testdata/conformance-v1.json:213</code></td><td>The shared item vectors have a CRLF but no bare CR, which #1320 asks for</td><td>0</td><td>fixed dc9c52a3d4ab634d2f97e1801408b900aeb9a289</td></tr>
+      <tr><th scope="row">comp-phase-ad.13</th><td>important</td><td><code>CHANGELOG.md:6</code></td><td>The changelog omits #1320 and the phase ac output and warning changes</td><td>0</td><td>fixed b4319bc621e1b40a38710fd3620182f79c528ec5</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.12</th><td>fix</td><td>comp-phase-ad.wave3-bare_cr_vector</td><td>The second comment on #1320 asks for a CR and a CRLF inside a field, pinned in every binding. The code is right; the proof is incomplete. One vector, no production code.</td></tr>
+      <tr><th scope="row">comp-phase-ad.13</th><td>fix</td><td>comp-phase-ad.wave3-changelog_gaps</td><td>The final newline changes rendered output (ADR-0026 D13) and users of 1.10.1 are not told. Changelog text only.</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

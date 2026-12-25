@@ -1,0 +1,49 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-error",
+    "crates/sc-sha",
+    "crates/sc-composer",
+    "crates/sc-composer-beads",
+    "bindings",
+    "CHANGELOG.md",
+    "docs"
+  ],
+  "frozen_head": "4eec6de4c8894042ff502c7d4d3a9cfe1e7cf942",
+  "crates": [],
+  "findings": [
+    {
+      "id": "comp-phase-ad.12",
+      "severity": "important",
+      "location": "bindings/sc-sha-go/testdata/conformance-v1.json:213",
+      "summary": "The shared item vectors have a CRLF but no bare CR, which #1320 asks for",
+      "net_line_delta": 0,
+      "outcome": "fixed dc9c52a3d4ab634d2f97e1801408b900aeb9a289"
+    },
+    {
+      "id": "comp-phase-ad.13",
+      "severity": "important",
+      "location": "CHANGELOG.md:6",
+      "summary": "The changelog omits #1320 and the phase ac output and warning changes",
+      "net_line_delta": 0,
+      "outcome": "fixed b4319bc621e1b40a38710fd3620182f79c528ec5"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-phase-ad.12",
+      "call": "fix",
+      "fix_bead": "comp-phase-ad.wave3-bare_cr_vector",
+      "reason": "The second comment on #1320 asks for a CR and a CRLF inside a field, pinned in every binding. The code is right; the proof is incomplete. One vector, no production code."
+    },
+    {
+      "finding": "comp-phase-ad.13",
+      "call": "fix",
+      "fix_bead": "comp-phase-ad.wave3-changelog_gaps",
+      "reason": "The final newline changes rendered output (ADR-0026 D13) and users of 1.10.1 are not told. Changelog text only."
+    }
+  ],
+  "summary": "Two gaps, both fixed in wave 3 without production code. No defect found in the code. QA's phase review and findings audit are closed and left no open finding.\n\nChecked at 4eec6de4:\n- The tree is identical to the reviewed wave 2 head, and it merges with develop (982e3d2b) without conflict. Develop is ahead only in reports, plan files and FR-14 text.\n- Each acceptance list of #1303 to #1309 and #1320 was compared with the code, tests and guide. All met except the bare CR vector. #1307 lists an optional Scoped wrapper; it is deferred in the accepted design. #1310 stays open for 1.0 and for replies from the three consumers.\n- sc-error and sc-sha tests pass locally (all features, Rust 1.101.0).\n- An outside crate that takes sc-error from the pushed branch, as the trial will, builds and runs on Rust 1.101.0 and 1.94.1: two versions of one library are recognised by one group, 0 allocations, Error is 64 bytes, and a match without one member does not compile.\n- The new vector's value comes from a separate calculation that also reproduces the six existing item vectors.\n- Each changelog line was checked by running this build beside 1.9.0, or against the records.\n\nNot verified here: CI on this head was still running when this was written, and the bindings were not rebuilt locally. PR #1330 needs the CI result of the wave 3 head in any case.\n\nDecision made: wave 3 is a fix wave of two beads with a conservative review. fixes_re_review and the retrospective now wait for its report.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 0 | 0 | 0 | 0 | 0 |\n| sc-error | 25 | 0 | 25 | 0 | 0 |\n| sc-sha-go | 0 | 0 | 0 | 0 | 0 |\n| sc-sha-python | 15 | 0 | 15 | 0 | 0 |\n| workflows | 6 | 0 | 6 | 0 | 0 |"
+}
