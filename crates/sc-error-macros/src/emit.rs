@@ -257,8 +257,8 @@ fn reads(root: &TokenStream, row: &Row) -> TokenStream {
         .collect()
 }
 
-/// The enum with one variant per row, and its conversions.
-fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream, Fault> {
+/// The attributes for the enum, and those for its kind enum.
+fn attributes(group: &Enum, rows: &[Row]) -> Result<(TokenStream, TokenStream), Fault> {
     // The kind enum has its own derives, so it takes only what describes the set.
     let (mut attributes, mut described) = (TokenStream::new(), TokenStream::new());
     let mut tokens = group.attributes.clone().into_iter();
@@ -276,6 +276,12 @@ fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream,
             attributes.extend([hash, body]);
         }
     }
+    Ok((attributes, described))
+}
+
+/// The enum with one variant per row, and its conversions.
+fn errors(root: &TokenStream, group: &Enum, rows: &[Row]) -> Result<TokenStream, Fault> {
+    let (attributes, described) = attributes(group, rows)?;
     let borrows = rows
         .iter()
         .flat_map(|row| &row.params)
