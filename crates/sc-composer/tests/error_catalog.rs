@@ -131,3 +131,59 @@ fn catalog_value_omits_undocumented_class_and_placeholder_keys() {
     assert_eq!(plain::plain_x("a").to_string(), "x a");
     assert_eq!(documented::doc_x("a").to_string(), "x a");
 }
+
+mod demo {
+    sc_error::error_codes! {
+        classes { INPUT = "Inputs a caller supplied." }
+        DEMO_INPUT_INVALID as demo_input_invalid(name: "text" = "The input name.") => INPUT, Error,
+            "invalid input {name}", "inspect {name}", description = "The named input could not be used.";
+        DEMO_INPUT_MISSING as demo_input_missing(name: "text" = "The input name.") shares DEMO_INPUT_INVALID => INPUT, Error,
+            "missing input {name}", "inspect {name}", description = "The named input could not be used.";
+        DEMO_RATE_LOW as demo_rate_low(rate: f64, slot: usize = "Slot that was measured.") wire "DEMO.RATE_LOW" => INPUT, Warning,
+            "rate {rate} at slot {slot}", "raise the rate";
+    }
+}
+
+/// Only the crate name, its version and the module path depend on this test's location.
+#[test]
+fn the_sample_catalog_is_what_its_rows_produce() {
+    let mut actual = catalog_json::catalog_value(&demo::CATALOG);
+    actual["crate"] = "demo".into();
+    actual["version"] = "0.1.0".into();
+    for entry in actual["errors"].as_array_mut().unwrap() {
+        entry["crate"] = "demo".into();
+        assert_eq!(entry["module"], "error_catalog::demo");
+        entry["module"] = "demo::codes".into();
+    }
+    let sample: serde_json::Value = serde_json::from_str(include_str!(
+        "../../sc-error/tests/fixtures/catalog.sample.json"
+    ))
+    .unwrap();
+    assert_eq!(actual, sample);
+}
+
+#[test]
+fn a_dotted_code_and_typed_values_read_back_from_the_document() {
+    let error = demo::demo_rate_low(59.94, 3);
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert_eq!(document["code"], "DEMO.RATE_LOW");
+    assert_eq!(
+        document["details"],
+        serde_json::json!({"rate": 59.94, "slot": 3})
+    );
+    let read = document["code"].as_str().unwrap();
+    let declared = demo::ALL.iter().find(|code| code.wire() == read);
+    assert_eq!(declared, Some(&demo::DEMO_RATE_LOW));
+}
+
+/// The Python schema test validates this file, so it must be a real document.
+#[test]
+fn the_sample_document_is_what_the_library_writes() {
+    let error = demo::demo_rate_low(59.94, 3).with_source(sc_error::Error::usage("no input"));
+    let actual: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    let sample: serde_json::Value = serde_json::from_str(include_str!(
+        "../../sc-error/tests/fixtures/document.sample.json"
+    ))
+    .unwrap();
+    assert_eq!(actual, sample);
+}

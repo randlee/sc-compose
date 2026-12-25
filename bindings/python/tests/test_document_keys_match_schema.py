@@ -1,5 +1,6 @@
 """Real failures retain the schema's fields and the canonical wire order."""
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ import sc_compose as sc
 from _errors import expect_error
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[3] / "crates/sc-error/schema/error-1.json").read_text())
+CATALOG_SCHEMA = json.loads((Path(__file__).resolve().parents[3] / "schemas/catalog-1.json").read_text())
 KEY_ORDER = ["schema", "code", "class", "severity", "message", "details", "hints", "cause"]
 
 
@@ -41,3 +43,17 @@ def test_hints_never_empty(failures):
         assert hints == error.hints
         assert len(hints) >= SCHEMA["properties"]["hints"]["minItems"]
         assert all(isinstance(hint, str) and hint for hint in hints)
+
+
+def test_both_schemas_accept_the_same_code_text():
+    pattern = SCHEMA["properties"]["code"]["pattern"]
+    assert CATALOG_SCHEMA["$defs"]["error"]["properties"]["code"]["pattern"] == pattern
+    for text in ("ERR_IO", "A", "A1_", "DEVICE.LOST", "A.B.C2"):
+        assert re.search(pattern, text), text
+    for text in ("", "a", "1A", "_A", "A.", ".A", "A..B", "A.1", "A._", "A-B", "DEVICE.lost"):
+        assert not re.search(pattern, text), text
+
+
+def test_failures_match_the_code_pattern(failures):
+    for error in failures:
+        assert re.search(SCHEMA["properties"]["code"]["pattern"], error.code), error.code

@@ -583,7 +583,7 @@ impl Renderer {
             };
             let expression = source.get(range).unwrap_or_default().trim();
             let coded = codes::warn_render_escaped_markup(expression);
-            let (code, message) = (coded.code(), coded.message().to_owned());
+            let (code, message) = (coded.code(), coded.message().into_owned());
             let error = locate(coded_engine_error(
                 error,
                 code,

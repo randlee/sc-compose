@@ -50,7 +50,7 @@ impl PyScError {
         self.inner.severity().as_str()
     }
     #[getter]
-    fn message(&self) -> &str {
+    fn message(&self) -> std::borrow::Cow<'_, str> {
         self.inner.message()
     }
     #[getter]
@@ -68,14 +68,14 @@ impl PyScError {
     fn to_json(&self) -> String {
         self.inner.to_json()
     }
-    fn __str__(&self) -> &str {
+    fn __str__(&self) -> std::borrow::Cow<'_, str> {
         self.inner.message()
     }
     fn __repr__(&self, py: Python<'_>) -> PyResult<String> {
         let code = pyo3::types::PyString::new(py, self.inner.code().wire())
             .repr()?
             .extract::<String>()?;
-        let message = pyo3::types::PyString::new(py, self.inner.message())
+        let message = pyo3::types::PyString::new(py, &self.inner.message())
             .repr()?
             .extract::<String>()?;
         Ok(format!("ScError(code={code}, message={message})"))

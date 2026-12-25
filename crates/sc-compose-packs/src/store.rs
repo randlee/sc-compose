@@ -588,7 +588,7 @@ mod failure_regressions {
             std::path::Path::new("copy-source"),
             io::Error::other("disk full"),
         );
-        let message = original.message().to_owned();
+        let message = original.message().into_owned();
         let error = finish_import(Err(original), std::path::Path::new("partial"), || {
             Err(io::Error::other("disk full"))
         })

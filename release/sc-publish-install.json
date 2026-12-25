@@ -6,7 +6,7 @@
     "description": "Standalone CLI for template composition",
     "homepage": "https://github.com/randlee/sc-compose",
     "license": "MIT",
-    "rust_toolchain": "1.98.1",
+    "rust_toolchain": "1.101.0",
     "readme_dependency_crate": "sc-composer",
     "renderer_archive_path": "bin/sc-compose"
   },
@@ -20,7 +20,7 @@
     {"target": "aarch64-pc-windows-msvc", "os": "windows-11-arm", "archive": "zip"}
   ],
   "crates": [
-    {"artifact": "sc-error", "package": "sc-error", "cargo_toml": "crates/sc-error/Cargo.toml", "required": true, "publish": true, "publish_order": 1, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false, "version": "0.1.0"},
+    {"artifact": "sc-error", "package": "sc-error", "cargo_toml": "crates/sc-error/Cargo.toml", "required": true, "publish": true, "publish_order": 1, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false, "version": "0.2.0"},
     {"artifact": "sc-sha", "package": "sc-sha", "cargo_toml": "crates/sc-sha/Cargo.toml", "required": true, "publish": true, "publish_order": 2, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
     {"artifact": "sc-composer", "package": "sc-composer", "cargo_toml": "crates/sc-composer/Cargo.toml", "required": true, "publish": true, "publish_order": 3, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
     {"artifact": "sc-composer-beads", "package": "sc-composer-beads", "cargo_toml": "crates/sc-composer-beads/Cargo.toml", "required": true, "publish": true, "publish_order": 4, "preflight_check": "locked", "wait_after_publish_seconds": 30, "verify_install": false},
@@ -206,7 +206,7 @@
       "module": "github.com/randlee/sc-compose/bindings/sc-sha-go",
       "source": "bindings/sc-sha-go",
       "artifact_prefix": "sc-sha-go",
-      "rust_toolchain": "1.98.1",
+      "rust_toolchain": "1.101.0",
       "targets": [
         {
           "target": "x86_64-unknown-linux-gnu",
@@ -297,7 +297,7 @@
       "3.15"
     ],
     "build_python": "3.11",
-    "rust_toolchain": "1.98.1",
+    "rust_toolchain": "1.101.0",
     "setup": [
       "python",
       "-m",

@@ -105,7 +105,7 @@ pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::Bea
         code: sc_composer::codes::WARN_BEADS_STAGING_CLEANUP
             .wire()
             .to_owned(),
-        message: row.message().to_owned(),
+        message: row.message().into_owned(),
         details: Some(
             serde_json::json!({"path": path.to_string_lossy(), "cause": error.to_string()}),
         ),

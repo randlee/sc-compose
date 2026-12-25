@@ -288,6 +288,18 @@ mod exit_class_tests {
         );
     }
     #[test]
+    fn linked_libraries_agree_on_what_each_class_means() {
+        assert!(
+            sc_error::conflicting_classes(&[
+                sc_composer::codes::CATALOG,
+                sc_composer_beads::codes::CATALOG,
+                sc_compose_config::codes::CATALOG,
+                sc_error::standard::CATALOG,
+            ])
+            .is_empty()
+        );
+    }
+    #[test]
     fn uncovered_classes_have_an_exit() {
         let classes: Vec<_> = sc_composer::codes::CLASSES
             .iter()
@@ -300,9 +312,10 @@ mod exit_class_tests {
     }
     #[test]
     fn exit_for_unknown_class_falls_back_to_validation() {
-        static OTHER: sc_error::ClassRow = sc_error::ClassRow { name: "OTHER" };
+        sc_error::error_codes! { classes { OTHER } }
+        assert_eq!(ALL, []);
         assert_eq!(
-            exit_for(sc_error::Class::new(&OTHER)),
+            exit_for(CATALOG.classes[0]),
             crate::exit_codes::VALIDATION_OR_RENDER_FAIL
         );
     }

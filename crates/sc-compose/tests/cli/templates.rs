@@ -1198,12 +1198,10 @@ fn init_symlink_escape_prints_only_enforced_roots() {
             .map(|root| {
                 let name = root["name"]
                     .as_str()
-                    .map(|name| format!("{name}: "))
-                    .unwrap_or_default();
+                    .map_or_else(String::new, |name| format!("{name}: "));
                 let source = root["source"]
                     .as_str()
-                    .map(|source| format!(" ({source})"))
-                    .unwrap_or_default();
+                    .map_or_else(String::new, |source| format!(" ({source})"));
                 format!("{name}{}{source}", root["path"].as_str().unwrap())
             })
             .collect();

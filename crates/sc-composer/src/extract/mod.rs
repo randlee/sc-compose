@@ -153,24 +153,6 @@ crate::wire_enum! {
     }
 }
 
-#[cfg(test)]
-mod format_wire_tests {
-    use super::ExtractFormat;
-
-    #[test]
-    fn format_names_match_serde_wire_names() {
-        for format in [
-            ExtractFormat::Xml,
-            ExtractFormat::Json,
-            ExtractFormat::Yaml,
-            ExtractFormat::Toml,
-            ExtractFormat::Raw,
-        ] {
-            assert_eq!(serde_json::to_value(format).unwrap(), format.as_str());
-        }
-    }
-}
-
 /// In-memory request for known-template extraction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractRequest<'a> {
@@ -526,5 +508,23 @@ fn map_report<P, S>(
             .collect(),
         confidence: report.confidence,
         diagnostics: report.diagnostics,
+    }
+}
+
+#[cfg(test)]
+mod format_wire_tests {
+    use super::ExtractFormat;
+
+    #[test]
+    fn format_names_match_serde_wire_names() {
+        for format in [
+            ExtractFormat::Xml,
+            ExtractFormat::Json,
+            ExtractFormat::Yaml,
+            ExtractFormat::Toml,
+            ExtractFormat::Raw,
+        ] {
+            assert_eq!(serde_json::to_value(format).unwrap(), format.as_str());
+        }
     }
 }

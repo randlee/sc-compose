@@ -183,9 +183,9 @@ pub fn error_code(error: &Error) -> &'static str {
     error.code().wire()
 }
 
-/// Whether `error` carries one of `codes`.
+/// Whether `error` was built from one of these rows; a `shares` variant is not its base.
 pub(crate) fn is_code(error: &Error, set: &[Code]) -> bool {
-    set.contains(&error.code())
+    set.iter().any(|code| code.same_row(error.code()))
 }
 
 /// Return recovery guidance from the same source used by text and JSON.
@@ -426,7 +426,7 @@ pub fn request_read_failed(path: &Path, source: std::io::Error) -> Error {
 #[must_use]
 pub fn direct_failure(code: Code, path: &Path, source: Box<dyn StdError + Send + Sync>) -> Error {
     let cause = source.to_string();
-    Error::new(code, &[&path.display()])
+    Error::new(code, [sc_error::Arg::display(path.display())])
         .with_field("path", path)
         .with_field("cause", cause)
         .with_source(source)
@@ -938,7 +938,10 @@ mod detail_field_tests {
     fn document_schema_declares_product_neutral_code_pattern() {
         let schema: Value =
             serde_json::from_str(include_str!("../../sc-error/schema/error-1.json")).unwrap();
-        assert_eq!(schema["properties"]["code"]["pattern"], "^[A-Z][A-Z0-9_]*$");
+        assert_eq!(
+            schema["properties"]["code"]["pattern"],
+            "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$"
+        );
         let document: Value = serde_json::from_str(&codes::beads_graph_dirty().to_json()).unwrap();
         let code = document["code"].as_str().unwrap();
         assert_eq!(code, "BEADS_GRAPH_DIRTY");

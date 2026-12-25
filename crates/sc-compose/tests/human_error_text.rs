@@ -100,12 +100,10 @@ fn allowed_roots_block_follows_the_json_details_and_precedes_recovery() {
         .map(|root| {
             let name = root["name"]
                 .as_str()
-                .map(|name| format!("{name}: "))
-                .unwrap_or_default();
+                .map_or_else(String::new, |name| format!("{name}: "));
             let source = root["source"]
                 .as_str()
-                .map(|source| format!(" ({source})"))
-                .unwrap_or_default();
+                .map_or_else(String::new, |source| format!(" ({source})"));
             format!("{name}{}{source}", root["path"].as_str().unwrap())
         })
         .chain(

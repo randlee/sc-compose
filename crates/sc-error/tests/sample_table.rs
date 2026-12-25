@@ -85,8 +85,8 @@ fn wire_strings_are_unique_except_the_declared_variant() {
     let codes_set: HashSet<Code> = codes::ALL.iter().copied().collect();
     assert_eq!(
         codes_set.len(),
-        codes::ALL.len(),
-        "variant rows keep their own identity"
+        codes::ALL.len() - 1,
+        "a declared variant is the same code as its base"
     );
     let classes: HashSet<Class> = codes::CLASSES.iter().copied().collect();
     assert_eq!(classes.len(), 2);
@@ -147,9 +147,8 @@ fn from_code_fills_the_detail_placeholder() {
 fn every_row_renders_without_a_missing_marker() {
     for code in codes::ALL {
         let args: Vec<String> = code.params().iter().map(|p| format!("<{p}>")).collect();
-        let refs: Vec<&dyn std::fmt::Display> =
-            args.iter().map(|a| a as &dyn std::fmt::Display).collect();
-        let err = sc_error::Error::new(*code, &refs);
+        let args: Vec<sc_error::Arg> = args.into_iter().map(sc_error::Arg::display).collect();
+        let err = sc_error::Error::new(*code, args);
         assert!(!err.message().contains("<missing:"), "{code}");
         assert!(
             !err.fields()
@@ -159,6 +158,19 @@ fn every_row_renders_without_a_missing_marker() {
                 .contains("<missing:"),
             "{code}"
         );
+    }
+}
+
+#[test]
+fn wire_check_accepts_only_dotted_upper_case_segments() {
+    let check = sc_error::__private::wire_valid;
+    for wire in ["A", "A_", "A1_B", "DEVICE.LOST", "A.B.C2"] {
+        assert!(check(wire), "{wire}");
+    }
+    for wire in [
+        "", ".", "A.", ".A", "A..B", "1A", "_A", "A.1", "A._", "a", "A.b", "A-B", "É",
+    ] {
+        assert!(!check(wire), "{wire}");
     }
 }
 
@@ -176,17 +188,18 @@ fn constructor_name_check_accepts_only_the_lower_cased_wire() {
 fn shared_wire_variant_has_its_own_class_severity_message_and_catalog_text() {
     let (primary, variant) = (codes::DEMO_PATH_INVALID, codes::DEMO_PATH_INVALID_STAGED);
     assert_eq!(primary.wire(), variant.wire());
-    assert_ne!(primary, variant);
+    assert_eq!(primary, variant);
+    assert!(!primary.same_row(variant));
     assert!(!primary.shares_wire() && variant.shares_wire());
     let err = codes::demo_path_invalid_staged("p");
-    assert_eq!(err.code(), variant);
+    assert!(err.code().same_row(variant));
     assert_eq!(err.class(), codes::GRAPH);
     assert_eq!(err.severity(), Severity::Warning);
     assert_eq!(err.message(), "invalid staged path p");
     assert_eq!(codes::demo_path_invalid("p").class(), codes::POUR);
     let (row, plain) = (&codes::CATALOG.errors[6], &codes::CATALOG.errors[5]);
     assert_eq!(row.code.wire(), plain.code.wire());
-    assert_ne!(row.code, plain.code);
+    assert!(!row.code.same_row(plain.code));
     assert_eq!(row.code.class(), codes::GRAPH);
     assert_eq!(row.code.severity(), Severity::Warning);
     assert_eq!(row.code.message(), "invalid staged path {path}");

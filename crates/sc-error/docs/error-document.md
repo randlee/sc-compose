@@ -7,11 +7,11 @@ The JSON Schema 2020-12 definition is [`error-1.json`](../schema/error-1.json).
 | Key (in wire order) | Value |
 | --- | --- |
 | schema | `sc-error/1` |
-| code | Stable declared uppercase identifier, including product prefixes such as `BEADS_` |
+| code | The code's stable text: one or more upper-case segments joined by dots, such as `ERR_IO` or `DEVICE.LOST`. Each segment starts with a letter |
 | class | Effective class, including any explicit override |
 | severity | `error`, `warning` or `info` |
 | message | Occurrence text, without repeating source text |
-| details | Object; typed payloads and occurrence fields, in insertion order |
+| details | Object; attached fields in insertion order, then typed parameters, then the row's static details |
 | hints | Occurrence guidance in attach order, then the rendered row hint |
 | cause | Nearest-first array; nested shared errors are complete documents |
 
@@ -20,9 +20,19 @@ An ordinary cause has `message`. An I/O cause also has `kind` and `os_error`
 class, severity, message, details, hints and cause. The outer chain stops at
 that nested error; its document contains the remaining chain exactly once.
 
+A typed parameter of a row appears in `details` under its own name. Integers
+are numbers, `bool` is a boolean, `str` is text, and `ulid` is its 26 characters.
+An `f64` is a number. JSON has no NaN or infinity, so those three values appear as the
+text `"NaN"`, `"inf"` and `"-inf"`; a reader of a float detail must allow for
+that. A field attached with the same key replaces the typed value, and a typed value
+replaces the row's static detail. A parameter without a type appears in the message only.
+
+An adapter that turns codes into identifiers cannot use a dotted code as a name.
+Read `code` as text.
+
 Detail values include null, signed/unsigned integers, booleans, finite JSON
 numbers, Unicode text, lists and objects. Object keys can be static or owned.
-`Finite::new` rejects NaN and infinity before a float enters a document.
+`Finite::new` rejects NaN and infinity before an attached float enters a document.
 A repeated detail key replaces the value at its first insertion position.
 Attaching a typed detail also retains its typed Rust read through `detail`.
 
@@ -42,5 +52,8 @@ the code. The standard catalog lives in `docs/errors/sc-error.errors.json`.
 The `conformance` feature supplies `full_failure` for adapter tests. Conformance compares the entire document byte-for-byte with the reference.
 Consumer tests may check exact reference fragments under their expected keys. Normalize only known environmental text before comparing surfaces;
 do not drop fields or compare markers as whole-document substrings.
+
+A 0.2.x release may add optional keys to the document and the catalog. It does not
+remove, rename or retype one. Readers must ignore keys they do not know.
 
 Each adapter owns its class-to-status map.

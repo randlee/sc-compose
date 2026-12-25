@@ -210,7 +210,7 @@ pub fn diagnostics(error: &Error) -> Vec<Diagnostic> {
         return diagnostics.0.clone();
     }
     let code = error.code();
-    let mut message = error.message().to_owned();
+    let mut message = error.message().into_owned();
     if error.class() == crate::codes::CONFIG {
         crate::error::append_source_chain(&mut message, error);
     }
