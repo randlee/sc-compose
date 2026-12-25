@@ -1,0 +1,11 @@
+{
+  "reviewer": "quality-mgr@sc-compose",
+  "mode": "conservative",
+  "frozen_head": "d1e1997c7dc1e0b0dfb4f739fc2daf0981945661",
+  "scope": [
+    "0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b..d1e1997c: fixes for wave 1 findings comp-phase-ae.1 (position() now requires equal parameter names in order; tests for reordered, retyped, extra, equal), .2 (doc half-sentence deleted), .3 (code_name rejects reserved/colliding names, raw constructor for keywords, 'as' clause and repeated description/details named in messages; compile_fail cases). cargo test --workspace rc=0. Not run: just lint, MSRV builds, Linux/Windows, CI."
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": []
+}
