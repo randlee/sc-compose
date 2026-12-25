@@ -4,7 +4,7 @@ owner_crate_path = "sc_sha_go"
 name = "ScShaGoAdapter"
 
 [public]
-facade = "calculate_hash,calculate_composition_hash"
+facade = "calculate_hash,calculate_composition_hash,calculate_item_hash,empty_set_total,add_to_set_total,remove_from_set_total,calculate_set_hash"
 
 [implementation]
 type = "generated_go_adapter"
@@ -13,7 +13,7 @@ visibility = "public"
 constructor = "none"
 
 [composition]
-roots = ["calculate_hash", "calculate_composition_hash"]
+roots = ["calculate_hash", "calculate_composition_hash", "calculate_item_hash", "empty_set_total", "add_to_set_total", "remove_from_set_total", "calculate_set_hash"]
 
 [dependencies]
 allowed_dependents = []
