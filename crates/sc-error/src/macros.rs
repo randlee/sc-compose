@@ -6,6 +6,7 @@ use crate::row::{Class, Code};
 ///
 /// A consumer serializes it (for example to `docs/errors/<crate>.errors.json`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Catalog {
     /// Name of the crate that invoked the macro.
     pub crate_name: &'static str,
@@ -21,6 +22,7 @@ pub struct Catalog {
 
 /// Catalog-only data for one declared code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CatalogEntry {
     /// Declared code and its row data.
     pub code: Code,
@@ -34,6 +36,7 @@ pub struct CatalogEntry {
 
 /// Catalog documentation for one message placeholder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PlaceholderDoc {
     /// Placeholder name without braces.
     pub name: &'static str,
@@ -45,7 +48,69 @@ pub struct PlaceholderDoc {
 
 /// Support for the macro expansion; not public API.
 pub mod private {
-    use crate::row::Class;
+    use super::{Catalog, CatalogEntry, PlaceholderDoc};
+    use crate::row::{Class, Code};
+    pub use crate::row::{ClassRow, CodeRow};
+
+    /// Wraps a class row, which must be a `static`.
+    #[must_use]
+    pub const fn class(row: &'static ClassRow) -> Class {
+        Class(row)
+    }
+
+    /// Wraps a code row, which must be a `static`.
+    #[must_use]
+    pub const fn code(row: &'static CodeRow) -> Code {
+        Code(row)
+    }
+
+    /// Builds one declaration's catalog.
+    #[must_use]
+    pub const fn catalog(
+        crate_name: &'static str,
+        version: &'static str,
+        classes: &'static [Class],
+        class_descriptions: &'static [&'static str],
+        errors: &'static [CatalogEntry],
+    ) -> Catalog {
+        Catalog {
+            crate_name,
+            version,
+            classes,
+            class_descriptions,
+            errors,
+        }
+    }
+
+    /// Builds one code's catalog entry.
+    #[must_use]
+    pub const fn entry(
+        code: Code,
+        module: &'static str,
+        description: &'static str,
+        placeholders: &'static [PlaceholderDoc],
+    ) -> CatalogEntry {
+        CatalogEntry {
+            code,
+            module,
+            description,
+            placeholders,
+        }
+    }
+
+    /// Builds one placeholder's catalog documentation.
+    #[must_use]
+    pub const fn placeholder(
+        name: &'static str,
+        kind: &'static str,
+        description: &'static str,
+    ) -> PlaceholderDoc {
+        PlaceholderDoc {
+            name,
+            kind,
+            description,
+        }
+    }
 
     /// True when a class name occurs in the declared class slice.
     #[must_use]
@@ -57,6 +122,23 @@ pub mod private {
             index += 1;
         }
         found
+    }
+
+    /// True for `[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)*`.
+    #[must_use]
+    pub const fn wire_valid(wire: &str) -> bool {
+        let wire = wire.as_bytes();
+        let (mut at, mut starts) = (0, true);
+        while at < wire.len() {
+            starts = match wire[at] {
+                b'A'..=b'Z' => false,
+                b'0'..=b'9' | b'_' if !starts => false,
+                b'.' if !starts => true,
+                _ => return false,
+            };
+            at += 1;
+        }
+        !starts
     }
 
     /// Last element; the macro uses it to let an optional `shares` clause override a default.
@@ -113,7 +195,7 @@ pub mod private {
     }
 
     /// True when `text[start..end]` is `name`.
-    const fn is_name(text: &[u8], start: usize, end: usize, name: &str) -> bool {
+    pub(crate) const fn is_name(text: &[u8], start: usize, end: usize, name: &str) -> bool {
         let name = name.as_bytes();
         let mut at = 0;
         while at < name.len() && start + at < end && text[start + at] == name[at] {
@@ -176,15 +258,17 @@ pub mod private {
 /// ```text
 /// error_codes! {
 ///     classes { CLASS [= "text"], ... }                 // one or more, trailing comma ok
-///     NAME as ctor(param [: "type"] [= "text"], ...) [shares WIRE] => CLASS, Severity, "message", "hint"
+///     NAME as ctor(param [: type | : "label"] [= "text"], ...) [wire "TEXT" | shares NAME] => CLASS, Severity, "message", "hint"
 ///         [, description = "catalog text"] [, details { key: "value" }];         // zero or more rows, each ends with ';'
 /// }
 /// ```
 ///
-/// * `NAME` is the code identifier; its text is the wire string unless the
-///   row has a `shares WIRE` clause, which makes `WIRE` the wire string and
-///   marks the row as a declared variant of an earlier row (see
-///   [`duplicate_wires`](crate::duplicate_wires)).
+/// * `NAME` is the code identifier. Its text is the wire string unless the row
+///   has a `wire "TEXT"` clause: upper-case segments of `A-Z`, `0-9` and `_`
+///   joined by `.`, each starting with a letter.
+/// * `shares NAME` takes the wire string of an earlier row and marks this one
+///   as a declared variant of it (see [`duplicate_wires`](crate::duplicate_wires)).
+///   A row has `wire` or `shares`, never both.
 /// * `description` is optional catalog-only text for rows whose message is
 ///   just `{detail}`; it defaults to the empty string.
 /// * `details` supplies optional static string fields; occurrence fields with the same key win.
@@ -194,6 +278,12 @@ pub mod private {
 /// * `param` names are the placeholders, in the order the constructor takes
 ///   them. `message` and `hint` are string literals using `{param}`
 ///   placeholders (see [`fill`](crate::fill)).
+/// * An unquoted `type` is one of `i32`, `i64`, `u32`, `u64`, `usize`, `f64`,
+///   `bool`, `str` (a `&'static str`) or `ulid` (a [`Ulid`](crate::Ulid)). The constructor then
+///   takes exactly that type, and the value also appears in the details under
+///   the parameter's name. Up to two typed parameters allocate nothing.
+/// * A quoted `label`, or none, takes any `impl Display` and stores its text.
+///   The label is documentation only.
 /// * `CLASS` must be declared in the same call (matching foreign class names also pass).
 /// * `Severity` is `Error`, `Warning` or `Info`.
 ///
@@ -203,8 +293,7 @@ pub mod private {
 /// giving `crate::codes::X`): a `Class` const per class; a `Code` const per row;
 /// `ALL: &[Code]`; `CLASSES: &[Class]`; `CATALOG: Catalog`; and one constructor
 /// per row. Catalog entries retain code, module and documentation metadata;
-/// runtime row data is read through the code getters. Each class and code owns a hidden
-/// `static` row inside its const, so identity is the row address.
+/// runtime row data is read through the code getters.
 ///
 /// # Examples
 ///
@@ -214,6 +303,20 @@ pub mod private {
 ///     PARSE_BAD_TOKEN as parse_bad_token(token) => PARSE, Error, "bad token {token}", "";
 /// }
 /// assert_eq!(parse_bad_token("x").to_string(), "bad token x");
+/// ```
+///
+/// Typed parameters and an explicit wire text:
+///
+/// ```
+/// sc_error::error_codes! {
+///     classes { DEVICE }
+///     LINK_SLOW as link_slow(rate: f64, slot: usize) wire "LINK.SLOW"
+///         => DEVICE, Error, "rate {rate} Hz at slot {slot}", "Lower the rate.";
+/// }
+/// let error = link_slow(59.94, 3);
+/// assert_eq!(error.code().wire(), "LINK.SLOW");
+/// assert_eq!(error.to_string(), "rate 59.94 Hz at slot 3");
+/// assert!(error.to_json().contains(r#""details":{"rate":59.94,"slot":3}"#));
 /// ```
 ///
 /// A constructor that is not the lower-cased name does not compile:
@@ -254,6 +357,80 @@ pub mod private {
 /// let _ = parse_bad_token();
 /// ```
 ///
+/// A typed parameter takes only that type:
+///
+/// ```compile_fail,E0308
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot(at: i64) => PARSE, Error, "slot {at}", "";
+/// }
+/// let _ = slot("three");
+/// ```
+///
+/// An unsupported parameter type does not compile:
+///
+/// ```compile_fail
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot(at: i16) => PARSE, Error, "slot {at}", "";
+/// }
+/// ```
+///
+/// A row cannot have both `wire` and `shares`:
+///
+/// ```compile_fail,E0080
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot() => PARSE, Error, "slot", "";
+///     GAP as gap() wire "GAP" shares SLOT => PARSE, Error, "gap", "";
+/// }
+/// ```
+///
+/// Wire text `A..X` does not compile:
+///
+/// ```compile_fail,E0080
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot() wire "A..X" => PARSE, Error, "slot", "";
+/// }
+/// ```
+///
+/// Wire text `a.x` does not compile:
+///
+/// ```compile_fail,E0080
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot() wire "a.x" => PARSE, Error, "slot", "";
+/// }
+/// ```
+///
+/// Wire text `1A` does not compile:
+///
+/// ```compile_fail,E0080
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot() wire "1A" => PARSE, Error, "slot", "";
+/// }
+/// ```
+///
+/// Wire text `A.1` does not compile:
+///
+/// ```compile_fail,E0080
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot() wire "A.1" => PARSE, Error, "slot", "";
+/// }
+/// ```
+///
+/// Wire text `A._` does not compile:
+///
+/// ```compile_fail,E0080
+/// sc_error::error_codes! {
+///     classes { PARSE }
+///     SLOT as slot() wire "A._" => PARSE, Error, "slot", "";
+/// }
+/// ```
+///
 /// A row class must be declared in the same call's classes block:
 ///
 /// ```compile_fail,E0080
@@ -274,48 +451,56 @@ macro_rules! error_codes {
     (
         classes { $($class:ident $(= $cdesc:literal)?),+ $(,)? }
         $(
-            $name:ident as $ctor:ident ( $($param:ident $(: $ptype:literal)? $(= $pdesc:literal)?),* $(,)? ) $(shares $wire:ident)?
+            $name:ident as $ctor:ident ( $($param:ident $(: $ptype:tt)? $(= $pdesc:literal)?),* $(,)? ) $(wire $text:literal)? $(shares $wire:ident)?
                 => $cls:ident, $sev:ident, $msg:literal, $hint:literal $(, description = $desc:literal)? $(, details { $($detail_key:ident : $detail_value:literal),* $(,)? })? ;
         )*
     ) => {
             $(
-                #[doc = concat!("Class `", stringify!($class), "`.")]
+                #[doc = ::core::concat!("Class `", ::core::stringify!($class), "`.")]
                 pub const $class: $crate::Class = {
-                    static ROW: $crate::ClassRow = $crate::ClassRow { name: stringify!($class) };
-                    $crate::Class::new(&ROW)
+                    static ROW: $crate::__private::ClassRow = $crate::__private::ClassRow { name: ::core::stringify!($class) };
+                    $crate::__private::class(&ROW)
                 };
             )+
             $(
-                #[doc = concat!("Code `", stringify!($name), "`: ", $msg)]
+                #[doc = ::core::concat!("Code `", ::core::stringify!($name), "`: ", $msg)]
                 pub const $name: $crate::Code = {
-                    static ROW: $crate::CodeRow = $crate::CodeRow {
-                        wire: $crate::__private::last([stringify!($name) $(, stringify!($wire))?]),
+                    static ROW: $crate::__private::CodeRow = $crate::__private::CodeRow {
+                        wire: $crate::__private::last([::core::stringify!($name) $(, $text)? $(, $wire.wire())?]),
                         class: $cls,
                         severity: $crate::Severity::$sev,
                         message: $msg,
                         hint: $hint,
-                        params: &[$(stringify!($param)),*],
-                        details: &[$($((stringify!($detail_key), $detail_value)),*)?],
-                        shares_wire: $crate::__private::last([false $(, !stringify!($wire).is_empty())?]),
+                        params: &[$(::core::stringify!($param)),*],
+                        details: &[$($((::core::stringify!($detail_key), $detail_value)),*)?],
+                        shares_wire: $crate::__private::last([false $(, !::core::stringify!($wire).is_empty())?]),
                     };
-                    $crate::Code::new(&ROW)
+                    $crate::__private::code(&ROW)
                 };
-                const _: () = assert!(
-                    $crate::__private::ctor_matches(stringify!($name), stringify!($ctor)),
+                const _: () = ::core::assert!(
+                    $crate::__private::ctor_matches(::core::stringify!($name), ::core::stringify!($ctor)),
                     "constructor name must be the lower-cased code name",
                 );
-                const _: () = assert!(
-                    $crate::__private::placeholders_match($msg, $hint, &[$(stringify!($param)),*]),
+                const _: () = ::core::assert!(
+                    [$($text,)? $(::core::stringify!($wire),)? ""].len() < 3,
+                    "a row takes `wire` or `shares`, not both",
+                );
+                const _: () = ::core::assert!(
+                    $crate::__private::wire_valid($name.wire()),
+                    "wire text must be upper-case segments of A-Z, 0-9 and _, joined by '.', each starting with a letter",
+                );
+                const _: () = ::core::assert!(
+                    $crate::__private::placeholders_match($msg, $hint, &[$(::core::stringify!($param)),*]),
                     "every placeholder in message and hint must be a declared param, and every declared param must appear in message or hint",
                 );
-                const _: () = assert!(
+                const _: () = ::core::assert!(
                     $crate::__private::class_declared($cls, CLASSES),
                     "row class must be declared in this call's classes block",
                 );
-                #[doc = concat!("Builds `", stringify!($name), "`: ", $msg)]
+                #[doc = ::core::concat!("Builds `", ::core::stringify!($name), "`: ", $msg)]
                 #[allow(clippy::needless_pass_by_value, reason = "generated; callers pass temporaries")]
-                pub fn $ctor($($param: impl ::core::fmt::Display),*) -> $crate::Error {
-                    $crate::Error::new($name, &[$(&$param as &dyn ::core::fmt::Display),*])
+                pub fn $ctor($($param: $crate::__param!(type $($ptype)?)),*) -> $crate::Error {
+                    $crate::Error::new($name, [$($crate::__param!(arg $param $($ptype)?)),*])
                 }
             )*
 
@@ -324,21 +509,41 @@ macro_rules! error_codes {
             /// Every declared class, in declaration order.
             pub const CLASSES: &[$crate::Class] = &[$($class),+];
             /// Catalog data for documentation tooling; writes no file.
-            pub const CATALOG: $crate::Catalog = $crate::Catalog {
-                crate_name: env!("CARGO_PKG_NAME"),
-                version: env!("CARGO_PKG_VERSION"),
-                classes: CLASSES,
-                class_descriptions: &[$(concat!("" $(, $cdesc)?)),+],
-                errors: &[$($crate::CatalogEntry {
-                    code: $name,
-                    module: module_path!(),
-                    description: concat!("" $(, $desc)?),
-                    placeholders: &[$($crate::PlaceholderDoc {
-                        name: stringify!($param),
-                        kind: concat!("" $(, $ptype)?),
-                        description: concat!("" $(, $pdesc)?),
-                    }),*],
-                }),*],
-            };
+            pub const CATALOG: $crate::Catalog = $crate::__private::catalog(
+                ::core::env!("CARGO_PKG_NAME"),
+                ::core::env!("CARGO_PKG_VERSION"),
+                CLASSES,
+                &[$(::core::concat!("" $(, $cdesc)?)),+],
+                &[$($crate::__private::entry(
+                    $name,
+                    ::core::module_path!(),
+                    ::core::concat!("" $(, $desc)?),
+                    &[$($crate::__private::placeholder(
+                        ::core::stringify!($param),
+                        ::core::concat!("" $(, $crate::__param!(label $ptype))?),
+                        ::core::concat!("" $(, $pdesc)?),
+                    )),*],
+                )),*],
+            );
     };
+}
+
+/// Parameter type, argument conversion and catalog label for `error_codes!`.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __param {
+    (type i32) => { ::core::primitive::i32 };
+    (type i64) => { ::core::primitive::i64 };
+    (type u32) => { ::core::primitive::u32 };
+    (type u64) => { ::core::primitive::u64 };
+    (type usize) => { ::core::primitive::usize };
+    (type f64) => { ::core::primitive::f64 };
+    (type bool) => { ::core::primitive::bool };
+    (type str) => { &'static ::core::primitive::str };
+    (type ulid) => { $crate::Ulid };
+    (type $($label:literal)?) => { impl ::core::fmt::Display };
+    (arg $param:ident $kind:ident) => { <$crate::Arg as ::core::convert::From<_>>::from($param) };
+    (arg $param:ident $($label:literal)?) => { $crate::Arg::display($param) };
+    (label $label:literal) => { $label };
+    (label $kind:ident) => { ::core::stringify!($kind) };
 }

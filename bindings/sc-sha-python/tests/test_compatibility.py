@@ -235,3 +235,60 @@ def test_shared_cross_language_conformance_vectors() -> None:
                 sc_sha.calculate_composition_hash(case["manifest"])["sha256"]
                 == case["sha256"]
             ), case["name"]
+
+
+def test_item_total_and_set_conformance_vectors() -> None:
+    vectors = json.loads(CONFORMANCE_VECTORS.read_text(encoding="utf-8"))
+
+    for case in vectors["item_cases"]:
+        fields = [bytes.fromhex(value) for value in case["fields_hex"]]
+        assert sc_sha.calculate_item_hash(fields) == {
+            "kind": "item",
+            "sha256": case["sha256"],
+        }, case["name"]
+
+    assert sc_sha.empty_set_total() == bytes(32)
+    for case in vectors["total_cases"]:
+        total = bytes.fromhex(case["start_hex"])
+        for step in case["steps"]:
+            operation = (
+                sc_sha.add_to_set_total
+                if step["op"] == "add"
+                else sc_sha.remove_from_set_total
+            )
+            if "error_code" in case:
+                with pytest.raises(sc_sha.ScShaError) as error:
+                    operation(total, step["item_sha256"])
+                assert error.value.code == case["error_code"], case["name"]
+                break
+            total = operation(total, step["item_sha256"])
+        else:
+            assert total.hex() == case["total_hex"], case["name"]
+
+    for case in vectors["set_cases"]:
+        header = [bytes.fromhex(value) for value in case["header_hex"]]
+        total = bytes.fromhex(case["total_hex"])
+        if "error_code" in case:
+            with pytest.raises(sc_sha.ScShaError) as error:
+                sc_sha.calculate_set_hash(header, total)
+            assert error.value.code == case["error_code"], case["name"]
+        else:
+            assert sc_sha.calculate_set_hash(header, total) == {
+                "kind": "set",
+                "sha256": case["sha256"],
+            }, case["name"]
+
+
+def test_set_identity_rejects_wrong_types() -> None:
+    cases = [
+        lambda: sc_sha.calculate_item_hash([b"ok", "not bytes"]),
+        lambda: sc_sha.add_to_set_total("00" * 32, "00" * 32),
+        lambda: sc_sha.add_to_set_total(bytes(32), 7),
+        lambda: sc_sha.calculate_set_hash([], "00" * 32),
+        lambda: sc_sha.calculate_item_hash([bytearray(b"not bytes")]),
+        lambda: sc_sha.calculate_item_hash([memoryview(b"not bytes")]),
+    ]
+    for call in cases:
+        with pytest.raises(sc_sha.ScShaError) as error:
+            call()
+        assert error.value.code == "SC_SHA_INVALID_INPUT"

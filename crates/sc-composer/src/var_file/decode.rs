@@ -59,7 +59,7 @@ pub(super) fn into_input(
 
 /// Names the key path (`a.b[1]`) and the line and column where the document went wrong.
 fn located(error: sc_error::Error, path: &str, line: usize, column: usize) -> sc_error::Error {
-    let mut message = error.message().to_owned();
+    let mut message = error.message().into_owned();
     if !path.is_empty() {
         message = sc_error::fill(INVALID_VAR_FILE_2, &[&path, &message]);
     }

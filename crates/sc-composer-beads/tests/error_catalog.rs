@@ -50,7 +50,8 @@ fn every_code_has_a_static_or_boundary_stage() {
             .details()
             .iter()
             .find_map(|(key, value)| (*key == "stage").then_some(*value));
-        assert_ne!(stage.is_some(), boundary.contains(code), "{}", code.wire());
+        let at_boundary = boundary.iter().any(|row| row.same_row(*code));
+        assert_ne!(stage.is_some(), at_boundary, "{}", code.wire());
         if let Some(stage) = stage {
             assert!(
                 sc_composer_beads::BeadStage::ALL

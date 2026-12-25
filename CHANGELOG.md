@@ -5,9 +5,44 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Rendered output changes
+
+- Rendered output keeps the template's final newline. When the template text, with its includes expanded, ends with a line break, the output file and the composed text end with exactly one of the same kind (LF or CRLF). Earlier releases removed it. Expect a one-line difference where rendered files are committed, hashed or compared byte for byte; `verify` still accepts files rendered by an earlier release. `render_template`, `render_loaded_template` and `render_all`, output with a guidance or prompt block, and Beads formulas are unchanged. (#1144)
+
+### Upgrading to `sc-error` 0.2
+
+This affects Rust callers only. The CLI, its JSON output and exit statuses, and the Python wheels are unchanged. Every library in one build must move together: an `Error` from 0.1 and one from 0.2 are different types.
+
+- `Error::message()` returns `Cow<'_, str>`, not `&str`. Replace `.to_owned()` with `.into_owned()`. `ErrorFields::message` is also a `Cow`.
+- `Error::new` takes any sequence of `Arg`, not `&[&dyn Display]`. Replace `&[&value]` with `[Arg::display(value)]`, or `[Arg::from(value)]` for a typed value.
+- `Code` and `Class` are equal when their text is equal, not when they are the same declaration. A `shares` code therefore equals the code it shares; use the new `Code::same_row` to tell them apart inside the crate that declares both.
+- `ClassRow`, `CodeRow`, `Class::new` and `Code::new` are no longer public. Declare rows with `error_codes!`.
+- `ErrorFields`, `Cause`, `Catalog`, `CatalogEntry` and `PlaceholderDoc` are `#[non_exhaustive]`: add `..` to patterns and a `_` arm to a `match` on `Cause`.
+- A code's text must be upper-case segments that start with a letter. A constant such as `_X` no longer compiles as a code.
+- `code` in both JSON schemas may contain dots. A reader that copied the old pattern must update it before it sees such a code. No sc-compose code has a dot.
+
+### Added
+
+- `sc-error` 0.2.0. An `Error` is at most 64 bytes on 64-bit targets, and one with up to two typed parameters and nothing attached never allocates.
+- `error_codes!` accepts typed parameters (`i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str`, `ulid`), which also appear in `details`, and a `wire "DEVICE.LOST"` clause.
+- `error_group!` declares an enum over codes from any crates, for exhaustive matching.
+- `sc_error::Arg`, `sc_error::Ulid`, `Code::same_row` and `conflicting_classes`, which reports a class name that two libraries use for different things.
+- `render` reports `WARN_RENDER_ESCAPED_MARKUP` when automatic escaping changes a value that contains markup. The output and the exit status do not change. Add `| safe` for trusted markup, or `| e` to keep the escaping and stop the warning. (#607)
+- `lint` and `validate --lint` report values that are escaped inside a CDATA section, with the simplest fix: `WARN_LINT_CDATA_UNNEEDED` and `WARN_LINT_CDATA_ESCAPED_VALUE`. The exit status does not change.
+- `sc-sha`: an identity for a set of items that does not depend on their order and can be updated from one changed item, in Rust, Python and Go: `calculate_item_hash`, `SetTotal` and `calculate_set_hash` in Rust. It is for honest data such as cache keys, not for security. (#1320)
+- `ScSha`, a NuGet package with every `sc-sha` operation, for `netstandard2.1` and `net10.0` on Windows, Linux (glibc) and macOS, x64 and arm64. (#1320)
+
+### Changed
+
+- `sc-error`, `sc-composer`, `sc-composer-beads`, `sc-compose-reports` and `sc-sha` build with Rust 1.94.1, down from 1.98.1. `sc-compose`, `sc-compose-config`, `sc-compose-packs` and the two template wheels still need 1.98.1, because `sc-config` declares it.
+- Release binaries, wheels and the Go native libraries are built with Rust 1.101.0.
+
 ### Fixed
 
 - Beads TOML formulas write block-set captures, macro results and safe values once instead of escaping them again (#1290). A template that puts such a value inside a quoted TOML string now writes it as is.
+- A frontmatter parse error carries `line` and `column` in its details. (#240)
+- A template that a Jinja `{% include %}` cannot find gets a hint to use the `@<path>` form. (#1228)
+- `bead repour` without a parent says how to supply it: pass `--root` with the bead id, or set `parent` in the request. (#1253)
 
 ## [1.10.1] - 2026-12-23
 

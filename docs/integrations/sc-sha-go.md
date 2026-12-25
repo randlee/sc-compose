@@ -95,7 +95,7 @@ func main() {
 The expected composition digest for this fixture is
 `80c55ea43eaa4c0453fe189c5aa0bbc1f523b8c66cc23ab990ec0356acd737ac`.
 
-The public API is generated from the pinned UniFFI definition. The two typed
+The public API is generated from the pinned UniFFI definition. The original file and composition
 operations are:
 
 ```go
@@ -107,9 +107,41 @@ if err != nil { /* inspect the typed error */ }
 ```
 
 The committed `testdata/conformance-v1.json` vectors are the compatibility
-oracle for both calls. Do not duplicate hash logic in Go or edit generated Go
+oracle for every operation. Do not duplicate hash logic in Go or edit generated Go
 files by hand. Regenerate with the pinned toolchain and run the drift check
 when the UniFFI definition changes.
+
+## Set identities
+
+The generated package exposes `CalculateItemHash`, `EmptySetTotal`,
+`AddToSetTotal`, `RemoveFromSetTotal` and `CalculateSetHash`, alongside
+`CalculateHash` and `CalculateCompositionHash`.
+
+The identity is for honest data such as cache and storage keys. Do not use
+it for security or where an untrusted party chooses the items. The caller
+tracks the item count and duplicates; adding an item twice counts twice.
+
+Replace one item by removing its previous digest and adding its replacement:
+
+```go
+total := scsha.EmptySetTotal()
+oldItem := scsha.CalculateItemHash([][]byte{[]byte("group"), []byte("old body")})
+total, err := scsha.AddToSetTotal(total, oldItem.Sha256)
+if err != nil { panic(err) }
+
+newItem := scsha.CalculateItemHash([][]byte{[]byte("group"), []byte("new body")})
+total, err = scsha.RemoveFromSetTotal(total, oldItem.Sha256)
+if err != nil { panic(err) }
+total, err = scsha.AddToSetTotal(total, newItem.Sha256)
+if err != nil { panic(err) }
+identity, err := scsha.CalculateSetHash([][]byte{[]byte("collection-v1")}, total)
+if err != nil { panic(err) }
+fmt.Println(identity.Sha256)
+```
+
+Item fields are raw bytes: CRLF is not normalized. Header fields belong to
+the set identity. Totals are 32 bytes; invalid totals and malformed item
+digests return a typed error with code `SC_SHA_INVALID_DIGEST`.
 
 ## Handoff status
 

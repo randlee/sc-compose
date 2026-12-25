@@ -370,6 +370,11 @@ static void call_UniffiForeignFutureCompleteVoid(
 
 
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_ADD_TO_SET_TOTAL
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_ADD_TO_SET_TOTAL
+RustBuffer uniffi_sc_sha_go_fn_func_add_to_set_total(RustBuffer total, RustBuffer item_sha256, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_COMPOSITION_HASH
 #define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_COMPOSITION_HASH
 RustBuffer uniffi_sc_sha_go_fn_func_calculate_composition_hash(RustBuffer manifest, RustCallStatus *out_status
@@ -378,6 +383,27 @@ RustBuffer uniffi_sc_sha_go_fn_func_calculate_composition_hash(RustBuffer manife
 #ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_HASH
 #define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_HASH
 RustBuffer uniffi_sc_sha_go_fn_func_calculate_hash(RustBuffer utf8_file_bytes, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_ITEM_HASH
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_ITEM_HASH
+RustBuffer uniffi_sc_sha_go_fn_func_calculate_item_hash(RustBuffer fields, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_SET_HASH
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_CALCULATE_SET_HASH
+RustBuffer uniffi_sc_sha_go_fn_func_calculate_set_hash(RustBuffer header, RustBuffer total, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_EMPTY_SET_TOTAL
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_EMPTY_SET_TOTAL
+RustBuffer uniffi_sc_sha_go_fn_func_empty_set_total(RustCallStatus *out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_REMOVE_FROM_SET_TOTAL
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_FN_FUNC_REMOVE_FROM_SET_TOTAL
+RustBuffer uniffi_sc_sha_go_fn_func_remove_from_set_total(RustBuffer total, RustBuffer item_sha256, RustCallStatus *out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_SC_SHA_GO_RUSTBUFFER_ALLOC
@@ -640,6 +666,12 @@ void ffi_sc_sha_go_rust_future_free_void(uint64_t handle
 void ffi_sc_sha_go_rust_future_complete_void(uint64_t handle, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_ADD_TO_SET_TOTAL
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_ADD_TO_SET_TOTAL
+uint16_t uniffi_sc_sha_go_checksum_func_add_to_set_total(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_COMPOSITION_HASH
 #define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_COMPOSITION_HASH
 uint16_t uniffi_sc_sha_go_checksum_func_calculate_composition_hash(void
@@ -649,6 +681,30 @@ uint16_t uniffi_sc_sha_go_checksum_func_calculate_composition_hash(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_HASH
 #define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_HASH
 uint16_t uniffi_sc_sha_go_checksum_func_calculate_hash(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_ITEM_HASH
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_ITEM_HASH
+uint16_t uniffi_sc_sha_go_checksum_func_calculate_item_hash(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_SET_HASH
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_CALCULATE_SET_HASH
+uint16_t uniffi_sc_sha_go_checksum_func_calculate_set_hash(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_EMPTY_SET_TOTAL
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_EMPTY_SET_TOTAL
+uint16_t uniffi_sc_sha_go_checksum_func_empty_set_total(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_REMOVE_FROM_SET_TOTAL
+#define UNIFFI_FFIDEF_UNIFFI_SC_SHA_GO_CHECKSUM_FUNC_REMOVE_FROM_SET_TOTAL
+uint16_t uniffi_sc_sha_go_checksum_func_remove_from_set_total(void
     
 );
 #endif

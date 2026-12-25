@@ -295,7 +295,7 @@ pub(super) fn missing_frontmatter_warnings_for_path(
                 crate::path_utils::shell_arg(path),
             )
             .message()
-            .to_owned();
+            .into_owned();
             Some(at(
                 DiagnosticSeverity::Warning,
                 crate::codes::ERR_VAL_MISSING_FRONTMATTER,

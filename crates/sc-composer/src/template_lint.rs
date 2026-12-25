@@ -135,14 +135,14 @@ fn analyze_template_source(
                         crate::codes::WARN_JSON_LEGACY_ESCAPE_MODE,
                         crate::codes::warn_json_legacy_escape_mode()
                             .message()
-                            .to_owned(),
+                            .into_owned(),
                     ),
                     JsonEscapeMode::Auto => (
                         DiagnosticSeverity::Error,
                         crate::codes::ERR_JSON_MODE_CONTRACT,
                         crate::codes::err_json_mode_contract(expression)
                             .message()
-                            .to_owned(),
+                            .into_owned(),
                     ),
                 }
             } else {
@@ -151,7 +151,7 @@ fn analyze_template_source(
                     crate::codes::WARN_JSON_QUOTED_PLACEHOLDER,
                     crate::codes::warn_json_quoted_placeholder(expression)
                         .message()
-                        .to_owned(),
+                        .into_owned(),
                 )
             };
             diagnostics.push(located(Diagnostic::new(severity, code, message), span.open));

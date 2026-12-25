@@ -213,7 +213,7 @@ mod tests {
         let error = render_template("{{ raise_exception('stop') }}", json!({})).unwrap_err();
         assert!(error.source().is_some());
         let debug = format!("{error:?}");
-        assert!(debug.contains("ERR_RENDER_RAISED") && debug.contains(error.message()));
+        assert!(debug.contains("ERR_RENDER_RAISED") && debug.contains(&*error.message()));
     }
 
     #[test]

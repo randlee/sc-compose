@@ -1,5 +1,6 @@
 //! The shared error value.
 
+use crate::arg::Arg;
 use crate::field::quote;
 use crate::{Detail, Field, standard};
 use core::any::Any;
@@ -8,8 +9,9 @@ use std::error::Error as StdError;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::fill::fill_params;
+use crate::fill::{expand, is_literal};
 use crate::row::{Class, Code, Severity};
+use std::borrow::Cow;
 
 type Source = Arc<dyn StdError + Send + Sync>;
 
@@ -23,18 +25,24 @@ type Source = Arc<dyn StdError + Send + Sync>;
 /// [`class`](Self::class) and [`message`](Self::message). `Display` prints
 /// the message only; the cause chain is reached through
 /// [`std::error::Error::source`] or [`fields`](Self::fields).
+///
+/// On 64-bit targets it is at most 64 bytes. Creating, cloning and dropping an
+/// error with up to two typed parameters and nothing attached never allocates,
+/// nor does reading its code, class or severity, or writing its message.
 #[derive(Clone)]
 pub struct Error {
     code: Code,
-    class: Class,
-    args: Vec<String>,
-    message: String,
-    source: Option<Source>,
-    context: Box<Context>,
+    inline: [Option<Arg>; 2],
+    context: Option<Box<Context>>,
 }
 
 #[derive(Clone, Default)]
 struct Context {
+    /// Arguments after the two inline ones.
+    args: Vec<Arg>,
+    class: Option<Class>,
+    message: Option<String>,
+    source: Option<Source>,
     details: Vec<Entry>,
     hints: Vec<String>,
 }
@@ -48,6 +56,7 @@ struct Entry {
 
 /// One cause link; nested shared errors carry the rest of their own chain.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Cause {
     /// Owned facts and a complete nested document; traversal stops at this link.
     Error {
@@ -78,6 +87,7 @@ pub enum Cause {
 
 /// Everything an adapter needs to report an [`Error`], read in one call.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ErrorFields<'a> {
     /// Declared code.
     pub code: Code,
@@ -86,7 +96,7 @@ pub struct ErrorFields<'a> {
     /// Declared severity.
     pub severity: Severity,
     /// Rendered occurrence message.
-    pub message: &'a str,
+    pub message: Cow<'a, str>,
     /// Occurrence hints in attachment order, followed by the row hint.
     pub hints: Vec<String>,
     /// Structured details in first-insertion order.
@@ -95,32 +105,55 @@ pub struct ErrorFields<'a> {
     pub cause: Vec<Cause>,
 }
 
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(
+    size_of::<Error>() <= 64,
+    "`Error` promises 64 bytes at most"
+);
+
 impl Error {
-    /// Builds an error for `code`, binding `args` to the row's placeholders.
+    /// Builds an error for `code`, binding `args` to the row's placeholders in order.
     ///
-    /// `args` follow [`CodeRow::params`](crate::CodeRow::params) order. A
-    /// missing argument renders as `<missing:name>` and an extra one is
-    /// ignored; this never panics. Generated constructors make the count a
-    /// compile-time fact, so prefer them.
+    /// The first two arguments are stored inline; typed ones then allocate nothing.
+    /// An argument made with `Arg::from` also appears in the details; one made
+    /// with [`Arg::display`] does not.
     #[must_use]
-    pub fn new(code: Code, args: &[&dyn Display]) -> Self {
-        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-        Self {
+    pub fn new(code: Code, args: impl IntoIterator<Item = Arg>) -> Self {
+        let mut args = args.into_iter();
+        let mut error = Self {
             code,
-            class: code.class(),
-            message: fill_params(code.message(), code.params(), &args),
-            args,
-            source: None,
-            context: Box::default(),
+            inline: [args.next(), args.next()],
+            context: None,
+        };
+        let more: Vec<_> = args.collect();
+        if !more.is_empty() {
+            error.context().args = more;
         }
+        error
     }
 
     /// Builds an error for a code chosen at run time, filling `{detail}`.
-    ///
-    /// Meant for rows whose only placeholder is `detail`.
     #[must_use]
     pub fn from_code(code: Code, detail: impl Display) -> Self {
-        Self::new(code, &[&detail])
+        Self::new(code, [Arg::display(detail)])
+    }
+
+    /// Every argument with its parameter name.
+    fn args(&self) -> impl Iterator<Item = (&'static str, &Arg)> {
+        let more = self.context.iter().flat_map(|context| &context.args);
+        let args = self.inline.iter().flatten().chain(more);
+        self.code.params().iter().copied().zip(args)
+    }
+
+    fn context(&mut self) -> &mut Context {
+        self.context.get_or_insert_default()
+    }
+
+    fn write_template(&self, out: &mut dyn fmt::Write, template: &str) -> fmt::Result {
+        expand(out, template, |name| {
+            let (_, arg) = self.args().find(|(param, _)| *param == name)?;
+            Some(arg)
+        })
     }
 
     /// Builds a standard internal failure.
@@ -178,7 +211,7 @@ impl Error {
     /// Appends an occurrence hint; the row hint remains last when read.
     #[must_use]
     pub fn with_hint(mut self, hint: impl Display) -> Self {
-        self.context.hints.push(hint.to_string());
+        self.context().hints.push(hint.to_string());
         self
     }
 
@@ -194,24 +227,25 @@ impl Error {
     }
 
     fn set_entry(&mut self, entry: Entry) {
-        if let Some(held) = self
-            .context
-            .details
-            .iter_mut()
-            .find(|held| held.key == entry.key)
-        {
+        let details = &mut self.context().details;
+        if let Some(held) = details.iter_mut().find(|held| held.key == entry.key) {
             *held = entry;
         } else {
-            self.context.details.push(entry);
+            details.push(entry);
         }
     }
 
     /// Attaches the underlying cause, replacing any earlier one.
+    ///
+    /// # Panics
+    ///
+    /// In builds with debug assertions, panics if the message contains the text of source.
+    /// Printing the chain would show that text twice. Release builds do not check.
     #[must_use]
     pub fn with_source(mut self, source: impl Into<Box<dyn StdError + Send + Sync>>) -> Self {
         let source: Box<dyn StdError + Send + Sync> = source.into();
         self.assert_message_excludes_source(&source.to_string());
-        self.source = Some(Arc::from(source));
+        self.context().source = Some(Arc::from(source));
         self
     }
 
@@ -222,7 +256,7 @@ impl Error {
     #[must_use]
     pub fn with_detail<T: Detail>(mut self, detail: T) -> Self {
         let (key, value) = detail.field();
-        self.context.details.retain(|held| {
+        self.context().details.retain(|held| {
             held.key == key
                 || !held
                     .typed
@@ -240,15 +274,20 @@ impl Error {
     /// Overrides the class, for a code raised by more than one family.
     #[must_use]
     pub fn with_class(mut self, class: Class) -> Self {
-        self.class = class;
+        self.context().class = Some(class);
         self
     }
 
     /// Replaces the rendered message; the code, class and hint are kept.
+    ///
+    /// # Panics
+    ///
+    /// In builds with debug assertions, panics if the new message contains the text of the attached
+    /// source.
     #[must_use]
     pub fn with_message(mut self, message: impl Display) -> Self {
-        self.message = message.to_string();
-        if let Some(source) = &self.source {
+        self.context().message = Some(message.to_string());
+        if let Some(source) = StdError::source(&self) {
             self.assert_message_excludes_source(&source.to_string());
         }
         self
@@ -257,9 +296,9 @@ impl Error {
     /// A message never repeats its source: printing the chain would show the text twice.
     fn assert_message_excludes_source(&self, source: &str) {
         debug_assert!(
-            source.is_empty() || !self.message.contains(source),
+            source.is_empty() || !self.message().contains(source),
             "error message {:?} contains its source text {source:?}",
-            self.message
+            self.message()
         );
     }
 
@@ -267,6 +306,7 @@ impl Error {
     #[must_use]
     pub fn detail<T: Any>(&self) -> Option<&T> {
         self.context
+            .as_deref()?
             .details
             .iter()
             .filter_map(|held| held.typed.as_deref())
@@ -282,7 +322,10 @@ impl Error {
     /// Returns the effective class: the override, else the row's class.
     #[must_use]
     pub fn class(&self) -> Class {
-        self.class
+        self.context
+            .as_deref()
+            .and_then(|context| context.class)
+            .unwrap_or(self.code.class())
     }
 
     /// Returns the row severity.
@@ -291,10 +334,21 @@ impl Error {
         self.code.severity()
     }
 
-    /// Returns the message, rendered once when the error was built.
+    /// Returns the message, rendered now; a row without placeholders borrows its template.
     #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
+    pub fn message(&self) -> Cow<'_, str> {
+        if let Some(message) = self.replaced_message() {
+            return Cow::Borrowed(message);
+        }
+        let template = self.code.message();
+        if is_literal(template) {
+            return Cow::Borrowed(template);
+        }
+        Cow::Owned(self.to_string())
+    }
+
+    fn replaced_message(&self) -> Option<&str> {
+        self.context.as_deref()?.message.as_deref()
     }
 
     /// Returns every reportable field at once.
@@ -307,7 +361,7 @@ impl Error {
                 cause.push(Cause::Error {
                     code: error.code(),
                     class: error.class(),
-                    message: error.message().to_owned(),
+                    message: error.message().into_owned(),
                     document: error.to_json(),
                 });
                 break;
@@ -325,18 +379,22 @@ impl Error {
             });
             next = source.source();
         }
-        let mut hints = self.context.hints.clone();
-        hints.push(fill_params(
-            self.code.hint(),
-            self.code.params(),
-            &self.args,
-        ));
-        let mut details: Vec<_> = self
-            .context
-            .details
+        let context = self.context.as_deref();
+        let mut hints = context.map_or_else(Vec::new, |context| context.hints.clone());
+        let mut hint = String::new();
+        let _ = self.write_template(&mut hint, self.code.hint());
+        hints.push(hint);
+        let mut details: Vec<_> = context
+            .map_or(&[][..], |context| &context.details)
             .iter()
             .map(|entry| (entry.key, entry.value.clone()))
             .collect();
+        for (key, arg) in self.args() {
+            let Some(value) = arg.field() else { continue };
+            if !details.iter().any(|(existing, _)| *existing == key) {
+                details.push((key, value));
+            }
+        }
         for &(key, value) in self.code.details() {
             if !details.iter().any(|(existing, _)| *existing == key) {
                 details.push((key, value.into()));
@@ -344,9 +402,9 @@ impl Error {
         }
         ErrorFields {
             code: self.code,
-            class: self.class,
+            class: self.class(),
             severity: self.severity(),
-            message: &self.message,
+            message: self.message(),
             hints,
             details,
             cause,
@@ -390,7 +448,7 @@ impl Error {
             quote(fields.code.wire()),
             quote(fields.class.name()),
             quote(fields.severity.as_str()),
-            quote(fields.message),
+            quote(&fields.message),
             details.to_json(),
             Field::from(fields.hints).to_json(),
             cause
@@ -400,7 +458,10 @@ impl Error {
 
 impl Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
+        match self.replaced_message() {
+            Some(message) => f.write_str(message),
+            None => self.write_template(f, self.code.message()),
+        }
     }
 }
 
@@ -410,17 +471,25 @@ impl fmt::Debug for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Error")
             .field("code", &self.code)
-            .field("class", &self.class)
-            .field("message", &self.message)
-            .field("source", &self.source)
-            .field("details", &self.context.details.len())
+            .field("class", &self.class())
+            .field("message", &self.message())
+            .field("source", &StdError::source(self))
+            .field(
+                "details",
+                &self
+                    .context
+                    .as_deref()
+                    .map_or(0, |context| context.details.len()),
+            )
             .finish_non_exhaustive()
     }
 }
 
 impl StdError for Error {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source
+        self.context
+            .as_deref()?
+            .source
             .as_deref()
             .map(|cause| -> &(dyn StdError + 'static) { cause })
     }
