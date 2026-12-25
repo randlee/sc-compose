@@ -36,6 +36,30 @@ sc_error::error_codes! {
 }
 ```
 
+## Unknown parameter in a hint
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {status}, slot {slot}", "try {state}";
+    B => DEVICE, Error, "other", "";
+}
+```
+
+## Parameter only between doubled braces
+
+```compile_fail
+sc_error::error_codes! {
+    classes { DEVICE }
+    #[no_alloc]
+    pub enum E;
+    A(status: i32, slot: usize) => DEVICE, Error, "status {{status}}, slot {slot}", "";
+    B => DEVICE, Error, "other", "";
+}
+```
+
 ## Unsupported parameter type
 
 ```compile_fail
