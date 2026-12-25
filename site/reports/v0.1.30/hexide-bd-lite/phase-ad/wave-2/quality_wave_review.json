@@ -1,0 +1,12 @@
+{
+  "reviewer": "quality-mgr@sc-compose",
+  "mode": "normal",
+  "frozen_head": "ac39e1b9fea9bea20aed595965c7ec5b6cea0e51",
+  "scope": [
+    "06d0d30cd73612512710b5e9241b019b640454c5..ac39e1b9: sc-sha item/set/total hashes, Python/Go/C# bindings, csharp-package.yml, nuget-publish.yml, release preflight registration, sc-error debug-panic docs. cargo test -p sc-sha -p sc-error -p sc-sha-go rc=0; sc-sha-python pytest 16 passed. CI at ac39e1b9 was still in progress when read; C# Package six vectors passed at bd06e8c1. Not run: nuget-publish end to end, Linux/Windows local runs.",
+    "crates reviewed: sc-sha, sc-error, sc-sha-go, sc-sha-python"
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": []
+}
