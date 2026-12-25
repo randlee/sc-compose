@@ -359,20 +359,20 @@ fn row(
         );
         return Err((unused.name.span(), message));
     }
-    let (mut description, mut details) = (None, Vec::new());
+    let (mut description, mut details) = (None, None);
     while reader.eat(',') {
         if description.is_none() && reader.word("description") {
             reader.expect("=")?;
             description = Some(reader.literal("the description")?);
-        } else if details.is_empty() && reader.word("details") {
+        } else if details.is_none() && reader.word("details") {
             let Some(mut body) = reader.group(Delimiter::Brace) else {
                 return reader.fail("`{ key: \"value\" }`");
             };
-            details = body.list(|r| {
+            details = Some(body.list(|r| {
                 let key = r.ident("a key")?;
                 r.expect(":")?;
                 Ok((key, r.literal("a value")?))
-            })?;
+            })?);
         } else {
             return reader.fail("`description = \"...\"` or `details { ... }`, each once");
         }
@@ -389,7 +389,7 @@ fn row(
         pieces,
         hint,
         description,
-        details,
+        details: details.unwrap_or_default(),
     })
 }
 
