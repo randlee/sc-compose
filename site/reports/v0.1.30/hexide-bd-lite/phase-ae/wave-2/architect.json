@@ -1,0 +1,28 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-error-macros",
+    "crates/sc-error",
+    "CHANGELOG.md"
+  ],
+  "frozen_head": "d1e1997c7dc1e0b0dfb4f739fc2daf0981945661",
+  "crates": [
+    {
+      "crate": "crates/sc-error-macros",
+      "lines": 894,
+      "limit": 1000
+    },
+    {
+      "crate": "crates/sc-error",
+      "lines": 1135,
+      "limit": 1000
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0,
+  "triage": [],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Wave 2 fixes the wave 1 findings. The conservative review and QA reported 0 findings on d1e1997c, so there is nothing to pour and the phase can go to phase end once CI is green.\n\nfinding|call|fix bead|reason|decided in\n(none in this wave)\n\nNet production lines: 14 against a budget of 15 (sc-error-macros 878 to 894, sc-error 1137 to 1135). For the phase: 774 + 14 = 788 against 790.\nDesign questions from developers: 1. comp found that my tried fix still accepted a second details block after an empty one. I fixed it with no net lines and a compile_fail case, in 36bce5de, before the merge.\nFindings: this wave 0. The phase has 13 findings: 7 fix calls, 1 duplicate, 5 declined, in 1 fix bead. All 13 are closed and each has a reason.\n\nEvidence: comp reports that all required gates passed, including the full workspace tests, lint and Rust 1.94.1. QA ran the workspace tests again with exit code 0. I read the production diff and measured the line counts myself. When this was written, 7 of 20 CI checks on this head had passed and none had failed. The three main test jobs were running, and the 10 wheel and Go binding jobs start after them. All 20 must pass before the phase lands.\n\nWhat went wrong: I wrote and tested the fix myself and still missed a case its own bead named. The developer reading the bead against the code found it. Trying a fix first saves time, but does not replace that check.\n\nRemoval findings, whole phase (lines; landed is each finding's measured net share):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 5 | 50 | 0 | 0 |\n| sc-error-macros | 16 | 10 | 4 | 0 | 0 |"
+}
