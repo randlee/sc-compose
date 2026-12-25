@@ -591,10 +591,12 @@ them. The syntax, rules and measurements are in [the phase-ae design](../plans/p
    `Error::from_code(code, message)` takes the complete message instead of one value, and leaves out a hint that needs
    values.
 7. **Hints can be empty (2026-12-25).** A document's `hints` is `[]` when the row has no hint, or when a code chosen at run time
-   has a hint that needs values. An empty text is never written. Every way to build an error has a sample document that is
+   has a hint that needs values. An empty text is never written, whatever its source; D9 item 2a still
+   requires a hint on every sc-compose row. Every way to build an error has a sample document that is
    checked against the published schema.
 8. **Values for programs only (2026-12-25).** `#[detail]` before a typed parameter stores the value and gives it to the details
    and to `Name::of`. The message and the hint must not show it. Every other parameter must be in the message or the hint.
+   The catalog lists it with the other parameters.
    See [the phase-af design](../plans/phase-af/design.md).
 
 ## Prototype gate
