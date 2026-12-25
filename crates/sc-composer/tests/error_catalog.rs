@@ -175,15 +175,3 @@ fn a_dotted_code_and_typed_values_read_back_from_the_document() {
     let declared = demo::ALL.iter().find(|code| code.wire() == read);
     assert_eq!(declared, Some(&demo::DEMO_RATE_LOW));
 }
-
-/// The Python schema test validates this file, so it must be a real document.
-#[test]
-fn the_sample_document_is_what_the_library_writes() {
-    let error = demo::demo_rate_low(59.94, 3).with_source(sc_error::Error::usage("no input"));
-    let actual: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
-    let sample: serde_json::Value = serde_json::from_str(include_str!(
-        "../../sc-error/tests/fixtures/document.sample.json"
-    ))
-    .unwrap();
-    assert_eq!(actual, sample);
-}

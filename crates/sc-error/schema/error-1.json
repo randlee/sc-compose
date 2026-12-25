@@ -13,7 +13,7 @@
     "hints": {"type": "array", "items": {"type": "string"}},
     "cause": {"type": "array", "items": {"anyOf": [
       {"$ref": "#"},
-      {"type": "object", "required": ["message"], "properties": {
+      {"type": "object", "required": ["message"], "not": {"required": ["schema"]}, "properties": {
         "message": {"type": "string"}, "kind": {"type": "string"}, "os_error": {"type": ["integer", "null"]}
       }}
     ]}}
