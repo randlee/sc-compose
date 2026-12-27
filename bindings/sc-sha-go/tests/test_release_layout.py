@@ -162,7 +162,9 @@ class ReleaseLayoutTests(unittest.TestCase):
                     BINDING_ROOT / "native" / target["rust_target"] / target["library"],
                 )
                 if target["goos"] == "windows":
-                    for library in ("-lws2_32", "-lntdll", "-lbcrypt", "-luserenv"):
+                    for library in (
+                        "-lws2_32", "-lntdll", "-lbcrypt", "-luserenv", "-lsynchronization"
+                    ):
                         self.assertIn(library, flags)
 
     def test_loader_preprocessor_accepts_supported_compiler_macros(self) -> None:

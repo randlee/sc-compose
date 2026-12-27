@@ -3961,7 +3961,7 @@ def test_standalone_crate_manifest_is_validated_and_planned(tmp_path):
 
 def test_all_cargo_publication_and_package_checks_use_manifest_path():
     for text in [release_workflow_text(), crates_publish_workflow_text()]:
-        assert 'cargo publish --manifest-path "$cargo_manifest" --locked' in text
+        assert 'cargo publish --manifest-path "$manifest_path" --locked' in text
         assert 'cargo publish -p' not in text
         assert 'read -r package wait_secs cargo_manifest' in text
     text = release_preflight_workflow_text()
@@ -4186,12 +4186,12 @@ cargo() { echo "cargo:$*"; }
     import tempfile
     with tempfile.TemporaryDirectory() as root:
         result = subprocess.run(["bash", "-c", program], capture_output=True, text=True,
-                                env={**os.environ, "MARKER": str(Path(root) / "published")}, timeout=10)
+                                env={**os.environ, "MARKER": str(Path(root) / "published"), "RUNNER_TEMP": root}, timeout=10)
     assert result.returncode == 0, result.stderr
     assert "lookup:first:0.8.0" in result.stdout
     assert "first 0.8.0 already published; skipping" in result.stdout
     assert result.stdout.count("lookup:second:1.4.2") == 2
-    assert "cargo:publish --manifest-path second.toml --locked" in result.stdout
+    assert f"cargo:publish --manifest-path {Path.cwd()}/second.toml --locked" in result.stdout
     assert "--include-version" in text
 
 

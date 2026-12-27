@@ -1,0 +1,56 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "40e5880536e79309821486ab75b67271961235f2..087b2cca0924432ff133583606bbfd9eed4500e6"
+  ],
+  "frozen_head": "087b2cca0924432ff133583606bbfd9eed4500e6",
+  "crates": [
+    {
+      "crate": "crates/sc-error-macros",
+      "lines": 894,
+      "limit": 1000
+    },
+    {
+      "crate": "crates/sc-error",
+      "lines": 1135,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ae.14",
+      "severity": "important",
+      "location": "crates/sc-error/tests/errors_enum.rs:74",
+      "summary": "The deleted test that both template readers agree has no full replacement",
+      "net_line_delta": 0,
+      "outcome": "fixed 087b2cca"
+    },
+    {
+      "id": "comp-phase-ae.15",
+      "severity": "minor",
+      "location": "crates/sc-error/tests/errors_enum.rs:94",
+      "summary": "The first replacement test does not cover every case of the deleted tests",
+      "net_line_delta": 0,
+      "outcome": "fixed 087b2cca"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-phase-ae.14",
+      "call": "fix",
+      "fix_bead": "comp-phase-ae.wave3-brace_test",
+      "reason": "A test may be removed only if a named test covers it (Rand)"
+    },
+    {
+      "finding": "comp-phase-ae.15",
+      "call": "fix",
+      "fix_bead": "comp-phase-ae.wave3-brace_test",
+      "reason": "errors_enum.rs:94 missed a parameter used only between doubled braces, an undeclared name in a hint, and part of FILL_EDGE_CASES; fixed by 67415018"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Wave 3 restores the coverage of a test the phase had deleted. Both reviews are clean at the final head, so there is nothing left to pour. The phase can land once CI is green.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ae.14|fix|comp-phase-ae.wave3-brace_test|a deleted test needs a named covering test|comp-phase-ae.phase_end-architect_final_review\ncomp-phase-ae.15 (B-1)|fix|comp-phase-ae.wave3-brace_test|the first replacement missed cases (errors_enum.rs:94)|comp-phase-ae.wave3_end-hexide_wave_triage\n\nNet production lines: 0 against a budget of 0 (sc-error-macros 894, sc-error 1135, workspace 34,740, by sc-lint). For the phase: 760 against 790. The wave 1 and wave 2 reports say 774 and 788; sc-lint gives 746 and 760.\nDesign questions from developers: 0.\nFindings: this wave 2, both fix calls, in 1 fix bead. The phase has 16 findings: 9 fix calls, 1 duplicate, 5 declined, plus 1 decision (comp-22tvg), in 2 fix beads.\n\nEvidence: comp reports that the sc-error tests, the full workspace tests, lint and the Rust 1.94.1 tests passed at this head, and that the new tests fail when the reader is broken on purpose. I saw the same on the merged commit, except for the workspace tests, which I did not run. QA and the reviewer each ran the sc-error tests. CI was still running when this was written; it must be green before the phase lands.\n\nWhat went wrong: I wrote the first replacement without listing every case of the deleted file, so it was incomplete too. The reviewer compared them case by case and found the gaps. One listed gap, a parameter used only in the hint, was already covered by DEVICE_RATE.\nProcess: the fix for .15 went into this wave after its first review, not into a new wave. The reviewer checked the change again and QA reviewed only the final head.\n\nRemoval findings, whole phase (lines; landed is each finding's measured net share):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 5 | 50 | 0 | 0 |\n| sc-error-macros | 16 | 10 | 4 | 0 | 0 |"
+}

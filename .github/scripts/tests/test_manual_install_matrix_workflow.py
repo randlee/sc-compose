@@ -92,7 +92,10 @@ class ManualInstallMatrixWorkflow(unittest.TestCase):
         import json
 
         values = json.loads((ROOT / "release" / "sc-publish-install.json").read_text(encoding="utf-8"))
-        self.assertEqual([w["uses"] for w in values["preflight_workflows"]], [MATRIX_USES])
+        self.assertEqual(
+            [w["uses"] for w in values["preflight_workflows"]],
+            [MATRIX_USES, "./.github/workflows/csharp-package.yml"],
+        )
 
     def test_wheel_matrix_covers_each_distribution_on_six_coordinates(self):
         manifest = tomllib.loads((ROOT / "release" / "publish-artifacts.toml").read_text(encoding="utf-8"))

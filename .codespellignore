@@ -46,3 +46,6 @@ fo
 
 # Truncated "error" in preserved fuzz report evidence.
 erro
+
+# Commit subject cut short in the generated phase af report ("clearer").
+clea

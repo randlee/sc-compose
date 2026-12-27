@@ -1,0 +1,36 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ae-2.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ae",
+  "wave": "2",
+  "branch": "wave/phase-ae-2",
+  "base_commit": "0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b",
+  "parent_branch": "wave/phase-ae-1",
+  "trunk": "integrate/phase-ae",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "stage": "fix",
+    "module": "crates/sc-error-macros",
+    "id": "review_fixes",
+    "title": "Fix the wave 1 review findings in the sc-error generator",
+    "line_budget": 15,
+    "description": "The fixes are written and tested on macOS (2,381 workspace tests, just lint, Rust 1.94.1). Merge them; do not write them again. SOURCE: branch scratch/phase-ae-sc-error-macros at 0f1401bd801eabaa10aba2456678ae17bb477a52, one commit on top of the wave base 0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b. TASKS: (1) On wave/phase-ae-2 merge 0f1401bd801eabaa10aba2456678ae17bb477a52 (git merge --no-ff). There can be no conflict. (2) Read the diff against this list and report anything that is not on it. (3) CHANGELOG.md, Unreleased, Upgrading to sc-error 0.2, the bullet about the as clause: add that a code named like a Rust keyword gets a raw constructor name, for example LOOP gives r#loop. (4) Commit locally; do not push. WHAT CHANGED: comp-phase-ae.1: __private::position accepts a row of another declaration only if its parameter names are equal and in the same order, so of() returns None instead of wrong values; value types were checked already; tests for reordered, retyped, extra and equal parameters. comp-phase-ae.2: wrong half sentence deleted from the error_codes documentation. comp-phase-ae.3 and F5: code_name() in parse.rs rejects a row whose name is ALL, CLASSES, CATALOG, SELF, SUPER, CRATE, a class of the table, or gives the variant of an earlier row; the constructor is a raw identifier, so keyword names work; a leftover as clause, a second description and a second details block are named in the message; five new compile_fail cases. F1: one token instead of a template parse. F3: helper listed(). F7: next_placeholder moved to fill.rs, is_name became same() in group.rs. F8: the free function error::error replaces Error::new and its forwarder. BUDGET: measured with sc-lint: sc-error-macros 878 to 894, sc-error 1137 to 1135, so 14 lines more. RECORDS: ADR-0029 D11. CONTRACT: docs/plans/phase-ae/design.md sections 3 and 4. REPORT: merge commit, and each command with its exit code and counts.",
+    "paths": "crates/sc-error-macros/src/emit.rs; crates/sc-error-macros/src/parse.rs; crates/sc-error/src/conformance.rs; crates/sc-error/src/error.rs; crates/sc-error/src/fill.rs; crates/sc-error/src/group.rs; crates/sc-error/src/macros.rs; crates/sc-error/tests/compile_fail.md; crates/sc-error/tests/errors_enum.rs; CHANGELOG.md",
+    "commands": "cargo test --workspace; just lint; cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version"
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ae",
+ "ref": "wave2",
+ "relations": [],
+ "pour_authorization": "CreatePersistentBeads"
+}

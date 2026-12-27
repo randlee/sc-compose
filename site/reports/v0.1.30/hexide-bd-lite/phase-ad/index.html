@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ad hexide report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ad hexide report</h1>
+  </header>
+  <section class="section summary">
+    <h2>Phase ad: what got done</h2>
+    <p><strong>Phase PR:</strong> <a href="https://github.com/randlee/sc-compose/pull/1330">#1330</a> (integrate/phase-ad &rarr; develop)</p>
+    <div class="cards">
+      <div class="card"><div class="big">651</div>production lines (33329 &rarr; 33980, sc-lint)</div>
+      <div class="card"><div class="big">4.9 h</div>agent dev/fix time</div>
+      <div class="card"><div class="big">6.9 h</div>wall time (2026-12-25 00:17 UTC &rarr; 2026-12-25 07:14 UTC)</div>
+      <div class="card"><div class="big">0 / 10</div>findings fixed, in 2 fix beads</div>
+    </div>
+    <h3>Notes</h3>
+    <ul>
+      <li><strong>NuGet:</strong> The first ScSha package is uploaded by hand by Rand</li>
+      <li><strong>delivered:</strong> GitHub #1303 to #1309 (sc-error 0.2) and #1320 (sc-sha set identity and the ScSha C# package). Release binaries build with Rust 1.101.0; libraries need 1.94.1</li>
+      <li><strong>findings:</strong> 12 in the phase: 3 fixed, 9 declined, 0 open (from the beads). The generated findings table shows reviewer findings as neither fixed nor declined because of a tool defect, hxd-9njr</li>
+      <li><strong>open:</strong> #1310 stays open for 1.0 and for replies from atm-core, sc-runtime and sc-observability</li>
+      <li><strong>release:</strong> 1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)</li>
+      <li><strong>scope:</strong> No intent.md or plan.toml: the plan is docs/plans/phase-ad/design.md and sc-sha-set-identity.md, so there are no intent items or crate limits to report</li>
+    </ul>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">Wave</th><th scope="col">What</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p class="subtitle">Base <code>8f1be22d00344f554625c763e75192ff07029085</code> &rarr; final <code>1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9</code>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Cost and time</h2>
+    <table>
+      <thead><tr><th scope="col">Wave</th><th scope="col">Delivers</th><th scope="col">Start (UTC)</th><th scope="col">End (UTC)</th><th scope="col">Wall h</th><th scope="col">Dev/fix agent h</th><th scope="col">Freeze &rarr; triage h</th><th scope="col">Blocked h</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th scope="col">comp</th><th scope="col">comps</th><th scope="col">compl</th><th scope="col">quality-mgr</th></tr></thead>
+      <tbody><tr><td>4.1 h</td><td>0.4 h</td><td>0.4 h</td><td>0.0 h</td></tr></tbody>
+    </table>
+<p>Phase report unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED
+  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)</p>  </section>
+
+  <section class="section">
+    <h2>Crate size (sc-lint production lines)</h2>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Limit</th><th scope="col">base</th><th scope="col">w1</th><th scope="col">w2</th><th scope="col">w3</th><th scope="col">final</th><th scope="col">&Delta;</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td></td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>2693</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose</th><td></td><td>5117</td><td>5113</td><td>5113</td><td>5113</td><td>5113</td><td>-4</td></tr>
+        <tr><th scope="row">sc-compose-config</th><td></td><td>695</td><td>695</td><td>695</td><td>695</td><td>695</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td></td><td>576</td><td>576</td><td>576</td><td>576</td><td>576</td><td>0</td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td></td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>2100</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer</th><td></td><td>12845</td><td>12845</td><td>12845</td><td>12845</td><td>12845</td><td>0</td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td></td><td>6669</td><td>6674</td><td>6674</td><td>6674</td><td>6674</td><td>5</td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td></td><td>803</td><td>803</td><td>803</td><td>803</td><td>803</td><td>0</td></tr>
+        <tr><th scope="row">sc-error</th><td></td><td>912</td><td>1266</td><td>1266</td><td>1266</td><td>1266</td><td>354</td></tr>
+        <tr><th scope="row">sc-sha</th><td></td><td>340</td><td>340</td><td>396</td><td>396</td><td>396</td><td>56</td></tr>
+        <tr><th scope="row">sc-sha-go</th><td></td><td>267</td><td>267</td><td>400</td><td>400</td><td>400</td><td>133</td></tr>
+        <tr><th scope="row">sc-sha-python</th><td></td><td>312</td><td>312</td><td>419</td><td>419</td><td>419</td><td>107</td></tr>
+        <tr><th scope="row">total</th><td></td><td>33329</td><td>33684</td><td>33980</td><td>33980</td><td>33980</td><td>651</td></tr>
+      </tbody>
+    </table>
+    <h3>Where growth came from (src lines added by bead, base &rarr; final)</h3>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Net &Delta;</th><th scope="col">Largest additions</th><th scope="col">Top bead</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose</th><td>-4</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-config</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-packs</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-compose-reports</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads</th><td>5</td><td>sc-error: tell a shares variant from its base with same_row (+5)</td><td></td></tr>
+        <tr><th scope="row">sc-composer-beads-python</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-error</th><td>354</td><td>sc-error: compact error value, typed parameters and text id (+250), sc-error: error_group! matches a set of codes exhaustively (+94), sc-error: strategies guide and README, compiled as tests (+6)</td><td></td></tr>
+        <tr><th scope="row">sc-sha</th><td>56</td><td>Add set and item hashes to sc-sha, with a C# binding (proto (+56)</td><td></td></tr>
+        <tr><th scope="row">sc-sha-go</th><td>133</td><td>Add set and item hashes to sc-sha, with a C# binding (proto (+133)</td><td></td></tr>
+        <tr><th scope="row">sc-sha-python</th><td>107</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Review signal</h2>
+    <table>
+      <thead><tr><th scope="col">Reviewer / check family</th><th scope="col">Findings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decline rate</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">hexide-bd-reviewer</th><td>10</td><td>0</td><td>0</td><td>0</td><td>0%</td></tr>
+      </tbody>
+    </table>
+    <h3>Which beads produced findings (git blame of each finding's first line at its frozen head)</h3>
+    <table>
+      <thead><tr><th scope="col">Bead</th><th scope="col">Findings</th><th scope="col">Bead title</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p>Fix check:  (a fix commit that does not touch the finding's file is usually a records or docs change, or a fix that landed elsewhere).</p>
+    <details><summary>Repeat findings (0): the same file and lines flagged again in a later wave</summary>
+    <table>
+      <thead><tr><th scope="col">File</th><th scope="col">First</th><th scope="col">Again</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    </details>
+  </section>
+  <h2>Wave panels</h2>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="hexide-wave-1-report.html">wave-1 hexide-bd-architect arch-comp</a></th><td>6</td><td>0</td><td>5</td><td>0</td><td>0</td><td>1</td><td>1</td><td>-16</td><td></td></tr>
+      <tr><th scope="row"><a href="hexide-wave-2-report.html">wave-2 hexide-bd-architect arch-comp</a></th><td>4</td><td>0</td><td>4</td><td>0</td><td>0</td><td>0</td><td></td><td>-21</td><td></td></tr>
+      <tr><th scope="row"><a href="hexide-wave-3-report.html">wave-3 hexide-bd-architect arch-comp</a></th><td>2</td><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-004">phase hexide-bd-architect arch-comp</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>python, sc-compose, sc-compose-config, sc-compose-packs, sc-compose-reports, sc-composer, sc-composer-beads, sc-composer-beads-python, sc-error, sc-sha, sc-sha-go, sc-sha-python</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-error&quot;],&quot;frozen_head&quot;:&quot;06d0d30cd73612512710b5e9241b019b640454c5&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:1266,&quot;limit&quot;:1266}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ad.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:351&quot;,&quot;summary&quot;:&quot;Cause::Error in fields() carries the inner error both as fields and as its document&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.3&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:375&quot;,&quot;summary&quot;:&quot;A row with an empty hint adds an empty entry to hints&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.4&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:287&quot;,&quot;summary&quot;:&quot;with_source and with_message panic in debug builds on runtime data and do not document it&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ad.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/group.rs:9&quot;,&quot;summary&quot;:&quot;Three const loops compare a name with a list&quot;,&quot;net_line_delta&quot;:-12,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.6&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/error.rs:188&quot;,&quot;summary&quot;:&quot;Codes have wire equality and row identity&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.7&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/fill.rs:27&quot;,&quot;summary&quot;:&quot;fill binds by first appearance and Error binds by parameter name&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ad.2&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.3&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ad.wave2-document_debug_panic&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.5&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.6&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.7&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;net_line_delta&quot;:-16,&quot;summary&quot;:&quot;Wave 1 landed the approved sc-error 0.2 design in one merge of the verified prototype. CI was green 20 of 20 at the frozen head. The review found 6 minor points and QA found none. One gives a fix: document an existing debug-only panic. Five are settled by accepted records or tests.\nSize: sc-error has 1266 production lines by the reviewer&#x27;s count. No per-crate budget exists (sc-lint.toml sets 1000 as one general value), so the limit shown equals the count and there is no overage to rule on. My own count, non-blank and non-comment lines, gives sc-error 928 before and 1282 after, all crates together +371.\nRemoval findings: F1, F3 and F4 estimated 25 lines; 0 landed, 25 kept.\nDesign questions from developers during the wave: 0 seen by me.\n\nfinding|call|fix bead|reason\nF1 comp-phase-ad.2|declined|-|document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.\nF2 comp-phase-ad.3|declined|-|ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.\nF3 comp-phase-ad.4|fix|comp-phase-ad.wave2-document_debug_panic|Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.\nF4 comp-phase-ad.5|declined|-|group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.\nF5 comp-phase-ad.6|declined|-|Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.\nF6 comp-phase-ad.7|declined|-|Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>06d0d30cd73612512710b5e9241b019b640454c5</code> · scope crates/sc-error · net line delta -16</p>
+  <p class="section-summary">Wave 1 landed the approved sc-error 0.2 design in one merge of the verified prototype. CI was green 20 of 20 at the frozen head. The review found 6 minor points and QA found none. One gives a fix: document an existing debug-only panic. Five are settled by accepted records or tests.
+Size: sc-error has 1266 production lines by the reviewer&#x27;s count. No per-crate budget exists (sc-lint.toml sets 1000 as one general value), so the limit shown equals the count and there is no overage to rule on. My own count, non-blank and non-comment lines, gives sc-error 928 before and 1282 after, all crates together +371.
+Removal findings: F1, F3 and F4 estimated 25 lines; 0 landed, 25 kept.
+Design questions from developers during the wave: 0 seen by me.
+
+finding|call|fix bead|reason
+F1 comp-phase-ad.2|declined|-|document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.
+F2 comp-phase-ad.3|declined|-|ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.
+F3 comp-phase-ad.4|fix|comp-phase-ad.wave2-document_debug_panic|Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.
+F4 comp-phase-ad.5|declined|-|group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.
+F5 comp-phase-ad.6|declined|-|Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.
+F6 comp-phase-ad.7|declined|-|Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-error</th><td>1266</td><td>1266</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.2</th><td>minor</td><td><code>crates/sc-error/src/error.rs:351</code></td><td>Cause::Error in fields() carries the inner error both as fields and as its document</td><td>-4</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.3</th><td>minor</td><td><code>crates/sc-error/src/error.rs:375</code></td><td>A row with an empty hint adds an empty entry to hints</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.4</th><td>minor</td><td><code>crates/sc-error/src/error.rs:287</code></td><td>with_source and with_message panic in debug builds on runtime data and do not document it</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ad.5</th><td>minor</td><td><code>crates/sc-error/src/group.rs:9</code></td><td>Three const loops compare a name with a list</td><td>-12</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.6</th><td>minor</td><td><code>crates/sc-composer-beads/src/error.rs:188</code></td><td>Codes have wire equality and row identity</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.7</th><td>minor</td><td><code>crates/sc-error/src/fill.rs:27</code></td><td>fill binds by first appearance and Error binds by parameter name</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.2</th><td>declined</td><td></td><td>document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.</td></tr>
+      <tr><th scope="row">comp-phase-ad.3</th><td>declined</td><td></td><td>ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.</td></tr>
+      <tr><th scope="row">comp-phase-ad.4</th><td>fix</td><td>comp-phase-ad.wave2-document_debug_panic</td><td>Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.</td></tr>
+      <tr><th scope="row">comp-phase-ad.5</th><td>declined</td><td></td><td>group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.</td></tr>
+      <tr><th scope="row">comp-phase-ad.6</th><td>declined</td><td></td><td>Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.</td></tr>
+      <tr><th scope="row">comp-phase-ad.7</th><td>declined</td><td></td><td>Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-sha&quot;,&quot;crates/sc-error&quot;,&quot;bindings/sc-sha-python&quot;,&quot;bindings/sc-sha-go&quot;,&quot;bindings/sc-sha-csharp&quot;,&quot;.github/workflows&quot;],&quot;frozen_head&quot;:&quot;ac39e1b9fea9bea20aed595965c7ec5b6cea0e51&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:121,&quot;limit&quot;:121}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ad.8&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;bindings/sc-sha-python/src/lib.rs:401&quot;,&quot;summary&quot;:&quot;add_to_set_total and remove_from_set_total repeat three lines, and two functions repeat the slice conversion&quot;,&quot;net_line_delta&quot;:-15,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.9&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;bindings/sc-sha-go/src/lib.rs:255&quot;,&quot;summary&quot;:&quot;Go and Python adapters each check the length of a set total&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.10&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/workflows/csharp-package.yml:113&quot;,&quot;summary&quot;:&quot;The pack job lists library names again and the version line is repeated&quot;,&quot;net_line_delta&quot;:-6,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.11&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/workflows/csharp-package.yml:70&quot;,&quot;summary&quot;:&quot;The C# and Go workflows each build the native library&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;net_line_delta&quot;:-21,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ad.8&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.9&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.10&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.11&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;plan_followed&quot;:&quot;Yes. Five functions, stubs, vectors and the shared result helper, as the bead says.&quot;,&quot;over_designed&quot;:&quot;No. No feature beyond the bead. About 15 lines of repetition remain (B-1).&quot;,&quot;wrong_layer&quot;:&quot;No. Type checks of Python values belong in the adapter.&quot;,&quot;missed_in_plan&quot;:&quot;Yes. My estimate of 95 did not count one typed error call per wrong input.&quot;,&quot;action&quot;:&quot;limit change, message to compl&quot;}],&quot;limit_changes&quot;:[{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;from&quot;:95,&quot;to&quot;:121,&quot;reason&quot;:&quot;Planning estimate too low; the code is what the bead asks for.&quot;}],&quot;summary&quot;:&quot;Wave 2 landed sc-sha set identity in Rust, Go, Python and C#, the six-platform C# package, the NuGet workflow and the sc-error documentation fix from wave 1. The review found no violation and 4 possible reductions; QA found nothing. No fix wave.\nLines in the table are net production lines of the bead against its budget.\nThree beads had a mistake of mine that a developer had to raise: an actionlint version that did not know two runner labels, a clean-file rule for a kit file that already had a warning, and a budget that was too low. Developer questions during the wave: 4.\nOne unapproved run: the push of the Go commit carried the held C# workflow commit and started it before Rand had approved the pull request trigger. I cancelled it; Rand approved the trigger later. In a shared worktree a held commit is not held once anyone pushes.\nRand uploads the first NuGet package by hand (ScSha 1.11.0-preview.1).\nRemoval findings: estimated 21 lines, 0 landed, 21 kept.\n\nfinding|call|fix bead|reason\nB-1 comp-phase-ad.8|declined|-|Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.\nB-2 comp-phase-ad.9|declined|-|docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.\nB-3 comp-phase-ad.10|declined|-|The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.\nB-4 comp-phase-ad.11|declined|-|The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>ac39e1b9fea9bea20aed595965c7ec5b6cea0e51</code> · scope crates/sc-sha, crates/sc-error, bindings/sc-sha-python, bindings/sc-sha-go, bindings/sc-sha-csharp, .github/workflows · net line delta -21</p>
+  <p class="section-summary">Wave 2 landed sc-sha set identity in Rust, Go, Python and C#, the six-platform C# package, the NuGet workflow and the sc-error documentation fix from wave 1. The review found no violation and 4 possible reductions; QA found nothing. No fix wave.
+Lines in the table are net production lines of the bead against its budget.
+Three beads had a mistake of mine that a developer had to raise: an actionlint version that did not know two runner labels, a clean-file rule for a kit file that already had a warning, and a budget that was too low. Developer questions during the wave: 4.
+One unapproved run: the push of the Go commit carried the held C# workflow commit and started it before Rand had approved the pull request trigger. I cancelled it; Rand approved the trigger later. In a shared worktree a held commit is not held once anyone pushes.
+Rand uploads the first NuGet package by hand (ScSha 1.11.0-preview.1).
+Removal findings: estimated 21 lines, 0 landed, 21 kept.
+
+finding|call|fix bead|reason
+B-1 comp-phase-ad.8|declined|-|Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.
+B-2 comp-phase-ad.9|declined|-|docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.
+B-3 comp-phase-ad.10|declined|-|The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.
+B-4 comp-phase-ad.11|declined|-|The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-sha-python</th><td>121</td><td>121</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.8</th><td>important</td><td><code>bindings/sc-sha-python/src/lib.rs:401</code></td><td>add_to_set_total and remove_from_set_total repeat three lines, and two functions repeat the slice conversion</td><td>-15</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.9</th><td>minor</td><td><code>bindings/sc-sha-go/src/lib.rs:255</code></td><td>Go and Python adapters each check the length of a set total</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.10</th><td>minor</td><td><code>.github/workflows/csharp-package.yml:113</code></td><td>The pack job lists library names again and the version line is repeated</td><td>-6</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.11</th><td>minor</td><td><code>.github/workflows/csharp-package.yml:70</code></td><td>The C# and Go workflows each build the native library</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.8</th><td>declined</td><td></td><td>Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.</td></tr>
+      <tr><th scope="row">comp-phase-ad.9</th><td>declined</td><td></td><td>docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.</td></tr>
+      <tr><th scope="row">comp-phase-ad.10</th><td>declined</td><td></td><td>The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.</td></tr>
+      <tr><th scope="row">comp-phase-ad.11</th><td>declined</td><td></td><td>The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal.</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: sc-sha-python</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>Yes. Five functions, stubs, vectors and the shared result helper, as the bead says.</dd>
+      <dt>Over-designed</dt><dd>No. No feature beyond the bead. About 15 lines of repetition remain (B-1).</dd>
+      <dt>Wrong layer</dt><dd>No. Type checks of Python values belong in the adapter.</dd>
+      <dt>Missed in plan</dt><dd>Yes. My estimate of 95 did not count one typed error call per wrong input.</dd>
+      <dt>Action</dt><dd>limit change, message to compl</dd>
+    </dl>
+  </article>
+  <p>Limit sc-sha-python: 95 → 121 (Planning estimate too low; the code is what the bead asks for.)</p>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;bindings/sc-sha-go/testdata/conformance-v1.json&quot;,&quot;CHANGELOG.md&quot;],&quot;frozen_head&quot;:&quot;b4319bc621e1b40a38710fd3620182f79c528ec5&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ad.12&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;bindings/sc-sha-go/testdata/conformance-v1.json:213&quot;,&quot;summary&quot;:&quot;The shared item vectors have a CRLF but no bare CR, which #1320 asks for&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed dc9c52a3d4ab634d2f97e1801408b900aeb9a289&quot;},{&quot;id&quot;:&quot;comp-phase-ad.13&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;CHANGELOG.md:6&quot;,&quot;summary&quot;:&quot;The changelog omits #1320 and the phase ac output and warning changes&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed b4319bc621e1b40a38710fd3620182f79c528ec5&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ad.12&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ad.wave3-bare_cr_vector&quot;,&quot;reason&quot;:&quot;The second comment on #1320 asks for a CR and a CRLF inside a field, pinned in every binding. The code is right; the proof is incomplete. One vector, no production code.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.13&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ad.wave3-changelog_gaps&quot;,&quot;reason&quot;:&quot;The final newline changes rendered output (ADR-0026 D13) and users of 1.10.1 are not told. Changelog text only.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave 3 is a fix wave for the two findings of the phase-end architect review. The conservative review and QA reported 0 findings, so there is nothing to pour and wave 3 can land.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ad.12|fix|comp-phase-ad.wave3-bare_cr_vector|#1320 asks for a CR and a CRLF inside a field|comp-phase-ad.wave3_end-hexide_wave_triage\ncomp-phase-ad.13|fix|comp-phase-ad.wave3-changelog_gaps|CHANGELOG.md:6 omitted #1320 and the phase ac output change|comp-phase-ad.wave3_end-hexide_wave_triage\n\nNet production lines: 0, budget 0. Design questions from developers: 0; one question about who pushes.\nFindings: wave 3 has 2 with 2 fix beads, in different files with no shared cause. The phase has 12 findings, 3 fix calls and 3 fix beads. No closed finding lacks a reason.\n\nEvidence: the reviewer and QA each recalculated the vector&#x27;s hash and agree. C# Package run 51738072306 shows 35 passed, 0 failed, three times on each of the six platforms. When this was written, 20 checks on this head had passed and the three main test jobs were still running; they must pass before PR #1332 merges.\n\nWhat went wrong: my changelog text was in a bead comment, and the terminal view strips Markdown. compl copied it from there, so 820d59e1 lost its formatting and needed a second commit. I had warned only the lead. Exact file content belongs in a file with a checksum, which is how the redo was done.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| docs | 0 | 0 | 0 | 0 | 0 |\n| sc-error | 25 | 0 | 25 | 0 | 0 |\n| sc-sha-go | 0 | 0 | 0 | 0 | 0 |\n| sc-sha-python | 15 | 0 | 15 | 0 | 0 |\n| workflows | 6 | 0 | 6 | 0 | 0 |&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>b4319bc621e1b40a38710fd3620182f79c528ec5</code> · scope bindings/sc-sha-go/testdata/conformance-v1.json, CHANGELOG.md · net line delta 0</p>
+  <p class="section-summary">Wave 3 is a fix wave for the two findings of the phase-end architect review. The conservative review and QA reported 0 findings, so there is nothing to pour and wave 3 can land.
+
+finding|call|fix bead|reason|decided in
+comp-phase-ad.12|fix|comp-phase-ad.wave3-bare_cr_vector|#1320 asks for a CR and a CRLF inside a field|comp-phase-ad.wave3_end-hexide_wave_triage
+comp-phase-ad.13|fix|comp-phase-ad.wave3-changelog_gaps|CHANGELOG.md:6 omitted #1320 and the phase ac output change|comp-phase-ad.wave3_end-hexide_wave_triage
+
+Net production lines: 0, budget 0. Design questions from developers: 0; one question about who pushes.
+Findings: wave 3 has 2 with 2 fix beads, in different files with no shared cause. The phase has 12 findings, 3 fix calls and 3 fix beads. No closed finding lacks a reason.
+
+Evidence: the reviewer and QA each recalculated the vector&#x27;s hash and agree. C# Package run 51738072306 shows 35 passed, 0 failed, three times on each of the six platforms. When this was written, 20 checks on this head had passed and the three main test jobs were still running; they must pass before PR #1332 merges.
+
+What went wrong: my changelog text was in a bead comment, and the terminal view strips Markdown. compl copied it from there, so 820d59e1 lost its formatting and needed a second commit. I had warned only the lead. Exact file content belongs in a file with a checksum, which is how the redo was done.
+
+Removal findings, whole phase (lines):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| docs | 0 | 0 | 0 | 0 | 0 |
+| sc-error | 25 | 0 | 25 | 0 | 0 |
+| sc-sha-go | 0 | 0 | 0 | 0 | 0 |
+| sc-sha-python | 15 | 0 | 15 | 0 | 0 |
+| workflows | 6 | 0 | 6 | 0 | 0 |</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.12</th><td>important</td><td><code>bindings/sc-sha-go/testdata/conformance-v1.json:213</code></td><td>The shared item vectors have a CRLF but no bare CR, which #1320 asks for</td><td>0</td><td>fixed dc9c52a3d4ab634d2f97e1801408b900aeb9a289</td></tr>
+      <tr><th scope="row">comp-phase-ad.13</th><td>important</td><td><code>CHANGELOG.md:6</code></td><td>The changelog omits #1320 and the phase ac output and warning changes</td><td>0</td><td>fixed b4319bc621e1b40a38710fd3620182f79c528ec5</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.12</th><td>fix</td><td>comp-phase-ad.wave3-bare_cr_vector</td><td>The second comment on #1320 asks for a CR and a CRLF inside a field, pinned in every binding. The code is right; the proof is incomplete. One vector, no production code.</td></tr>
+      <tr><th scope="row">comp-phase-ad.13</th><td>fix</td><td>comp-phase-ad.wave3-changelog_gaps</td><td>The final newline changes rendered output (ADR-0026 D13) and users of 1.10.1 are not told. Changelog text only.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-004">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">retrospective</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;retrospective&quot;,&quot;scope&quot;:[&quot;8f1be22d00344f554625c763e75192ff07029085...1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9&quot;],&quot;frozen_head&quot;:&quot;1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;python&quot;,&quot;lines&quot;:2693,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose&quot;,&quot;lines&quot;:5113,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-config&quot;,&quot;lines&quot;:695,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-packs&quot;,&quot;lines&quot;:576,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-compose-reports&quot;,&quot;lines&quot;:2100,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer&quot;,&quot;lines&quot;:12845,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads&quot;,&quot;lines&quot;:6674,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-composer-beads-python&quot;,&quot;lines&quot;:803,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:1266,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha&quot;,&quot;lines&quot;:396,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-go&quot;,&quot;lines&quot;:400,&quot;limit&quot;:0},{&quot;crate&quot;:&quot;sc-sha-python&quot;,&quot;lines&quot;:419,&quot;limit&quot;:0}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Phase ad delivered sc-error 0.2 (#1303 to #1309), the sc-sha set identity with Python and Go bindings, and a new C# package (#1320), in 6.9 hours with no open finding. The largest delay was mine: pushes were held for almost 3 hours because I left a workflow trigger out of my question to the owner.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | 33,329 to 33,980: +651 |\n| where they went | sc-error +354, Go binding +133, Python binding +107, sc-sha +56, others +1 |\n| line budgets | 121 in total, far below the real growth: beads that merged a finished prototype had budget 0 and did not state its size |\n| findings | 12: 3 fixed, 9 declined, 0 open |\n| developer time | 4.9 hours |\n\nThe summary at the top of `index.html` shows 0 of 10 findings fixed and 0 declined. That is a tool defect (hxd-9njr). The figures above and the wave tables are correct.\n\nHow this was checked: a separate agent read the git history, the beads and the messages without seeing my view. I then checked its main claims at the source. Nobody else checked this evaluation.&quot;,&quot;retrospective&quot;:{&quot;went_sideways&quot;:&quot;1. Pushes to the wave 2 branch were held for 2 h 57 min. The plan ran the C# build on pull requests, but my question to the owner did not mention that, so a second question was needed.\n2. A developer&#x27;s push from the shared worktree carried another developer&#x27;s held commit and started a workflow run that had to be cancelled (51705936359). The assignment text tells developers to push. Nine runs were cancelled on the wave branches, five of them because of such pushes.\n3. Some beads had checks I had not run first: a clean actionlint result on a file that already had a warning, an unstated actionlint version, and a test count the developer could not show without pushing.\n4. About 41 minutes passed between the end of wave 1 and the start of wave 2, waiting for the plan pull request. Extra pushes restarted its CI three times.\n5. No bead owned CHANGELOG.md. The gap was found at the phase-end review and became a wave 3 bead.\n6. A comment on #1320 asked for a bare-CR test vector 30 minutes before wave 2 was dispatched. Nobody re-read the issue, so it also became a wave 3 bead.\n7. I put the exact changelog text in a bead comment, and the terminal view removed its Markdown. That cost about 12 minutes.&quot;,&quot;helped&quot;:&quot;1. The sc-error and set-hash designs were built and tested in scratch branches before the pour. Merging them took minutes.\n2. One shared vector file tests Rust, Python, Go and C#, so all four must give the same hashes.\n3. The C# workflow passed on all six platforms on its first complete run.\n4. The final review used sc-error from a separate crate outside the workspace, on Rust 1.101.0 and 1.94.1.&quot;,&quot;real_issues&quot;:&quot;1. `with_source` and `with_message` can panic in debug builds and their documentation did not say so (comp-phase-ad.4). It does now.\n2. The shared vectors had no case for a bare CR (comp-phase-ad.12).\n3. The changelog did not list the phase&#x27;s changes (comp-phase-ad.13).\n4. Still open outside this phase: the reporting team has not yet accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial). #1310 waits for replies from other projects.&quot;,&quot;recommendations&quot;:&quot;1. Check beads before the pour: ask the owner about every trigger, runner, channel and secret in one question, run each command on the base commit, re-read the source issues, and state a prototype&#x27;s measured growth as the budget (hxd-i3om).\n2. Developers commit locally; the phase lead pushes once at the freeze and writes the changelog then. This ruling exists but is not in the assignment text yet; phase ad&#x27;s evidence is added to it (hxd-phase-j.3).\n3. Fix the report tool so that it counts fixed and declined findings (hxd-9njr).\n4. Supply text that must be copied exactly as a file with its SHA-256, never in a comment; no bead needed.&quot;,&quot;beads&quot;:[{&quot;repo&quot;:&quot;/Users/randlee/github/hexide-bd&quot;,&quot;ids&quot;:[&quot;hxd-i3om&quot;,&quot;hxd-phase-j.3&quot;,&quot;hxd-9njr&quot;]}],&quot;cancelled&quot;:[]}}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9</code> · scope 8f1be22d00344f554625c763e75192ff07029085...1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9 · net line delta 0</p>
+  <p class="section-summary">Phase ad delivered sc-error 0.2 (#1303 to #1309), the sc-sha set identity with Python and Go bindings, and a new C# package (#1320), in 6.9 hours with no open finding. The largest delay was mine: pushes were held for almost 3 hours because I left a workflow trigger out of my question to the owner.
+
+| measure | value |
+|---|---|
+| production lines (sc-lint) | 33,329 to 33,980: +651 |
+| where they went | sc-error +354, Go binding +133, Python binding +107, sc-sha +56, others +1 |
+| line budgets | 121 in total, far below the real growth: beads that merged a finished prototype had budget 0 and did not state its size |
+| findings | 12: 3 fixed, 9 declined, 0 open |
+| developer time | 4.9 hours |
+
+The summary at the top of `index.html` shows 0 of 10 findings fixed and 0 declined. That is a tool defect (hxd-9njr). The figures above and the wave tables are correct.
+
+How this was checked: a separate agent read the git history, the beads and the messages without seeing my view. I then checked its main claims at the source. Nobody else checked this evaluation.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">python</th><td>2693</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose</th><td>5113</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-config</th><td>695</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-packs</th><td>576</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-compose-reports</th><td>2100</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer</th><td>12845</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads</th><td>6674</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-composer-beads-python</th><td>803</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-error</th><td>1266</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha</th><td>396</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-go</th><td>400</td><td><span class="status status-fail">0</span></td></tr>
+      <tr><th scope="row">sc-sha-python</th><td>419</td><td><span class="status status-fail">0</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+  <dl>
+    <dt>What went sideways</dt><dd>1. Pushes to the wave 2 branch were held for 2 h 57 min. The plan ran the C# build on pull requests, but my question to the owner did not mention that, so a second question was needed.
+2. A developer&#x27;s push from the shared worktree carried another developer&#x27;s held commit and started a workflow run that had to be cancelled (51705936359). The assignment text tells developers to push. Nine runs were cancelled on the wave branches, five of them because of such pushes.
+3. Some beads had checks I had not run first: a clean actionlint result on a file that already had a warning, an unstated actionlint version, and a test count the developer could not show without pushing.
+4. About 41 minutes passed between the end of wave 1 and the start of wave 2, waiting for the plan pull request. Extra pushes restarted its CI three times.
+5. No bead owned CHANGELOG.md. The gap was found at the phase-end review and became a wave 3 bead.
+6. A comment on #1320 asked for a bare-CR test vector 30 minutes before wave 2 was dispatched. Nobody re-read the issue, so it also became a wave 3 bead.
+7. I put the exact changelog text in a bead comment, and the terminal view removed its Markdown. That cost about 12 minutes.</dd>
+    <dt>Techniques that helped</dt><dd>1. The sc-error and set-hash designs were built and tested in scratch branches before the pour. Merging them took minutes.
+2. One shared vector file tests Rust, Python, Go and C#, so all four must give the same hashes.
+3. The C# workflow passed on all six platforms on its first complete run.
+4. The final review used sc-error from a separate crate outside the workspace, on Rust 1.101.0 and 1.94.1.</dd>
+    <dt>Real issues</dt><dd>1. `with_source` and `with_message` can panic in debug builds and their documentation did not say so (comp-phase-ad.4). It does now.
+2. The shared vectors had no case for a bare CR (comp-phase-ad.12).
+3. The changelog did not list the phase&#x27;s changes (comp-phase-ad.13).
+4. Still open outside this phase: the reporting team has not yet accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial). #1310 waits for replies from other projects.</dd>
+    <dt>Recommendations for next time</dt><dd>1. Check beads before the pour: ask the owner about every trigger, runner, channel and secret in one question, run each command on the base commit, re-read the source issues, and state a prototype&#x27;s measured growth as the budget (hxd-i3om).
+2. Developers commit locally; the phase lead pushes once at the freeze and writes the changelog then. This ruling exists but is not in the assignment text yet; phase ad&#x27;s evidence is added to it (hxd-phase-j.3).
+3. Fix the report tool so that it counts fixed and declined findings (hxd-9njr).
+4. Supply text that must be copied exactly as a file with its SHA-256, never in a comment; no bead needed.</dd>
+    <dt>Cancelled beads</dt><dd><ul></ul></dd>
+    <dt>Process-improvement beads</dt><dd>hxd-i3om, hxd-phase-j.3, hxd-9njr (/Users/randlee/github/hexide-bd)</dd>
+  </dl>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

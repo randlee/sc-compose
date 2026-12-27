@@ -5,10 +5,10 @@
 
 use sc_sha::{
     CanonicalSource as CoreCanonicalSource, CanonicalSourceError, CanonicalSourceUrl,
-    CanonicalTemplatePath, CompositionError, HashInput, ManifestSchemaError, ManifestSchemaVersion,
-    ResolvedIncludeEdge as CoreResolvedIncludeEdge,
+    CanonicalTemplatePath, CompositionError, HashInput, ItemSha256, ManifestSchemaError,
+    ManifestSchemaVersion, ResolvedIncludeEdge as CoreResolvedIncludeEdge,
     ResolvedTemplateManifest as CoreResolvedTemplateManifest,
-    ResolvedTemplateNode as CoreResolvedTemplateNode, ShaError, TemplateSha256,
+    ResolvedTemplateNode as CoreResolvedTemplateNode, SetTotal, ShaError, TemplateSha256,
     calculate_composition_hash as calculate_core_composition_hash,
     calculate_hash as calculate_core_hash,
 };
@@ -22,8 +22,10 @@ use uniffi as _;
 )]
 mod scaffolding {
     use super::{
-        CanonicalSource, CompositionHash, ResolvedIncludeEdge, ResolvedTemplateManifest,
-        ResolvedTemplateNode, ScShaError, TemplateHash, calculate_composition_hash, calculate_hash,
+        CanonicalSource, CompositionHash, ItemHash, ResolvedIncludeEdge, ResolvedTemplateManifest,
+        ResolvedTemplateNode, ScShaError, SetHash, TemplateHash, add_to_set_total,
+        calculate_composition_hash, calculate_hash, calculate_item_hash, calculate_set_hash,
+        empty_set_total, remove_from_set_total,
     };
     include!("sc_sha_go.uniffi.rs");
 }
@@ -49,6 +51,20 @@ pub struct TemplateHash {
 /// Resolved composition identity.
 #[derive(Debug)]
 pub struct CompositionHash {
+    /// Lowercase SHA-256 hexadecimal digest.
+    pub sha256: String,
+}
+
+/// Identity of one set item.
+#[derive(Debug)]
+pub struct ItemHash {
+    /// Lowercase SHA-256 hexadecimal digest.
+    pub sha256: String,
+}
+
+/// Order-independent identity of a set.
+#[derive(Debug)]
+pub struct SetHash {
     /// Lowercase SHA-256 hexadecimal digest.
     pub sha256: String,
 }
@@ -229,6 +245,83 @@ pub fn calculate_composition_hash(
     let result = calculate_core_composition_hash(&manifest).map_err(composition_error)?;
     Ok(CompositionHash {
         sha256: result.to_hex(),
+    })
+}
+
+fn borrowed(fields: &[Vec<u8>]) -> Vec<&[u8]> {
+    fields.iter().map(Vec::as_slice).collect()
+}
+
+fn core_total(total: Vec<u8>) -> Result<SetTotal, ScShaError> {
+    <[u8; 32]>::try_from(total)
+        .map(SetTotal::from_bytes)
+        .map_err(|total| ScShaError::InvalidDigest {
+            code: ShaError::InvalidDigestHex.code().to_owned(),
+            message: format!("set total must be exactly 32 bytes, not {}", total.len()),
+        })
+}
+
+/// Hash one set item from its fields, exactly as given.
+#[must_use]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the UniFFI UDL generates an owned ABI contract"
+)]
+pub fn calculate_item_hash(fields: Vec<Vec<u8>>) -> ItemHash {
+    ItemHash {
+        sha256: sc_sha::calculate_item_hash(&borrowed(&fields)).to_hex(),
+    }
+}
+
+/// The total of a set without items.
+#[must_use]
+pub fn empty_set_total() -> Vec<u8> {
+    SetTotal::empty().as_bytes().to_vec()
+}
+
+/// Add one item to a total.
+///
+/// # Errors
+///
+/// Returns [`ScShaError::InvalidDigest`] when either value is malformed.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the UniFFI UDL generates an owned ABI contract"
+)]
+pub fn add_to_set_total(total: Vec<u8>, item_sha256: String) -> Result<Vec<u8>, ScShaError> {
+    let mut total = core_total(total)?;
+    total.add(&ItemSha256::from_hex(&item_sha256).map_err(sha_error)?);
+    Ok(total.as_bytes().to_vec())
+}
+
+/// Remove one item from a total.
+///
+/// # Errors
+///
+/// Returns [`ScShaError::InvalidDigest`] when either value is malformed.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the UniFFI UDL generates an owned ABI contract"
+)]
+pub fn remove_from_set_total(total: Vec<u8>, item_sha256: String) -> Result<Vec<u8>, ScShaError> {
+    let mut total = core_total(total)?;
+    total.remove(&ItemSha256::from_hex(&item_sha256).map_err(sha_error)?);
+    Ok(total.as_bytes().to_vec())
+}
+
+/// Hash header fields and a total into the identity of a set.
+///
+/// # Errors
+///
+/// Returns [`ScShaError::InvalidDigest`] when the total is not 32 bytes.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "the UniFFI UDL generates an owned ABI contract"
+)]
+pub fn calculate_set_hash(header: Vec<Vec<u8>>, total: Vec<u8>) -> Result<SetHash, ScShaError> {
+    let total = core_total(total)?;
+    Ok(SetHash {
+        sha256: sc_sha::calculate_set_hash(&borrowed(&header), &total).to_hex(),
     })
 }
 

@@ -1,0 +1,36 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ae-3.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ae",
+  "wave": "3",
+  "branch": "wave/phase-ae-3",
+  "base_commit": "40e5880536e79309821486ab75b67271961235f2",
+  "parent_branch": "integrate/phase-ae",
+  "trunk": "integrate/phase-ae",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "stage": "fix",
+    "module": "crates/sc-error",
+    "id": "brace_test",
+    "title": "Restore the test that both template readers agree",
+    "line_budget": 0,
+    "description": "Finding: the phase deleted crates/sc-error/tests/placeholders.rs, whose test const_and_runtime_placeholder_scanners_agree_on_fill_edge_cases checked that the two readers of a message template agree on brace edge cases. The remaining test values_survive_the_trip_through_the_shared_error covers simple templates only. Rand: a test may be removed only if a named test covers it. The code is correct; no behaviour changes. The replacement is written and tested on macOS (just lint, all sc-error tests, Rust 1.94.1). Merge it; do not write it again. SOURCE: branch scratch/phase-ae-brace-test at a252fb1d8f96cf97d2a699be1a662378e1e394b8, two commits on top of the wave base 40e5880536e79309821486ab75b67271961235f2. TASKS: (1) On wave/phase-ae-3 merge that commit (git merge --no-ff). There can be no conflict. (2) Read the diff; it must hold only the two changes below. (3) Commit locally; do not push. WHAT CHANGED: crates/sc-error/tests/errors_enum.rs: new test the_enum_and_the_shared_error_read_braces_the_same_way, ten templates with doubled, single and unclosed braces, names that are not placeholders, and non-ASCII text; the generated enum and the shared Error must both give the expected text. crates/sc-error/src/macros.rs: two documentation lines saying which code names are not allowed (ALL, CLASSES, CATALOG, SELF, SUPER, CRATE and the declared class names) and to use another name with a wire clause. PROOF THE TEST WORKS: with the doubled closing brace handling removed from the reader in sc-error-macros it fails; repeat that once, then restore the file. BUDGET: no production lines. REPORT: merge commit, the failing run, and each command with its exit code and counts.",
+    "paths": "crates/sc-error/tests/errors_enum.rs; crates/sc-error/src/macros.rs",
+    "commands": "cargo test --workspace; just lint; cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version"
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ae",
+ "ref": "wave3",
+ "relations": [],
+ "pour_authorization": "CreatePersistentBeads"
+}

@@ -1,0 +1,28 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "conservative",
+ "frozen_head": "087b2cca0924432ff133583606bbfd9eed4500e6",
+ "scope": [
+  "crates/sc-error/src/macros.rs",
+  "crates/sc-error/tests/errors_enum.rs",
+  "deleted crates/sc-error/tests/placeholders.rs (ea4071d9^)",
+  "delta 0cfdfc05..087b2cca (B-1 fix 67415018, test-only, +107): every case (a)-(f) verified covered; cargo test -p sc-error passes"
+ ],
+ "crates": [],
+ "net_line_delta": 149,
+ "findings": [
+  {
+   "id": "B-1",
+   "severity": "minor",
+   "file": "crates/sc-error/tests/errors_enum.rs",
+   "line": 94,
+   "evidence": "Deleted test covered placeholders_match rules: (a) a param used only in the hint still matches ok(\"{a}\", \"use {b}\", [a,b]); (b) a repeated placeholder counts as one param; (c) {{a}} alone is not a use of param a; (d) undeclared placeholder fails; (e) unused param fails; (f) exhaustive omission check over common::FILL_EDGE_CASES. New test the_enum_and_the_shared_error_read_braces_the_same_way has every hint as \"\" and only checks rendered message equality on valid rows.",
+   "rule": "Conservative: the replacement must cover what the deleted test covered, or another test must name the coverage.",
+   "fix": "(d),(e) covered by compile_fail doctests in tests/compile_fail.md. (a) hint-only use, (c) {{a}}-only row rejected as unused param, and (f) the omission sweep have no named replacement. Add one hint-only row and one compile_fail case for a {{a}}-only param, or record the owner's acceptance of the loss. The +2 in macros.rs is doc comment only; no weakened assertions; cargo test -p sc-error --test errors_enum 9 passed. RESOLVED at 087b2cca by 67415018 (delta re-review: 0 findings).",
+   "bead": "comp-phase-ae.15",
+   "location": "crates/sc-error/tests/errors_enum.rs:94",
+   "summary": "The replacement for the deleted placeholders.rs missed hint-only use, {{a}}-only rejection and the edge-case sweep; fixed by 67415018 at 087b2cca.",
+   "net_line_delta": 107
+  }
+ ]
+}

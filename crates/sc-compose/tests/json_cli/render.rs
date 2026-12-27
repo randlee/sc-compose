@@ -522,16 +522,8 @@ fn render_json_stdout_includes_body_matching_plain_render() {
     let value = parse_stdout(&json_output);
     assert_envelope(&value);
     let body = value["payload"]["body"].as_str().expect("JSON stdout body");
-    // JSON reports the logical stdout target, which includes plain-mode's
-    // trailing newline even though the JSON body itself does not.
-    assert_eq!(body.len() as u64 + 1, value["payload"]["bytes_written"]);
-    assert_eq!(
-        body.as_bytes(),
-        plain_output
-            .stdout
-            .strip_suffix(b"\n")
-            .expect("plain render transport newline")
-    );
+    assert_eq!(body.len() as u64, value["payload"]["bytes_written"]);
+    assert_eq!(body.as_bytes(), plain_output.stdout);
 }
 
 #[test]
@@ -608,7 +600,7 @@ fn render_dry_run_json_uses_diagnostic_envelope() {
         normalize_path_str(fs::canonicalize(root.join("template.md.j2")).unwrap())
     );
     assert_eq!(value["payload"]["would_change"], true);
-    assert_eq!(value["payload"]["rendered_preview"], "hello world");
+    assert_eq!(value["payload"]["rendered_preview"], "hello world\n");
 }
 
 #[test]
@@ -696,7 +688,7 @@ fn render_dry_run_json_reports_no_change_when_output_matches() {
         &root.join("template.md.j2"),
         "---\ndefaults:\n  name: world\n---\nhello {{ name }}\n",
     );
-    write_file(&output_path, "hello world");
+    write_file(&output_path, "hello world\n");
 
     let output = crate::support::ScComposeCommand::render_file(&root, "template.md.j2")
         .arg("--output")
@@ -980,7 +972,7 @@ fn render_json_reports_actual_bytes_written_for_output_file() {
         fs::metadata(&output_path).unwrap().len()
     );
     assert!(value["payload"].get("body").is_none());
-    assert_eq!(fs::read_to_string(output_path).unwrap(), "hello café");
+    assert_eq!(fs::read_to_string(output_path).unwrap(), "hello café\n");
 }
 
 #[test]

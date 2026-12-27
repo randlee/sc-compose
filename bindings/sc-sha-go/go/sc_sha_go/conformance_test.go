@@ -1,6 +1,7 @@
 package sc_sha_go_test
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,9 @@ import (
 )
 
 type vectors struct {
+	ItemCases        []itemCase        `json:"item_cases"`
+	TotalCases       []totalCase       `json:"total_cases"`
+	SetCases         []setCase         `json:"set_cases"`
 	HashCases        []hashCase        `json:"hash_cases"`
 	CompositionCases []compositionCase `json:"composition_cases"`
 }
@@ -181,6 +185,125 @@ func TestCalculateCompositionHashMatchesSharedVectors(t *testing.T) {
 			}
 			if code := stableErrorCode(t, err); code != *testCase.ErrorCode {
 				t.Fatalf("error code = %s, want %s", code, *testCase.ErrorCode)
+			}
+		})
+	}
+}
+
+type itemCase struct {
+	Name      string   `json:"name"`
+	FieldsHex []string `json:"fields_hex"`
+	SHA256    string   `json:"sha256"`
+}
+
+type totalCase struct {
+	Name      string      `json:"name"`
+	StartHex  string      `json:"start_hex"`
+	Steps     []totalStep `json:"steps"`
+	TotalHex  *string     `json:"total_hex"`
+	ErrorCode *string     `json:"error_code"`
+}
+
+type totalStep struct {
+	Op         string `json:"op"`
+	ItemSHA256 string `json:"item_sha256"`
+}
+
+type setCase struct {
+	Name      string   `json:"name"`
+	HeaderHex []string `json:"header_hex"`
+	TotalHex  string   `json:"total_hex"`
+	SHA256    *string  `json:"sha256"`
+	ErrorCode *string  `json:"error_code"`
+}
+
+func decodeHex(t *testing.T, value string) []byte {
+	t.Helper()
+	decoded, err := hex.DecodeString(value)
+	if err != nil {
+		t.Fatalf("decode vector bytes: %v", err)
+	}
+	return decoded
+}
+
+func fields(t *testing.T, values []string) [][]byte {
+	t.Helper()
+	decoded := make([][]byte, len(values))
+	for index, value := range values {
+		decoded[index] = decodeHex(t, value)
+	}
+	return decoded
+}
+
+func TestCalculateItemHashMatchesSharedVectors(t *testing.T) {
+	for _, testCase := range readVectors(t).ItemCases {
+		t.Run(testCase.Name, func(t *testing.T) {
+			actual := scsha.CalculateItemHash(fields(t, testCase.FieldsHex))
+			if actual.Sha256 != testCase.SHA256 {
+				t.Fatalf("digest = %s, want %s", actual.Sha256, testCase.SHA256)
+			}
+		})
+	}
+}
+
+func TestSetTotalsMatchSharedVectors(t *testing.T) {
+	if total := scsha.EmptySetTotal(); !bytes.Equal(total, make([]byte, 32)) {
+		t.Fatalf("empty total = %x, want 32 zero bytes", total)
+	}
+	for _, testCase := range readVectors(t).TotalCases {
+		t.Run(testCase.Name, func(t *testing.T) {
+			total := decodeHex(t, testCase.StartHex)
+			var err error
+			for _, step := range testCase.Steps {
+				switch step.Op {
+				case "add":
+					total, err = scsha.AddToSetTotal(total, step.ItemSHA256)
+				case "remove":
+					total, err = scsha.RemoveFromSetTotal(total, step.ItemSHA256)
+				default:
+					t.Fatalf("unknown vector operation %q", step.Op)
+				}
+				if err != nil {
+					break
+				}
+			}
+			if testCase.ErrorCode != nil {
+				if code := stableErrorCode(t, err); code != *testCase.ErrorCode {
+					t.Fatalf("error code = %s, want %s", code, *testCase.ErrorCode)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("update total: %v", err)
+			}
+			if testCase.TotalHex == nil {
+				t.Fatal("vector must define a total or error code")
+			}
+			if actual := hex.EncodeToString(total); actual != *testCase.TotalHex {
+				t.Fatalf("total = %s, want %s", actual, *testCase.TotalHex)
+			}
+		})
+	}
+}
+
+func TestCalculateSetHashMatchesSharedVectors(t *testing.T) {
+	for _, testCase := range readVectors(t).SetCases {
+		t.Run(testCase.Name, func(t *testing.T) {
+			actual, err := scsha.CalculateSetHash(fields(t, testCase.HeaderHex), decodeHex(t, testCase.TotalHex))
+			if testCase.ErrorCode != nil {
+				if code := stableErrorCode(t, err); code != *testCase.ErrorCode {
+					t.Fatalf("error code = %s, want %s", code, *testCase.ErrorCode)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("calculate set hash: %v", err)
+			}
+			if testCase.SHA256 == nil {
+				t.Fatal("vector must define a digest or error code")
+			}
+			if actual.Sha256 != *testCase.SHA256 {
+				t.Fatalf("digest = %s, want %s", actual.Sha256, *testCase.SHA256)
 			}
 		})
 	}

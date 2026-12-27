@@ -4,7 +4,7 @@ owner_crate_path = "sc_sha"
 name = "ScShaSharedLibrary"
 
 [public]
-facade = "calculate_hash,calculate_composition_hash"
+facade = "calculate_hash,calculate_composition_hash,calculate_item_hash,calculate_set_hash,SetTotal"
 
 [implementation]
 type = "shared_hash_library"
@@ -13,7 +13,7 @@ visibility = "public"
 constructor = "none"
 
 [composition]
-roots = ["calculate_hash", "calculate_composition_hash"]
+roots = ["calculate_hash", "calculate_composition_hash", "calculate_item_hash", "calculate_set_hash", "SetTotal"]
 
 [dependencies]
 allowed_dependents = ["sc-composer", "sc-sha-python", "sc-sha-go"]

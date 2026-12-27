@@ -740,6 +740,24 @@ mod presentation_tests {
     use std::path::Path;
 
     #[test]
+    fn only_the_revision_variant_of_a_graph_conflict_is_a_policy_error() {
+        let conflict = codes::beads_graph_conflict("id", "reason");
+        let changed = codes::beads_graph_plan_changed("reason", "changes");
+        assert_eq!(conflict.code().wire(), changed.code().wire());
+        assert!(!is_code(&conflict, POLICY_ERRORS));
+        assert!(is_code(&changed, POLICY_ERRORS));
+    }
+
+    #[test]
+    fn only_the_plan_variant_of_an_invalid_output_path_is_a_refusal_diagnostic() {
+        let output = codes::beads_output_path_invalid("path", "rule");
+        let plan = codes::beads_graph_plan_path_invalid("path", "rule");
+        assert_eq!(output.code().wire(), plan.code().wire());
+        assert!(crate::BeadDiagnostic::refused(&output).is_none());
+        assert!(crate::BeadDiagnostic::refused(&plan).is_some());
+    }
+
+    #[test]
     fn capture_failure_after_spawn_is_not_bd_unavailable() {
         struct FailedCapture;
         impl ProcessRunner for FailedCapture {

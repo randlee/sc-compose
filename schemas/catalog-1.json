@@ -64,7 +64,8 @@
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$"
         },
         "crate": {
           "type": "string"

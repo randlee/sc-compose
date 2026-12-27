@@ -1,4 +1,4 @@
 # Exact upstream kit revision installed into this repository (immutable).
 [sc-publish]
 repository = "https://github.com/randlee/sc-publish"
-revision = "5ab71358f79dba9cc1bfd4a79a7c74cd4e1f09db"
+revision = "1efe07b3b98c0726b2c1135c499b5e278b5a0b37"

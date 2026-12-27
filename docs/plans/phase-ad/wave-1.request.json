@@ -1,0 +1,46 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ad-1.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ad",
+  "wave": "1",
+  "branch": "wave/phase-ad-1",
+  "base_commit": "@BASE@",
+  "parent_branch": "integrate/phase-ad",
+  "trunk": "integrate/phase-ad",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "module": "crates/sc-error",
+    "id": "land_sc_error",
+    "title": "Land the finished sc-error 0.2 code and the latest stable Rust (#1303 to #1310)",
+    "line_budget": 0,
+    "description": "The code is written, tested and reviewed. Merge it; do not write it again. Owner, Rand, 2026-12-24: you can cherry pick or merge the scratch branch into the wave, you do not need to re-document something that is already verified. SOURCE: local branch scratch/phase-ad-sc-error at commit @SCRATCH@ in this repository, cut from develop at a665e42a (worktree sc-compose-worktrees/scratch/phase-ad-sc-error). TASKS: (1) In the worktree that has wave/phase-ad-1 checked out, run git merge --no-ff @SCRATCH@. The wave base differs from a665e42a only in plan and record files, so no conflict is expected; if there is one, stop and report it on this bead. (2) Prove nothing was lost or added: git diff @SCRATCH@ HEAD must list only docs/plans/phase-ad and the records changed by PR 1316. (3) Run the commands of this bead. The Python suites need the wheels installed and bd 1.3.4 on PATH. Run the real-bd suite once, on its own. (4) After the wave PR is pushed, read the Linux and Windows test logs in CI and record on this bead that the sc-error size and allocation tests ran and passed there; they have only run on macOS. If a check fails, fix a defect of this code here and say so on the bead; report anything else to the phase lead. RECORDS: ADR-0029 D10, ADR-0027 D7, requirements section 6. CONTRACT: docs/plans/phase-ad/design.md sections 4 to 10. REPORT: merge commit, result of task 2, each command with its exit code and counts, and the two CI log links.",
+    "paths": "the files changed by the source commit; no others",
+    "commands": "cargo test --workspace; just lint; cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version; python3 -m pytest bindings/python/tests; python3 -m pytest bindings/sc-composer-beads-python/tests; python3 -m pytest .github/scripts/tests; python3 -m pytest scripts/tests"
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ad",
+ "ref": "wave1",
+ "relations": [
+  {
+   "from": "step:wave_pr",
+   "to": "bead:comp-phase-ad.records",
+   "type": "blocks"
+  },
+  {
+   "from": "step:land_sc_error",
+   "to": "bead:comp-phase-ad.records",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

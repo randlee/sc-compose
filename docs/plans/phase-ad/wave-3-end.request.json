@@ -1,0 +1,65 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-end-ad-3.formula.toml",
+ "formula_name": "hexide-wave-end",
+ "compose_variables": {
+  "phase": "ad",
+  "wave": "3",
+  "branch": "wave/phase-ad-3",
+  "mode": "conservative",
+  "qa": "quality-mgr",
+  "reduce": [],
+  "base_commit": "4eec6de4c8894042ff502c7d4d3a9cfe1e7cf942",
+  "architect": "arch-comp",
+  "phase_lead": "team-lead",
+  "report_bead": "quality_wave_review",
+  "scope": [
+   "the files changed between the base commit and the head of wave/phase-ad-3"
+  ],
+  "hexide_root": "/Users/randlee/github/hexide",
+  "records_root": "/Users/randlee/github/sc-compose/docs",
+  "dev_beads": [
+   "comp-phase-ad.wave3-bare_cr_vector",
+   "comp-phase-ad.wave3-changelog_gaps"
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ad",
+ "ref": "wave3_end",
+ "relations": [
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:comp-phase-ad.wave3-bare_cr_vector",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:comp-phase-ad.wave3-changelog_gaps",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:comp-phase-ad.wave3-wave_pr",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:comp-phase-ad.wave3-bare_cr_vector",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:comp-phase-ad.wave3-changelog_gaps",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:comp-phase-ad.wave3-wave_pr",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

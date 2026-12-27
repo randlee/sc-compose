@@ -301,7 +301,7 @@ fn source_text(expected: &str, value: Yaml) -> Result<String, crate::ComposeErro
 /// The one shape error: `expected` names the key, `at` the offending value.
 fn parse_error(expected: &str, at: SourceLocation) -> crate::ComposeError {
     let cause = format!("{expected} at line {}, column {}", at.line, at.column);
-    frontmatter_error(FRONTMATTER_PARSE_MESSAGE, cause)
+    frontmatter_error(FRONTMATTER_PARSE_MESSAGE, cause, at)
 }
 
 pub(super) const FRONTMATTER_PARSE_MESSAGE: &str = "failed to parse YAML frontmatter";
@@ -310,8 +310,11 @@ pub(super) const FRONTMATTER_PARSE_MESSAGE: &str = "failed to parse YAML frontma
 pub(super) fn frontmatter_error(
     message: impl std::fmt::Display,
     source: impl Into<Box<dyn std::error::Error + Send + Sync>>,
+    at: SourceLocation,
 ) -> crate::ComposeError {
     crate::codes::err_config_parse(message)
+        .with_field("line", at.line)
+        .with_field("column", at.column)
         .with_source(source)
         .with_recovery_hint(crate::RecoveryHint::new(
             crate::RecoveryHintKind::ReviewConfiguration {

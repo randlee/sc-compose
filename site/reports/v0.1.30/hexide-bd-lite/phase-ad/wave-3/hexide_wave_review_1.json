@@ -1,0 +1,11 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "frozen_head": "b4319bc621e1b40a38710fd3620182f79c528ec5",
+  "scope": [
+    "git diff 4eec6de4..b4319bc6: bindings/sc-sha-go/testdata/conformance-v1.json (+7, bare CR item vector) and CHANGELOG.md (+11, 1.11.0 entries). No production code. Checked: (1) the new vector 'not-normalized-bare-cr' (fields_hex 610d620d0a63, sha256 a34d6cf0...d68b) is placed directly after not-normalized-crlf. I recomputed it outside the repo with the framing in crates/sc-sha/src/{set.rs,framing.rs} (domain 'sc-sha/item/v1', byte 1, u64 BE field count, u64 BE length-prefixed fields) and got the same digest. The same script reproduces the existing not-normalized-crlf digest. (2) CHANGELOG.md at the frozen head has SHA-256 e45ebda26be484719e034879bcbe88613d6c7b2766d3b3b430c0356141664c7b, which equals the architect's CHANGELOG.expected.md from the reopen comment. The diff only adds lines: the new 'Rendered output changes' subsection under Unreleased, 4 Added entries and 3 Fixed entries. It touches no released section and no existing Unreleased entry. Markdown formatting (backticks, '-' bullets, single-line entries) is restored. The symbols named in the entries (calculate_item_hash, SetTotal, calculate_set_hash, WARN_RENDER_ESCAPED_MARKUP, WARN_LINT_CDATA_*) exist in the source. Not reviewed: C# Package CI count (CI not available read-only); behavioural truth of CHANGELOG claims (architect-verified); builds and tests (no production code)."
+  ],
+  "crates": [],
+  "net_line_delta": 18,
+  "findings": []
+}

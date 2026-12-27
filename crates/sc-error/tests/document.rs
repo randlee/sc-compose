@@ -225,8 +225,8 @@ fn empty_hints_reports_only_the_empty_row() {
     mod codes {
         sc_error::error_codes! {
             classes { TEST }
-            ERR_EMPTY as err_empty() => TEST, Error, "empty", "";
-            ERR_GUIDED as err_guided() => TEST, Error, "guided", "correct the input";
+            ERR_EMPTY => TEST, Error, "empty", "";
+            ERR_GUIDED => TEST, Error, "guided", "correct the input";
         }
     }
     assert_eq!(sc_error::empty_hints(&[codes::ALL]), ["ERR_EMPTY"]);
@@ -265,6 +265,20 @@ fn full_failure_document_is_stable_and_keeps_each_marker_under_its_key() {
     }
 }
 
+/// Adapters compare this document, so a new key here changes their contract.
+#[cfg(feature = "conformance")]
+#[test]
+fn full_failure_has_exactly_these_details() {
+    let error = sc_error::conformance::full_failure();
+    let keys: Vec<_> = error.fields().details.iter().map(|(key, _)| *key).collect();
+    assert_eq!(
+        keys,
+        [
+            "null", "text", "int", "uint", "float", "bool", "list", "object", "probe"
+        ]
+    );
+}
+
 #[test]
 fn io_cause_document_with_and_without_os_error() {
     let with = Error::internal("x").with_source(std::io::Error::from_raw_os_error(2));
@@ -289,7 +303,7 @@ fn usize_max_renders_as_its_own_digits() {
 mod static_detail_rows {
     sc_error::error_codes! {
         classes { EXAMPLE }
-        EXAMPLE_STAGE as example_stage() => EXAMPLE, Error, "failure", "retry", details { stage: "validate", origin: "fixture" };
+        EXAMPLE_STAGE => EXAMPLE, Error, "failure", "retry", details { stage: "validate", origin: "fixture" };
     }
 }
 

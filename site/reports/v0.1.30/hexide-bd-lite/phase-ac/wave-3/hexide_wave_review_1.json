@@ -1,0 +1,37 @@
+{
+  "reviewer": "hexide-bd-reviewer (deployed by team-lead@sc-compose)",
+  "mode": "conservative",
+  "frozen_head": "7db5e8c149c3a99d404c8c220e1aa42ddde836a5",
+  "scope": [
+    "phase ac wave 3, a948e340..7db5e8c1"
+  ],
+  "crates": [],
+  "net_line_delta": 2,
+  "findings": [
+    {
+      "id": "B-1",
+      "severity": "important",
+      "file": "crates/sc-composer/src/template_lint.rs",
+      "line": "188-203",
+      "evidence": "body.find(\"]]>\") runs to end of source for every expression after an unclosed <![CDATA[",
+      "rule": "Unbounded work on untrusted input",
+      "fix": "find the closer once per section and cache its offset; add a long unclosed-CDATA test",
+      "bead": "comp-phase-ac.7"
+    }
+  ],
+  "area_verdicts": {
+    "markup_scan_da3a2b12": "PASS: linear, behaviour-identical",
+    "records_pr_1314": "PASS",
+    "cdata_lint_7db5e8c1": "PASS with B-1",
+    "docs_and_regenerated_reference": "PASS"
+  },
+  "lines_removable_by_crate": {
+    "sc-composer": 0,
+    "sc-compose": 0
+  },
+  "not_reviewed": [
+    "cargo runs and timing (read-only)",
+    "generated site pages and errors JSON text"
+  ],
+  "rh1_gate_edit_audit": "code count 94->96 and two class-table rows match the two new codes; no gate weakening"
+}

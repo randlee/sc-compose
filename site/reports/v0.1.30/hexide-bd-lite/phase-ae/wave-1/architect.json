@@ -1,0 +1,213 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-error-macros",
+    "crates/sc-error"
+  ],
+  "frozen_head": "0ad20f2f1dfc4df079fb890c8bcdf7d4fdddd69b",
+  "crates": [
+    {
+      "crate": "crates/sc-error-macros",
+      "lines": 878,
+      "limit": 1000
+    },
+    {
+      "crate": "crates/sc-error",
+      "lines": 1137,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ae.1",
+      "severity": "blocking",
+      "location": "crates/sc-error/src/macros.rs:133",
+      "summary": "of() reads enum fields by position only, so another version's reordered or extra parameters give wrong values",
+      "net_line_delta": 0,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.2",
+      "severity": "minor",
+      "location": "crates/sc-error/src/macros.rs:251",
+      "summary": "error_codes! doc says foreign class names pass; the parser and a compile_fail doctest reject them",
+      "net_line_delta": -1,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.3",
+      "severity": "important",
+      "location": "crates/sc-error-macros/src/parse.rs:291",
+      "summary": "Row mistakes still reach rustc: keyword or colliding names, leftover 'as ctor', repeated description/details",
+      "net_line_delta": 0,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.4",
+      "severity": "minor",
+      "location": "crates/sc-error-macros/src/emit.rs:168",
+      "summary": "Building one true/false token parses a template",
+      "net_line_delta": -7,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.5",
+      "severity": "minor",
+      "location": "crates/sc-error-macros/src/emit.rs:387",
+      "summary": "format() looks a parameter up through an Option that is always Some",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ae.6",
+      "severity": "minor",
+      "location": "crates/sc-error-macros/src/parse.rs:215",
+      "summary": "The unknown-name message is built twice",
+      "net_line_delta": -5,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.7",
+      "severity": "minor",
+      "location": "crates/sc-error-macros/src/emit.rs:9",
+      "summary": "fill() turns a template that does not parse into nothing",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ae.8",
+      "severity": "important",
+      "location": "crates/sc-error-macros/src/emit.rs:163",
+      "summary": "Keyword and colliding code names give errors away from the row",
+      "net_line_delta": 0,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "comp-phase-ae.9",
+      "severity": "minor",
+      "location": "crates/sc-error-macros/src/parse.rs:179",
+      "summary": "A # without an attribute group is not rejected by the parser",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ae.10",
+      "severity": "minor",
+      "location": "crates/sc-error/src/macros.rs:175",
+      "summary": "next_placeholder and is_name sit in the macro support module",
+      "net_line_delta": 0,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.11",
+      "severity": "minor",
+      "location": "crates/sc-error/src/macros.rs:119",
+      "summary": "__private::error only forwards to Error::new",
+      "net_line_delta": -4,
+      "outcome": "open: comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "id": "comp-phase-ae.12",
+      "severity": "minor",
+      "location": "crates/sc-error/src/check.rs:33",
+      "summary": "Is the run-time duplicate_wires check still required",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ae.13",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:1",
+      "summary": "sc-error may be over the line limit",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": -17,
+  "triage": [
+    {
+      "finding": "comp-phase-ae.1",
+      "call": "fix",
+      "reason": "Real defect against design rule 5: a reordered or added parameter gave wrong values. position() now also compares the parameter names in order",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.2",
+      "call": "fix",
+      "reason": "The sentence is wrong since the parser checks classes; deleted",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.3",
+      "call": "fix",
+      "reason": "Design rule 4 needs the error at the wrong token: code_name() rejects taken names, keywords get a raw constructor name, as and repeated clauses are named in the message",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.4",
+      "call": "fix",
+      "reason": "ident() builds the token directly; tested in scratch 0f1401bd",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.5",
+      "call": "declined",
+      "reason": "The Option is the return type of find(); the alternatives are an unwrap, which D11 forbids, or an index carried through Piece, which adds as much as it removes"
+    },
+    {
+      "finding": "comp-phase-ae.6",
+      "call": "fix",
+      "reason": "one helper, listed(), used by class() and template()",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.7",
+      "call": "declined",
+      "reason": "Every template is a constant and each is expanded by the sc-error tests, so a broken one fails the build of this crate; the input of users never reaches parse() there. proc_macro cannot run in a unit test of its own crate, so the proposed test cannot exist"
+    },
+    {
+      "finding": "comp-phase-ae.8",
+      "call": "duplicate",
+      "reason": "Same defect as comp-phase-ae.3 part (a)",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.9",
+      "call": "declined",
+      "reason": "Tried: rustc already reports it at the wrong token (expected one of ! or [, found foo), because the token keeps its position"
+    },
+    {
+      "finding": "comp-phase-ae.10",
+      "call": "fix",
+      "reason": "next_placeholder moves to fill.rs, is_name becomes same() in group.rs, both private to their only users",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.11",
+      "call": "fix",
+      "reason": "one function, error::error, exported through __private",
+      "fix_bead": "comp-phase-ae.wave2-review_fixes"
+    },
+    {
+      "finding": "comp-phase-ae.12",
+      "call": "declined",
+      "reason": "Required: ADR-0029 lines 163, 299 and 649 define it as the check over the tables of several crates, which one declaration cannot see"
+    },
+    {
+      "finding": "comp-phase-ae.13",
+      "call": "declined",
+      "reason": "Measured with sc-lint line-counts at 0ad20f2f: 1137 lines in 12 files, the largest 365; the gate passes (its limit of 1000 is per file) and Rand ruled on 2026-12-18 that sc-error is counted outside this repository (ADR-0029 line 47)"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [
+    {
+      "crate": "sc-error-macros and sc-error, bead comp-phase-ae.wave1-land_generator",
+      "from": 760,
+      "to": 775,
+      "reason": "The planned functions errors (94 lines) and row (85 lines) are over the lint limit; the ruled splits add lines"
+    }
+  ],
+  "summary": "Wave 1 delivers the generated error enums. The review found one real defect: of() read parameters by position, so an error made by another version of a library could give wrong values. Seven findings are fixed in one bead, one is a duplicate of those, and five are declined with a reason.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ae.1|fix|comp-phase-ae.wave2-review_fixes|Real defect against design rule 5: a reordered or added parameter gave wrong values. position() now also compares the parameter names in order|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.2|fix|comp-phase-ae.wave2-review_fixes|The sentence is wrong since the parser checks classes; deleted|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.3|fix|comp-phase-ae.wave2-review_fixes|Design rule 4 needs the error at the wrong token: code_name() rejects taken names, keywords get a raw constructor name, as and repeated clauses are named in the message|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.4|fix|comp-phase-ae.wave2-review_fixes|ident() builds the token directly; tested in scratch 0f1401bd|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.5|declined|-|The Option is the return type of find(); the alternatives are an unwrap, which D11 forbids, or an index carried through Piece, which adds as much as it removes|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.6|fix|comp-phase-ae.wave2-review_fixes|one helper, listed(), used by class() and template()|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.7|declined|-|Every template is a constant and each is expanded by the sc-error tests, so a broken one fails the build of this crate; the input of users never reaches parse() there. proc_macro cannot run in a unit test of its own crate, so the proposed test cannot exist|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.8|duplicate|comp-phase-ae.wave2-review_fixes|Same defect as comp-phase-ae.3 part (a)|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.9|declined|-|Tried: rustc already reports it at the wrong token (expected one of ! or [, found foo), because the token keeps its position|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.10|fix|comp-phase-ae.wave2-review_fixes|next_placeholder moves to fill.rs, is_name becomes same() in group.rs, both private to their only users|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.11|fix|comp-phase-ae.wave2-review_fixes|one function, error::error, exported through __private|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.12|declined|-|Required: ADR-0029 lines 163, 299 and 649 define it as the check over the tables of several crates, which one declaration cannot see|comp-phase-ae.wave1_end-hexide_wave_triage\ncomp-phase-ae.13|declined|-|Measured with sc-lint line-counts at 0ad20f2f: 1137 lines in 12 files, the largest 365; the gate passes (its limit of 1000 is per file) and Rand ruled on 2026-12-18 that sc-error is counted outside this repository (ADR-0029 line 47)|comp-phase-ae.wave1_end-hexide_wave_triage\n\nNet production lines: 774 against a budget of 775. No overrun. The budget was raised once, from 760, because the plan had functions longer than the lint limit and splitting them costs lines. The fix bead has a budget of 15; the tried fix measures +14.\nDesign questions from developers: 2, both planning misses of mine. I counted test lines in the budget reading, and I had run clippy but not just lint on the prototype.\nFindings: 13, with 7 fix calls and 1 fix bead, because they touch the same two crates and one tried commit fixes them all.\n\nEvidence for the fix commit 0f1401bd801eabaa10aba2456678ae17bb477a52: 2,381 workspace tests passed, just lint passed, and the workspace checks on Rust 1.94.1. All of this ran on macOS only, by the architect. The wave 2 review and CI must confirm it.\n\nWhat went wrong: the design said which version differences of() must tolerate, but the prototype tested only added and removed codes, not reordered parameters. Wave 2 adds those tests.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 0 | 50 | 0 | 4 |\n| sc-error-macros | 16 | 0 | 4 | 0 | 12 |"
+}

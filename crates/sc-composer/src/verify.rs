@@ -198,6 +198,7 @@ mod tests {
 
         assert!(result.clean);
         assert!(result.diff.is_none());
+        assert_eq!(result.rendered_text, "hello world\n");
     }
 
     #[test]
@@ -285,7 +286,7 @@ mod tests {
         assert!(!result.clean);
         assert_eq!(
             result.rendered_text,
-            "release nested templates for platform"
+            "release nested templates for platform\n"
         );
         let diff = result.diff.as_ref().unwrap();
         assert!(!result.clean);

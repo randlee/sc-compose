@@ -99,7 +99,7 @@ fn release_smoke_covers_render_pipeline_and_observability_health() {
     assert!(render.status.success());
     assert_eq!(
         fs::read_to_string(&output).unwrap(),
-        "Name: Casey\nTitle: Engineer\nMood: focused"
+        "Name: Casey\nTitle: Engineer\nMood: focused\n"
     );
     assert!(logs_root.join("logs").join("sc-compose.log.jsonl").exists());
 

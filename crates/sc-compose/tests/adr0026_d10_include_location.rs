@@ -351,3 +351,91 @@ fn conditional_include_rendered_bytes_are_unchanged() {
         );
     }
 }
+
+#[test]
+fn nested_frontmatter_diagnostics_share_the_leaf_file_line() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().canonicalize().unwrap();
+    let header = "---\nrequired_variables: []\n---\n";
+    write_file(
+        &root.join("root.json.j2"),
+        &format!("{header}@<middle.json.j2>\n"),
+    );
+    write_file(
+        &root.join("middle.json.j2"),
+        &format!("{header}@<leaf.json.j2>\n"),
+    );
+    for (command, fault, extra, code, column) in [
+        (
+            "validate",
+            "{{ missing }}",
+            vec!["--strict"],
+            "ERR_VAL_UNDECLARED_TOKEN",
+            Some(4),
+        ),
+        (
+            "render",
+            "{{ missing.field }}",
+            vec![],
+            "ERR_VAL_UNBOUND_VARIABLE",
+            Some(4),
+        ),
+        (
+            "render",
+            "{{ bad syntax }}",
+            vec![],
+            "ERR_RENDER_TEMPLATE",
+            None,
+        ),
+        (
+            "validate",
+            r#"{"value": "{{ value }}"}"#,
+            vec!["--lint"],
+            "ERR_JSON_MODE_CONTRACT",
+            None,
+        ),
+    ] {
+        write_file(
+            &root.join("leaf.json.j2"),
+            &format!("{header}é🙂\n{fault}\n"),
+        );
+        let output = sc_compose()
+            .args([command, "--root"])
+            .arg(&root)
+            .args(["--file", "root.json.j2", "--json"])
+            .args(extra)
+            .run();
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let diagnostic = document["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|diagnostic| diagnostic["code"] == code)
+            .unwrap_or_else(|| panic!("{document}"));
+        assert_eq!(diagnostic["severity"], "error", "{document}");
+        let location = if diagnostic["schema"] == "sc-error/1" {
+            &diagnostic["details"]["location"]
+        } else {
+            diagnostic
+        };
+        assert_eq!(
+            location["path"],
+            root.join("leaf.json.j2").display().to_string(),
+            "{document}"
+        );
+        assert_eq!(location["line"], 5, "{document}");
+        let include_chain = if diagnostic["schema"] == "sc-error/1" {
+            &diagnostic["details"]["include_chain"]
+        } else {
+            &diagnostic["include_chain"]
+        };
+        assert_eq!(
+            include_chain,
+            &chain(&root, &["root.json.j2", "middle.json.j2", "leaf.json.j2"])
+        );
+        if let Some(column) = column {
+            assert_eq!(location["column"], column, "{document}");
+        }
+    }
+}

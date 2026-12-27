@@ -151,6 +151,11 @@ confinement (ADR-0021).
 
 The workspace moves to Rust 1.98.1 (PR #1168) before the dependency is added.
 
+**Amended 2026-12-24 (Rand; phase ad).** The workspace declares 1.94.1 and CI checks that all its code compiles there.
+`sc-config` still declares 1.98.1, so Cargo refuses the crates that link it on an older toolchain and names `sc-config` as
+the reason; the library crates that do not link it build on 1.94.1. The CLI and wheels are released with the latest
+stable Rust.
+
 ## Consequences
 
 - CLAUDE.md gains a boundary rule for `sc-compose-config`, and rules 2, 3 and

@@ -1,0 +1,69 @@
+{
+ "reviewer": "arch-comp (hexide-bd-architect)",
+ "mode": "triage",
+ "scope": [
+  "phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340"
+ ],
+ "frozen_head": "a948e340bd53bc3298ff44a59c40acdce97ed056",
+ "crates": [],
+ "findings": [
+  {
+   "id": "comp-phase-ac.4",
+   "severity": "blocking",
+   "location": "crates/sc-composer/src/renderer.rs:305",
+   "summary": "contains_markup is quadratic",
+   "net_line_delta": 0,
+   "outcome": "fixed da3a2b12"
+  },
+  {
+   "id": "comp-phase-ac.5",
+   "severity": "minor",
+   "location": "docs/adrs/0026-fuzz-contract-decisions.md:186",
+   "summary": "D13 does not name the functions that drop the final newline",
+   "net_line_delta": 0,
+   "outcome": "open: records PR #1314"
+  },
+  {
+   "id": "comp-phase-ac.6",
+   "severity": "blocking",
+   "location": "site/cli/errors/index.html:1",
+   "summary": "generated CLI reference is stale",
+   "net_line_delta": 0,
+   "outcome": "fixed da3a2b12"
+  }
+ ],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "comp-phase-ac.4",
+   "call": "fix",
+   "fix_bead": "comp-phase-ac.wave3-fix_markup_scan",
+   "reason": "renderer.rs:305 measured: 1,000,000 '&' renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass"
+  },
+  {
+   "finding": "comp-phase-ac.5",
+   "call": "decision",
+   "fix_bead": "",
+   "reason": "ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions"
+  },
+  {
+   "finding": "comp-phase-ac.6",
+   "call": "fix",
+   "fix_bead": "comp-phase-ac.wave3-fix_markup_scan",
+   "reason": "manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "wave_rows": [
+  {
+   "wave": 2,
+   "net_vs_budget": "one_location -33 against -25; issue_607 +141 against 140; total +108 against 115"
+  },
+  {
+   "wave": 2,
+   "dev_design_questions": "not counted reliably; at least 4 from comp and comps, all caused by gaps in my briefs (JSON column, error-code registry, count 93 to 94, pass suffix)"
+  }
+ ],
+ "summary": "finding|call|fix bead|reason\ncomp-phase-ac.4|fix|comp-phase-ac.wave3-fix_markup_scan|renderer.rs:305 measured: 1,000,000 '&' renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass\ncomp-phase-ac.5|decision|-|ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions\ncomp-phase-ac.6|fix|comp-phase-ac.wave3-fix_markup_scan|manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py\nDecider: arch-comp, comp-phase-ac.wave2_end-hexide_wave_triage. Findings triaged 3, fix calls 2, distinct fix beads 1, findings per fix bead 2 (wave and phase wave-ends alike). No removal findings, so the removal table is empty. Critical evaluation: both landing blockers came from my issue_607 brief: it gave a quadratic scan as its design and left out the CLI reference step. My 20,000-item performance trial used many short values, not one long value, so it missed the defect. Wave 3 also carries comp-phase-ac.wave3-cdata_lint (FR-8b, approved by Rand 2026-12-24), which is new planned work and not a finding. Discrepancies: issue_607 ended 1 line over its budget of 140; accepted."
+}

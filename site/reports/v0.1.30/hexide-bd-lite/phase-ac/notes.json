@@ -1,0 +1,6 @@
+{
+ "scope": "Hot-fix phase: no intent.md or plan.toml, so there are no intent items or crate limits to report",
+ "delivered": "GitHub #1144, #1253, #240, #818, #169, #1228 and #607, plus the CDATA lint rule",
+ "wave 1": "Has no report of its own: waves 1 and 2 were reviewed together, in the wave 2 report",
+ "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (Rand, 2026-12-24)"
+}

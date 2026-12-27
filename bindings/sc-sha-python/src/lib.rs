@@ -1,13 +1,14 @@
-//! Thin Python adapter for the two published `sc-sha` operations.
+//! Thin Python adapter for the published `sc-sha` operations.
 
 use pyo3::exceptions::PyException;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyBytes, PyDict, PyList, PyType};
+use pyo3::types::{PyBytes, PyDict, PyList, PySequence, PyType};
 use sc_sha::{
     CanonicalSource, CanonicalSourceUrl, CanonicalTemplatePath, CompositionError, HashInput,
-    ManifestSchemaError, ManifestSchemaVersion, ResolvedIncludeEdge, ResolvedTemplateManifest,
-    ResolvedTemplateNode, TemplateSha256, calculate_composition_hash, calculate_hash,
+    ItemSha256, ManifestSchemaError, ManifestSchemaVersion, ResolvedIncludeEdge,
+    ResolvedTemplateManifest, ResolvedTemplateNode, SetTotal, ShaError, TemplateSha256,
+    calculate_composition_hash, calculate_hash, calculate_item_hash, calculate_set_hash,
 };
 
 const SC_SHA_ERROR_HELPERS: &str = r"def _sc_sha_error_init(self, *args, **kwargs):
@@ -120,6 +121,60 @@ fn input_bytes<'py>(py: Python<'py>, input: &Bound<'py, PyAny>) -> PyResult<Vec<
         )
     })?;
     Ok(bytes.as_bytes().to_vec())
+}
+
+fn input_byte_sequence<'py>(
+    py: Python<'py>,
+    input: &Bound<'py, PyAny>,
+    name: &str,
+) -> PyResult<Vec<Bound<'py, PyBytes>>> {
+    let sequence = input.cast::<PySequence>().map_err(|_error| {
+        error(
+            py,
+            "SC_SHA_INVALID_INPUT",
+            format!("{name} must be a sequence of bytes"),
+        )
+    })?;
+    let len = sequence.len()?;
+    let mut fields = Vec::with_capacity(len);
+    for index in 0..len {
+        let value = sequence.get_item(index)?;
+        let bytes = value.cast_into::<PyBytes>().map_err(|_error| {
+            error(
+                py,
+                "SC_SHA_INVALID_INPUT",
+                format!("{name}[{index}] must be bytes"),
+            )
+        })?;
+        fields.push(bytes);
+    }
+    Ok(fields)
+}
+
+fn set_total_from_bytes(py: Python<'_>, input: &Bound<'_, PyAny>) -> PyResult<SetTotal> {
+    let bytes = input
+        .cast::<PyBytes>()
+        .map_err(|_error| error(py, "SC_SHA_INVALID_INPUT", "total must be bytes"))?;
+    let total: [u8; 32] = bytes.as_bytes().try_into().map_err(|_error| {
+        let error_kind = ShaError::InvalidDigestHex;
+        error(py, error_kind.code(), error_kind.to_string())
+    })?;
+    Ok(SetTotal::from_bytes(total))
+}
+
+fn item_sha256(py: Python<'_>, input: &Bound<'_, PyAny>) -> PyResult<ItemSha256> {
+    let value = input
+        .extract::<String>()
+        .map_err(|_error| error(py, "SC_SHA_INVALID_INPUT", "item_sha256 must be a string"))?;
+    ItemSha256::from_hex(&value)
+        .map_err(|error_kind| error(py, error_kind.code(), error_kind.to_string()))
+}
+
+fn hash_result<'py>(py: Python<'py>, kind: &str, sha256: String) -> PyResult<Bound<'py, PyDict>> {
+    let output = PyDict::new(py);
+    output.set_item("kind", kind)?;
+    output.set_item("sha256", sha256)?;
+    Ok(output)
 }
 
 fn string_field<'py>(py: Python<'py>, dict: &Bound<'py, PyDict>, name: &str) -> PyResult<String> {
@@ -305,10 +360,7 @@ fn calculate_hash_py<'py>(
         utf8_file_bytes: &bytes,
     })
     .map_err(|e| error(py, e.code(), e.to_string()))?;
-    let output = PyDict::new(py);
-    output.set_item("kind", "template")?;
-    output.set_item("sha256", result.template().to_hex())?;
-    Ok(output)
+    hash_result(py, "template", result.template().to_hex())
 }
 
 #[pyfunction]
@@ -321,10 +373,73 @@ fn calculate_composition_hash_py<'py>(
     let manifest = parse_manifest(py, &dict)?;
     let result = calculate_composition_hash(&manifest)
         .map_err(|e: CompositionError| error(py, e.code(), e.to_string()))?;
-    let output = PyDict::new(py);
-    output.set_item("kind", "composition")?;
-    output.set_item("sha256", result.to_hex())?;
-    Ok(output)
+    hash_result(py, "composition", result.to_hex())
+}
+
+#[pyfunction]
+#[pyo3(name = "calculate_item_hash")]
+fn calculate_item_hash_py<'py>(
+    py: Python<'py>,
+    fields: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let fields = input_byte_sequence(py, fields, "fields")?;
+    let fields = fields
+        .iter()
+        .map(pyo3::types::PyBytesMethods::as_bytes)
+        .collect::<Vec<_>>();
+    hash_result(py, "item", calculate_item_hash(&fields).to_hex())
+}
+
+#[pyfunction]
+#[pyo3(name = "empty_set_total")]
+fn empty_set_total_py(py: Python<'_>) -> Bound<'_, PyBytes> {
+    PyBytes::new(py, SetTotal::empty().as_bytes())
+}
+
+#[pyfunction]
+#[pyo3(name = "add_to_set_total")]
+fn add_to_set_total_py<'py>(
+    py: Python<'py>,
+    total: &Bound<'py, PyAny>,
+    item: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let mut total = set_total_from_bytes(py, total)?;
+    let item = item_sha256(py, item)?;
+    total.add(&item);
+    Ok(PyBytes::new(py, total.as_bytes()))
+}
+
+#[pyfunction]
+#[pyo3(name = "remove_from_set_total")]
+fn remove_from_set_total_py<'py>(
+    py: Python<'py>,
+    total: &Bound<'py, PyAny>,
+    item: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let mut total = set_total_from_bytes(py, total)?;
+    let item = item_sha256(py, item)?;
+    total.remove(&item);
+    Ok(PyBytes::new(py, total.as_bytes()))
+}
+
+/// Hash a set header and total into an order-independent set identity.
+///
+/// This identity is for honest data such as cache and storage keys; do not use it for security or
+/// where an untrusted party chooses the items.
+#[pyfunction]
+#[pyo3(name = "calculate_set_hash")]
+fn calculate_set_hash_py<'py>(
+    py: Python<'py>,
+    header: &Bound<'py, PyAny>,
+    total: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let header = input_byte_sequence(py, header, "header")?;
+    let header = header
+        .iter()
+        .map(pyo3::types::PyBytesMethods::as_bytes)
+        .collect::<Vec<_>>();
+    let total = set_total_from_bytes(py, total)?;
+    hash_result(py, "set", calculate_set_hash(&header, &total).to_hex())
 }
 
 #[pymodule]
@@ -333,6 +448,11 @@ fn native(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     register_error_type(py, module)?;
     module.add_function(wrap_pyfunction!(calculate_hash_py, module)?)?;
     module.add_function(wrap_pyfunction!(calculate_composition_hash_py, module)?)?;
+    module.add_function(wrap_pyfunction!(calculate_item_hash_py, module)?)?;
+    module.add_function(wrap_pyfunction!(empty_set_total_py, module)?)?;
+    module.add_function(wrap_pyfunction!(add_to_set_total_py, module)?)?;
+    module.add_function(wrap_pyfunction!(remove_from_set_total_py, module)?)?;
+    module.add_function(wrap_pyfunction!(calculate_set_hash_py, module)?)?;
     Ok(())
 }
 

@@ -755,6 +755,69 @@ mod tests {
         fs::remove_dir_all(root).expect("cleanup");
     }
 
+    fn assert_toml_formula_round_trips(source: &str, value: &str) {
+        let root = temporary_directory();
+        let template = root.join("example.formula.toml.j2");
+        let output = root.join("example.formula.toml");
+        fs::write(&template, source).expect("write template");
+        render_formula_with_options(
+            &template,
+            &output,
+            &Map::from_iter([(String::from("x"), json!(value))]),
+            &root,
+            &[],
+            false,
+            false,
+        )
+        .expect("render TOML formula");
+        let rendered = fs::read_to_string(&output).expect("read output");
+        let parsed: toml::Value = toml::from_str(&rendered)
+            .unwrap_or_else(|error| panic!("invalid TOML: {error}: {rendered}"));
+        assert_eq!(parsed["meta"]["name"].as_str(), Some(value));
+        assert_eq!(parsed["meta"]["kind"].as_str(), Some("plan"));
+        fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[test]
+    fn toml_block_capture_writes_a_table_once() {
+        assert_toml_formula_round_trips(
+            "{% set block %}[meta]\nname = \"{{{ x }}}\"\nkind = \"plan\"\n{% endset %}{{{ block }}}",
+            "plain value",
+        );
+    }
+
+    #[test]
+    fn toml_block_capture_escapes_hostile_values_once() {
+        assert_toml_formula_round_trips(
+            "{% set block %}[meta]\nname = \"{{{ x }}}\"\nkind = \"plan\"\n{% endset %}{{{ block }}}",
+            "has \"quotes\" and \\backslash\nwith a second line",
+        );
+    }
+
+    #[test]
+    fn toml_macro_result_writes_a_table_once() {
+        assert_toml_formula_round_trips(
+            "{% macro meta(x) %}[meta]\nname = \"{{{ x }}}\"\nkind = \"plan\"\n{% endmacro %}{{{ meta(x) }}}",
+            "has \"quotes\" and \\backslash\nwith a second line",
+        );
+    }
+
+    #[test]
+    fn toml_tojson_value_is_not_escaped_again() {
+        assert_toml_formula_round_trips(
+            "[meta]\nname = {{{ x | tojson }}}\nkind = \"plan\"\n",
+            "has \"quotes\" and \\backslash\nwith a second line",
+        );
+    }
+
+    #[test]
+    fn toml_safe_filter_preserves_a_complete_table() {
+        assert_toml_formula_round_trips(
+            "{{{ '[meta]\\nname = \"plain value\"\\nkind = \"plan\"\\n' | safe }}}",
+            "plain value",
+        );
+    }
+
     // FUZZ-4177-BOUNDARY-01 (adversarial fuzz campaign 20260817-1,
     // boundary-probe): regression coverage for preserving the distinct
     // cause-specific messages exposed by `RenderError::message()` instead of

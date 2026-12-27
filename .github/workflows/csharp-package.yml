@@ -1,0 +1,189 @@
+name: C# Package
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: false
+      candidate_sha:
+        type: string
+        required: false
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'crates/sc-sha/**'
+      - 'bindings/sc-sha-go/src/**'
+      - 'bindings/sc-sha-go/uniffi.toml'
+      - 'bindings/sc-sha-go/testdata/**'
+      - 'bindings/sc-sha-csharp/**'
+      - '.github/workflows/csharp-package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-latest, target: x86_64-pc-windows-msvc, library: sc_sha_go.dll }
+          - { rid: win-arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc, library: sc_sha_go.dll }
+          - { rid: linux-x64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu, library: libsc_sha_go.so }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, library: libsc_sha_go.so }
+          - { rid: osx-x64, runner: macos-15-intel, target: x86_64-apple-darwin, library: libsc_sha_go.dylib }
+          - { rid: osx-arm64, runner: macos-15, target: aarch64-apple-darwin, library: libsc_sha_go.dylib }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify candidate and version
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -n "$CANDIDATE_SHA" && "$(git rev-parse HEAD)" != "$CANDIDATE_SHA" ]]; then
+            echo 'Candidate SHA does not match checkout' >&2; exit 1
+          fi
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if [[ -n "$REQUESTED_VERSION" && "${REQUESTED_VERSION#v}" != "$version" ]]; then
+            echo 'Version does not match workspace' >&2; exit 1
+          fi
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.101.0
+          targets: ${{ matrix.target }}
+      - name: Install cargo-zigbuild
+        if: runner.os == 'Linux'
+        run: python -m pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
+      - name: Build native library
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            cargo zigbuild -p sc-sha-go --release --locked --target "${TARGET}.2.17"
+          else
+            if [[ "$RUNNER_OS" == Windows ]]; then export RUSTFLAGS='-C target-feature=+crt-static'; fi
+            cargo build -p sc-sha-go --release --locked --target "$TARGET"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scsha-native-${{ matrix.rid }}
+          path: target/${{ matrix.target }}/release/${{ matrix.library }}
+          if-no-files-found: error
+
+  pack:
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.101.0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: taiki-e/install-action@just
+      - uses: actions/cache@v4
+        id: bindgen-cache
+        with:
+          path: ~/.cargo/bin/uniffi-bindgen-cs
+          key: uniffi-bindgen-cs-v0.11.1-v0.31.0-linux-x64
+      - name: Install pinned C# generator
+        if: steps.bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag 'v0.11.1+v0.31.0' --locked
+      - run: just generate-sc-sha-csharp check
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scsha-native-*
+          path: native-artifacts
+      - name: Assemble and pack
+        shell: bash
+        run: |
+          for rid in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            case "$rid" in win-*) lib=sc_sha_go.dll;; linux-*) lib=libsc_sha_go.so;; osx-*) lib=libsc_sha_go.dylib;; esac
+            source="native-artifacts/scsha-native-$rid/$lib"
+            test -s "$source"
+            mkdir -p "bindings/sc-sha-csharp/runtimes/$rid/native"
+            cp "$source" "bindings/sc-sha-csharp/runtimes/$rid/native/$lib"
+          done
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          dotnet pack bindings/sc-sha-csharp/ScSha.csproj -c Release -p:PackageVersion="$version" -o package
+          test "$(find package -name '*.nupkg' | wc -l)" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scsha-nupkg
+          path: package/*.nupkg
+          if-no-files-found: error
+
+  vectors:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-latest }
+          - { rid: win-arm64, runner: windows-11-arm }
+          - { rid: linux-x64, runner: ubuntu-latest }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm }
+          - { rid: osx-x64, runner: macos-15-intel }
+          - { rid: osx-arm64, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: scsha-nupkg
+          path: package
+      - name: Configure package source and version
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          echo "SCSHA_VERSION=$version" >> "$GITHUB_ENV"
+          echo "NUGET_PACKAGES=$RUNNER_TEMP/scsha-nuget-cache" >> "$GITHUB_ENV"
+          cat > nuget.config <<CONFIG
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources><clear/><add key="local" value="package"/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources>
+            <packageSourceMapping><packageSource key="local"><package pattern="ScSha"/></packageSource><packageSource key="nuget.org"><package pattern="*"/></packageSource></packageSourceMapping>
+          </configuration>
+          CONFIG
+          python -c 'import glob,sys,zipfile; zipfile.ZipFile(glob.glob("package/*.nupkg")[0]).extractall(sys.argv[1])' unpacked
+      - name: Package vectors net10.0
+        run: dotnet run --project bindings/sc-sha-csharp/tests/Vectors.csproj -c Release -p:ScShaPackageVersion="$SCSHA_VERSION" -- bindings/sc-sha-go/testdata/conformance-v1.json
+      - name: Package vectors Native AOT
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          dotnet publish bindings/sc-sha-csharp/tests/Vectors.csproj -c Release -r "$RID" -p:ScShaPackageVersion="$SCSHA_VERSION" -p:PublishAot=true -o aot
+          if [[ "$RUNNER_OS" == Windows ]]; then ./aot/Vectors.exe bindings/sc-sha-go/testdata/conformance-v1.json; else ./aot/Vectors bindings/sc-sha-go/testdata/conformance-v1.json; fi
+      - name: Project vectors netstandard2.1 with packaged native library
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          native_dir="$(pwd)/unpacked/runtimes/$RID/native"
+          case "$RUNNER_OS" in
+            Windows) export PATH="$native_dir:$PATH" ;;
+            Linux) export LD_LIBRARY_PATH="$native_dir" ;;
+            macOS) export DYLD_LIBRARY_PATH="$native_dir" ;;
+          esac
+          dotnet run --project bindings/sc-sha-csharp/tests/Vectors.csproj -c Release -p:LibraryFramework=netstandard2.1 -- bindings/sc-sha-go/testdata/conformance-v1.json

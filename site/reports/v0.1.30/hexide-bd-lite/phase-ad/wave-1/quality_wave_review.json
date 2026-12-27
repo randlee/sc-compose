@@ -1,0 +1,11 @@
+{
+  "reviewer": "quality-mgr@sc-compose",
+  "mode": "aggressive",
+  "frozen_head": "06d0d30cd73612512710b5e9241b019b640454c5",
+  "scope": [
+    "crates/sc-error, crates/sc-composer, crates/sc-composer-beads, crates/sc-compose, crates/sc-sha, .github/workflows, release, schemas, docs/errors, 8f1be22d..06d0d30c"
+  ],
+  "crates": [],
+  "net_line_delta": 0,
+  "findings": []
+}

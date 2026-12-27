@@ -22,5 +22,4 @@ pub(crate) const CLASS_EXIT: &[(sc_error::Class, i32)] = &[
         VALIDATION_OR_RENDER_FAIL,
     ),
     (sc_composer_beads::codes::ADAPTER, VALIDATION_OR_RENDER_FAIL),
-    (sc_compose_config::codes::NOTICE, SUCCESS),
 ];

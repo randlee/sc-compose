@@ -1,0 +1,102 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-error"
+  ],
+  "frozen_head": "06d0d30cd73612512710b5e9241b019b640454c5",
+  "crates": [
+    {
+      "crate": "sc-error",
+      "lines": 1266,
+      "limit": 1266
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ad.2",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:351",
+      "summary": "Cause::Error in fields() carries the inner error both as fields and as its document",
+      "net_line_delta": -4,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.3",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:375",
+      "summary": "A row with an empty hint adds an empty entry to hints",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.4",
+      "severity": "minor",
+      "location": "crates/sc-error/src/error.rs:287",
+      "summary": "with_source and with_message panic in debug builds on runtime data and do not document it",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "comp-phase-ad.5",
+      "severity": "minor",
+      "location": "crates/sc-error/src/group.rs:9",
+      "summary": "Three const loops compare a name with a list",
+      "net_line_delta": -12,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.6",
+      "severity": "minor",
+      "location": "crates/sc-composer-beads/src/error.rs:188",
+      "summary": "Codes have wire equality and row identity",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.7",
+      "severity": "minor",
+      "location": "crates/sc-error/src/fill.rs:27",
+      "summary": "fill binds by first appearance and Error binds by parameter name",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "triage": [
+    {
+      "finding": "comp-phase-ad.2",
+      "call": "declined",
+      "reason": "document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines."
+    },
+    {
+      "finding": "comp-phase-ad.3",
+      "call": "declined",
+      "reason": "ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself."
+    },
+    {
+      "finding": "comp-phase-ad.4",
+      "call": "fix",
+      "reason": "Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.",
+      "fix_bead": "comp-phase-ad.wave2-document_debug_panic"
+    },
+    {
+      "finding": "comp-phase-ad.5",
+      "call": "declined",
+      "reason": "group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure."
+    },
+    {
+      "finding": "comp-phase-ad.6",
+      "call": "declined",
+      "reason": "Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it."
+    },
+    {
+      "finding": "comp-phase-ad.7",
+      "call": "declined",
+      "reason": "Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave."
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "net_line_delta": -16,
+  "summary": "Wave 1 landed the approved sc-error 0.2 design in one merge of the verified prototype. CI was green 20 of 20 at the frozen head. The review found 6 minor points and QA found none. One gives a fix: document an existing debug-only panic. Five are settled by accepted records or tests.\nSize: sc-error has 1266 production lines by the reviewer's count. No per-crate budget exists (sc-lint.toml sets 1000 as one general value), so the limit shown equals the count and there is no overage to rule on. My own count, non-blank and non-comment lines, gives sc-error 928 before and 1282 after, all crates together +371.\nRemoval findings: F1, F3 and F4 estimated 25 lines; 0 landed, 25 kept.\nDesign questions from developers during the wave: 0 seen by me.\n\nfinding|call|fix bead|reason\nF1 comp-phase-ad.2|declined|-|document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.\nF2 comp-phase-ad.3|declined|-|ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.\nF3 comp-phase-ad.4|fix|comp-phase-ad.wave2-document_debug_panic|Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.\nF4 comp-phase-ad.5|declined|-|group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.\nF5 comp-phase-ad.6|declined|-|Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.\nF6 comp-phase-ad.7|declined|-|Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave."
+}

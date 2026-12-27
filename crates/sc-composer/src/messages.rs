@@ -1,6 +1,7 @@
 //! Data-only constants: error and diagnostic message templates. `{name}`
 //! placeholders are filled by `sc_error::fill`.
 
+pub(crate) const FILE_INCLUDE_HINT: &str = "To include a file, put @<path> on its own line; a Jinja include finds only templates supplied in memory.";
 pub(crate) const EXPECTED_RENDER_CONTEXTS: &str =
     "expected {parsed} render contexts for {parsed2} passes, got {contexts}";
 pub(crate) const RENDER_CONTEXT_PASS: &str =

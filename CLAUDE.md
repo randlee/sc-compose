@@ -61,7 +61,9 @@ This repo is intentionally independent from ATM. Do not introduce
     may depend on `sc-sha` plus its approved pinned UniFFI generation/runtime
     dependencies; it must not depend on `sc-compose`, `sc-composer`, ATM code,
     filesystem/resolver policy, or another adapter. `sc-sha` must not depend
-    on it. See [ADR-0018](./docs/adrs/0018-sc-sha-hash-ownership.md) and
+    on it. Its interface file and native library also serve
+    `bindings/sc-sha-csharp`, which is generated C# with no Rust crate and no
+    package dependencies. See [ADR-0018](./docs/adrs/0018-sc-sha-hash-ownership.md) and
     [ADR-0020](./docs/adrs/0020-generated-go-binding-strategy.md).
 11. `sc-composer-beads` is the host-neutral Beads formula-composition library.
     It may depend only on `sc-error`, `sc-composer`, workspace serde/error dependencies,
@@ -93,10 +95,12 @@ This repo is intentionally independent from ATM. Do not introduce
     dependencies. It must not depend on `sc-compose`, a foreign-language
     adapter, or ATM code. It may be depended on by `sc-compose` and `bindings/python`.
 17. `sc-error` (planned; phase aa) is the shared error value: `Error`, `Code`,
-    `Class`, `Severity`, `fill` and the `error_codes!` macro. It has no
-    dependencies and names nothing from sc-compose or ATM. Any crate may
-    depend on it. It moves to the sc-observability repository as its own
-    crate when `Logger::log_error` is built there. See
+    `Class`, `Severity`, `fill` and the `error_codes!` macro. It depends only
+    on `sc-error-macros` (phase ae), the generator behind that macro, which has
+    no dependencies; no other crate depends on `sc-error-macros`. Both name
+    nothing from sc-compose or ATM. Any crate may depend on `sc-error`. They
+    move to the sc-observability repository as their own crates when
+    `Logger::log_error` is built there. See
     [ADR-0029](./docs/adrs/0029-one-error-value-per-library.md).
 
 ## Team Communication

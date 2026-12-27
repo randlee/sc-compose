@@ -1,0 +1,321 @@
+{
+ "phase": "ac",
+ "pr": {
+  "url": "1312",
+  "number": "1312"
+ },
+ "base": "c34ef15dd3c4dd167cf778acb4f52ea65264c9d3",
+ "final": "a3cc82791ac7bf6cc3bb0dfb0b8c25195eee623e",
+ "start": "2026-12-24 19:12 UTC",
+ "end": "2026-12-24 22:25 UTC",
+ "wall_h": 3.2,
+ "headline": {
+  "prod_base": 33125,
+  "prod_final": 33329,
+  "prod_delta": 204,
+  "dev_hours": 1.7,
+  "findings": 4,
+  "fixed": 0,
+  "fix_beads": 0
+ },
+ "deliverables": [],
+ "notes": {
+  "scope": "Hot-fix phase: no intent.md or plan.toml, so there are no intent items or crate limits to report",
+  "delivered": "GitHub #1144, #1253, #240, #818, #169, #1228 and #607, plus the CDATA lint rule",
+  "wave 1": "Has no report of its own: waves 1 and 2 were reviewed together, in the wave 2 report",
+  "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (Rand, 2026-12-24)"
+ },
+ "agents": [
+  {
+   "agent": "comps",
+   "dev_h": 0.9
+  },
+  {
+   "agent": "comp",
+   "dev_h": 0.5
+  },
+  {
+   "agent": "compl",
+   "dev_h": 0.2
+  },
+  {
+   "agent": "arch-comp",
+   "dev_h": 0.1
+  },
+  {
+   "agent": "quality-mgr",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": "",
+   "sizes": [
+    2693,
+    2693,
+    2693,
+    2693,
+    2693,
+    2693
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose",
+   "limit": "",
+   "sizes": [
+    5112,
+    5109,
+    5117,
+    5117,
+    5117,
+    5117
+   ],
+   "delta": 5
+  },
+  {
+   "crate": "sc-compose-config",
+   "limit": "",
+   "sizes": [
+    695,
+    695,
+    695,
+    695,
+    695,
+    695
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "limit": "",
+   "sizes": [
+    576,
+    576,
+    576,
+    576,
+    576,
+    576
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "limit": "",
+   "sizes": [
+    2100,
+    2100,
+    2100,
+    2100,
+    2100,
+    2100
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer",
+   "limit": "",
+   "sizes": [
+    12646,
+    12671,
+    12759,
+    12841,
+    12845,
+    12845
+   ],
+   "delta": 199
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": "",
+   "sizes": [
+    6669,
+    6669,
+    6669,
+    6669,
+    6669,
+    6669
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": "",
+   "sizes": [
+    803,
+    803,
+    803,
+    803,
+    803,
+    803
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-error",
+   "limit": "",
+   "sizes": [
+    912,
+    912,
+    912,
+    912,
+    912,
+    912
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    340,
+    340,
+    340,
+    340,
+    340,
+    340
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    267,
+    267,
+    267,
+    267,
+    267,
+    267
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    312,
+    312,
+    312,
+    312,
+    312,
+    312
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  33125,
+  33147,
+  33243,
+  33325,
+  33329,
+  33329
+ ],
+ "growth": [
+  {
+   "crate": "python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose",
+   "delta": 5,
+   "top_growth": "comp-phase-ac.wave2-issue_607 (+8)",
+   "top_title": "#607 warn when a value's markup is escaped"
+  },
+  {
+   "crate": "sc-compose-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-packs",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-reports",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer",
+   "delta": 199,
+   "top_growth": "comp-phase-ac.wave2-issue_607 (+121), comp-phase-ac.wave3-cdata_lint (+82), comp-phase-ac.hotfix-issue_240 (+36)",
+   "top_title": "#607 warn when a value's markup is escaped"
+  },
+  {
+   "crate": "sc-composer-beads",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-go",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 3,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  },
+  {
+   "reviewer": "quality-mgr",
+   "findings": 1,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 1,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [],
+ "verify": {},
+ "caused": [],
+ "phase_report": "unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED\n  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)"
+}

@@ -1,0 +1,93 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "retrospective",
+ "scope": [
+  "1394ff7979f662f3b0e8d1c4aa381c87d644ed0d...e89c6fd1dcba34be2641cd30db3fb027815f8610"
+ ],
+ "frozen_head": "e89c6fd1dcba34be2641cd30db3fb027815f8610",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2693,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5103,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 695,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12840,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6686,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 803,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 1137,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error-macros",
+   "lines": 965,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 396,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 400,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 419,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase af fixed what a team found when it tried sc-error 0.2.0. The fault that blocked the release is gone: what the library writes and what the schema accepts now agree, and a test checks every way to build an error. The final review found one more fault, which is fixed too. The process was weaker than the result, mostly through my own mistakes.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | +73: sc-error 1135 to 1137, sc-error-macros 894 to 965. Budget 67 + 0 + 6 |\n| findings with a bead | 3: 2 fixed, 1 declined |\n| findings before the first wave | 8, all fixed in the scratch branch; they have no beads |\n| tests removed | 2, each with a named replacement |\n\nHow this was checked: a separate agent read the git history, beads and messages without my view, and I checked its main claims. It built and tested nothing. I also designed the change, wrote the fixes, triaged the findings and did the final review. QA then repeated the workspace tests and the proof for the last fix at e89c6fd1, and passed it.",
+ "retrospective": {
+  "went_sideways": "1. I said that compl had closed trial_fixes without evidence, and repeated it for the wave 2 bead. Both were wrong: the results were in bead comments, and `bd show --json` leaves comments out. compl repeated both proofs for nothing. The bead text and the wave 1 report are corrected.\n2. Development started at 21:58 UTC while a second review of the design was still running. That review found 8 more points, one of them blocking, so the commit to merge changed at 22:06 and the merge was made again. The hotfix_plan_finalize bead still names the old merge f02e7525, which is not on the branch.\n3. The findings audit closed 24 seconds before the final review filed comp-011en, so its result was out of date (hxd-q2ek).\n4. The code was ready early; most of the time went to reviews and CI. The plan pull request alone took 25 minutes, and two small follow-up fixes each got their own wave.",
+  "helped": "1. The change was complete and tested in a scratch branch first, so merging it was quick.\n2. Both new tests were run against the old schema and the old writer, and failed there. That proves they find the reported fault.\n3. Using sc-error from a separate crate with unusual names found the last fault. Five earlier checks had read or tested the code and missed it.",
+  "real_issues": "1. The writer and the schema were never compared (comp-phase-af.hotfix-trial_fixes). Phase ad had even declined a finding about an empty hint, which was the same fault.\n2. Names caused most of the other faults: a class, a parameter or a code with a name that the generated code also uses. The last one was `SLOT(slot)` with an enum (comp-011en), which was already in the version the team tried.\n3. The named cases are now committed tests. The one-off check of 688 name combinations and the separate crate with a renamed dependency are not.\n4. Still open: the reporting team has not accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial).",
+  "recommendations": "1. Read `bd comments` before saying that a bead has no evidence.\n2. Finish every design review before the pour.\n3. Run the findings audit after the final review (hxd-q2ek).\n4. For a change to the generator, test names that clash before the wave closes, from a separate crate.\n5. When a document has a schema, check every form the code can write, not one sample.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-q2ek"
+    ]
+   }
+  ],
+  "cancelled": []
+ }
+}

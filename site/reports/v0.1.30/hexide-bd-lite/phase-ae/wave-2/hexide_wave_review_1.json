@@ -1,0 +1,22 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "frozen_head": "d1e1997c7dc1e0b0dfb4f739fc2daf0981945661",
+  "scope": [
+    "CHANGELOG.md",
+    "crates/sc-error-macros/src/emit.rs",
+    "crates/sc-error-macros/src/parse.rs",
+    "crates/sc-error/src/conformance.rs",
+    "crates/sc-error/src/error.rs",
+    "crates/sc-error/src/fill.rs",
+    "crates/sc-error/src/group.rs",
+    "crates/sc-error/src/macros.rs",
+    "crates/sc-error/tests/compile_fail.md",
+    "crates/sc-error/tests/errors_enum.rs",
+    "crates: sc-error, sc-error-macros",
+    "net_line_delta 129 is raw across all files incl. tests/docs, not the production budget; nothing built or run"
+  ],
+  "crates": [],
+  "net_line_delta": 129,
+  "findings": []
+}

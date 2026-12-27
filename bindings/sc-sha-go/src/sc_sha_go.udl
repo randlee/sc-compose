@@ -4,6 +4,19 @@ namespace sc_sha_go {
 
   [Throws=ScShaError]
   CompositionHash calculate_composition_hash(ResolvedTemplateManifest manifest);
+
+  ItemHash calculate_item_hash(sequence<bytes> fields);
+
+  bytes empty_set_total();
+
+  [Throws=ScShaError]
+  bytes add_to_set_total(bytes total, string item_sha256);
+
+  [Throws=ScShaError]
+  bytes remove_from_set_total(bytes total, string item_sha256);
+
+  [Throws=ScShaError]
+  SetHash calculate_set_hash(sequence<bytes> header, bytes total);
 };
 
 dictionary TemplateHash {
@@ -11,6 +24,14 @@ dictionary TemplateHash {
 };
 
 dictionary CompositionHash {
+  string sha256;
+};
+
+dictionary ItemHash {
+  string sha256;
+};
+
+dictionary SetHash {
   string sha256;
 };
 

@@ -35,10 +35,7 @@ pub(super) fn finish_render(
     let warnings = &result.warnings;
     let resolved_path = &result.resolve_result.resolved_path;
     let rendered_text = checked.body();
-    let add_stdout_newline = !(result.resolved_files.len() > 1
-        && request.guidance_block.as_deref().is_none_or(str::is_empty)
-        && request.user_prompt.as_deref().is_none_or(str::is_empty)
-        && rendered_text.ends_with("\r\n"));
+    let add_stdout_newline = !rendered_text.ends_with('\n');
     let output_path = args.output_path();
     let output = prepare_render_output(
         request,
@@ -65,8 +62,13 @@ pub(super) fn finish_render(
         || {
             if args.dry_run {
                 emit_render_dry_run(resolved_path, rendered_text, &output, warnings)?;
-            } else if output_path.is_none() {
-                emit_stdout(&checked, add_stdout_newline)?;
+            } else {
+                if output_path.is_none() {
+                    emit_stdout(&checked, add_stdout_newline)?;
+                }
+                for warning in warnings {
+                    eprintln!("{}", diagnostic_text(warning));
+                }
             }
             Ok(())
         },
@@ -166,7 +168,7 @@ fn emit_render_dry_run(
         print_diagnostic_messages(warnings)?;
     }
     crate::checked_println!();
-    crate::checked_println!("{rendered_text}");
+    crate::checked_println!("{}", rendered_text.trim_end_matches(['\r', '\n']));
     Ok(())
 }
 

@@ -1,0 +1,103 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "retrospective",
+ "scope": [
+  "94752a49b1d285c7f8ca813d3a63c091911c4a31...41c05c86006bc87ab2192770cebe7799bfe8b753"
+ ],
+ "frozen_head": "41c05c86006bc87ab2192770cebe7799bfe8b753",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2693,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5103,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 695,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12840,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6686,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 803,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 1135,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error-macros",
+   "lines": 894,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 396,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 400,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 419,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase ae replaced the sc-error macro with a generator. Each error is declared once, mistakes in a declaration are compile errors, and the debug panic is gone. No code defect is known at the final head. The worst mistake was mine: I approved the phase although it had deleted a test that nothing fully replaced.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | 33,980 to 34,740: +760, against a budget of 790 |\n| findings | 16: 9 fixed, 1 duplicate, 5 declined, 1 settled by a rule in ADR-0029 D11 |\n| waves | 3; the third only restores a test |\n\nThe wave 1 and wave 2 reports say 774 and 788 added lines. Those counts are wrong; sc-lint gives 746 and 760.\n\nThe table at the top of `index.html` may show too few fixed findings. That is a tool defect (hxd-9njr).\n\nHow this was checked: a separate agent read the git history, beads and messages without seeing my view, and I checked its main claims at the source. I also designed the generator, wrote the fixes, triaged the findings and did the final review, so nobody independent checked this evaluation.",
+ "retrospective": {
+  "went_sideways": "1. Wave 1 deleted the test that both template readers agree. The remaining test covered simple templates only. The wave reviews, QA and my final review all missed it. I found it while checking this retrospective, after I had ruled that no wave 3 was needed (comp-phase-ae.14). My first replacement was incomplete too; the reviewer compared it case by case and found the gaps (comp-phase-ae.15).\n2. My prototype had not been through `just lint`. Function length rules then forced a split and the wave 1 budget rose from 760 to 775.\n3. My first fix for repeated clauses still accepted a second `details` block after an empty one. The developer found it.\n4. The findings audit and the fixes re-review were closed after 9 seconds each, and the phase review was closed, all with only the word Closed. I had to ask QA for the phase review result.\n5. About 43 minutes went to waiting for CI: 28 for the design pull request and 15 before landing. Extra pushes cancelled four runs.\n6. The shared bead database was slow. Recording the wave 1 findings took about 15 minutes, and a hook and an export timed out.\n7. I counted production lines by hand in two reports and got them wrong.",
+  "helped": "1. The design was built and tested in a scratch branch first. The developer landed wave 1 in 14 minutes.\n2. QA tested the generator with declarations from two versions and found the one serious defect.\n3. Using sc-error from a separate crate, with strict lints and on Rust 1.94.1, tested what a real user will see.",
+  "real_issues": "1. `of()` could return wrong values when another version declared the parameters in a different order (comp-phase-ae.1). Design rule 5 forbade this, but the prototype only tested a changed type.\n2. Names that are keywords or already taken gave compiler errors far from the row (comp-phase-ae.3). Design rule 4 forbade this; I had not tested it either.\n3. The generator's error messages are not covered by committed tests: the compile_fail cases pass on any compile failure.\n4. sc-error 0.2.0 accepts any later 0.2.x generator. An exact pin fails sc-lint, so ADR-0029 D11.1 sets a version rule until sc-lint accepts one (comp-22tvg).\n5. Still open outside this phase: the reporting team has not accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial).",
+  "recommendations": "1. Before a wave closes, list every deleted test with the named test that covers it. Rand's rule already says this; nobody did the comparison. I will do it at each triage; no new tool.\n2. Before the pour, test every rule in the design with a case that breaks it, and run `just lint` on the prototype (hxd-i3om).\n3. Review and audit beads close with their result: the revision, what was run and the counts (hxd-o5sj).\n4. Add tests for the text and position of the generator's compile errors (comp-r657h).\n5. Take line figures only from sc-lint.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-i3om",
+     "hxd-phase-j.3",
+     "hxd-9njr",
+     "hxd-o5sj"
+    ]
+   },
+   {
+    "repo": ".",
+    "ids": [
+     "comp-22tvg",
+     "comp-r657h"
+    ]
+   }
+  ],
+  "cancelled": []
+ }
+}

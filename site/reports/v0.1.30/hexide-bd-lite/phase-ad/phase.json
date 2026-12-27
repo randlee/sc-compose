@@ -1,0 +1,297 @@
+{
+ "phase": "ad",
+ "pr": {
+  "url": "https://github.com/randlee/sc-compose/pull/1330",
+  "number": "1330"
+ },
+ "base": "8f1be22d00344f554625c763e75192ff07029085",
+ "final": "1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9",
+ "start": "2026-12-25 00:17 UTC",
+ "end": "2026-12-25 07:14 UTC",
+ "wall_h": 6.9,
+ "headline": {
+  "prod_base": 33329,
+  "prod_final": 33980,
+  "prod_delta": 651,
+  "dev_hours": 4.9,
+  "findings": 10,
+  "fixed": 0,
+  "fix_beads": 2
+ },
+ "deliverables": [],
+ "notes": {
+  "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-ad/design.md and sc-sha-set-identity.md, so there are no intent items or crate limits to report",
+  "delivered": "GitHub #1303 to #1309 (sc-error 0.2) and #1320 (sc-sha set identity and the ScSha C# package). Release binaries build with Rust 1.101.0; libraries need 1.94.1",
+  "open": "#1310 stays open for 1.0 and for replies from atm-core, sc-runtime and sc-observability",
+  "release": "1.11.0 is not published: it waits for the reporting team to accept sc-error (bead comp-phase-ad.trial)",
+  "NuGet": "The first ScSha package is uploaded by hand by Rand",
+  "findings": "12 in the phase: 3 fixed, 9 declined, 0 open (from the beads). The generated findings table shows reviewer findings as neither fixed nor declined because of a tool defect, hxd-9njr"
+ },
+ "agents": [
+  {
+   "agent": "comp",
+   "dev_h": 4.1
+  },
+  {
+   "agent": "comps",
+   "dev_h": 0.4
+  },
+  {
+   "agent": "compl",
+   "dev_h": 0.4
+  },
+  {
+   "agent": "quality-mgr",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": "",
+   "sizes": [
+    2693,
+    2693,
+    2693,
+    2693,
+    2693
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose",
+   "limit": "",
+   "sizes": [
+    5117,
+    5113,
+    5113,
+    5113,
+    5113
+   ],
+   "delta": -4
+  },
+  {
+   "crate": "sc-compose-config",
+   "limit": "",
+   "sizes": [
+    695,
+    695,
+    695,
+    695,
+    695
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "limit": "",
+   "sizes": [
+    576,
+    576,
+    576,
+    576,
+    576
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "limit": "",
+   "sizes": [
+    2100,
+    2100,
+    2100,
+    2100,
+    2100
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer",
+   "limit": "",
+   "sizes": [
+    12845,
+    12845,
+    12845,
+    12845,
+    12845
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": "",
+   "sizes": [
+    6669,
+    6674,
+    6674,
+    6674,
+    6674
+   ],
+   "delta": 5
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": "",
+   "sizes": [
+    803,
+    803,
+    803,
+    803,
+    803
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-error",
+   "limit": "",
+   "sizes": [
+    912,
+    1266,
+    1266,
+    1266,
+    1266
+   ],
+   "delta": 354
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    340,
+    340,
+    396,
+    396,
+    396
+   ],
+   "delta": 56
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    267,
+    267,
+    400,
+    400,
+    400
+   ],
+   "delta": 133
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    312,
+    312,
+    419,
+    419,
+    419
+   ],
+   "delta": 107
+  }
+ ],
+ "totals": [
+  33329,
+  33684,
+  33980,
+  33980,
+  33980
+ ],
+ "growth": [
+  {
+   "crate": "python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose",
+   "delta": -4,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-packs",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-reports",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads",
+   "delta": 5,
+   "top_growth": "sc-error: tell a shares variant from its base with same_row (+5)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error",
+   "delta": 354,
+   "top_growth": "sc-error: compact error value, typed parameters and text id (+250), sc-error: error_group! matches a set of codes exhaustively (+94), sc-error: strategies guide and README, compiled as tests (+6)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha",
+   "delta": 56,
+   "top_growth": "Add set and item hashes to sc-sha, with a C# binding (proto (+56)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-go",
+   "delta": 133,
+   "top_growth": "Add set and item hashes to sc-sha, with a C# binding (proto (+133)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-python",
+   "delta": 107,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 10,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [],
+ "verify": {},
+ "caused": [],
+ "phase_report": "unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED\n  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)"
+}

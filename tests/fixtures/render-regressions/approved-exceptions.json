@@ -1,6 +1,20 @@
 {
   "exceptions": [
     {
+      "id": "ADR-0026-D13",
+      "decision": "Nonempty rendered output retains exactly one final line break of the expanded template's kind.",
+      "issue": "https://github.com/randlee/sc-compose/issues/1144",
+      "approval": {
+        "kind": "explicit-user",
+        "reference": "Rand: update ADR to keep newline, relayed by arch-comp",
+        "date": "2026-12-24"
+      },
+      "case": "tests/fixtures/render-regressions/v170",
+      "before": { "exit": 0, "code": null },
+      "after": { "exit": 0, "code": null },
+      "regression_test": "crates/sc-compose/tests/adr0026_d13_final_newline.rs::final_newline_follows_expanded_template_in_file_and_stdout"
+    },
+    {
       "id": "ADR-0026-D4",
       "decision": "render --output writes nothing to stdout in text mode",
       "issue": "https://github.com/randlee/sc-compose/issues/998",

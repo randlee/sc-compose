@@ -617,10 +617,17 @@ jobs:
       version: ${{ inputs.version }}
       candidate_sha: ${{ github.sha }}
 
+  consumer_workflow_csharp-package:
+    name: "C# package built and tested on six platforms"
+    uses: "./.github/workflows/csharp-package.yml"
+    with:
+      version: ${{ inputs.version }}
+      candidate_sha: ${{ github.sha }}
+
   consumer_workflows:
     name: Record consumer preflight workflow outcomes
     if: ${{ always() }}
-    needs: [consumer_workflow_install-matrix]
+    needs: [consumer_workflow_install-matrix, consumer_workflow_csharp-package]
     runs-on: ubuntu-latest
     steps:
       - name: Deny release unless every consumer preflight workflow succeeded

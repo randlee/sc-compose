@@ -1,0 +1,17 @@
+{
+ "reviewer": "quality-mgr@sc-compose",
+ "mode": "conservative",
+ "frozen_head": "087b2cca0924432ff133583606bbfd9eed4500e6",
+ "scope": [
+  "40e5880536e79309821486ab75b67271961235f2..087b2cca: two tests restoring coverage of the deleted placeholders.rs (brace edge cases read the same by the enum and the shared Error; every FILL_EDGE_CASES template has a row), two compile_fail blocks, one doc sentence in macros.rs. Test/doc only, no behaviour change. cargo test -p sc-error rc=0 (incl. all 21 compile_fail doctests). Not run: workspace tests, just lint, CI."
+ ],
+ "crates": [
+  {
+   "crate": "sc-error",
+   "lines": 1135,
+   "limit": 1000
+  }
+ ],
+ "net_line_delta": 0,
+ "findings": []
+}

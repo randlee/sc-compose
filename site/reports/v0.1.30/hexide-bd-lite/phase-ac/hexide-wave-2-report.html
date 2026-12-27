@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ac wave 2 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ac wave 2 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-2 hexide-bd-reviewer (deployed by team-lead@sc-compose)</a></th><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-2 quality-mgr@sc-compose</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-2 arch-comp (hexide-bd-architect)</a></th><td>3</td><td>2</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer (deployed by team-lead@sc-compose) <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer (deployed by team-lead@sc-compose)&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;a948e340bd53bc3298ff44a59c40acdce97ed056&quot;,&quot;scope&quot;:[&quot;phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[{&quot;id&quot;:&quot;B-1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;file&quot;:&quot;crates/sc-composer/src/renderer.rs&quot;,&quot;line&quot;:&quot;305-323&quot;,&quot;evidence&quot;:&quot;contains_markup scans forward to string end for each &amp; / &lt;x / &lt;/x with no terminator&quot;,&quot;rule&quot;:&quot;Hardening: bounded work on untrusted values&quot;,&quot;fix&quot;:&quot;single forward scan; tests with long &amp;&amp;&amp; and &lt;a&lt;a values&quot;,&quot;bead&quot;:&quot;comp-phase-ac.4&quot;},{&quot;id&quot;:&quot;A-1&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;file&quot;:&quot;docs/adrs/0026-fuzz-contract-decisions.md&quot;,&quot;line&quot;:&quot;D13&quot;,&quot;evidence&quot;:&quot;D13 says wheel text keeps final newline; standalone render_template does not (test_packs_parity.py:266)&quot;,&quot;rule&quot;:&quot;Record gap&quot;,&quot;fix&quot;:&quot;record the exemption in D13/FR-24.2 or apply D13&quot;,&quot;bead&quot;:&quot;comp-phase-ac.5&quot;}],&quot;area_verdicts&quot;:{&quot;D13&quot;:&quot;clean&quot;,&quot;#240&quot;:&quot;clean&quot;,&quot;#1228&quot;:&quot;clean&quot;,&quot;#1253&quot;:&quot;clean&quot;,&quot;#607&quot;:&quot;clean except B-1&quot;},&quot;lines_removable_by_crate&quot;:{&quot;sc-composer&quot;:0},&quot;not_reviewed&quot;:[&quot;builds and test runs (read-only)&quot;,&quot;README +38 lines&quot;],&quot;rh1_gate_edit_audit&quot;:&quot;no gate or test weakening found&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a948e340bd53bc3298ff44a59c40acdce97ed056</code> · scope phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340 · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">B-1</th><td>important</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">A-1</th><td>minor</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr@sc-compose <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr@sc-compose&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;a948e340bd53bc3298ff44a59c40acdce97ed056&quot;,&quot;scope&quot;:[&quot;phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a948e340bd53bc3298ff44a59c40acdce97ed056</code> · scope phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340 · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>arch-comp (hexide-bd-architect) <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;arch-comp (hexide-bd-architect)&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340&quot;],&quot;frozen_head&quot;:&quot;a948e340bd53bc3298ff44a59c40acdce97ed056&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ac.4&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-composer/src/renderer.rs:305&quot;,&quot;summary&quot;:&quot;contains_markup is quadratic&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed da3a2b12&quot;},{&quot;id&quot;:&quot;comp-phase-ac.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/adrs/0026-fuzz-contract-decisions.md:186&quot;,&quot;summary&quot;:&quot;D13 does not name the functions that drop the final newline&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open: records PR #1314&quot;},{&quot;id&quot;:&quot;comp-phase-ac.6&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;site/cli/errors/index.html:1&quot;,&quot;summary&quot;:&quot;generated CLI reference is stale&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed da3a2b12&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ac.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ac.wave3-fix_markup_scan&quot;,&quot;reason&quot;:&quot;renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass&quot;},{&quot;finding&quot;:&quot;comp-phase-ac.5&quot;,&quot;call&quot;:&quot;decision&quot;,&quot;fix_bead&quot;:&quot;&quot;,&quot;reason&quot;:&quot;ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions&quot;},{&quot;finding&quot;:&quot;comp-phase-ac.6&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ac.wave3-fix_markup_scan&quot;,&quot;reason&quot;:&quot;manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;wave_rows&quot;:[{&quot;wave&quot;:2,&quot;net_vs_budget&quot;:&quot;one_location -33 against -25; issue_607 +141 against 140; total +108 against 115&quot;},{&quot;wave&quot;:2,&quot;dev_design_questions&quot;:&quot;not counted reliably; at least 4 from comp and comps, all caused by gaps in my briefs (JSON column, error-code registry, count 93 to 94, pass suffix)&quot;}],&quot;summary&quot;:&quot;finding|call|fix bead|reason\ncomp-phase-ac.4|fix|comp-phase-ac.wave3-fix_markup_scan|renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass\ncomp-phase-ac.5|decision|-|ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions\ncomp-phase-ac.6|fix|comp-phase-ac.wave3-fix_markup_scan|manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py\nDecider: arch-comp, comp-phase-ac.wave2_end-hexide_wave_triage. Findings triaged 3, fix calls 2, distinct fix beads 1, findings per fix bead 2 (wave and phase wave-ends alike). No removal findings, so the removal table is empty. Critical evaluation: both landing blockers came from my issue_607 brief: it gave a quadratic scan as its design and left out the CLI reference step. My 20,000-item performance trial used many short values, not one long value, so it missed the defect. Wave 3 also carries comp-phase-ac.wave3-cdata_lint (FR-8b, approved by Rand 2026-12-24), which is new planned work and not a finding. Discrepancies: issue_607 ended 1 line over its budget of 140; accepted.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a948e340bd53bc3298ff44a59c40acdce97ed056</code> · scope phase ac waves 1-2 and hot-fix beads, c34ef15d..a948e340 · net line delta 0</p>
+  <p class="section-summary">finding|call|fix bead|reason
+comp-phase-ac.4|fix|comp-phase-ac.wave3-fix_markup_scan|renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass
+comp-phase-ac.5|decision|-|ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions
+comp-phase-ac.6|fix|comp-phase-ac.wave3-fix_markup_scan|manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py
+Decider: arch-comp, comp-phase-ac.wave2_end-hexide_wave_triage. Findings triaged 3, fix calls 2, distinct fix beads 1, findings per fix bead 2 (wave and phase wave-ends alike). No removal findings, so the removal table is empty. Critical evaluation: both landing blockers came from my issue_607 brief: it gave a quadratic scan as its design and left out the CLI reference step. My 20,000-item performance trial used many short values, not one long value, so it missed the defect. Wave 3 also carries comp-phase-ac.wave3-cdata_lint (FR-8b, approved by Rand 2026-12-24), which is new planned work and not a finding. Discrepancies: issue_607 ended 1 line over its budget of 140; accepted.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ac.4</th><td>blocking</td><td><code>crates/sc-composer/src/renderer.rs:305</code></td><td>contains_markup is quadratic</td><td>0</td><td>fixed da3a2b12</td></tr>
+      <tr><th scope="row">comp-phase-ac.5</th><td>minor</td><td><code>docs/adrs/0026-fuzz-contract-decisions.md:186</code></td><td>D13 does not name the functions that drop the final newline</td><td>0</td><td>open: records PR #1314</td></tr>
+      <tr><th scope="row">comp-phase-ac.6</th><td>blocking</td><td><code>site/cli/errors/index.html:1</code></td><td>generated CLI reference is stale</td><td>0</td><td>fixed da3a2b12</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ac.4</th><td>fix</td><td>comp-phase-ac.wave3-fix_markup_scan</td><td>renderer.rs:305 measured: 1,000,000 &#x27;&amp;&#x27; renders in 14.33 s, 0.01 s on 1.10.1; fixed by one linear pass</td></tr>
+      <tr><th scope="row">comp-phase-ac.5</th><td>decision</td><td></td><td>ADR-0026 D13 line 186: the code is right (existing render_template behaviour, pinned by test_packs_parity.py:266); records PR #1314 names the exceptions</td></tr>
+      <tr><th scope="row">comp-phase-ac.6</th><td>fix</td><td>comp-phase-ac.wave3-fix_markup_scan</td><td>manifest-validation (ubuntu) names 4 stale files; the issue_607 brief by arch-comp omitted generate_cli_reference.py</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

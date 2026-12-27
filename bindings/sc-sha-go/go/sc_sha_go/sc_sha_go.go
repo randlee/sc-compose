@@ -369,6 +369,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_sc_sha_go_checksum_func_add_to_set_total()
+		})
+		if checksum != 14740 {
+			// If this happens try cleaning and rebuilding your project
+			panic("sc_sha_go: uniffi_sc_sha_go_checksum_func_add_to_set_total: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_sc_sha_go_checksum_func_calculate_composition_hash()
 		})
 		if checksum != 45417 {
@@ -383,6 +392,42 @@ func uniffiCheckChecksums() {
 		if checksum != 50462 {
 			// If this happens try cleaning and rebuilding your project
 			panic("sc_sha_go: uniffi_sc_sha_go_checksum_func_calculate_hash: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_sc_sha_go_checksum_func_calculate_item_hash()
+		})
+		if checksum != 62677 {
+			// If this happens try cleaning and rebuilding your project
+			panic("sc_sha_go: uniffi_sc_sha_go_checksum_func_calculate_item_hash: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_sc_sha_go_checksum_func_calculate_set_hash()
+		})
+		if checksum != 16682 {
+			// If this happens try cleaning and rebuilding your project
+			panic("sc_sha_go: uniffi_sc_sha_go_checksum_func_calculate_set_hash: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_sc_sha_go_checksum_func_empty_set_total()
+		})
+		if checksum != 4383 {
+			// If this happens try cleaning and rebuilding your project
+			panic("sc_sha_go: uniffi_sc_sha_go_checksum_func_empty_set_total: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_sc_sha_go_checksum_func_remove_from_set_total()
+		})
+		if checksum != 2234 {
+			// If this happens try cleaning and rebuilding your project
+			panic("sc_sha_go: uniffi_sc_sha_go_checksum_func_remove_from_set_total: UniFFI API checksum mismatch")
 		}
 	}
 }
@@ -553,6 +598,46 @@ func (_ FfiDestroyerCompositionHash) Destroy(value CompositionHash) {
 	value.Destroy()
 }
 
+type ItemHash struct {
+	Sha256 string
+}
+
+func (r *ItemHash) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Sha256)
+}
+
+type FfiConverterItemHash struct{}
+
+var FfiConverterItemHashINSTANCE = FfiConverterItemHash{}
+
+func (c FfiConverterItemHash) Lift(rb RustBufferI) ItemHash {
+	return LiftFromRustBuffer[ItemHash](c, rb)
+}
+
+func (c FfiConverterItemHash) Read(reader io.Reader) ItemHash {
+	return ItemHash{
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterItemHash) Lower(value ItemHash) C.RustBuffer {
+	return LowerIntoRustBuffer[ItemHash](c, value)
+}
+
+func (c FfiConverterItemHash) LowerExternal(value ItemHash) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ItemHash](c, value))
+}
+
+func (c FfiConverterItemHash) Write(writer io.Writer, value ItemHash) {
+	FfiConverterStringINSTANCE.Write(writer, value.Sha256)
+}
+
+type FfiDestroyerItemHash struct{}
+
+func (_ FfiDestroyerItemHash) Destroy(value ItemHash) {
+	value.Destroy()
+}
+
 type ResolvedIncludeEdge struct {
 	Parent     CanonicalSource
 	Child      CanonicalSource
@@ -690,6 +775,46 @@ func (c FfiConverterResolvedTemplateNode) Write(writer io.Writer, value Resolved
 type FfiDestroyerResolvedTemplateNode struct{}
 
 func (_ FfiDestroyerResolvedTemplateNode) Destroy(value ResolvedTemplateNode) {
+	value.Destroy()
+}
+
+type SetHash struct {
+	Sha256 string
+}
+
+func (r *SetHash) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Sha256)
+}
+
+type FfiConverterSetHash struct{}
+
+var FfiConverterSetHashINSTANCE = FfiConverterSetHash{}
+
+func (c FfiConverterSetHash) Lift(rb RustBufferI) SetHash {
+	return LiftFromRustBuffer[SetHash](c, rb)
+}
+
+func (c FfiConverterSetHash) Read(reader io.Reader) SetHash {
+	return SetHash{
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterSetHash) Lower(value SetHash) C.RustBuffer {
+	return LowerIntoRustBuffer[SetHash](c, value)
+}
+
+func (c FfiConverterSetHash) LowerExternal(value SetHash) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[SetHash](c, value))
+}
+
+func (c FfiConverterSetHash) Write(writer io.Writer, value SetHash) {
+	FfiConverterStringINSTANCE.Write(writer, value.Sha256)
+}
+
+type FfiDestroyerSetHash struct{}
+
+func (_ FfiDestroyerSetHash) Destroy(value SetHash) {
 	value.Destroy()
 }
 
@@ -1200,6 +1325,53 @@ func (_ FfiDestroyerScShaError) Destroy(value *ScShaError) {
 	}
 }
 
+type FfiConverterSequenceBytes struct{}
+
+var FfiConverterSequenceBytesINSTANCE = FfiConverterSequenceBytes{}
+
+func (c FfiConverterSequenceBytes) Lift(rb RustBufferI) [][]byte {
+	return LiftFromRustBuffer[[][]byte](c, rb)
+}
+
+func (c FfiConverterSequenceBytes) Read(reader io.Reader) [][]byte {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([][]byte, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterBytesINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceBytes) Lower(value [][]byte) C.RustBuffer {
+	return LowerIntoRustBuffer[[][]byte](c, value)
+}
+
+func (c FfiConverterSequenceBytes) LowerExternal(value [][]byte) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[][]byte](c, value))
+}
+
+func (c FfiConverterSequenceBytes) Write(writer io.Writer, value [][]byte) {
+	if len(value) > math.MaxInt32 {
+		panic("[][]byte is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterBytesINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceBytes struct{}
+
+func (FfiDestroyerSequenceBytes) Destroy(sequence [][]byte) {
+	for _, value := range sequence {
+		FfiDestroyerBytes{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceResolvedIncludeEdge struct{}
 
 var FfiConverterSequenceResolvedIncludeEdgeINSTANCE = FfiConverterSequenceResolvedIncludeEdge{}
@@ -1294,6 +1466,20 @@ func (FfiDestroyerSequenceResolvedTemplateNode) Destroy(sequence []ResolvedTempl
 	}
 }
 
+func AddToSetTotal(total []byte, itemSha256 string) ([]byte, error) {
+	_uniffiRV, _uniffiErr := rustCallWithError[*ScShaError](FfiConverterScShaError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_sc_sha_go_fn_func_add_to_set_total(FfiConverterBytesINSTANCE.Lower(total), FfiConverterStringINSTANCE.Lower(itemSha256), _uniffiStatus),
+		}
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue []byte
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterBytesINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
 func CalculateCompositionHash(manifest ResolvedTemplateManifest) (CompositionHash, error) {
 	_uniffiRV, _uniffiErr := rustCallWithError[*ScShaError](FfiConverterScShaError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
 		return GoRustBuffer{
@@ -1319,5 +1505,49 @@ func CalculateHash(utf8FileBytes []byte) (TemplateHash, error) {
 		return _uniffiDefaultValue, _uniffiErr
 	} else {
 		return FfiConverterTemplateHashINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
+func CalculateItemHash(fields [][]byte) ItemHash {
+	return FfiConverterItemHashINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_sc_sha_go_fn_func_calculate_item_hash(FfiConverterSequenceBytesINSTANCE.Lower(fields), _uniffiStatus),
+		}
+	}))
+}
+
+func CalculateSetHash(header [][]byte, total []byte) (SetHash, error) {
+	_uniffiRV, _uniffiErr := rustCallWithError[*ScShaError](FfiConverterScShaError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_sc_sha_go_fn_func_calculate_set_hash(FfiConverterSequenceBytesINSTANCE.Lower(header), FfiConverterBytesINSTANCE.Lower(total), _uniffiStatus),
+		}
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue SetHash
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterSetHashINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
+func EmptySetTotal() []byte {
+	return FfiConverterBytesINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_sc_sha_go_fn_func_empty_set_total(_uniffiStatus),
+		}
+	}))
+}
+
+func RemoveFromSetTotal(total []byte, itemSha256 string) ([]byte, error) {
+	_uniffiRV, _uniffiErr := rustCallWithError[*ScShaError](FfiConverterScShaError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_sc_sha_go_fn_func_remove_from_set_total(FfiConverterBytesINSTANCE.Lower(total), FfiConverterStringINSTANCE.Lower(itemSha256), _uniffiStatus),
+		}
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue []byte
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterBytesINSTANCE.Lift(_uniffiRV), nil
 	}
 }

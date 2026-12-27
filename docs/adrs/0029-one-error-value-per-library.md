@@ -25,6 +25,9 @@ things they describe no longer exist: `Error::uncoded`, the `ErrorJson` wrapper 
 `Error::to_json`), and exceptions raised by the wheels (they return `T | ScError`; a missing, surplus or
 unknown argument stays a Python `TypeError`). Where an earlier section names one of them, D9 applies.
 
+Amended 2026-12-25 (D11): `error_codes!` becomes a procedural macro in `sc-error-macros`. Earlier text that says sc-error has no
+dependencies, that no proc-macro is allowed, or that a row names its constructor is superseded by D11.
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -543,6 +546,58 @@ This amendment applies ADR-HEX-0003 (randlee/hexide#21). Where it conflicts with
 5. Every adapter that depends on sc-error catches a panic at its boundary and returns it as the internal standard code.
 6. A class override (`with_class`) is used only where no standard or library code fits, and each remaining override is listed here. The remaining overrides are `render_check.rs:38`, `renderer.rs:470`, `resolver.rs:142`, `var_file/validate.rs:19`, `include/expansion.rs:352` and `include/fingerprint.rs:83` (crates/sc-composer/src; the last two keep `ERR_CONFIG_READ` in class INCLUDE for a user's include target, per ADR-0026 D12). The removed Python exception types are `ScComposeError`'s five subclasses (`ScRenderError`, `ScValidationError`, `ScResolveError`, `ScIncludeError`, `ScConfigError`). `ScComposeError` itself is replaced by the returned `ScError` value.
 7. Wire names that change under this amendment ship in one breaking release, with a CHANGELOG entry. Consumers named for a matching change: atm-bd.
+
+### D10. sc-error 0.2 (amendment, 2026-12-24)
+
+Reviewed by the reporting team of #1303 to #1310; version and dependencies decided by Rand. Where it conflicts with
+D1, D2 or D7, it supersedes them. The signatures, grammar and examples are in
+[the phase-ad design](../plans/phase-ad/design.md).
+
+1. **Version.** `sc-error` 0.2.0. It is not 1.0. Within 0.2.x releases only add; a later 0.3 may break, and the changelog
+   names each change.
+2. **No allocation (D1).** The message is built when it is read. An error with up to two typed parameters and nothing
+   attached does not allocate, and `Error` is at most 64 bytes on 64-bit targets. `message()` returns a `Cow`.
+3. **Typed parameters (D2).** A parameter may name `i32`, `i64`, `u32`, `u64`, `usize`, `f64`, `bool`, `str` or `ulid` without
+   quotes. Its value also appears under its name in `details`. Quoted labels stay documentation only.
+4. **Identity (D1).** Codes are equal when their wire text is equal, and classes when their name is equal. The address
+   no longer decides. `Code::same_row` tells a `shares` row from its base; `conflicting_classes` reports one class name
+   with different meanings.
+5. **Wire text (D2, D7).** A `wire "TEXT"` clause sets it. It may have segments joined by `.`, and each starts with a
+   letter.
+6. **Groups (D2).** `error_group!` declares an enum over codes of any crates, for exhaustive matching.
+7. **Rows (D1).** Row structs and the constructors that take them are no longer public API; `error_codes!` is the way to declare
+   a row.
+8. **Minimum Rust version.** 1.94.1, the version atm-core builds with. See ADR-0027 D7.
+9. **Tests.** `allocation-counter` is approved as a development dependency, because this workspace forbids `unsafe`.
+
+### D11. A generator, and compile errors instead of panics (amendment, 2026-12-25)
+
+Rand, 2026-12-25: "hexide designs are written panic free when possible. we should aim for compile errors, not panics. I thought
+we would build macro generator for this critical function (sc-error)." Where it conflicts with D1, D2 or D10, it supersedes
+them. The syntax, rules and measurements are in [the phase-ae design](../plans/phase-ae/design.md).
+
+1. **Generator.** `error_codes!` is a procedural macro in a new crate, `sc-error-macros`, which depends on nothing outside
+   the Rust toolchain. `sc-error` depends on it and on nothing else. Users depend on `sc-error` only. The two are
+   released together.
+   Cargo may pair a newer generator of the same 0.x line with an older `sc-error`. So a generator release must work with
+   every published `sc-error` of that line. If it needs a new `__private` item, both crates move to the next 0.x version.
+2. **One declaration (D2).** A row is `NAME(params) => ...`. The constructor name is generated, so `as ctor` is gone.
+3. **Enum.** `enum Name;` in the declaration generates an enum with one variant per row and the row's parameters as fields. It
+   is `Copy` and cannot allocate. `?` converts it to `Error`, and `Name::of(&error)` reads it back.
+4. **No allocation (D10.2).** `#[no_alloc]` on the enum makes a row whose `Error` would allocate a compile error.
+5. **No deliberate panic.** The debug check that a message does not repeat its source is removed. A rule that can be checked at
+   compile time is a compile error at the wrong token.
+6. **No missing values.** `Error::new` is no longer public API, because it accepts values that do not match the row.
+   `Error::from_code(code, message)` takes the complete message instead of one value, and leaves out a hint that needs
+   values.
+7. **Hints can be empty (2026-12-25).** A document's `hints` is `[]` when the row has no hint, or when a code chosen at run time
+   has a hint that needs values. An empty text is never written, whatever its source; D9 item 2a still
+   requires a hint on every sc-compose row. Every way to build an error has a sample document that is
+   checked against the published schema.
+8. **Values for programs only (2026-12-25).** `#[detail]` before a typed parameter stores the value and gives it to the details
+   and to `Name::of`. The message and the hint must not show it. Every other parameter must be in the message or the hint.
+   The catalog lists it with the other parameters.
+   See [the phase-af design](../plans/phase-af/design.md).
 
 ## Prototype gate
 

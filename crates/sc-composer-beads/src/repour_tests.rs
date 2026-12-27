@@ -847,6 +847,9 @@ mod tests {
             !matches!(&receipt, Ok(r) if r.outcome == BeadOutcome::Succeeded),
             "{receipt:?}"
         );
+        let error = receipt.expect_err("repour without a parent must be refused");
+        assert!(error.to_string().contains("parent"), "{error}");
+        assert!(error.to_string().contains("--root"), "{error}");
         assert_eq!(bd.mutation_count(), 0);
     }
 
@@ -1252,6 +1255,28 @@ mod tests {
 
             assert_eq!(before, bd.snapshot());
         }
+    }
+
+    /// A conflict shares its wire text with `plan_changed`, which is an error here.
+    #[test]
+    fn an_ordinary_conflict_under_a_revision_policy_is_recorded_in_the_receipt() {
+        let (mut w, bd, _) = poured(&plan_v1());
+        bd.add_parent("plain-1");
+        let options = GraphRevisionOptions::new(
+            ExistingGraphTarget::PourRoot(BeadId::new("plain-1").unwrap()),
+            UncommittedPolicy::Refuse,
+        );
+        w.request.operation = BeadOperation::Repour;
+        let before = bd.snapshot();
+        let receipt = execute_revision_with_runner(&w.request, &options, &bd).unwrap();
+        assert_eq!(
+            receipt.outcome,
+            BeadOutcome::Refused {
+                code: "BEADS_GRAPH_CONFLICT".into()
+            },
+            "{receipt:#?}"
+        );
+        assert_eq!(bd.snapshot(), before);
     }
 
     #[test]

@@ -44,6 +44,28 @@
         }
       ],
       "shares_wire": true
+    },
+    {
+      "code": "DEMO.RATE_LOW",
+      "crate": "demo",
+      "module": "demo::codes",
+      "class": "INPUT",
+      "severity": "warning",
+      "message": "rate {rate} at slot {slot}",
+      "hint": "raise the rate",
+      "description": "",
+      "placeholders": [
+        {
+          "name": "rate",
+          "type": "f64"
+        },
+        {
+          "name": "slot",
+          "type": "usize",
+          "description": "Slot that was measured."
+        }
+      ],
+      "shares_wire": false
     }
   ]
 }

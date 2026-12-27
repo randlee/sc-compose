@@ -101,7 +101,7 @@ pub(crate) fn observe_command(
         diagnostic_message: result
             .as_ref()
             .err()
-            .map(|error| error.error.message().to_owned()),
+            .map(|error| error.error.message().into_owned()),
     });
     result
 }

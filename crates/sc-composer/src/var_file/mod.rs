@@ -156,7 +156,8 @@ mod tests {
     fn out_of_range(contents: &str) -> Option<String> {
         let error = decode::decode_input(contents).err()?;
         assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
-        let (_, rest) = error.message().split_once("JSON integer ")?;
+        let message = error.message();
+        let (_, rest) = message.split_once("JSON integer ")?;
         let (value, _) = rest.split_once(" is outside the representable range")?;
         Some(value.to_owned())
     }
@@ -481,6 +482,56 @@ mod tests {
         assert_eq!(error.code(), crate::codes::ERR_CONFIG_VARFILE);
         assert!(error.message().contains("recursion limit"));
         parse_input_value_contents(&nested(100_000)).unwrap_err();
+    }
+
+    #[test]
+    fn json_array_and_object_nesting_is_bounded_without_overflowing_the_stack() {
+        fn arrays(depth: usize) -> String {
+            format!("{{\"v\":{}0{}}}", "[".repeat(depth), "]".repeat(depth))
+        }
+        fn objects(depth: usize) -> String {
+            format!(
+                "{{\"v\":{}0{}}}",
+                "{\"k\":".repeat(depth),
+                "}".repeat(depth)
+            )
+        }
+
+        for (shape, make, deep_column) in [
+            ("bracketed arrays", arrays as fn(usize) -> String, 260),
+            ("braced objects", objects, 1276),
+        ] {
+            assert!(
+                parse_var_file_contents(&make(4)).is_ok(),
+                "small {shape} nesting should parse"
+            );
+            assert!(
+                parse_var_file_contents(&make(127)).is_ok(),
+                "last accepted {shape} depth"
+            );
+            let first_refused = parse_var_file_contents(&make(128)).unwrap_err();
+            assert_eq!(
+                first_refused.code(),
+                crate::codes::ERR_CONFIG_VARFILE,
+                "first refused {shape} depth"
+            );
+            assert!(
+                first_refused.message().contains("recursion limit"),
+                "first refused {shape} depth: {}",
+                first_refused.message()
+            );
+            let very_deep = parse_var_file_contents(&make(100_000)).unwrap_err();
+            assert_eq!(
+                very_deep.code(),
+                crate::codes::ERR_CONFIG_PARSE,
+                "100000-deep {shape}"
+            );
+            assert_eq!(
+                very_deep.message(),
+                format!("var-file must be valid JSON or YAML (line 1, column {deep_column})"),
+                "100000-deep {shape}"
+            );
+        }
     }
 
     #[test]

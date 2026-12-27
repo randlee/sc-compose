@@ -33,6 +33,9 @@ pub static UNIFFI_META_UDL_SC_SHA_GO: [u8; UNIFFI_META_CONST_UDL_SC_SHA_GO.size]
 
 
 
+
+
+
 // Enum definitions, corresponding to `enum` in UDL.
 
 #[::uniffi::udl_derive(Enum)]
@@ -94,6 +97,12 @@ struct r#CompositionHash {
 
 
 #[::uniffi::udl_derive(Record)]
+struct r#ItemHash {
+    r#sha256: ::std::string::String,
+}
+
+
+#[::uniffi::udl_derive(Record)]
 struct r#ResolvedIncludeEdge {
     r#parent: r#CanonicalSource,
     r#child: r#CanonicalSource,
@@ -117,12 +126,28 @@ struct r#ResolvedTemplateNode {
 
 
 #[::uniffi::udl_derive(Record)]
+struct r#SetHash {
+    r#sha256: ::std::string::String,
+}
+
+
+#[::uniffi::udl_derive(Record)]
 struct r#TemplateHash {
     r#sha256: ::std::string::String,
 }
 
 
 // Top level functions, corresponding to UDL `namespace` functions.
+
+#[::uniffi::export_for_udl]
+pub fn r#add_to_set_total(
+    r#total: ::std::vec::Vec<u8>,
+    r#item_sha256: ::std::string::String,
+) -> ::std::result::Result::<::std::vec::Vec<u8>, r#ScShaError>
+{
+    unreachable!()
+}
+
 
 #[::uniffi::export_for_udl]
 pub fn r#calculate_composition_hash(
@@ -142,6 +167,43 @@ pub fn r#calculate_hash(
 }
 
 
+#[::uniffi::export_for_udl]
+pub fn r#calculate_item_hash(
+    r#fields: std::vec::Vec<::std::vec::Vec<u8>>,
+) -> r#ItemHash
+{
+    unreachable!()
+}
+
+
+#[::uniffi::export_for_udl]
+pub fn r#calculate_set_hash(
+    r#header: std::vec::Vec<::std::vec::Vec<u8>>,
+    r#total: ::std::vec::Vec<u8>,
+) -> ::std::result::Result::<r#SetHash, r#ScShaError>
+{
+    unreachable!()
+}
+
+
+#[::uniffi::export_for_udl]
+pub fn r#empty_set_total(
+) -> ::std::vec::Vec<u8>
+{
+    unreachable!()
+}
+
+
+#[::uniffi::export_for_udl]
+pub fn r#remove_from_set_total(
+    r#total: ::std::vec::Vec<u8>,
+    r#item_sha256: ::std::string::String,
+) -> ::std::result::Result::<::std::vec::Vec<u8>, r#ScShaError>
+{
+    unreachable!()
+}
+
+
 // Object definitions, corresponding to UDL `interface` definitions.
 
 
@@ -152,6 +214,11 @@ pub fn r#calculate_hash(
 
 #[unsafe(no_mangle)]
 #[doc(hidden)]
+pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_add_to_set_total() -> u16 {
+    14740
+}
+#[unsafe(no_mangle)]
+#[doc(hidden)]
 pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_calculate_composition_hash() -> u16 {
     45417
 }
@@ -159,4 +226,24 @@ pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_calculate_composition_hash() 
 #[doc(hidden)]
 pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_calculate_hash() -> u16 {
     50462
+}
+#[unsafe(no_mangle)]
+#[doc(hidden)]
+pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_calculate_item_hash() -> u16 {
+    62677
+}
+#[unsafe(no_mangle)]
+#[doc(hidden)]
+pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_calculate_set_hash() -> u16 {
+    16682
+}
+#[unsafe(no_mangle)]
+#[doc(hidden)]
+pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_empty_set_total() -> u16 {
+    4383
+}
+#[unsafe(no_mangle)]
+#[doc(hidden)]
+pub extern "C" fn r#uniffi_sc_sha_go_checksum_func_remove_from_set_total() -> u16 {
+    2234
 }

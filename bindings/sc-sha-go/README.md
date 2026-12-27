@@ -1,11 +1,43 @@
 # `sc-sha-go`
 
-This directory contains the generated Go adapter for the two `sc-sha` domain
-operations: `CalculateHash` and `CalculateCompositionHash`.
+This directory contains the generated Go adapter for `sc-sha` file,
+composition, item and set identity operations.
 
 The public Go source under [`go/`](go/) is generated from
 [`src/sc_sha_go.udl`](src/sc_sha_go.udl) with `uniffi-bindgen-go v0.7.1+v0.31.0`; the native
 scaffolding uses UniFFI `0.31.2`. Do not edit generated Go files by hand.
+
+## Set identities
+
+The generated package exposes `CalculateItemHash`, `EmptySetTotal`,
+`AddToSetTotal`, `RemoveFromSetTotal` and `CalculateSetHash`, alongside
+`CalculateHash` and `CalculateCompositionHash`.
+
+The identity is for honest data such as cache and storage keys. Do not use
+it for security or where an untrusted party chooses the items. The caller
+tracks the item count and duplicates; adding an item twice counts twice.
+
+Replace one item by removing its previous digest and adding its replacement:
+
+```go
+total := scsha.EmptySetTotal()
+oldItem := scsha.CalculateItemHash([][]byte{[]byte("group"), []byte("old body")})
+total, err := scsha.AddToSetTotal(total, oldItem.Sha256)
+if err != nil { panic(err) }
+
+newItem := scsha.CalculateItemHash([][]byte{[]byte("group"), []byte("new body")})
+total, err = scsha.RemoveFromSetTotal(total, oldItem.Sha256)
+if err != nil { panic(err) }
+total, err = scsha.AddToSetTotal(total, newItem.Sha256)
+if err != nil { panic(err) }
+identity, err := scsha.CalculateSetHash([][]byte{[]byte("collection-v1")}, total)
+if err != nil { panic(err) }
+fmt.Println(identity.Sha256)
+```
+
+Item fields are raw bytes: CRLF is not normalized. Header fields belong to
+the set identity. Totals are 32 bytes; invalid totals and malformed item
+digests return a typed error with code `SC_SHA_INVALID_DIGEST`.
 
 ## Local development
 

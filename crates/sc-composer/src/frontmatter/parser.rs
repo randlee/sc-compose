@@ -7,7 +7,7 @@ use crate::error::{ComposeError, RecoveryHint, RecoveryHintKind};
 use crate::messages::FAILED_TO_PARSE_2;
 
 use super::model::{FRONTMATTER_PARSE_MESSAGE, ParsedTemplate, RawFrontmatter, frontmatter_error};
-use crate::yaml_events::{Policy, Resolved, Yaml};
+use crate::yaml_events::{Policy, Resolved, SourceLocation, Yaml};
 
 /// Parse a full template document and normalize its frontmatter if present.
 ///
@@ -38,7 +38,11 @@ pub fn parse_template_document(input: &str) -> Result<ParsedTemplate, ComposeErr
                     } else {
                         FRONTMATTER_PARSE_MESSAGE.to_owned()
                     };
-                    frontmatter_error(message, error)
+                    let at = SourceLocation {
+                        line: error.line,
+                        column: error.column,
+                    };
+                    frontmatter_error(message, error, at)
                 })?;
         let mut unknown_keys = Vec::new();
         let raw = RawFrontmatter::from_yaml(parsed, &mut unknown_keys)?.unwrap_or_default();
@@ -152,11 +156,7 @@ fn split_frontmatter(input: &str) -> Result<Option<FrontmatterSplit<'_>>, Compos
             break;
         }
 
-        let block_line = input[..content_start]
-            .bytes()
-            .filter(|byte| *byte == b'\n')
-            .count()
-            + 1;
+        let block_line = crate::template_scanner::line_column(input, content_start).0;
         headers.push((candidate, block_line));
         cursor = after_close;
     }
@@ -328,6 +328,38 @@ mod declaration_location_tests {
     }
 
     #[test]
+    fn syntax_error_fields_use_file_line_and_column() {
+        let error = parse_template_document("---\npass: 1\nmetadata: [}\n---\nbody").unwrap_err();
+        let native = error
+            .source()
+            .unwrap()
+            .downcast_ref::<crate::yaml_events::YamlError>()
+            .unwrap();
+        assert_eq!(native.line, 3);
+        assert_eq!(native.column, 12);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(document["details"]["line"], native.line);
+        assert_eq!(document["details"]["column"], native.column);
+    }
+
+    #[test]
+    fn wrong_type_error_fields_use_file_line_and_column() {
+        let error = parse_template_document("---\npass: nope\n---\nbody").unwrap_err();
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(document["details"]["line"], 2);
+        assert_eq!(document["details"]["column"], 7);
+    }
+
+    #[test]
+    fn second_stacked_header_error_fields_use_file_line() {
+        let error =
+            parse_template_document("---\npass: 1\n---\n---\npass: nope\n---\nbody").unwrap_err();
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(document["details"]["line"], 5);
+        assert_eq!(document["details"]["column"], 7);
+    }
+
+    #[test]
     fn frontmatter_errors_name_file_lines() {
         for (source, line) in [
             ("---\ndefaults:\n  a: .inf\n---\nbody", 3),
@@ -337,7 +369,7 @@ mod declaration_location_tests {
             let error = parse_template_document(source).unwrap_err();
             let cause = error
                 .source()
-                .map_or_else(|| error.message().to_owned(), ToString::to_string);
+                .map_or_else(|| error.message().into_owned(), ToString::to_string);
             assert!(cause.contains(&format!("line {line}, column")), "{cause}");
         }
     }

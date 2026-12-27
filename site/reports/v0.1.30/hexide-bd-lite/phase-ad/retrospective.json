@@ -1,0 +1,90 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "retrospective",
+ "scope": [
+  "8f1be22d00344f554625c763e75192ff07029085...1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9"
+ ],
+ "frozen_head": "1ecf7a6c8ddd6d685ce178a898ec261e1cd288e9",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2693,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5113,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 695,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12845,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6674,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 803,
+   "limit": 0
+  },
+  {
+   "crate": "sc-error",
+   "lines": 1266,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 396,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 400,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 419,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase ad delivered sc-error 0.2 (#1303 to #1309), the sc-sha set identity with Python and Go bindings, and a new C# package (#1320), in 6.9 hours with no open finding. The largest delay was mine: pushes were held for almost 3 hours because I left a workflow trigger out of my question to the owner.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | 33,329 to 33,980: +651 |\n| where they went | sc-error +354, Go binding +133, Python binding +107, sc-sha +56, others +1 |\n| line budgets | 121 in total, far below the real growth: beads that merged a finished prototype had budget 0 and did not state its size |\n| findings | 12: 3 fixed, 9 declined, 0 open |\n| developer time | 4.9 hours |\n\nThe summary at the top of `index.html` shows 0 of 10 findings fixed and 0 declined. That is a tool defect (hxd-9njr). The figures above and the wave tables are correct.\n\nHow this was checked: a separate agent read the git history, the beads and the messages without seeing my view. I then checked its main claims at the source. Nobody else checked this evaluation.",
+ "retrospective": {
+  "went_sideways": "1. Pushes to the wave 2 branch were held for 2 h 57 min. The plan ran the C# build on pull requests, but my question to the owner did not mention that, so a second question was needed.\n2. A developer's push from the shared worktree carried another developer's held commit and started a workflow run that had to be cancelled (51705936359). The assignment text tells developers to push. Nine runs were cancelled on the wave branches, five of them because of such pushes.\n3. Some beads had checks I had not run first: a clean actionlint result on a file that already had a warning, an unstated actionlint version, and a test count the developer could not show without pushing.\n4. About 41 minutes passed between the end of wave 1 and the start of wave 2, waiting for the plan pull request. Extra pushes restarted its CI three times.\n5. No bead owned CHANGELOG.md. The gap was found at the phase-end review and became a wave 3 bead.\n6. A comment on #1320 asked for a bare-CR test vector 30 minutes before wave 2 was dispatched. Nobody re-read the issue, so it also became a wave 3 bead.\n7. I put the exact changelog text in a bead comment, and the terminal view removed its Markdown. That cost about 12 minutes.",
+  "helped": "1. The sc-error and set-hash designs were built and tested in scratch branches before the pour. Merging them took minutes.\n2. One shared vector file tests Rust, Python, Go and C#, so all four must give the same hashes.\n3. The C# workflow passed on all six platforms on its first complete run.\n4. The final review used sc-error from a separate crate outside the workspace, on Rust 1.101.0 and 1.94.1.",
+  "real_issues": "1. `with_source` and `with_message` can panic in debug builds and their documentation did not say so (comp-phase-ad.4). It does now.\n2. The shared vectors had no case for a bare CR (comp-phase-ad.12).\n3. The changelog did not list the phase's changes (comp-phase-ad.13).\n4. Still open outside this phase: the reporting team has not yet accepted sc-error, and 1.11.0 waits for that (comp-phase-ad.trial). #1310 waits for replies from other projects.",
+  "recommendations": "1. Check beads before the pour: ask the owner about every trigger, runner, channel and secret in one question, run each command on the base commit, re-read the source issues, and state a prototype's measured growth as the budget (hxd-i3om).\n2. Developers commit locally; the phase lead pushes once at the freeze and writes the changelog then. This ruling exists but is not in the assignment text yet; phase ad's evidence is added to it (hxd-phase-j.3).\n3. Fix the report tool so that it counts fixed and declined findings (hxd-9njr).\n4. Supply text that must be copied exactly as a file with its SHA-256, never in a comment; no bead needed.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-i3om",
+     "hxd-phase-j.3",
+     "hxd-9njr"
+    ]
+   }
+  ],
+  "cancelled": []
+ }
+}

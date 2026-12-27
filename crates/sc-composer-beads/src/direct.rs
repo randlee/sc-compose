@@ -105,7 +105,7 @@ pub(crate) fn cleanup_warning(path: &Path, error: &std::io::Error) -> crate::Bea
         code: sc_composer::codes::WARN_BEADS_STAGING_CLEANUP
             .wire()
             .to_owned(),
-        message: row.message().to_owned(),
+        message: row.message().into_owned(),
         details: Some(
             serde_json::json!({"path": path.to_string_lossy(), "cause": error.to_string()}),
         ),
@@ -400,18 +400,30 @@ fn snapshot_failure(
     path: &Path,
     error: impl Into<Box<dyn std::error::Error + Send + Sync>>,
 ) -> BeadComposeError {
-    direct_failure(codes::BEADS_DIRECT_SNAPSHOT_FAILED, path, error.into())
+    direct_failure(
+        codes::beads_direct_snapshot_failed(path.display()),
+        path,
+        error.into(),
+    )
 }
 
 fn staging_failure(path: &Path, error: std::io::Error) -> BeadComposeError {
-    direct_failure(codes::BEADS_DIRECT_STAGING_FAILED, path, Box::new(error))
+    direct_failure(
+        codes::beads_direct_staging_failed(path.display()),
+        path,
+        Box::new(error),
+    )
 }
 
 fn source_failure(
     path: &Path,
     error: Box<dyn std::error::Error + Send + Sync>,
 ) -> BeadComposeError {
-    direct_failure(codes::BEADS_DIRECT_SOURCE_FAILED, path, error)
+    direct_failure(
+        codes::beads_direct_source_failed(path.display()),
+        path,
+        error,
+    )
 }
 
 fn capture_external_source(

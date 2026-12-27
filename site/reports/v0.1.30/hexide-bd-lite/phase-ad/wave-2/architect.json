@@ -1,0 +1,96 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-sha",
+    "crates/sc-error",
+    "bindings/sc-sha-python",
+    "bindings/sc-sha-go",
+    "bindings/sc-sha-csharp",
+    ".github/workflows"
+  ],
+  "frozen_head": "ac39e1b9fea9bea20aed595965c7ec5b6cea0e51",
+  "crates": [
+    {
+      "crate": "sc-sha-python",
+      "lines": 121,
+      "limit": 121
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ad.8",
+      "severity": "important",
+      "location": "bindings/sc-sha-python/src/lib.rs:401",
+      "summary": "add_to_set_total and remove_from_set_total repeat three lines, and two functions repeat the slice conversion",
+      "net_line_delta": -15,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.9",
+      "severity": "minor",
+      "location": "bindings/sc-sha-go/src/lib.rs:255",
+      "summary": "Go and Python adapters each check the length of a set total",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.10",
+      "severity": "minor",
+      "location": ".github/workflows/csharp-package.yml:113",
+      "summary": "The pack job lists library names again and the version line is repeated",
+      "net_line_delta": -6,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ad.11",
+      "severity": "minor",
+      "location": ".github/workflows/csharp-package.yml:70",
+      "summary": "The C# and Go workflows each build the native library",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": -21,
+  "triage": [
+    {
+      "finding": "comp-phase-ad.8",
+      "call": "declined",
+      "reason": "Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix."
+    },
+    {
+      "finding": "comp-phase-ad.9",
+      "call": "declined",
+      "reason": "docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API."
+    },
+    {
+      "finding": "comp-phase-ad.10",
+      "call": "declined",
+      "reason": "The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow."
+    },
+    {
+      "finding": "comp-phase-ad.11",
+      "call": "declined",
+      "reason": "The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal."
+    }
+  ],
+  "overages": [
+    {
+      "crate": "sc-sha-python",
+      "plan_followed": "Yes. Five functions, stubs, vectors and the shared result helper, as the bead says.",
+      "over_designed": "No. No feature beyond the bead. About 15 lines of repetition remain (B-1).",
+      "wrong_layer": "No. Type checks of Python values belong in the adapter.",
+      "missed_in_plan": "Yes. My estimate of 95 did not count one typed error call per wrong input.",
+      "action": "limit change, message to compl"
+    }
+  ],
+  "limit_changes": [
+    {
+      "crate": "sc-sha-python",
+      "from": 95,
+      "to": 121,
+      "reason": "Planning estimate too low; the code is what the bead asks for."
+    }
+  ],
+  "summary": "Wave 2 landed sc-sha set identity in Rust, Go, Python and C#, the six-platform C# package, the NuGet workflow and the sc-error documentation fix from wave 1. The review found no violation and 4 possible reductions; QA found nothing. No fix wave.\nLines in the table are net production lines of the bead against its budget.\nThree beads had a mistake of mine that a developer had to raise: an actionlint version that did not know two runner labels, a clean-file rule for a kit file that already had a warning, and a budget that was too low. Developer questions during the wave: 4.\nOne unapproved run: the push of the Go commit carried the held C# workflow commit and started it before Rand had approved the pull request trigger. I cancelled it; Rand approved the trigger later. In a shared worktree a held commit is not held once anyone pushes.\nRand uploads the first NuGet package by hand (ScSha 1.11.0-preview.1).\nRemoval findings: estimated 21 lines, 0 landed, 21 kept.\n\nfinding|call|fix bead|reason\nB-1 comp-phase-ad.8|declined|-|Both functions are correct and tested by the shared vectors (bindings/sc-sha-python/src/lib.rs:401-424). The overage is approved: limit 121 since 2026-12-24. The change saves about 15 lines and fixes no defect, so it does not justify a wave of its own, and QA left nothing else to fix.\nB-2 comp-phase-ad.9|declined|-|docs/plans/phase-ad/sc-sha-set-identity.md section Errors puts this check in the adapters because Rust types rule the error out. Both already take the code from ShaError::InvalidDigestHex, so there is one source for it. Moving the check saves about 4 lines and adds public API.\nB-3 comp-phase-ad.10|declined|-|The explicit list in csharp-package.yml:113-115 is the check that all six libraries exist; deriving names from the downloads would pass with a platform missing. No defect; about 6 lines of workflow.\nB-4 comp-phase-ad.11|declined|-|The builds differ on purpose: C# needs glibc 2.17 (csharp-package.yml:70) and a static Windows runtime (line 72); the Go build has neither (go-native-preflight.yml:464). The reviewer claims no removal."
+}

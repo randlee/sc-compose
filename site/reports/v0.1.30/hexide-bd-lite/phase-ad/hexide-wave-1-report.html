@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ad wave 1 hexide review</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ad wave 1 hexide review</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-1 hexide-bd-reviewer-aggressive (deployed by team-lead@sc-compose)</a></th><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td></td><td>0</td><td>crates/sc-error</td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-1 quality-mgr@sc-compose</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-1 hexide-bd-architect arch-comp</a></th><td>6</td><td>0</td><td>5</td><td>0</td><td>0</td><td>1</td><td>1</td><td>-16</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer-aggressive (deployed by team-lead@sc-compose) <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer-aggressive (deployed by team-lead@sc-compose)&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;frozen_head&quot;:&quot;06d0d30cd73612512710b5e9241b019b640454c5&quot;,&quot;scope&quot;:[&quot;files changed 8f1be22d..06d0d30c (77 files)&quot;],&quot;crates&quot;:[{&quot;crate&quot;:&quot;crates/sc-error&quot;,&quot;lines&quot;:1266,&quot;limit&quot;:1000,&quot;note&quot;:&quot;sc-lint.toml has one max_production_lines = 1000 and no per-crate budgets. sc-composer (12845) and sc-compose (5113) are far above 1000 and the lint passes, so the limit applies per file. Every sc-error file is under 1000. No per-crate budget exists for any crate in scope (growth rule: crate with none).&quot;}],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[{&quot;id&quot;:&quot;F1&quot;,&quot;severity&quot;:&quot;simplification&quot;,&quot;file&quot;:&quot;crates/sc-error/src/error.rs&quot;,&quot;line&quot;:&quot;351&quot;,&quot;evidence&quot;:&quot;cause.push(Cause::Error {\n                    code: error.code(),\n                    class: error.class(),\n                    message: error.message().into_owned(),\n                    document: error.to_json(),\n                });&quot;,&quot;rule&quot;:&quot;rule 4 one source of truth; default 13&quot;,&quot;fix&quot;:&quot;Store the inner sc_error::Error (Arc clone or reference via the source chain) in Cause::Error and have to_json serialize it when writing the cause array; drop the eager `document` String.&quot;,&quot;bead&quot;:&quot;comp-phase-ad.2&quot;},{&quot;id&quot;:&quot;F2&quot;,&quot;severity&quot;:&quot;violation&quot;,&quot;file&quot;:&quot;crates/sc-error/src/error.rs&quot;,&quot;line&quot;:&quot;375&quot;,&quot;evidence&quot;:&quot;let _ = self.write_template(&amp;mut hint, self.code.hint());\n        hints.push(hint);&quot;,&quot;rule&quot;:&quot;rule 3 errors as values (not hardened)&quot;,&quot;fix&quot;:&quot;Skip pushing when the rendered hint is empty; if a fmt error is possible, render as `&lt;missing&gt;` marker consistently or propagate it rather than `let _`.&quot;,&quot;bead&quot;:&quot;comp-phase-ad.3&quot;},{&quot;id&quot;:&quot;F3&quot;,&quot;severity&quot;:&quot;question&quot;,&quot;file&quot;:&quot;crates/sc-error/src/error.rs&quot;,&quot;line&quot;:&quot;287&quot;,&quot;evidence&quot;:&quot;debug_assert!(\n            source.is_empty() || !self.message().contains(source),\n            \&quot;error message {:?} contains its source text {source:?}\&quot;,&quot;,&quot;rule&quot;:&quot;default: no panics on input (not hardened)&quot;,&quot;fix&quot;:&quot;Move the check into the conformance/catalog test helpers (check.rs) or a test-only assertion over declared rows, and remove it from the runtime builder path.&quot;,&quot;bead&quot;:&quot;comp-phase-ad.4&quot;},{&quot;id&quot;:&quot;F4&quot;,&quot;severity&quot;:&quot;simplification&quot;,&quot;file&quot;:&quot;crates/sc-error/src/group.rs&quot;,&quot;line&quot;:&quot;9&quot;,&quot;evidence&quot;:&quot;const fn count(code: Code, codes: &amp;[Code]) -&gt; usize {\n        let wire = code.wire().as_bytes();\n        let (mut found, mut index) = (0, 0);\n        while index &lt; codes.len() {\n            if is_name(wire, 0, wire.len(), codes[index].wire()) {&quot;,&quot;rule&quot;:&quot;Duplicated (hunt for excess)&quot;,&quot;fix&quot;:&quot;Add `const fn str_eq(a: &amp;str, b: &amp;str) -&gt; bool` in macros::private; express class_declared, count and is_name callers with it; keep one copy.&quot;,&quot;bead&quot;:&quot;comp-phase-ad.5&quot;},{&quot;id&quot;:&quot;F5&quot;,&quot;severity&quot;:&quot;question&quot;,&quot;file&quot;:&quot;crates/sc-composer-beads/src/error.rs&quot;,&quot;line&quot;:&quot;188&quot;,&quot;evidence&quot;:&quot;set.iter().any(|code| code.same_row(error.code()))&quot;,&quot;rule&quot;:&quot;rule 4 one source of truth (code identity)&quot;,&quot;fix&quot;:&quot;Owner decision: either make error_group! able to distinguish shares variants (row-based lookup) so beads uses a group for POLICY_ERRORS/refused, or document `==` as wire identity and add a clippy-visible lint/test that bans `== codes::` on shared-wire codes.&quot;,&quot;bead&quot;:&quot;comp-phase-ad.6&quot;},{&quot;id&quot;:&quot;F6&quot;,&quot;severity&quot;:&quot;simplification&quot;,&quot;file&quot;:&quot;crates/sc-error/src/fill.rs&quot;,&quot;line&quot;:&quot;27&quot;,&quot;evidence&quot;:&quot;pub fn fill(template: &amp;str, args: &amp;[&amp;dyn Display]) -&gt; String {\n    let mut names: Vec&lt;&amp;str&gt; = Vec::new();&quot;,&quot;rule&quot;:&quot;Duplicated (two template binding semantics)&quot;,&quot;fix&quot;:&quot;Question for the owner whether fill stays public; if it does, document the positional rule beside the named rule, or migrate the message-template callers to error_codes! rows and make fill crate-private.&quot;,&quot;bead&quot;:&quot;comp-phase-ad.7&quot;}],&quot;not_checked&quot;:[&quot;.sc/hexide/exception.yaml does not exist at the revision; no exceptions to apply or validate.&quot;,&quot;Docs, CHANGELOG, schemas, site HTML, workflow YAML, release manifests and toolchain pin files (rust-toolchain.toml, Cargo.toml version bumps) were checked only for consistency of the diff, not reviewed line by line.&quot;,&quot;The sc-error tests (allocations.rs, parameters.rs, hygiene.rs, group.rs and others) are test code and outside the production budget; they were not audited for redundancy.&quot;,&quot;cli_reference.rs, required_paths.rs, extract/mod.rs and sc-sha manifest.rs changes are mechanical (clippy 1.101 rewrites, Cow message, item moves); reviewed and no finding.&quot;,&quot;Consumer checkouts (~/github/atm-core, ~/github/atm-bd) were not searched for sc_error use; no deletion is proposed, so no deletion depends on that search.&quot;,&quot;Base-revision production count for sc-error was not measured, so the wave&#x27;s net growth figure is not reported.&quot;]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>06d0d30cd73612512710b5e9241b019b640454c5</code> · scope files changed 8f1be22d..06d0d30c (77 files) · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">crates/sc-error</th><td>1266</td><td><span class="status status-fail">1000</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">F1</th><td>simplification</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">F2</th><td>violation</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">F3</th><td>question</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">F4</th><td>simplification</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">F5</th><td>question</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+      <tr><th scope="row">F6</th><td>simplification</td><td><code></code></td><td></td><td></td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr@sc-compose <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr@sc-compose&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;frozen_head&quot;:&quot;06d0d30cd73612512710b5e9241b019b640454c5&quot;,&quot;scope&quot;:[&quot;crates/sc-error, crates/sc-composer, crates/sc-composer-beads, crates/sc-compose, crates/sc-sha, .github/workflows, release, schemas, docs/errors, 8f1be22d..06d0d30c&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>06d0d30cd73612512710b5e9241b019b640454c5</code> · scope crates/sc-error, crates/sc-composer, crates/sc-composer-beads, crates/sc-compose, crates/sc-sha, .github/workflows, release, schemas, docs/errors, 8f1be22d..06d0d30c · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-error&quot;],&quot;frozen_head&quot;:&quot;06d0d30cd73612512710b5e9241b019b640454c5&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-error&quot;,&quot;lines&quot;:1266,&quot;limit&quot;:1266}],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ad.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:351&quot;,&quot;summary&quot;:&quot;Cause::Error in fields() carries the inner error both as fields and as its document&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.3&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:375&quot;,&quot;summary&quot;:&quot;A row with an empty hint adds an empty entry to hints&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.4&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/error.rs:287&quot;,&quot;summary&quot;:&quot;with_source and with_message panic in debug builds on runtime data and do not document it&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;comp-phase-ad.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/group.rs:9&quot;,&quot;summary&quot;:&quot;Three const loops compare a name with a list&quot;,&quot;net_line_delta&quot;:-12,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.6&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-composer-beads/src/error.rs:188&quot;,&quot;summary&quot;:&quot;Codes have wire equality and row identity&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;comp-phase-ad.7&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-error/src/fill.rs:27&quot;,&quot;summary&quot;:&quot;fill binds by first appearance and Error binds by parameter name&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;}],&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ad.2&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.3&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.&quot;,&quot;fix_bead&quot;:&quot;comp-phase-ad.wave2-document_debug_panic&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.5&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.6&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.&quot;},{&quot;finding&quot;:&quot;comp-phase-ad.7&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;net_line_delta&quot;:-16,&quot;summary&quot;:&quot;Wave 1 landed the approved sc-error 0.2 design in one merge of the verified prototype. CI was green 20 of 20 at the frozen head. The review found 6 minor points and QA found none. One gives a fix: document an existing debug-only panic. Five are settled by accepted records or tests.\nSize: sc-error has 1266 production lines by the reviewer&#x27;s count. No per-crate budget exists (sc-lint.toml sets 1000 as one general value), so the limit shown equals the count and there is no overage to rule on. My own count, non-blank and non-comment lines, gives sc-error 928 before and 1282 after, all crates together +371.\nRemoval findings: F1, F3 and F4 estimated 25 lines; 0 landed, 25 kept.\nDesign questions from developers during the wave: 0 seen by me.\n\nfinding|call|fix bead|reason\nF1 comp-phase-ad.2|declined|-|document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.\nF2 comp-phase-ad.3|declined|-|ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.\nF3 comp-phase-ad.4|fix|comp-phase-ad.wave2-document_debug_panic|Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.\nF4 comp-phase-ad.5|declined|-|group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.\nF5 comp-phase-ad.6|declined|-|Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.\nF6 comp-phase-ad.7|declined|-|Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>06d0d30cd73612512710b5e9241b019b640454c5</code> · scope crates/sc-error · net line delta -16</p>
+  <p class="section-summary">Wave 1 landed the approved sc-error 0.2 design in one merge of the verified prototype. CI was green 20 of 20 at the frozen head. The review found 6 minor points and QA found none. One gives a fix: document an existing debug-only panic. Five are settled by accepted records or tests.
+Size: sc-error has 1266 production lines by the reviewer&#x27;s count. No per-crate budget exists (sc-lint.toml sets 1000 as one general value), so the limit shown equals the count and there is no overage to rule on. My own count, non-blank and non-comment lines, gives sc-error 928 before and 1282 after, all crates together +371.
+Removal findings: F1, F3 and F4 estimated 25 lines; 0 landed, 25 kept.
+Design questions from developers during the wave: 0 seen by me.
+
+finding|call|fix bead|reason
+F1 comp-phase-ad.2|declined|-|document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.
+F2 comp-phase-ad.3|declined|-|ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.
+F3 comp-phase-ad.4|fix|comp-phase-ad.wave2-document_debug_panic|Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.
+F4 comp-phase-ad.5|declined|-|group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.
+F5 comp-phase-ad.6|declined|-|Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.
+F6 comp-phase-ad.7|declined|-|Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-error</th><td>1266</td><td>1266</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.2</th><td>minor</td><td><code>crates/sc-error/src/error.rs:351</code></td><td>Cause::Error in fields() carries the inner error both as fields and as its document</td><td>-4</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.3</th><td>minor</td><td><code>crates/sc-error/src/error.rs:375</code></td><td>A row with an empty hint adds an empty entry to hints</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.4</th><td>minor</td><td><code>crates/sc-error/src/error.rs:287</code></td><td>with_source and with_message panic in debug builds on runtime data and do not document it</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">comp-phase-ad.5</th><td>minor</td><td><code>crates/sc-error/src/group.rs:9</code></td><td>Three const loops compare a name with a list</td><td>-12</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.6</th><td>minor</td><td><code>crates/sc-composer-beads/src/error.rs:188</code></td><td>Codes have wire equality and row identity</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">comp-phase-ad.7</th><td>minor</td><td><code>crates/sc-error/src/fill.rs:27</code></td><td>fill binds by first appearance and Error binds by parameter name</td><td>0</td><td>declined</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ad.2</th><td>declined</td><td></td><td>document is a public field documented as the complete nested JSON document (crates/sc-error/src/error.rs, enum Cause) and asserted by crates/sc-error/tests/document.rs:198; the error is immutable, so the two cannot drift, and the smallest fix changes a public type to save 4 lines.</td></tr>
+      <tr><th scope="row">comp-phase-ad.3</th><td>declined</td><td></td><td>ADR-0029 D5 requires a non-empty hint in every catalog row and a check fails without one (docs/adrs/0029-one-error-value-per-library.md:529-533), so shipped rows do not reach this; crates/sc-error/tests/error.rs:167 states the empty entry, and error_recovery (crates/sc-composer-beads/src/error.rs:193) relies on the row hint being last. Writing to a String does not fail by itself.</td></tr>
+      <tr><th scope="row">comp-phase-ad.4</th><td>fix</td><td>comp-phase-ad.wave2-document_debug_panic</td><td>Reproduced: a debug build panics when an argument value makes the message contain the source text; release does not. The accepted design keeps the check (docs/plans/phase-ad/design.md:169), so it stays, but neither public method documents the panic (crates/sc-error/src/error.rs:238 and :277). The fix documents it.</td></tr>
+      <tr><th scope="row">comp-phase-ad.5</th><td>declined</td><td></td><td>group::count and macros::class_declared already share is_name; ctor_matches compares lower-cased text and duplicate_wires is a runtime check across lists (crates/sc-error/src/check.rs), so they are different comparisons, and a const fn cannot take the comparison as a closure.</td></tr>
+      <tr><th scope="row">comp-phase-ad.6</th><td>declined</td><td></td><td>Already decided: docs/plans/phase-ad/design.md:288 (section 6, #1308) makes the text the identity and adds same_row for the crate that declares both rows; crates/sc-error/src/row.rs:104-110 documents it.</td></tr>
+      <tr><th scope="row">comp-phase-ad.7</th><td>declined</td><td></td><td>Already decided: ADR-0029 D4 (docs/adrs/0029-one-error-value-per-library.md:471) keeps fill as the public formatter, and its rustdoc states the positional rule (crates/sc-error/src/fill.rs:27). The change is not part of this wave.</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

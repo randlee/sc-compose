@@ -38,7 +38,7 @@ impl crate::BeadDiagnostic {
             .filter(|details| details.as_object().is_some_and(|v| !v.is_empty()));
         Self {
             code: error.code().wire().to_owned(),
-            message: error.message().to_owned(),
+            message: error.message().into_owned(),
             details,
             recovery: error_recovery(error),
             error: Some(document),
@@ -48,9 +48,14 @@ impl crate::BeadDiagnostic {
     /// Retain a refused receipt's structured diagnostic when available.
     #[must_use]
     pub fn refused(error: &BeadComposeError) -> Option<Self> {
-        let code = error.code();
-        (code == codes::BEADS_GRAPH_ID_INVALID || code == codes::BEADS_GRAPH_PLAN_PATH_INVALID)
-            .then(|| Self::from_error(error))
+        crate::error::is_code(
+            error,
+            &[
+                codes::BEADS_GRAPH_ID_INVALID,
+                codes::BEADS_GRAPH_PLAN_PATH_INVALID,
+            ],
+        )
+        .then(|| Self::from_error(error))
     }
 }
 

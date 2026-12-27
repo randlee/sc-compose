@@ -9,6 +9,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
 
 [[package]]
+name = "allocation-counter"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "beb9e990c0a33699f1984d85a6abead615ccc72dd8130bf3e15dcabe2ca149c9"
+
+[[package]]
 name = "anstream"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -725,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "clap",
  "clap_lex",
@@ -747,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-config"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "sc-config",
  "sc-error",
@@ -757,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-packs"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "sc-compose-config",
  "sc-composer",
@@ -770,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-py"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "pyo3",
  "sc-compose-config",
@@ -785,7 +791,7 @@ dependencies = [
 
 [[package]]
 name = "sc-compose-reports"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "glob",
  "sc-composer",
@@ -799,7 +805,7 @@ dependencies = [
 
 [[package]]
 name = "sc-composer"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "minijinja",
  "quick-xml",
@@ -817,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "process-wrap",
  "sc-composer",
@@ -831,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "sc-composer-beads-python"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "pyo3",
  "sc-compose-config",
@@ -855,7 +861,15 @@ dependencies = [
 
 [[package]]
 name = "sc-error"
-version = "0.1.0"
+version = "0.2.0"
+dependencies = [
+ "allocation-counter",
+ "sc-error-macros",
+]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.0"
 
 [[package]]
 name = "sc-lint-attributes"
@@ -906,14 +920,14 @@ dependencies = [
 
 [[package]]
 name = "sc-sha"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "sc-sha-go"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "sc-sha",
  "serde",
@@ -924,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "sc-sha-python"
-version = "1.10.1"
+version = "1.11.0"
 dependencies = [
  "pyo3",
  "sc-sha",

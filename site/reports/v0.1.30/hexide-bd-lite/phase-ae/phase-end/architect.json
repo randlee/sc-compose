@@ -1,0 +1,55 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "origin/develop...origin/integrate/phase-ae"
+  ],
+  "frozen_head": "40e5880536e79309821486ab75b67271961235f2",
+  "crates": [
+    {
+      "crate": "crates/sc-error-macros",
+      "lines": 894,
+      "limit": 1000
+    },
+    {
+      "crate": "crates/sc-error",
+      "lines": 1135,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ae.14",
+      "severity": "important",
+      "location": "crates/sc-error/tests/errors_enum.rs:74",
+      "summary": "The deleted test that both template readers agree has no full replacement",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "comp-22tvg",
+      "severity": "important",
+      "location": "crates/sc-error/Cargo.toml:22",
+      "summary": "sc-error accepts any later 0.2.x generator, although generated code uses its private items",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-phase-ae.14",
+      "call": "fix",
+      "fix_bead": "comp-phase-ae.wave3-brace_test",
+      "reason": "A test may be removed only if a named test covers it"
+    },
+    {
+      "finding": "comp-22tvg",
+      "call": "decision",
+      "reason": "The exact pin fails two sc-lint checks; ADR-0029 D11.1 sets a version rule instead"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Ruling changed after this review closed: a test-only wave 3 is needed. The phase deleted a test, and no committed test covered it fully (comp-phase-ae.14). My first ruling, no wave 3, was wrong.\n\nNo code defect found. One finding about future releases is settled by a rule in ADR-0029 D11 and a follow-up bead.\n\nfinding|call|fix bead|reason|decided in\ncomp-phase-ae.14|fix|comp-phase-ae.wave3-brace_test|a deleted test needs a named covering test|comp-phase-ae.phase_end-architect_final_review\ncomp-22tvg|decision|-|crates/sc-error/Cargo.toml:22 accepts any later 0.2.x generator; the exact pin fails two sc-lint checks, so D11.1 sets a version rule|comp-phase-ae.phase_end-architect_final_review\n\nChecked at 40e5880536e79309821486ab75b67271961235f2:\n- Compared with the reviewed wave 2 head, only 6 plan files differ. It merges with develop without conflict.\n- An outside crate with a renamed dependency, no prelude, forbidden unsafe code and strict clippy lints builds on Rust 1.98.1 and 1.94.1. Values survive the trip through Error and back. A source with repeated text does not panic in a debug build.\n- A user macro that wraps error_codes! still works.\n- The old test that the compile-time and run-time placeholder readers agree was deleted with the old macro. I compared the two current readers on 2,015,538 generated templates of up to 8 characters: no difference. That was a one-off check, not a replacement for the test.\n- Neither crate has a deliberate panic. The one expect is on a fixed value in the conformance test fixture, as before.\n- Both crates package, and sc-error builds from the packaged generator. The documentation builds without warnings.\n- Release order, manifest and changelog match the change.\n\nNot verified here: Linux and Windows. When this was written, CI on this head had 5 checks passed, 5 running and none failed; the wave 2 head passed all 20. CI must be green before PR #1343 merges. The phase_review bead was closed without a stated result, so this report does not rely on it.\n\nDecision made: no exact version pin now. A pin that sc-lint accepts needs a change in sc-lint first; I did not work around the lint.\n\nNet production lines for the phase, by sc-lint: 760 (33,980 to 34,740) against 790. The wave reports say 774 and 788; that count was wrong. Findings when this ruling changed: 15, with 8 fix calls, 1 duplicate, 5 declined, 1 decision; 2 fix beads. Wave 3 added one more, comp-phase-ae.15.\n\nRemoval findings, whole phase (lines):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-error | 54 | 5 | 50 | 0 | 0 |\n| sc-error-macros | 16 | 10 | 4 | 0 | 0 |"
+}

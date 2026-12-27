@@ -232,12 +232,13 @@ fn bundled_benchmark_examples_render_their_sample_data() {
         let chart_data: Value = serde_json::from_str(chart_data).unwrap();
         assert_eq!(chart_data, serde_json::json!({"charts": sample["charts"]}));
         assert_sample_scalars(&sample, &content);
-        let expected = std::fs::read(
+        let mut expected = std::fs::read(
             repo_root()
                 .join("docs/examples/benchmark-report")
                 .join(format!("{name}.html")),
         )
         .unwrap();
+        expected.push(b'\n');
         assert_eq!(
             html.as_bytes(),
             expected,

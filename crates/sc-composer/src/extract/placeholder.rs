@@ -25,11 +25,7 @@ pub(super) fn json_error_in_placeholder(source: &str, error: &serde_json::Error)
     if error.line() == 0 {
         return false;
     }
-    let line_start: usize = source
-        .split_inclusive('\n')
-        .take(error.line() - 1)
-        .map(str::len)
-        .sum();
+    let line_start = crate::template_scanner::line_start(source, error.line());
     inside_placeholder(source, line_start + error.column().saturating_sub(1))
 }
 

@@ -170,7 +170,7 @@ impl ExpandedTemplate {
         }
         Some(SourceLocation {
             path: path.clone(),
-            line: head.matches('\n').count() + 1 + index,
+            line: crate::template_scanner::line_column(head, head.len()).0 + index,
             include_chain: self
                 .include_chains
                 .get(path)

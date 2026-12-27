@@ -1,0 +1,12 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "conservative",
+ "frozen_head": "815e79c65147c9dd55c0c6cee66dbce525c27991",
+ "scope": ["1394ff7979f662f3b0e8d1c4aa381c87d644ed0d..815e79c65147c9dd55c0c6cee66dbce525c27991: crates/sc-error, crates/sc-error-macros, crates/sc-composer/tests, scripts/tests/test_error_schemas.py, bindings/python/tests/test_document_keys_match_schema.py, CHANGELOG.md. Records: ADR-0029 D11 items 7 and 8, docs/plans/phase-af/design.md. Not run: builds and tests."],
+ "crates": [{"crate":"sc-error","lines":1137,"limit":1000},{"crate":"sc-error-macros","lines":959,"limit":1000}],
+ "net_line_delta": 67,
+ "findings": [
+  {"id":"comp-pqmn3","severity":"minor","location":"crates/sc-error/src/error.rs:363","summary":"sc-error 1137 production lines vs approved 1136 (let known local); declined by triage: approved budget is 67.","net_line_delta":-1,"bead":"comp-pqmn3"},
+  {"id":"comp-nr834","severity":"minor","location":"crates/sc-error/tests/errors_enum.rs","summary":"No test checks that the catalog lists a #[detail] parameter (D11 item 8); fix poured as comp-phase-af.wave2-catalog_test.","net_line_delta":0,"bead":"comp-nr834"}
+ ]
+}
