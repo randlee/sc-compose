@@ -37,7 +37,7 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 - `render` reports `WARN_RENDER_ESCAPED_MARKUP` when automatic escaping changes a value that contains markup. The output and the exit status do not change. Add `| safe` for trusted markup, or `| e` to keep the escaping and stop the warning. (#607)
 - `lint` and `validate --lint` report values that are escaped inside a CDATA section, with the simplest fix: `WARN_LINT_CDATA_UNNEEDED` and `WARN_LINT_CDATA_ESCAPED_VALUE`. The exit status does not change.
 - `sc-sha`: an identity for a set of items that does not depend on their order and can be updated from one changed item, in Rust, Python and Go: `calculate_item_hash`, `SetTotal` and `calculate_set_hash` in Rust. It is for honest data such as cache keys, not for security. (#1320)
-- `ScSha`, a NuGet package with every `sc-sha` operation, for `netstandard2.1` and `net10.0` on Windows, Linux (glibc) and macOS, x64 and arm64. (#1320)
+- `ScSha`, a NuGet package with every `sc-sha` operation, for `netstandard2.1` and `net10.0` on Windows, Linux (glibc) and macOS, x64 and arm64. The NuGet package follows separately from this release: its first upload is manual. (#1320)
 
 ### Changed
 
