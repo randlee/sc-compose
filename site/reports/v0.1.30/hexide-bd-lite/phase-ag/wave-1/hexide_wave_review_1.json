@@ -1,0 +1,79 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "normal",
+ "frozen_head": "ee775991a07f33df2d448d21c24a4b01ad7bd837",
+ "scope": [
+  "randlee/sc-error fda7c8b36acc49237ae45e468f3e04e38856e3f8..ee775991a07f33df2d448d21c24a4b01ad7bd837: crates/sc-error-macros/src/parse.rs, crates/sc-error/tests, crates/sc-error/schema, .github/workflows/ci.yml, Cargo.toml, sc-lint.toml, boundaries, release, docs/adrs/0001-sc-error-design.md. Kit files out of scope. Not run: builds and tests."
+ ],
+ "crates": [
+  {
+   "crate": "sc-error",
+   "lines": 1137,
+   "limit": 1000
+  },
+  {
+   "crate": "sc-error-macros",
+   "lines": 974,
+   "limit": 1000
+  }
+ ],
+ "net_line_delta": 0,
+ "findings": [
+  {
+   "id": "comp-phase-ag.10",
+   "severity": "minor",
+   "location": "sc-error-macros/src/parse.rs:356,431-451",
+   "summary": "a parameter named after a generated constant still makes the generated code fail",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.10"
+  },
+  {
+   "id": "comp-phase-ag.11",
+   "severity": "minor",
+   "location": "boundaries/sc-error/shared-library.toml:7",
+   "summary": "the public facade list omits public items of sc-error",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.11"
+  },
+  {
+   "id": "comp-phase-ag.12",
+   "severity": "minor",
+   "location": "sc-error/tests/fixtures/overlay.sample.json:1-9",
+   "summary": "the overlay sample and overlay schema definitions are checked by nothing",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.12"
+  },
+  {
+   "id": "comp-phase-ag.13",
+   "severity": "minor",
+   "location": ".github/workflows/ci.yml:46-47",
+   "summary": "the minimum-Rust job does not build the conformance feature",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.13"
+  },
+  {
+   "id": "comp-phase-ag.14",
+   "severity": "minor",
+   "location": ".github/workflows/ci.yml:27-30",
+   "summary": "the development toolchain and its components are stated outside rust-toolchain.toml",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.14"
+  },
+  {
+   "id": "comp-phase-ag.15",
+   "severity": "minor",
+   "location": "sc-lint.toml:3",
+   "summary": "the line-count exclusion for standard.rs excludes a 17-line file from a 1000-line limit",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.15"
+  },
+  {
+   "id": "comp-phase-ag.16",
+   "severity": "minor",
+   "location": "sc-error/tests/catalog_file.rs:6-32",
+   "summary": "the sc-error/catalog/1 writer now exists in two repositories",
+   "net_line_delta": 0,
+   "bead": "comp-phase-ag.16"
+  }
+ ]
+}

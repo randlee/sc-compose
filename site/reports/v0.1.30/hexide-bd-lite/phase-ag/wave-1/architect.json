@@ -1,0 +1,124 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "randlee/sc-error wave/phase-ag-1: all findings of the wave 1 review and of QA"
+  ],
+  "frozen_head": "ee775991a07f33df2d448d21c24a4b01ad7bd837",
+  "crates": [
+    {
+      "crate": "sc-error",
+      "lines": 1137,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-error-macros",
+      "lines": 974,
+      "limit": 1000
+    }
+  ],
+  "findings": [
+    {
+      "id": "comp-phase-ag.10",
+      "severity": "minor",
+      "location": "sc-error-macros/src/parse.rs:356,431-451",
+      "summary": "a parameter named after a generated constant still makes the generated code fail",
+      "net_line_delta": 1,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-phase-ag.11",
+      "severity": "minor",
+      "location": "boundaries/sc-error/shared-library.toml:7",
+      "summary": "the public facade list omits public items of sc-error",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-phase-ag.12",
+      "severity": "minor",
+      "location": "sc-error/tests/fixtures/overlay.sample.json:1-9",
+      "summary": "the overlay sample and overlay schema definitions are checked by nothing",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-phase-ag.13",
+      "severity": "minor",
+      "location": ".github/workflows/ci.yml:46-47",
+      "summary": "the minimum-Rust job does not build the conformance feature",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-phase-ag.14",
+      "severity": "minor",
+      "location": ".github/workflows/ci.yml:27-30",
+      "summary": "the development toolchain and its components are stated outside rust-toolchain.toml",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "comp-phase-ag.15",
+      "severity": "minor",
+      "location": "sc-lint.toml:3",
+      "summary": "the line-count exclusion for standard.rs excludes a 17-line file from a 1000-line limit",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "comp-phase-ag.16",
+      "severity": "minor",
+      "location": "sc-error/tests/catalog_file.rs:6-32",
+      "summary": "the sc-error/catalog/1 writer now exists in two repositories",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": 1,
+  "triage": [
+    {
+      "finding": "comp-phase-ag.10",
+      "call": "fix",
+      "reason": "parse.rs:442 reserves only classes and the constructor; confirmed with 21 compile errors; ADR-0001 section 3 forbids it and 0.2.1 cannot be changed once published",
+      "fix_bead": "comp-phase-ag.wave1-fix_names"
+    },
+    {
+      "finding": "comp-phase-ag.11",
+      "call": "fix",
+      "reason": "shared-library.toml:7 misses seven public items of lib.rs:34-50; one line in a file this phase created",
+      "fix_bead": "comp-phase-ag.wave1-fix_names"
+    },
+    {
+      "finding": "comp-phase-ag.12",
+      "call": "fix",
+      "reason": "test_schemas.py never reads overlay.sample.json, which ADR-0001 section 6 offers as test input",
+      "fix_bead": "comp-phase-ag.wave1-fix_names"
+    },
+    {
+      "finding": "comp-phase-ag.13",
+      "call": "fix",
+      "reason": "ci.yml:47 leaves out the conformance feature, which sc-compose uses, from the 1.94.1 promise",
+      "fix_bead": "comp-phase-ag.wave1-fix_names"
+    },
+    {
+      "finding": "comp-phase-ag.14",
+      "call": "fix",
+      "reason": "rust-toolchain.toml:3 is minimal without the components that just lint needs; components added. The channel stays in ci.yml: the action requires that input",
+      "fix_bead": "comp-phase-ag.wave1-fix_names"
+    },
+    {
+      "finding": "comp-phase-ag.15",
+      "call": "declined",
+      "reason": "sc-lint.toml:3 follows the owner rule that files of constants do not count towards line limits; the size of the file does not matter"
+    },
+    {
+      "finding": "comp-phase-ag.16",
+      "call": "declined",
+      "reason": "catalog_file.rs:1 is a serializer to copy by design, because ADR-0001 section 1 keeps serde out of the crate; the published schema and sample are the shared contract"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Decided by arch-comp in comp-phase-ag.wave1_end-hexide_wave_triage.\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ag.10 | fix | comp-phase-ag.wave1-fix_names | parse.rs:442 reserves only classes and the constructor; confirmed with 21 compile errors; ADR-0001 section 3 forbids it and 0.2.1 cannot be changed once published |\n| comp-phase-ag.11 | fix | comp-phase-ag.wave1-fix_names | shared-library.toml:7 misses seven public items of lib.rs:34-50; one line in a file this phase created |\n| comp-phase-ag.12 | fix | comp-phase-ag.wave1-fix_names | test_schemas.py never reads overlay.sample.json, which ADR-0001 section 6 offers as test input |\n| comp-phase-ag.13 | fix | comp-phase-ag.wave1-fix_names | ci.yml:47 leaves out the conformance feature, which sc-compose uses, from the 1.94.1 promise |\n| comp-phase-ag.14 | fix | comp-phase-ag.wave1-fix_names | rust-toolchain.toml:3 is minimal without the components that just lint needs; components added. The channel stays in ci.yml: the action requires that input |\n| comp-phase-ag.15 | declined | - | sc-lint.toml:3 follows the owner rule that files of constants do not count towards line limits; the size of the file does not matter |\n| comp-phase-ag.16 | declined | - | catalog_file.rs:1 is a serializer to copy by design, because ADR-0001 section 1 keeps serde out of the crate; the published schema and sample are the shared contract |\n\nProduction lines counted by sc-lint, wave 1: base fda7c8b 2,102, move +9, fix +1 (measured on the source commit), together +10 against a budget of 11 + 2 = 13. The limit of 1000 is per file; no file is over it.\nDesign questions by the dev this wave: 2 (test addresses in the kit files; the sc-lint install step in CI).\nFindings triaged 7, fix calls 5, fix beads 1, findings per fix bead 5; the same for the phase, apart from 9 findings of the plan review, which were fixed in the plan.\n\nRemoval accounting:\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| workspace-config | 2 | 0 | 2 | 0 | 0 |\n\nEvaluation: the move is clean. QA found nothing, and CI passes on Linux, macOS and Windows. The review found one real fault: a parameter with the name of a constant did not compile. The reviewer rated it minor. I treat it as a blocker of the release, because 0.2.1 exists to fix this kind of fault and cannot be changed once it is published. The first design kept a list of reserved names; the fix replaces most of that list by one rule. The defects of the wave were in the plan, not in the code: the install step for sc-lint in ci.yml, and the setting external_repo, which stopped the queue tool.\nDiscrepancies: none."
+}

@@ -1,0 +1,11 @@
+{
+ "reviewer": "quality-mgr@sc-compose",
+ "mode": "quality",
+ "frozen_head": "ee775991a07f33df2d448d21c24a4b01ad7bd837",
+ "scope": [
+  "fda7c8b3..ee775991 in randlee/sc-error: the move of sc-error and sc-error-macros. Crate sources match sc-compose develop except the with_locals fix in parse.rs and added tests/docs/schema. cargo test --workspace --locked rc=0 on 1.98.1 and 1.94.1; pytest crates/sc-error/tests 34 passed; parse.rs from fda7c8b3 makes hygiene.rs fail with E0415/E0416; CI success on ubuntu, macos, windows and contract; no private names, local paths or emails. Not run: just lint locally (CI ran it), 1.101.0 locally, publish."
+ ],
+ "crates": [],
+ "net_line_delta": 0,
+ "findings": []
+}
