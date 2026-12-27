@@ -1,0 +1,35 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "working_directory": "/Users/randlee/github/sc-compose",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ag-1.formula.toml",
+ "formula_name": "hexide-wave",
+ "compose_variables": {
+  "phase": "ag",
+  "wave": "1",
+  "branch": "wave/phase-ag-1",
+  "base_commit": "db8d731f0a33b99c5afb4cd2b12f3c5b17934343",
+  "parent_branch": "develop",
+  "trunk": "develop",
+  "stack": 0,
+  "phase_lead": "team-lead",
+  "work": [
+   {
+    "dev": "",
+    "module": "randlee/sc-error",
+    "id": "land_move",
+    "title": "Land both crates, sc-lint, sc-publish and CI in randlee/sc-error",
+    "line_budget": 11,
+    "paths": "the files changed by the source commit; no others",
+    "commands": "just setup; just lint; just test; cargo +1.94.1 test --workspace --locked; python3 -m pytest crates/sc-error/tests; the three release_artifacts.py checks in .github/workflows/ci.yml",
+    "description": "REPOSITORY: randlee/sc-error, checkout ~/github/sc-error, NOT sc-compose. The work is written and tested on macOS; merge it, do not write it again. SOURCE: local branch scratch/phase-ag-move at 6d91f5e935dc1f464a488483d4327fba16aabb34 in ~/github/sc-error, five steps after develop at db8d731f0a33b99c5afb4cd2b12f3c5b17934343: the imported history of both crates, then the workspace with version 0.2.1 and the name-clash fix, then sc-lint 0.8.9, then sc-publish (pin cf99ce83934e404427489947080c17a53e69960a) and CI. TASKS: (1) In a worktree on wave/phase-ag-1, merge the source commit with git merge --no-ff. (2) git diff 6d91f5e935dc1f464a488483d4327fba16aabb34 HEAD must be empty. Read the diff of crates/sc-error-macros/src/parse.rs. (3) Prove that the new test finds the fault: with parse.rs from fda7c8b the test file crates/sc-error/tests/hygiene.rs must not compile and must report E0415 or E0416; restore the file. (4) Run the commands and record each with exit code and counts in a comment. just setup and just lint must show sc-lint 0.8.9 installed and all 11 steps passing. (5) After the lead pushes, make CI green on Linux, macOS and Windows. ci.yml has never run: fix defects of the workflow or of a test here, one line per fix on this bead; report anything else to the phase lead. Do not weaken or skip a check. RULES: no name of a private consumer, no local path and no email address in any file or commit. CONTRACT: docs/adrs/0001-sc-error-design.md in the source, and docs/plans/phase-ag/design.md section 4 in sc-compose. CLOSES comp-xknt4 items 1, 2, 3 and 5."
+   }
+  ]
+ },
+ "bead_variables": {},
+ "parent": "comp-phase-ag",
+ "ref": "wave1",
+ "relations": [],
+ "pour_authorization": "CreatePersistentBeads"
+}
