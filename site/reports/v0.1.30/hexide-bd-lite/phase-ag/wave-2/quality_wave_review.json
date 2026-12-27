@@ -1,0 +1,11 @@
+{
+ "reviewer": "quality-mgr@sc-compose",
+ "mode": "conservative",
+ "frozen_head": "08846b06be9ef55bf6f92de929173fef00f3d511",
+ "scope": [
+  "e24c8fc2..08846b06 in randlee/sc-compose: sc-compose uses sc-error and sc-error-macros 0.2.1 from crates.io and drops both crates. Cargo.lock has both at 0.2.1 from the crates.io registry; no crates/sc-error reference outside the allowed paths; both publication_continuity deprecations cite issue 1360; schemas/ copies are byte-identical to the published 0.2.1 files; cargo test --workspace --locked rc=0 (104 result lines); cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version rc=0; generate_cli_reference.py --check current. Not run: just lint, the Python suites, the real-bd suite, full CI at head (sc-lint and manifest-validation were still running)."
+ ],
+ "crates": [],
+ "net_line_delta": 0,
+ "findings": []
+}

@@ -1,0 +1,11 @@
+{
+ "reviewer": "hexide-bd-reviewer",
+ "mode": "conservative",
+ "frozen_head": "08846b06be9ef55bf6f92de929173fef00f3d511",
+ "scope": ["e24c8fc29f7fbdb03c70b1e4b3fa34a6b91600f0..08846b06be9ef55bf6f92de929173fef00f3d511: files changed on wave/phase-ag-2 (sc-compose uses sc-error 0.2.1 from crates.io; both crates removed). Not run: builds and tests."],
+ "crates": [],
+ "net_line_delta": -1,
+ "findings": [
+  {"id":"comp-phase-ag.17","severity":"minor","location":".github/workflows/ci.yml:128","summary":"the CI job still installs jsonschema, and nothing imports it since the schema test was removed","net_line_delta":-1,"bead":"comp-phase-ag.17"}
+ ]
+}

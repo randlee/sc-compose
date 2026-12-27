@@ -1,0 +1,30 @@
+{
+  "reviewer": "hexide-bd-architect arch-comp",
+  "mode": "triage",
+  "scope": [
+    "sc-compose wave/phase-ag-2: all findings of the wave 2 review and of QA"
+  ],
+  "frozen_head": "08846b06be9ef55bf6f92de929173fef00f3d511",
+  "crates": [],
+  "findings": [
+    {
+      "id": "comp-phase-ag.17",
+      "severity": "minor",
+      "location": ".github/workflows/ci.yml:128",
+      "summary": "the CI job still installs jsonschema, and nothing imports it since the schema test was removed",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "comp-phase-ag.17",
+      "call": "decision",
+      "reason": "ci.yml:128 installs jsonschema, whose only user moved to randlee/sc-error with test_error_schemas.py; it costs seconds and breaks nothing, so it goes with the next change to that CI job and not into an unplanned third wave"
+    }
+  ],
+  "overages": [],
+  "limit_changes": [],
+  "summary": "Decided by arch-comp in comp-phase-ag.wave2_end-hexide_wave_triage.\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ag.17 | decision (deferred, label phase-ah-carry) | - | ci.yml:128 installs jsonschema, whose only user moved to randlee/sc-error with test_error_schemas.py; it costs seconds and breaks nothing, so it goes with the next change to that CI job and not into an unplanned third wave |\n\nProduction lines: both removed crates had 2,102 lines by sc-lint (sc-error 1,137, sc-error-macros 965, measured in wave 1), so the net change is -2,102 against a budget of 0. No production line of another crate changed: the one edit in crates/sc-composer-beads/src/error.rs is in a test. No crate is over its limit; the crates list is empty because no remaining crate changed its production lines.\nDesign questions by the dev this wave: 1 (which bd runs the real-bd suite; answered: the official 1.3.4 release that CI pins).\nFindings triaged 1, fix calls 0, fix beads 0. Phase: findings triaged 8, fix calls 5, fix beads 1, findings per fix bead 5, apart from 9 findings of the plan review, which were fixed in the plan.\n\nRemoval accounting (phase):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| workspace-config | 2 | 0 | 2 | 0 | 0 |\n\nChecked by the architect: every file under crates/sc-error/tests and crates/sc-error-macros exists in randlee/sc-error develop, and each test function removed from crates/sc-composer/tests and scripts/tests is there too, or still here. The lock file changes only the two sc-error packages and drops allocation-counter. Not run by the architect: builds and tests; those results come from the dev and QA.\n\nEvaluation: the wave did what was planned with no surprise in the code. The one finding is a leftover of my source commit, which removed the schema test but not its package. The only delay came from a bd build on the dev machine that cannot use the embedded database; the plan named version 1.3.4 but not the build. The last wave has no accepted fix, so the wave can land when CI on pull request 1364 is green, with the real-bd step included.\nDiscrepancies: CI on 08846b06 was still running at triage; wave-2/quality_wave_review.json was not in the reports folder at triage, although QA passed."
+}
