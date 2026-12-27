@@ -1,0 +1,288 @@
+{
+ "phase": "ag",
+ "pr": {
+  "url": "https://github.com/randlee/sc-compose/pull/1366",
+  "number": "1366"
+ },
+ "base": "69c4f16e102e8488f086f3b7eea286a75b0725e9",
+ "final": "0a3436759ce22b18fa0c1d2575fb327e43b26fb7",
+ "start": "2026-12-27 16:51 UTC",
+ "end": "2026-12-27 21:38 UTC",
+ "wall_h": 4.8,
+ "headline": {
+  "history": "unavailable: the bead history query timed out on the shared database, twice",
+  "prod_base": 34813,
+  "prod_final": 32711,
+  "prod_delta": -2102,
+  "dev_hours": 2.7,
+  "findings": 8,
+  "fixed": 5,
+  "fix_beads": 1
+ },
+ "deliverables": [],
+ "notes": {
+  "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-ag/design.md and ADR-0029 D12, so there are no intent items to report. The three acceptance criteria of the phase epic follow",
+  "1": "Delivered: randlee/sc-error holds both crates with their history, sc-lint 0.8.9, sc-publish and CI that is green on Linux, macOS and Windows",
+  "2": "Delivered: sc-error-macros 0.2.1 and sc-error 0.2.1 are on crates.io, published from randlee/sc-error at 5d136dd7",
+  "3": "Partly: integrate/phase-ag uses 0.2.1 from crates.io and holds neither crate; it counts as delivered when pull request 1366 has merged into develop with green CI",
+  "wave 1": "The work of wave 1 is in randlee/sc-error, so the generated line and commit figures cover wave 2 only",
+  "findings": "17: 9 from the plan review, 8 from the wave reviews (5 fixed, 2 declined, 1 deferred with label phase-ah-carry)",
+  "history": "phase.json: the text of the failed history query was shortened by hand; no figure was changed"
+ },
+ "agents": [
+  {
+   "agent": "comp",
+   "dev_h": 2.7
+  },
+  {
+   "agent": "quality-mgr",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w2",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "python",
+   "limit": "",
+   "sizes": [
+    2693,
+    2693,
+    2693
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose",
+   "limit": "",
+   "sizes": [
+    5103,
+    5103,
+    5103
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "limit": "",
+   "sizes": [
+    695,
+    695,
+    695
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "limit": "",
+   "sizes": [
+    576,
+    576,
+    576
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "limit": "",
+   "sizes": [
+    2100,
+    2100,
+    2100
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer",
+   "limit": "",
+   "sizes": [
+    12840,
+    12840,
+    12840
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "limit": "",
+   "sizes": [
+    6686,
+    6686,
+    6686
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "limit": "",
+   "sizes": [
+    803,
+    803,
+    803
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-error",
+   "limit": "",
+   "sizes": [
+    1137,
+    "",
+    ""
+   ],
+   "delta": -1137
+  },
+  {
+   "crate": "sc-error-macros",
+   "limit": "",
+   "sizes": [
+    965,
+    "",
+    ""
+   ],
+   "delta": -965
+  },
+  {
+   "crate": "sc-sha",
+   "limit": "",
+   "sizes": [
+    396,
+    396,
+    396
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "limit": "",
+   "sizes": [
+    400,
+    400,
+    400
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "limit": "",
+   "sizes": [
+    419,
+    419,
+    419
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  34813,
+  32711,
+  32711
+ ],
+ "growth": [
+  {
+   "crate": "python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-packs",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-compose-reports",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error",
+   "delta": -1137,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-error-macros",
+   "delta": -965,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-go",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-sha-python",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 8,
+   "fixed": 5,
+   "declined": 2,
+   "duplicate": 0,
+   "decline_rate": "25%"
+  }
+ ],
+ "repeats": [],
+ "verify": {
+  "fix does not touch file": 5,
+  "unresolved location": 3
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 5,
+   "title": ""
+  }
+ ],
+ "phase_report": "unavailable: atm task history --team sc-compose --events --json --limit 10000: bounded mailbox reader request failed: variant=storage stage=reader_lane error_code=ATM_MAILBOX_WRITE_FAILED\n  Recovery: Repair mailbox access or wait for the competing operation, then retry. (remedy: run `atm task history --team sc-compose --events --json --limit 10000` by hand and fix the error it reports)"
+}

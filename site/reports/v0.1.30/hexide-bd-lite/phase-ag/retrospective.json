@@ -1,0 +1,83 @@
+{
+ "reviewer": "hexide-bd-architect arch-comp",
+ "mode": "retrospective",
+ "scope": [
+  "69c4f16e102e8488f086f3b7eea286a75b0725e9...0a3436759ce22b18fa0c1d2575fb327e43b26fb7, and randlee/sc-error up to v0.2.1"
+ ],
+ "frozen_head": "0a3436759ce22b18fa0c1d2575fb327e43b26fb7",
+ "crates": [
+  {
+   "crate": "python",
+   "lines": 2693,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose",
+   "lines": 5103,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-config",
+   "lines": 695,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-packs",
+   "lines": 576,
+   "limit": 0
+  },
+  {
+   "crate": "sc-compose-reports",
+   "lines": 2100,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer",
+   "lines": 12840,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads",
+   "lines": 6686,
+   "limit": 0
+  },
+  {
+   "crate": "sc-composer-beads-python",
+   "lines": 803,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha",
+   "lines": 396,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-go",
+   "lines": 400,
+   "limit": 0
+  },
+  {
+   "crate": "sc-sha-python",
+   "lines": 419,
+   "limit": 0
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase ag did what Rand asked for: sc-error has its own repository, 0.2.1 was published from it, and sc-compose uses the published crate on the integration branch. The code gave little trouble, because both halves were written and tested before the first wave. The trouble was in the plan and in waiting. Almost all of the plan faults were mine.\n\n| measure | value |\n|---|---|\n| production lines (sc-lint) | sc-compose 34,813 to 32,711 (-2,102); sc-error +10 in its new repository, budget 13 |\n| findings | 17: 9 in the plan review, 8 in the wave reviews (5 fixed, 2 declined, 1 deferred) |\n| time | 285 minutes from the start of wave 1 to the end of the phase review |\n\nHow this was checked: a separate agent read the git history, beads, CI runs and reports without my view. I checked its claims about the CI file and about the order of the beads; the other times and run numbers are its reading. It ran no builds or tests. I also wrote the plan and the source commits, triaged the findings and did the final review, so my view is not independent.\n\nCorrections to earlier reports of this phase:\n- Wave 2, architect: \"The only delay came from a bd build\" is wrong. The answer about bd came 6 minutes after the assignment. The local test runs and 26 minutes of CI took longer.\n- Wave 1, architect: \"Discrepancies: none\" is wrong. The first CI run had failed on all three systems, and the setting external_repo had to be removed from the plan.\n- Finding 14 is fixed in part. rust-toolchain.toml now names the components, but ci.yml:30 in randlee/sc-error still repeats them.",
+ "retrospective": {
+  "went_sideways": "1. The plan review found that the tools look for a wave's branch in sc-compose, while the work was in sc-error. I answered with the setting external_repo and closed the finding as fixed without trying it on the queue command. It broke that command and cost a second plan pull request.\n2. The CI file for the new repository had never run. Its first run failed on Linux, macOS and Windows, because the sc-lint install step of the kit cannot unpack sc-lint 0.8.9. Removing three lines fixed it, but diagnosis and waiting made up most of the 73 minutes of that bead.\n3. The wave 2 commit was ready at 19:37, but its CI started at 20:59, after all local tests. The machine was overloaded at that time.\n4. The plan named bd 1.3.4 but not which build. The bd on this machine cannot use an embedded database, so the real-bd tests could not start until a ruling.\n5. I took deferred finding 17 out of the epic to keep the epic clean. The findings audit then refused to close until I put it back.",
+  "helped": "1. Both source commits were complete and tested before the first wave. The dev pushed wave 1 two minutes after the start.\n2. The review before the publish found that a parameter with the name of a constant did not compile (finding 10). QA had passed that version. A published version cannot be changed, so I made this minor finding block the release.\n3. The plan review found nine faults before any work started, one of them blocking.\n4. The release took one short run, because the environment, the token and immutable releases were set up in advance.",
+  "real_issues": "1. The tools have no working way to plan a wave in a second repository (hxd-x4sw).\n2. The sc-lint install step of the sc-publish kit cannot install sc-lint 0.8.9. Other repositories that use that step will fail in the same way. No issue is filed yet; the question is with Rand.\n3. My name-clash fix for 0.2.1 repeated the mistake of phase af: it listed the reserved names it knew. The fix now covers constants with one rule.\n4. CI still installs jsonschema, which nothing uses (comp-phase-ag.17, deferred).\n5. My report on sc-compose with 0.2.1 names 2,154 passing Rust tests and the dev's report 2,230. Nobody has explained the difference. Both runs had no failure.",
+  "recommendations": "1. Try each setting or command of a plan on the real tools before the finding is closed as fixed.\n2. Run a new CI file once on a scratch branch before the wave starts.\n3. Push a wave with one bead as soon as its commit is complete, and run the local tests while CI runs.\n4. When a plan names a tool version, name the build and where to get it.\n5. A deferred finding keeps its parent and labels and gets the status deferred.\n6. Name the exact command next to every test count, so that two counts can be compared.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-x4sw"
+    ]
+   }
+  ],
+  "cancelled": []
+ }
+}
