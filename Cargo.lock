@@ -9,12 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
 
 [[package]]
-name = "allocation-counter"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "beb9e990c0a33699f1984d85a6abead615ccc72dd8130bf3e15dcabe2ca149c9"
-
-[[package]]
 name = "anstream"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -861,15 +855,18 @@ dependencies = [
 
 [[package]]
 name = "sc-error"
-version = "0.2.0"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "81664518026d3dff8a167815382cfb7b44a86ee6864619f25826ee8ac40fe804"
 dependencies = [
- "allocation-counter",
  "sc-error-macros",
 ]
 
 [[package]]
 name = "sc-error-macros"
-version = "0.2.0"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "453dcf291278c44fe99d2ea6fc61aeaa94e15776ad3728c368cf32b274a15c3d"
 
 [[package]]
 name = "sc-lint-attributes"

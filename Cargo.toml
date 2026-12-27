@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/sc-error", "crates/sc-error-macros", "crates/sc-compose-reports", "crates/sc-compose-packs", "crates/sc-compose-config", "crates/sc-composer", "crates/sc-composer-beads", "crates/sc-compose", "crates/sc-sha", "bindings/python", "bindings/sc-composer-beads-python", "bindings/sc-sha-python", "bindings/sc-sha-go"]
+members = ["crates/sc-compose-reports", "crates/sc-compose-packs", "crates/sc-compose-config", "crates/sc-composer", "crates/sc-composer-beads", "crates/sc-compose", "crates/sc-sha", "bindings/python", "bindings/sc-composer-beads-python", "bindings/sc-sha-python", "bindings/sc-sha-go"]
 resolver = "2"
 
 [workspace.package]
@@ -26,7 +26,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 saphyr-parser = "=0.4.1"
 quick-xml = "0.41"
-sc-error = { path = "crates/sc-error", version = "0.2" }
+sc-error = "0.2.1"
 sc-sha = { path = "crates/sc-sha", version = "=1.11.0" }
 sc-compose-reports = { path = "crates/sc-compose-reports", version = "=1.11.0" }
 sc-compose-packs = { path = "crates/sc-compose-packs", version = "=1.11.0" }

@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- `sc-error` and `sc-error-macros` are developed in and published from https://github.com/randlee/sc-error. sc-compose uses `sc-error` 0.2.1 from crates.io. Nothing changes for users of the CLI, the wheels or the libraries.
+
 ## [1.11.0] - 2026-12-26
 
 ### Rendered output changes
