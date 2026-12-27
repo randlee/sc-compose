@@ -199,7 +199,7 @@
       ]
     }
   ],
-  "publication_continuity": {"deprecations": [{"identifier": "crate:sc-error-macros", "reason": "Published from https://github.com/randlee/sc-error since 0.2.1", "approved_by": "randlee", "approval_ref": "https://github.com/randlee/sc-compose/issues/1"}, {"identifier": "crate:sc-error", "reason": "Published from https://github.com/randlee/sc-error since 0.2.1", "approved_by": "randlee", "approval_ref": "https://github.com/randlee/sc-compose/issues/1"}]},
+  "publication_continuity": {"deprecations": [{"identifier": "crate:sc-error-macros", "reason": "Published from https://github.com/randlee/sc-error since 0.2.1", "approved_by": "randlee", "approval_ref": "https://github.com/randlee/sc-compose/issues/1360"}, {"identifier": "crate:sc-error", "reason": "Published from https://github.com/randlee/sc-error since 0.2.1", "approved_by": "randlee", "approval_ref": "https://github.com/randlee/sc-compose/issues/1360"}]},
   "go_modules": [
     {
       "module": "github.com/randlee/sc-compose/bindings/sc-sha-go",
