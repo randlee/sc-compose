@@ -64,8 +64,8 @@ The grammar is in the documentation of the macro, and its rules are in sc-error 
   `OutputCheckError`, which holds a reason and the diagnostics.
 - **Typed details.** Structured values are details with their own type, such as `IncludeChain`, `RecoveryHints` or
   `RenderLocation`. Their document keys in sc-composer are `location`, `include_chain`, `attempted_paths`,
-  `allowed_roots`, `extraction`, `diagnostics`, `hint_kinds` and `output_check`. Single values, such as a row's parameters,
-  `path` or `skipped_roots`, are plain fields.
+  `extraction`, `diagnostics`, `hint_kinds` and `output_check`. Other values, such as a row's parameters, `path`,
+  `allowed_roots` or `skipped_roots`, are plain fields.
 - **Positions.** A position that is not known is null. `location` gives the line of the original source, not of the
   expanded text. One exception: for `ERR_RENDER_JSON_MALFORMED` and `ERR_RENDER_JSON_DEPTH_LIMIT` the line and column are
   those of the rendered output, although `location` names the template (comp-src7t).
@@ -138,8 +138,8 @@ section 5. A library of this repository does not add a code only to get other wo
 3. The CLI's `--json` error, the Python value and the beads receipts send `Error::to_json` unchanged. No adapter rewords or
    reclassifies an error.
 4. The Python bindings return `T | ScError` and raise nothing for a library failure. A missing, surplus or unknown
-   argument stays a Python `TypeError`. Known gap (comp-src7t): the `relations` getter of the beads wheel and the report
-   getters of the `sc_compose` wheel raise `ValueError` when they cannot serialize.
+   argument stays a Python `TypeError`. Known gap (comp-src7t): the `relations` getter of the beads wheel, and the getters
+   and functions of the `sc_compose` wheel that return JSON values, raise `ValueError` when they cannot serialize.
 4a. No surface that carries the document leaves out information. A test sends one failure that fills every field through
     each of them and compares the whole document. The CLI's text for people is a selection.
 4c. `BeadDiagnostic` carries the full document; its keys `code`, `message`, `details` and `recovery` are taken from it. Each
