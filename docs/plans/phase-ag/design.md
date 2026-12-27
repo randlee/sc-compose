@@ -51,12 +51,20 @@ The tools look up branches in sc-compose, so two things differ in this wave:
 ```sh
 R=~/.local/share/atm-bd/venvs/hexide-bd-0.1.30/lib/python3.14/site-packages/hexide_bd/assets/references
 B=<bead id>; WHO=<assignee>
+bd update $B --assignee $WHO
 T=$R/$(basename "$(bd show $B --json | jq -r '.[0].metadata.template')")
 bd show $B --json | jq --arg r "$R" '.[0] | .metadata + {task_id: .id, assigned_by: "team-lead", templates: $r}' |
   atm task assign $WHO --task-id $B --template "$T" --vars -
 ```
 
-The review step runs `review.py` from the sc-error worktree. It covers the change after the imported history.
+In the sc-error worktree there is no beads database and no Hexide kit. So everybody runs `bd` with
+`-C ~/github/sc-compose` and the `atm task` commands from `~/github/sc-compose`. The review covers the change after the imported
+history. Its launch command replaces `review.py` and runs from the sc-error worktree:
+
+```sh
+~/.local/share/atm-bd/venvs/hexide-bd-0.1.30/bin/python -I -m hexide_bd.review_impl <assignment.xml>
+```
+
 A blocking finding is fixed in sc-error on `wave/phase-ag-1`, before the release: the fix bead blocks `release_0_2_1`. It does not
 go to wave 2, which waits for the release. Other findings wait for a later sc-error version.
 
