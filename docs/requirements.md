@@ -35,8 +35,8 @@ discovery conventions, and diagnostics drift across callers.
 The product layers are:
 
 - Core library: `sc-composer`
-- Shared error value: sc-error (one Error, Class, Code and the error_codes!
-  macro; pure, no dependencies; ADR-0029)
+- Shared error value: sc-error, a published crate from its own repository
+  (ADR-0029)
 - Domain library: `sc-composer-beads`
 - Config: `sc-compose-config`
 - Packs: `sc-compose-packs` (template/example packs; pending owner confirmation)
@@ -101,10 +101,9 @@ runtime.
 - `sc-composer` must remain runtime-agnostic.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
-- sc-error depends only on its generator, sc-error-macros, which has no
-  dependencies. Neither names anything from sc-compose or ATM; any crate may
-  depend on sc-error. Both are published from their own repository (CLAUDE.md
-  rule 17, ADR-0029 D12).
+- sc-error is an external crate with its own repository and records. Any crate
+  here may depend on it, and none depends on its generator, sc-error-macros,
+  directly (CLAUDE.md rule 17, ADR-0029 D12).
 - If an external system needs integration-specific behavior, that adaptation
   must live outside this repository rather than inside the core composition
   semantics.

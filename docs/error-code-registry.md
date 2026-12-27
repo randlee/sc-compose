@@ -5,7 +5,7 @@ Canonical list of every stable diagnostic code (`ERR_*`, `WARN_*`, `BEADS_*`, `C
 ## Registry Rules
 
 - Codes are stable identifiers and must not be repurposed.
-- A code has one class; a family-class override at a named call site is recorded in ADR-0029 D2.
+- A code has one class; the class overrides are listed in ADR-0029 D9 item 6.
 - Human-readable CLI output may vary; the code must not.
 - New codes are added here; other records link here instead of restating codes.
 - New codes require automated tests.
