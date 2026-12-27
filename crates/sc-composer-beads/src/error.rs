@@ -937,7 +937,7 @@ mod detail_field_tests {
     #[test]
     fn document_schema_declares_product_neutral_code_pattern() {
         let schema: Value =
-            serde_json::from_str(include_str!("../../sc-error/schema/error-1.json")).unwrap();
+            serde_json::from_str(include_str!("../../../schemas/error-1.json")).unwrap();
         assert_eq!(
             schema["properties"]["code"]["pattern"],
             "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$"

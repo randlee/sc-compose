@@ -8,7 +8,7 @@ import sc_compose as sc
 
 from _errors import expect_error
 
-SCHEMA = json.loads((Path(__file__).resolve().parents[3] / "crates/sc-error/schema/error-1.json").read_text())
+SCHEMA = json.loads((Path(__file__).resolve().parents[3] / "schemas/error-1.json").read_text())
 CATALOG_SCHEMA = json.loads((Path(__file__).resolve().parents[3] / "schemas/catalog-1.json").read_text())
 KEY_ORDER = ["schema", "code", "class", "severity", "message", "details", "hints", "cause"]
 
