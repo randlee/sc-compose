@@ -45,8 +45,9 @@ The tools look up branches in sc-compose, so two things differ in this wave:
 
 - The cron cannot assign these beads. team-lead assigns each one, when it is ready, with the command below. The beads hold the
   worktree path.
-- `external_repo = "../sc-error"` in `.atm-bd/phase-ag.toml` makes the close check look for the commit in sc-error. It is removed
-  before wave 2.
+- The close check looks for the commit in sc-compose. After the last commit and before `atm task close`, the dev brings it there:
+  `git -C ~/github/sc-compose fetch --no-tags ../sc-error wave/phase-ag-1`. This creates no branch. The setting `external_repo`
+  is not used, because `atm-bd queues` fails with it.
 
 ```sh
 R=~/.local/share/atm-bd/venvs/hexide-bd-0.1.30/lib/python3.14/site-packages/hexide_bd/assets/references
