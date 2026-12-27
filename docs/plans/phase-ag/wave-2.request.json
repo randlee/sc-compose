@@ -1,46 +1,46 @@
 {
- "schema": "sc-compose/beads/v1",
- "operation": "attach",
- "working_directory": "/Users/randlee/github/sc-compose",
- "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
- "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ag-2.formula.toml",
- "formula_name": "hexide-wave",
- "compose_variables": {
-  "phase": "ag",
-  "wave": "2",
-  "branch": "wave/phase-ag-2",
-  "base_commit": "69c4f16e102e8488f086f3b7eea286a75b0725e9",
-  "parent_branch": "integrate/phase-ag",
-  "trunk": "integrate/phase-ag",
-  "stack": 0,
-  "phase_lead": "team-lead",
-  "work": [
-   {
-    "dev": "",
-    "module": "sc-compose",
-    "id": "use_published",
-    "title": "Use sc-error 0.2.1 from crates.io and remove both crates from sc-compose",
-    "line_budget": 0,
-    "paths": "the files changed by the source commit, and Cargo.lock; no others",
-    "commands": "cargo test --workspace; just lint; cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version; python3 -m pytest bindings/python/tests; python3 -m pytest bindings/sc-composer-beads-python/tests; python3 -m pytest .github/scripts/tests; python3 -m pytest scripts/tests tests/integration; python3 scripts/generate_cli_reference.py --check",
-    "description": "START only when sc-error and sc-error-macros 0.2.1 are on crates.io. The work is written and tested; merge it, do not write it again. SOURCE: local branch scratch/phase-ag-switch at fc1dd6c3d81911ce47b3a84cf0d56a9fb85bea26 in this repository, cut from develop at 69c4f16e. TASKS: (1) In the worktree on wave/phase-ag-2, merge the source commit with git merge --no-ff. If anything conflicts outside CHANGELOG.md, stop and report it. (2) The source has the old lock file on purpose. Run cargo update -p sc-error -p sc-error-macros --precise 0.2.1 (one package at a time if cargo asks for it) and commit Cargo.lock. In the lock file both crates must have the crates.io registry as source and one version each; nothing else may change. (3) git diff fc1dd6c3d81911ce47b3a84cf0d56a9fb85bea26 HEAD must list only Cargo.lock and files that develop changed after 69c4f16e. (4) git grep for crates/sc-error must find nothing outside docs/plans, docs/adrs, site/reports, site/announcements and CHANGELOG.md. (5) The two entries in publication_continuity.deprecations must point at issue 1360. (6) Run the commands and record each with exit code and counts in a comment. The Python suites need the built wheels and bd 1.3.4 on PATH; run the real-bd suite once, on its own. RECORDS: ADR-0029 D12, CLAUDE.md rule 17. CONTRACT: docs/plans/phase-ag/design.md section 6. No sc-compose version change and no release."
-   }
-  ]
- },
- "bead_variables": {},
- "parent": "comp-phase-ag",
- "ref": "wave2",
- "relations": [
-  {
-   "from": "step:use_published",
-   "to": "bead:comp-phase-ag.release_0_2_1",
-   "type": "blocks"
+  "schema": "sc-compose/beads/v1",
+  "operation": "attach",
+  "working_directory": "/Users/randlee/github/sc-compose",
+  "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave.formula.toml.j2",
+  "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-ag-2.formula.toml",
+  "formula_name": "hexide-wave",
+  "compose_variables": {
+    "phase": "ag",
+    "wave": "2",
+    "branch": "wave/phase-ag-2",
+    "base_commit": "69c4f16e102e8488f086f3b7eea286a75b0725e9",
+    "parent_branch": "integrate/phase-ag",
+    "trunk": "integrate/phase-ag",
+    "stack": 0,
+    "phase_lead": "team-lead",
+    "work": [
+      {
+        "dev": "",
+        "module": "sc-compose",
+        "id": "use_published",
+        "title": "Use sc-error 0.2.1 from crates.io and remove both crates from sc-compose",
+        "line_budget": 0,
+        "paths": "the files changed between 69c4f16e and the source commit, and Cargo.lock; no others",
+        "commands": "cargo test --workspace; just lint; cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version; python3 -m pytest bindings/python/tests; python3 -m pytest bindings/sc-composer-beads-python/tests; python3 -m pytest .github/scripts/tests; python3 -m pytest scripts/tests tests/integration; python3 scripts/generate_cli_reference.py --check",
+        "description": "START only when sc-error and sc-error-macros 0.2.1 are on crates.io. The work is written and tested; merge it, do not write it again. SOURCE: local branch scratch/phase-ag-switch at fc1dd6c3d81911ce47b3a84cf0d56a9fb85bea26 in this repository, cut from develop at 69c4f16e. TASKS: (1) In the worktree on wave/phase-ag-2, merge the source commit with git merge --no-ff. If anything conflicts outside CHANGELOG.md, stop and report it. (2) The source has the old lock file on purpose. Run cargo update -p sc-error -p sc-error-macros --precise 0.2.1 (one package at a time if cargo asks for it) and commit Cargo.lock. In the lock file both crates must have the crates.io registry as source and one version each; the only other change allowed is that allocation-counter, a development dependency of the removed crate, leaves the lock file. (3) git diff fc1dd6c3d81911ce47b3a84cf0d56a9fb85bea26 HEAD must list only Cargo.lock and files that develop changed after 69c4f16e. (4) git grep for crates/sc-error must find nothing outside docs/plans, docs/project-plan.md, docs/adrs, site/reports, site/announcements and CHANGELOG.md. (5) The two entries in publication_continuity.deprecations must point at issue 1360. (6) Run the commands and record each with exit code and counts in a comment. The Python suites need the built wheels and bd 1.3.4 on PATH; run the real-bd suite once, on its own. RECORDS: ADR-0029 D12, CLAUDE.md rule 17. CONTRACT: docs/plans/phase-ag/design.md section 6. No sc-compose version change and no release."
+      }
+    ]
   },
-  {
-   "from": "step:wave_pr",
-   "to": "bead:comp-phase-ag.release_0_2_1",
-   "type": "blocks"
-  }
- ],
- "pour_authorization": "CreatePersistentBeads"
+  "bead_variables": {},
+  "parent": "comp-phase-ag",
+  "ref": "wave2",
+  "relations": [
+    {
+      "from": "step:use_published",
+      "to": "bead:comp-phase-ag.release_0_2_1",
+      "type": "blocks"
+    },
+    {
+      "from": "step:wave_pr",
+      "to": "bead:comp-phase-ag.release_0_2_1",
+      "type": "blocks"
+    }
+  ],
+  "pour_authorization": "CreatePersistentBeads"
 }
