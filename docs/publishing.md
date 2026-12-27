@@ -125,8 +125,8 @@ also calls the six-platform C# package workflow before release approval.
 | --- | --- | --- |
 | Rust crates | crates.io | `sc-sha`, `sc-composer`, `sc-composer-beads`, `sc-compose-config`, `sc-compose-packs`, `sc-compose-reports`, and `sc-compose`, in dependency order. `sc-error` is published from [its own repository](https://github.com/randlee/sc-error). |
 | Python distributions | TestPyPI rehearsal, then PyPI | `sc-sha`, `sc-compose`, and `sc-composer-beads`; each ships one sdist and wheels for Linux, macOS, and Windows. |
-| CLI archives | GitHub Release | `sc-compose` archives for Linux x86_64, macOS arm64 and x86_64, and Windows x86_64 (MSVC and GNU); each includes bundled examples. |
-| Go module | `github.com/randlee/sc-compose/bindings/sc-sha-go` | Tags use `bindings/sc-sha-go/v<version>` and bundle a matching static CGo library for Linux/amd64, macOS/arm64, and Windows/amd64. |
+| CLI archives | GitHub Release | `sc-compose` archives for Linux x86_64 and arm64, macOS arm64 and x86_64, and Windows x86_64 (MSVC and GNU) and arm64 (MSVC); each includes bundled examples. |
+| Go module | `github.com/randlee/sc-compose/bindings/sc-sha-go` | Tags use `bindings/sc-sha-go/v<version>` and bundle a matching static CGo library for Linux, macOS, and Windows, each on amd64 and arm64. |
 | C# package | NuGet | `ScSha` for `netstandard2.1` and `net10.0`, with native libraries for all six supported targets. |
 | macOS/Linux package manager | `randlee/homebrew-tap` | Homebrew formula `sc-compose`. |
 | Windows package manager | `randlee/scoop-bucket` | Scoop manifest `sc-compose.json`. |
