@@ -1,0 +1,9 @@
+{
+ "scope": "No intent.md or plan.toml: the plan is docs/plans/phase-ag/design.md and ADR-0029 D12, so there are no intent items to report. The three acceptance criteria of the phase epic follow",
+ "1": "Delivered: randlee/sc-error holds both crates with their history, sc-lint 0.8.9, sc-publish and CI that is green on Linux, macOS and Windows",
+ "2": "Delivered: sc-error-macros 0.2.1 and sc-error 0.2.1 are on crates.io, published from randlee/sc-error at 5d136dd7",
+ "3": "Partly: integrate/phase-ag uses 0.2.1 from crates.io and holds neither crate; it counts as delivered when pull request 1366 has merged into develop with green CI",
+ "wave 1": "The work of wave 1 is in randlee/sc-error, so the generated line and commit figures cover wave 2 only",
+ "findings": "17: 9 from the plan review, 8 from the wave reviews (5 fixed, 2 declined, 1 deferred with label phase-ah-carry)",
+ "history": "phase.json: the text of the failed history query was shortened by hand; no figure was changed"
+}
