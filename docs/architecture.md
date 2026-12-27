@@ -255,9 +255,9 @@ conflicting_classes. Codes are equal by wire text and classes by name, and an
 error with up to two typed parameters does not allocate (ADR-0029 D10). It depends
 only on sc-error-macros, the generator behind error_codes!, which has no
 dependencies (ADR-0029 D11). Neither names anything from sc-compose or ATM; every library and
-adapter in this repository depends on it (CLAUDE.md rule 17). It moves to the
-sc-observability repository when Logger::log_error is built there (ADR-0029
-D1, D6).
+adapter in this repository depends on it (CLAUDE.md rule 17). Both crates are
+developed in and published from https://github.com/randlee/sc-error, from 0.2.1 on;
+this repository uses the published version (ADR-0029 D12).
 
 ## 4. Module Architecture
 

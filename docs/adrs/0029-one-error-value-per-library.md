@@ -28,6 +28,8 @@ unknown argument stays a Python `TypeError`). Where an earlier section names one
 Amended 2026-12-25 (D11): `error_codes!` becomes a procedural macro in `sc-error-macros`. Earlier text that says sc-error has no
 dependencies, that no proc-macro is allowed, or that a row names its constructor is superseded by D11.
 
+Amended 2026-12-27 (D12): both crates move to their own repository, randlee/sc-error, not to sc-observability.
+
 ## Rulings by Rand
 
 - **RULED (semver; decision bead comp-phase-aa.2, closed).** requirements.md
@@ -598,6 +600,19 @@ them. The syntax, rules and measurements are in [the phase-ae design](../plans/p
    and to `Name::of`. The message and the hint must not show it. Every other parameter must be in the message or the hint.
    The catalog lists it with the other parameters.
    See [the phase-af design](../plans/phase-af/design.md).
+
+### D12. sc-error has its own repository (amendment, 2026-12-27)
+
+Rand, 2026-12-27: "I created https://github.com/randlee/sc-error to move the 2 sc-error crates so they can be independently
+published." Where it conflicts with D1, D6, D7 or D11, it supersedes them.
+
+1. `sc-error` and `sc-error-macros` are developed in and published from randlee/sc-error, starting with 0.2.1. They do not move
+   to sc-observability. `Logger::log_error` (D6) can still be built there; it then depends on the published `sc-error`.
+2. The design rules of the two crates are in that repository, in `docs/adrs/0001-sc-error-design.md`. For the crates themselves
+   that record replaces D1, D2, D7 (catalog format and schema) and D9 to D11. This record keeps their history and the rules for
+   sc-compose: D3 to D5, D8, D9 items 2a, 4a and 4c to 7, and the catalog and overlay files of D7.
+3. sc-compose uses the published crate with a caret requirement. Its release list no longer holds the two crates (issue #1360).
+4. `docs/errors/sc-error.errors.json` stays here. It is written from the linked version.
 
 ## Prototype gate
 

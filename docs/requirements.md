@@ -103,7 +103,8 @@ runtime.
   orchestration runtime.
 - sc-error depends only on its generator, sc-error-macros, which has no
   dependencies. Neither names anything from sc-compose or ATM; any crate may
-  depend on sc-error (CLAUDE.md rule 17, ADR-0029 D11).
+  depend on sc-error. Both are published from their own repository (CLAUDE.md
+  rule 17, ADR-0029 D12).
 - If an external system needs integration-specific behavior, that adaptation
   must live outside this repository rather than inside the core composition
   semantics.

@@ -94,14 +94,13 @@ This repo is intentionally independent from ATM. Do not introduce
     installed dev tool, not product (Rand ruling, 2026-12-13). It may depend on `sc-error`, `sc-composer` and approved serde/error
     dependencies. It must not depend on `sc-compose`, a foreign-language
     adapter, or ATM code. It may be depended on by `sc-compose` and `bindings/python`.
-17. `sc-error` (planned; phase aa) is the shared error value: `Error`, `Code`,
-    `Class`, `Severity`, `fill` and the `error_codes!` macro. It depends only
-    on `sc-error-macros` (phase ae), the generator behind that macro, which has
-    no dependencies; no other crate depends on `sc-error-macros`. Both name
-    nothing from sc-compose or ATM. Any crate may depend on `sc-error`. They
-    move to the sc-observability repository as their own crates when
-    `Logger::log_error` is built there. See
-    [ADR-0029](./docs/adrs/0029-one-error-value-per-library.md).
+17. `sc-error` is the shared error value: `Error`, `Code`, `Class`, `Severity`,
+    `fill` and the `error_codes!` macro. It is an external crate: it and its
+    generator `sc-error-macros` are developed in and published from
+    https://github.com/randlee/sc-error, from 0.2.1 on. Change them there, not here.
+    Any crate may depend on `sc-error`; none depends on `sc-error-macros`
+    directly. Both name nothing from sc-compose or ATM. See
+    [ADR-0029](./docs/adrs/0029-one-error-value-per-library.md) D12.
 
 ## Team Communication
 

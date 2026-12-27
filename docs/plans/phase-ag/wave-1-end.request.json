@@ -1,0 +1,55 @@
+{
+  "schema": "sc-compose/beads/v1",
+  "operation": "attach",
+  "working_directory": "/Users/randlee/github/sc-compose",
+  "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+  "rendered_formula": "/Users/randlee/github/sc-compose/.atm-bd/hexide-wave-end-ag-1.formula.toml",
+  "formula_name": "hexide-wave-end",
+  "compose_variables": {
+    "phase": "ag",
+    "wave": "1",
+    "branch": "wave/phase-ag-1",
+    "mode": "normal",
+    "qa": "quality-mgr",
+    "reduce": [],
+    "base_commit": "fda7c8b36acc49237ae45e468f3e04e38856e3f8",
+    "architect": "arch-comp",
+    "phase_lead": "team-lead",
+    "report_bead": "quality_wave_review",
+    "scope": [
+      "Repository randlee/sc-error, not sc-compose. Review crates/sc-error-macros/src/parse.rs, crates/sc-error/tests, crates/sc-error/schema, .github/workflows/ci.yml, Cargo.toml, sc-lint.toml, boundaries, release and docs/adrs/0001-sc-error-design.md. The base commit is the imported history, which was reviewed in sc-compose. Files installed by the sc-publish and sc-lint kits are not in scope",
+      "That repository has no .sc/hexide/context.md. Its rules are docs/adrs/0001-sc-error-design.md. Consumers: every published user of the two crates; in this workspace sc-compose and its libraries and Python wheels. Run bd with -C /Users/randlee/github/sc-compose"
+    ],
+    "hexide_root": "/Users/randlee/github/hexide",
+    "records_root": "/Users/randlee/github/sc-error-worktrees/wave/phase-ag-1/docs",
+    "dev_beads": [
+      "comp-phase-ag.wave1-land_move"
+    ]
+  },
+  "bead_variables": {},
+  "parent": "comp-phase-ag",
+  "ref": "wave1_end",
+  "relations": [
+    {
+      "from": "step:hexide_wave_review_1",
+      "to": "bead:comp-phase-ag.wave1-land_move",
+      "type": "blocks"
+    },
+    {
+      "from": "step:hexide_wave_review_1",
+      "to": "bead:comp-phase-ag.wave1-wave_pr",
+      "type": "blocks"
+    },
+    {
+      "from": "step:quality_wave_review",
+      "to": "bead:comp-phase-ag.wave1-land_move",
+      "type": "blocks"
+    },
+    {
+      "from": "step:quality_wave_review",
+      "to": "bead:comp-phase-ag.wave1-wave_pr",
+      "type": "blocks"
+    }
+  ],
+  "pour_authorization": "CreatePersistentBeads"
+}
