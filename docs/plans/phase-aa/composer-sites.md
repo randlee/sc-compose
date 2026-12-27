@@ -34,7 +34,7 @@ pub struct ExtractionDiagnostic { pub code: sc_error::Code, .. }
 | template_edit.rs:23,26 | ERR_RESOLVE_NOT_FOUND | CONFIG |
 | render_check.rs:39 | ERR_RENDER_JSON_MALFORMED / ERR_RENDER_JSON_DEPTH_LIMIT (inside the validation error) | VALIDATION |
 | renderer.rs:464 | ERR_VAL_UNBOUND_VARIABLE | RENDER (v1.9.0 raised it as RenderError: exit 2, ScRenderError) |
-Each is +1 line. renderer.rs:464 is the 15th site (ADR-0029 D2 table, with_class(RENDER)); the ADR table and the w2_5 bead carry it.
+Each is +1 line. renderer.rs:464 is the 15th site (ADR-0029 D9 item 6 table, with_class(RENDER)); the ADR table and the w2_5 bead carry it.
 
 ## 3. with_severity sites (code row default differs)
 validation/diagnostics.rs:58 (ERR_VAL_UNDECLARED_TOKEN, `strict_undeclared_variables`), :224 (ERR_VAL_UNBOUND_VARIABLE via `policy_target`), :264 (ERR_VAL_EXTRA_INPUT via `policy_target`); template_lint.rs:119-140 (ERR_JSON_MODE_CONTRACT Error / WARN_JSON_LEGACY_ESCAPE_MODE Warning by `JsonEscapeMode`). All other Warn/Info rows use the row severity; ERR_VAL_MISSING_FRONTMATTER is Warning at validation/diagnostics.rs:289-297 via `with_severity(Warning)` (row is Error, v1.9.0 passed `DiagnosticSeverity::Warning`).

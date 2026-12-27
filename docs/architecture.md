@@ -1970,8 +1970,8 @@ Architecture rules:
 Both observability dependencies are pinned to crates.io `=1.5.0` with
 `default-features = false`; the CLI uses `sc_observability::v2::Logger` and
 `sc_observability::v2::LogSink` with `SinkRegistration::typed(...)`. Both
-`Logger::builder(...)` and `.build()` failures map to `CommandError::usage`
-(exit 3), including the configured log root in the error context. Health querying
+`Logger::builder(...)` and `.build()` failures map to `Error::io` (class
+`IO`, exit 3), with the configured log root as its path. Health querying
 remains infallible and JSON serialization retains its fallback (ADR-0001).
 
 ### 19.1 Dependency Graph

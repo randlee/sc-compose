@@ -102,8 +102,8 @@ runtime.
 - `sc-compose` must be usable as a standalone tool without any external
   orchestration runtime.
 - sc-error is an external crate with its own repository and records. Any crate
-  here may depend on it, and none depends on its generator, sc-error-macros,
-  directly (CLAUDE.md rule 17, ADR-0029 D12).
+  here except sc-sha and its adapters may depend on it, and none depends on its
+  generator, sc-error-macros, directly (CLAUDE.md rule 17, ADR-0029 D12).
 - If an external system needs integration-specific behavior, that adaptation
   must live outside this repository rather than inside the core composition
   semantics.
@@ -1284,8 +1284,8 @@ same command payloads as `render` and `render --dry-run`.
   `1.5.0` and `sc-observability-types` `1.5.0`, both pinned exactly from
   crates.io with `default-features = false` so the v1 facade is disabled.
 - Logger construction shall use `sc_observability::v2::Logger` and typed sink
-  registration. Builder and build failures shall return `CommandError::usage`
-  (exit 3) with context naming the configured log root.
+  registration. Builder and build failures shall return `Error::io` (class
+  `IO`, exit 3) with the configured log root as its path.
 - The CLI lifecycle adapter shall prefer `Logger::log(...)` for blocking queue
   admission and may use `Logger::try_log(...)` only where non-blocking
   admission is explicitly required.
@@ -2653,8 +2653,8 @@ Boundary rules:
   the general major-version rule.
 - Exception: the 1.10.0 change that makes every library return sc_error::Error
   and removes the library-specific error types (ADR-0029) ships as a minor
-  release, under the narrow carve-out documented in ADR-0029
-  /adrs/0029-one-error-value-per-library.md (Rand, 2026-12-18: "we will do a
+  release, under the narrow carve-out documented in
+  [ADR-0029](adrs/0029-one-error-value-per-library.md) (Rand, 2026-12-18: "we will do a
   minor++ version bump for sc-compoe repo"); this exception is limited to
   that one change and release, each removed or changed public item is named
   with its replacement in the CHANGELOG, and it does not weaken the general

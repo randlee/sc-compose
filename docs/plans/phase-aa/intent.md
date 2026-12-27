@@ -120,7 +120,7 @@ otherwise.
    is one row per variant with `shares WIRE`. Reports and packs declare no
    codes or classes. Accessors are free functions; value-dependent hints travel
    as the `RecoveryHints` detail; a v1.9.0 family class is kept with
-   `Error::with_class` at the sites ADR-0029 D2 lists; a per-site severity with
+   `Error::with_class` at the sites ADR-0029 D9 item 6 lists; a per-site severity with
    `Error::with_severity`; `Class` and `Code` compare by `ptr::eq`; `fill` never
    panics. Codes live at `<crate>::codes::<CONST>` and `<crate>::codes::ALL`,
    never glob-exported. A future `errors` CLI command is its own bead and
