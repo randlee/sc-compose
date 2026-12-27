@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-26
+
 ### Rendered output changes
 
 - Rendered output keeps the template's final newline. When the template text, with its includes expanded, ends with a line break, the output file and the composed text end with exactly one of the same kind (LF or CRLF). Earlier releases removed it. Expect a one-line difference where rendered files are committed, hashed or compared byte for byte; `verify` still accepts files rendered by an earlier release. `render_template`, `render_loaded_template` and `render_all`, output with a guidance or prompt block, and Beads formulas are unchanged. (#1144)
@@ -19,6 +21,7 @@ This affects Rust callers only. The CLI, its JSON output and exit statuses, and 
 - `Code` and `Class` are equal when their text is equal, not when they are the same declaration. A `shares` code therefore equals the code it shares; use the new `Code::same_row` to tell them apart inside the crate that declares both.
 - `ClassRow`, `CodeRow`, `Class::new` and `Code::new` are no longer public. Declare rows with `error_codes!`.
 - `ErrorFields`, `Cause`, `Catalog`, `CatalogEntry` and `PlaceholderDoc` are `#[non_exhaustive]`: add `..` to patterns and a `_` arm to a `match` on `Cause`.
+- A class named like a constructor (the lower-case name of a code in the same declaration, for example class `b` beside code `B`) is refused: the declaration does not compile, and the error says the name clashes with another generated name. Rename one of them; a `wire` clause keeps a renamed code's text.
 - A code's text must be upper-case segments that start with a letter. A constant such as `_X` no longer compiles as a code.
 - `code` in both JSON schemas may contain dots. A reader that copied the old pattern must update it before it sees such a code. No sc-compose code has a dot.
 - A row without a hint gives an empty `hints` list, no longer a list with one empty text. The schema `sc-error/1` allows the empty list, which `Error::from_code` could already write. Every sc-compose code has a hint, so its CLI and wheels do not change.
