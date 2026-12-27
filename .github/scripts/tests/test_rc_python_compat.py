@@ -137,10 +137,10 @@ def test_candidate_matrix_and_job_name_match_gate():
     rows = {row["os"]: row for row in job["strategy"]["matrix"]["include"]}
     assert set(rows) == platforms == set(PLATFORMS)
     import json
-    versions = ["3.9", "3.11", "3.12", "3.13", "3.14", "3.15"]
+    versions = ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     assert json.loads(rows["ubuntu-latest"]["versions"]) == versions
     assert rows["ubuntu-latest"]["runner"] == "ubuntu-24.04"
-    assert json.loads(rows["windows-11-arm"]["versions"]) == versions[1:]
+    assert json.loads(rows["windows-11-arm"]["versions"]) == versions[2:]
     template = job["name"].replace("${{ matrix.os }}", PLATFORMS[0]).replace(
         "${{ needs.establish-provenance.outputs.release_candidate_sha }}", CANDIDATE
     )
