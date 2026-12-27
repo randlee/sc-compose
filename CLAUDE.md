@@ -78,28 +78,28 @@ This repo is intentionally independent from ATM. Do not introduce
     plus approved PyO3/maturin/serde dependencies. It must not depend on `sc-compose`,
     `sc-composer`, a Beads source/database library, ATM/runtime code, or
     another adapter.
-14. `sc-compose-config` (planned; phase Z) is the configuration adapter (allowed roots). It may
+14. `sc-compose-config` is the configuration adapter (allowed roots). It may
     depend only on `sc-error`, `sc-config` plus approved serde/error dependencies. It must
     not depend on `sc-composer`, `sc-composer-beads`, a foreign-language
     adapter, or ATM code; `sc-composer` and `sc-composer-beads` must not depend
     on it. It may be depended on by `sc-compose`, `sc-compose-packs`,
     `bindings/python`, and `bindings/sc-composer-beads-python`. See
     [ADR-0027](./docs/adrs/0027-cli-config-file-allowed-roots.md).
-15. `sc-compose-packs` (planned; phase Z) is the template/example
-    pack library. It may depend on `sc-error`, `sc-composer`, `sc-compose-config`, and
-    approved serde/error dependencies. It must not depend on `sc-compose`,
+15. `sc-compose-packs` is the template/example
+    pack library. It may depend on `sc-error`, `sc-composer`, `sc-compose-config`,
+    approved serde/error dependencies and `strsim`. It must not depend on `sc-compose`,
     `sc-composer-beads`, a foreign-language adapter, or ATM code. It may be
     depended on by `sc-compose` and `bindings/python`.
-16. `sc-compose-reports` (planned; phase Z; production, Rand 2026-12-13 15:10: 'reports are part of product they stay.') owns reports. It does not own an sc-lint runner: sc-lint is an
-    installed dev tool, not product (Rand ruling, 2026-12-13). It may depend on `sc-error`, `sc-composer` and approved serde/error
-    dependencies. It must not depend on `sc-compose`, a foreign-language
+16. `sc-compose-reports` (production, Rand 2026-12-13 15:10: 'reports are part of product they stay.') owns reports. It does not own an sc-lint runner: sc-lint is an
+    installed dev tool, not product (Rand ruling, 2026-12-13). It may depend on `sc-error`, `sc-composer`, approved serde/error
+    dependencies, `glob`, `time` and `toml`. It must not depend on `sc-compose`, a foreign-language
     adapter, or ATM code. It may be depended on by `sc-compose` and `bindings/python`.
 17. `sc-error` is the shared error value: `Error`, `Code`, `Class`, `Severity`,
     `fill` and the `error_codes!` macro. It is an external crate: it and its
     generator `sc-error-macros` are developed in and published from
     https://github.com/randlee/sc-error, from 0.2.1 on. Change them there, not here.
-    Any crate may depend on `sc-error`; none depends on `sc-error-macros`
-    directly. Both name nothing from sc-compose or ATM. See
+    Any crate except `sc-sha` and its adapters (rules 8 to 10) may depend on
+    `sc-error`; none depends on `sc-error-macros` directly. Both name nothing from sc-compose or ATM. See
     [ADR-0029](./docs/adrs/0029-one-error-value-per-library.md) D12.
 
 ## Team Communication

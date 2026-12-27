@@ -131,7 +131,7 @@ pub type BeadComposeError = sc_error::Error;
 
 `BeadStageReceipt` records every attempted process stage and bounded output
 evidence. Each child stream is capped at 64 KiB; an over-limit stage terminates
-its process tree and returns `ProcessOutputLimitExceeded` rather than
+its process tree and returns `BEADS_PROCESS_OUTPUT_LIMIT` rather than
 consuming unbounded memory or waiting for a normal pipe-inheriting descendant.
 Graph JSON commands alone permit bounded stdout up to 16 MiB, retaining the 64 KiB stderr cap and the same termination policy.
 The runner uses `process-wrap`: Unix children lead a dedicated process group
@@ -228,11 +228,12 @@ on it.
 Before source is authored, update `docs/architecture.md`, `CLAUDE.md`, and
 the sc-lint boundary inventory so that:
 
-- `sc-composer-beads` may depend only on `sc-composer`, serde/error support,
+- `sc-composer-beads` may depend only on `sc-error`, `sc-composer`, serde/error support,
   and the approved `process-wrap` platform-containment dependency;
 - `sc-compose` may additionally depend on `sc-composer-beads`;
 - `bindings/sc-composer-beads-python` may depend only on
-  `sc-composer-beads` plus approved PyO3/maturin/serde dependencies; and
+  `sc-composer-beads`, `sc-error`, `sc-compose-config` plus approved PyO3/maturin/serde
+  dependencies (CLAUDE.md rules 11 and 13 have the current lists); and
 - no domain crate depends on a CLI, Python adapter, Beads source package, ATM,
   or a foreign-language adapter.
 

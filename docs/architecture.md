@@ -248,16 +248,13 @@ ATM integration is an adapter concern outside this repository.
 
 ### 3.10 sc-error
 
-sc-error is the shared error value crate. It owns Error, Class, Code, Severity,
-fill, the error_codes! and error_group! macros and the Catalog data the macro
-emits, plus the table-test helpers uncovered_classes, duplicate_wires and
-conflicting_classes. Codes are equal by wire text and classes by name, and an
-error with up to two typed parameters does not allocate (ADR-0029 D10). It depends
-only on sc-error-macros, the generator behind error_codes!, which has no
-dependencies (ADR-0029 D11). Neither names anything from sc-compose or ATM; every library and
-adapter in this repository depends on it (CLAUDE.md rule 17). Both crates are
-developed in and published from https://github.com/randlee/sc-error, from 0.2.1 on;
-this repository uses the published version (ADR-0029 D12).
+sc-error is the shared error value of every library and adapter here except the
+sc-sha family. It is not part of this repository: it and its generator,
+sc-error-macros, are developed in and published from
+https://github.com/randlee/sc-error, which holds their design
+(`docs/adrs/0001-sc-error-design.md` there). This repository uses the published
+version (CLAUDE.md rule 17). ADR-0029 says how: one declaration per library, one
+exit table, and one error document on every surface.
 
 ## 4. Module Architecture
 
@@ -1973,8 +1970,8 @@ Architecture rules:
 Both observability dependencies are pinned to crates.io `=1.5.0` with
 `default-features = false`; the CLI uses `sc_observability::v2::Logger` and
 `sc_observability::v2::LogSink` with `SinkRegistration::typed(...)`. Both
-`Logger::builder(...)` and `.build()` failures map to `CommandError::usage`
-(exit 3), including the configured log root in the error context. Health querying
+`Logger::builder(...)` and `.build()` failures map to `Error::io` (class
+`IO`, exit 3), with the configured log root as its path. Health querying
 remains infallible and JSON serialization retains its fallback (ADR-0001).
 
 ### 19.1 Dependency Graph

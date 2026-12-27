@@ -4,7 +4,7 @@ Input for cutting waves 2-3 (hexide-sprint-plan-guidelines, "Cut from the bounda
 Wave 1 is two beads in `wave-1.request.json`: `w1_1` (sc-error, comp-phase-aa.4.1) and `w1_2`
 (contract fixture, comp-phase-aa.4.2). Waves 2-3 are cut from this map in `wave-2.request.json` and
 `wave-3.request.json`.
-Per-site rules for the composer live in ADR-0029 D2; this file points to them.
+Per-site rules for the composer live in [ADR-0029 D2 as of 82fbf01d](https://github.com/randlee/sc-compose/blob/82fbf01d/docs/adrs/0029-one-error-value-per-library.md); this file points to them.
 
 Sources (measured):
 
@@ -65,7 +65,7 @@ that move to sc-compose-config, see 2.5; the file is excluded data) replaces the
 the only verbatim-prefix rule (D4). Typed details: `IncludeChain`, `RenderLocation`,
 `RecoveryHints`, validation diagnostic list.
 
-Per-site rules the beads must carry (ADR-0029 D2):
+Per-site rules the beads must carry ([ADR-0029 D2 as of 82fbf01d](https://github.com/randlee/sc-compose/blob/82fbf01d/docs/adrs/0029-one-error-value-per-library.md)):
 
 - Family class via `with_class` at 15 sites (12 change exit status or Python exception if the
   code's class were used): `lint_operations.rs:250`; `include/expansion.rs:351,358,368`;

@@ -5,7 +5,7 @@ Canonical list of every stable diagnostic code (`ERR_*`, `WARN_*`, `BEADS_*`, `C
 ## Registry Rules
 
 - Codes are stable identifiers and must not be repurposed.
-- A code has one class; a family-class override at a named call site is recorded in ADR-0029 D2.
+- A code has one class; the class overrides are listed in ADR-0029 D9 item 6.
 - Human-readable CLI output may vary; the code must not.
 - New codes are added here; other records link here instead of restating codes.
 - New codes require automated tests.
@@ -160,18 +160,11 @@ minimum logical structure:
 
 ## Ownership Notes for Agents
 
-- `ResolveError` codes are owned by resolver work in Sprint 3.
-- `IncludeError` and most `ValidationError` codes are owned by include and
-  validation work across Sprint 3 and Sprint 4.
 - `ERR_VAL_OBJECT_SHAPE`, `ERR_VAL_SHAPE_MISMATCH`, and
   `ERR_VAL_MISSING_NESTED_FIELD` are owned by Phase HTML-Report / Sprint H1.
 - Phase ab removed `ERR_VAL_ARGUMENT` and `ERR_EXTRACT_INVALID_REQUEST` (now
   `ERR_ARGUMENT`), `ERR_CONFIG_MODE` (now `ERR_USAGE`) and the never-emitted
   `ERR_VAL_NESTED_ARRAY_UNSUPPORTED`. Do not reuse these names.
-- `RenderError` CLI-facing codes are owned by the Sprint 4 release-gate
-  command/output verification work.
-- `ConfigError` codes are shared between Sprint 2 type/error work and Sprint 4
-  workspace-helper and release-gate verification work.
 
 ## Change Control
 
