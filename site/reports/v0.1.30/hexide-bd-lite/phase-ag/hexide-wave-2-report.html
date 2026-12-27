@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-ag wave 2 hexide-review report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-ag wave 2 hexide-review report</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-2 hexide-bd-reviewer</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td></td><td>-1</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-2 quality-mgr@sc-compose</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-2 hexide-bd-architect arch-comp</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td></td><td>0</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;08846b06be9ef55bf6f92de929173fef00f3d511&quot;,&quot;scope&quot;:[&quot;e24c8fc29f7fbdb03c70b1e4b3fa34a6b91600f0..08846b06be9ef55bf6f92de929173fef00f3d511: files changed on wave/phase-ag-2 (sc-compose uses sc-error 0.2.1 from crates.io; both crates removed). Not run: builds and tests.&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:-1,&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ag.17&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/workflows/ci.yml:128&quot;,&quot;summary&quot;:&quot;the CI job still installs jsonschema, and nothing imports it since the schema test was removed&quot;,&quot;net_line_delta&quot;:-1,&quot;bead&quot;:&quot;comp-phase-ag.17&quot;}]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>08846b06be9ef55bf6f92de929173fef00f3d511</code> · scope e24c8fc29f7fbdb03c70b1e4b3fa34a6b91600f0..08846b06be9ef55bf6f92de929173fef00f3d511: files changed on wave/phase-ag-2 (sc-compose uses sc-error 0.2.1 from crates.io; both crates removed). Not run: builds and tests. · net line delta -1</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ag.17</th><td>minor</td><td><code>.github/workflows/ci.yml:128</code></td><td>the CI job still installs jsonschema, and nothing imports it since the schema test was removed</td><td>-1</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr@sc-compose <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr@sc-compose&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;frozen_head&quot;:&quot;08846b06be9ef55bf6f92de929173fef00f3d511&quot;,&quot;scope&quot;:[&quot;e24c8fc2..08846b06 in randlee/sc-compose: sc-compose uses sc-error and sc-error-macros 0.2.1 from crates.io and drops both crates. Cargo.lock has both at 0.2.1 from the crates.io registry; no crates/sc-error reference outside the allowed paths; both publication_continuity deprecations cite issue 1360; schemas/ copies are byte-identical to the published 0.2.1 files; cargo test --workspace --locked rc=0 (104 result lines); cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version rc=0; generate_cli_reference.py --check current. Not run: just lint, the Python suites, the real-bd suite, full CI at head (sc-lint and manifest-validation were still running).&quot;],&quot;crates&quot;:[],&quot;net_line_delta&quot;:0,&quot;findings&quot;:[]}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>08846b06be9ef55bf6f92de929173fef00f3d511</code> · scope e24c8fc2..08846b06 in randlee/sc-compose: sc-compose uses sc-error and sc-error-macros 0.2.1 from crates.io and drops both crates. Cargo.lock has both at 0.2.1 from the crates.io registry; no crates/sc-error reference outside the allowed paths; both publication_continuity deprecations cite issue 1360; schemas/ copies are byte-identical to the published 0.2.1 files; cargo test --workspace --locked rc=0 (104 result lines); cargo +1.94.1 check --workspace --locked --all-targets --ignore-rust-version rc=0; generate_cli_reference.py --check current. Not run: just lint, the Python suites, the real-bd suite, full CI at head (sc-lint and manifest-validation were still running). · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-architect arch-comp <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect arch-comp&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;sc-compose wave/phase-ag-2: all findings of the wave 2 review and of QA&quot;],&quot;frozen_head&quot;:&quot;08846b06be9ef55bf6f92de929173fef00f3d511&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;comp-phase-ag.17&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;.github/workflows/ci.yml:128&quot;,&quot;summary&quot;:&quot;the CI job still installs jsonschema, and nothing imports it since the schema test was removed&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;decision&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;comp-phase-ag.17&quot;,&quot;call&quot;:&quot;decision&quot;,&quot;reason&quot;:&quot;ci.yml:128 installs jsonschema, whose only user moved to randlee/sc-error with test_error_schemas.py; it costs seconds and breaks nothing, so it goes with the next change to that CI job and not into an unplanned third wave&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Decided by arch-comp in comp-phase-ag.wave2_end-hexide_wave_triage.\n\n| finding | call | fix bead | reason |\n|---|---|---|---|\n| comp-phase-ag.17 | decision (deferred, label phase-ah-carry) | - | ci.yml:128 installs jsonschema, whose only user moved to randlee/sc-error with test_error_schemas.py; it costs seconds and breaks nothing, so it goes with the next change to that CI job and not into an unplanned third wave |\n\nProduction lines: both removed crates had 2,102 lines by sc-lint (sc-error 1,137, sc-error-macros 965, measured in wave 1), so the net change is -2,102 against a budget of 0. No production line of another crate changed: the one edit in crates/sc-composer-beads/src/error.rs is in a test. No crate is over its limit; the crates list is empty because no remaining crate changed its production lines.\nDesign questions by the dev this wave: 1 (which bd runs the real-bd suite; answered: the official 1.3.4 release that CI pins).\nFindings triaged 1, fix calls 0, fix beads 0. Phase: findings triaged 8, fix calls 5, fix beads 1, findings per fix bead 5, apart from 9 findings of the plan review, which were fixed in the plan.\n\nRemoval accounting (phase):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| workspace-config | 2 | 0 | 2 | 0 | 0 |\n\nChecked by the architect: every file under crates/sc-error/tests and crates/sc-error-macros exists in randlee/sc-error develop, and each test function removed from crates/sc-composer/tests and scripts/tests is there too, or still here. The lock file changes only the two sc-error packages and drops allocation-counter. Not run by the architect: builds and tests; those results come from the dev and QA.\n\nEvaluation: the wave did what was planned with no surprise in the code. The one finding is a leftover of my source commit, which removed the schema test but not its package. The only delay came from a bd build on the dev machine that cannot use the embedded database; the plan named version 1.3.4 but not the build. The last wave has no accepted fix, so the wave can land when CI on pull request 1364 is green, with the real-bd step included.\nDiscrepancies: CI on 08846b06 was still running at triage; wave-2/quality_wave_review.json was not in the reports folder at triage, although QA passed.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>08846b06be9ef55bf6f92de929173fef00f3d511</code> · scope sc-compose wave/phase-ag-2: all findings of the wave 2 review and of QA · net line delta 0</p>
+  <p class="section-summary">Decided by arch-comp in comp-phase-ag.wave2_end-hexide_wave_triage.
+
+| finding | call | fix bead | reason |
+|---|---|---|---|
+| comp-phase-ag.17 | decision (deferred, label phase-ah-carry) | - | ci.yml:128 installs jsonschema, whose only user moved to randlee/sc-error with test_error_schemas.py; it costs seconds and breaks nothing, so it goes with the next change to that CI job and not into an unplanned third wave |
+
+Production lines: both removed crates had 2,102 lines by sc-lint (sc-error 1,137, sc-error-macros 965, measured in wave 1), so the net change is -2,102 against a budget of 0. No production line of another crate changed: the one edit in crates/sc-composer-beads/src/error.rs is in a test. No crate is over its limit; the crates list is empty because no remaining crate changed its production lines.
+Design questions by the dev this wave: 1 (which bd runs the real-bd suite; answered: the official 1.3.4 release that CI pins).
+Findings triaged 1, fix calls 0, fix beads 0. Phase: findings triaged 8, fix calls 5, fix beads 1, findings per fix bead 5, apart from 9 findings of the plan review, which were fixed in the plan.
+
+Removal accounting (phase):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| workspace-config | 2 | 0 | 2 | 0 | 0 |
+
+Checked by the architect: every file under crates/sc-error/tests and crates/sc-error-macros exists in randlee/sc-error develop, and each test function removed from crates/sc-composer/tests and scripts/tests is there too, or still here. The lock file changes only the two sc-error packages and drops allocation-counter. Not run by the architect: builds and tests; those results come from the dev and QA.
+
+Evaluation: the wave did what was planned with no surprise in the code. The one finding is a leftover of my source commit, which removed the schema test but not its package. The only delay came from a bd build on the dev machine that cannot use the embedded database; the plan named version 1.3.4 but not the build. The last wave has no accepted fix, so the wave can land when CI on pull request 1364 is green, with the real-bd step included.
+Discrepancies: CI on 08846b06 was still running at triage; wave-2/quality_wave_review.json was not in the reports folder at triage, although QA passed.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ag.17</th><td>minor</td><td><code>.github/workflows/ci.yml:128</code></td><td>the CI job still installs jsonschema, and nothing imports it since the schema test was removed</td><td>0</td><td>decision</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">comp-phase-ag.17</th><td>decision</td><td></td><td>ci.yml:128 installs jsonschema, whose only user moved to randlee/sc-error with test_error_schemas.py; it costs seconds and breaks nothing, so it goes with the next change to that CI job and not into an unplanned third wave</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
