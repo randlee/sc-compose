@@ -1,6 +1,6 @@
 # sc-compose CLI Reference
 
-Version 1.10.1
+Version 1.11.0
 
 Generated from the CLI command tree. Do not hand-edit.
 
