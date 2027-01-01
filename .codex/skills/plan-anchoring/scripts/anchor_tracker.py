@@ -61,7 +61,7 @@ from plan_anchor_settings import (  # noqa: E402
     settings_path,
     write_settings_file,
 )
-from result import Err, Ok, Result, ToolError, err, run_main, utf8_stdio  # noqa: E402
+from result import Err, JsonArgumentParser, Ok, Result, ToolError, UsageError, err, run_main  # noqa: E402
 
 Which = Callable[[str], Optional[str]]
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -241,7 +241,8 @@ def write(start: Path, *, pinned: Optional[str] = None, init: bool = False,
     if sel.settings is None or sel.settings.anchor_tracker is None:
         kept = sel.settings if sel.settings is not None else Settings(schema_version=SCHEMA_VERSION, anchor_tracker=None)
         saved = write_settings_file(path, Settings(schema_version=SCHEMA_VERSION, anchor_tracker=sel.tracker,
-                                                   allow_remote_judge=kept.allow_remote_judge, plan_dir=kept.plan_dir))
+                                                   allow_remote_judge=kept.allow_remote_judge, plan_dir=kept.plan_dir,
+                                                   issue_url_template=kept.issue_url_template, reports_dir=kept.reports_dir))
         if isinstance(saved, Err):
             return saved
         written = True
@@ -283,20 +284,9 @@ def _envelope(result: Result[Any, ToolError]) -> tuple:
     return {"success": False, "data": data, "error": error.to_json()}, ERROR_EXIT
 
 
-class _UsageError(Exception):
-    pass
-
-
-class _JsonArgumentParser(argparse.ArgumentParser):
-    """Usage errors become a VALIDATION.INPUT envelope instead of argparse's text on stderr."""
-
-    def error(self, message):  # argparse hook; never returns
-        raise _UsageError(f"{self.prog}: {message}")
-
-
 def _parser() -> argparse.ArgumentParser:
-    parser = _JsonArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = parser.add_subparsers(dest="command", required=True, parser_class=_JsonArgumentParser)
+    parser = JsonArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=JsonArgumentParser)
     res = sub.add_parser("resolve", help="read-only: report the selected anchor tracker")
     res.add_argument("--repository-root", default=".", help="any path inside the repository (default: .)")
     wr = sub.add_parser("write", help=f"persist the selection to {SETTINGS_RELPATH}")
@@ -308,7 +298,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list] = None, *, which: Which = shutil.which, run: Runner = subprocess.run) -> int:
     try:
         args = _parser().parse_args(argv)
-    except _UsageError as exc:
+    except UsageError as exc:
         envelope = {"success": False, "data": None, "error": ToolError(
             "VALIDATION.INPUT", str(exc), "Run 'anchor_tracker.py --help' for the accepted arguments.").to_json()}
         print(json.dumps(envelope, indent=2, sort_keys=True, ensure_ascii=False))
